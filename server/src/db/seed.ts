@@ -11,7 +11,7 @@ import { eq, and } from "drizzle-orm";
  * demo repo (acme/payments-api), PR #482 with files/commits, a sample review
  * with a few findings, and the two built-in agents (General + Security).
  *
- * Course lessons populate the other tables (skills, conventions, memory, eval,
+ * Later milestones populate the other tables (skills, conventions, memory, eval,
  * …) once their features are built — they start empty here.
  */
 

@@ -1,7 +1,6 @@
 /* Conventions — /repos/:repoId/conventions. Thin route page, following the
    pattern of repos/[repoId]/pulls/page.tsx. Content is delegated to
-   _components/ConventionsView (Task 6); this task only wires the route,
-   breadcrumb and RepoNotFound branch. */
+   _components/ConventionsView. */
 "use client";
 
 import { useParams } from "next/navigation";
@@ -9,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { AppShell } from "@/components/app-shell";
 import { RepoNotFound } from "@/components/repo-not-found";
 import { useActiveRepo, useRepoNotFound } from "@/lib/repo-context";
+import { ConventionsView } from "./_components/ConventionsView";
 
 export default function ConventionsPage() {
   const t = useTranslations("conventions");
@@ -34,8 +34,7 @@ export default function ConventionsPage() {
 
   return (
     <AppShell crumb={crumb}>
-      {/* TODO(Task 6): replace with <ConventionsView repoId={repoId} /> */}
-      <div>Conventions</div>
+      <ConventionsView repoId={repoId} />
     </AppShell>
   );
 }

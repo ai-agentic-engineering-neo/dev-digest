@@ -3,8 +3,9 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { BulkUpdateConventionsBody, UpdateConventionBody } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
+import { resolveFeatureModel } from '../settings/feature-models.js';
 import { ConventionsRepository } from './repository.js';
-import { ConventionsService } from './service.js';
+import { ConventionsService, type GetLlmForFeature } from './service.js';
 
 const ConventionParams = IdParams.extend({ conventionId: IdParams.shape.id });
 
@@ -17,11 +18,16 @@ const ConventionParams = IdParams.extend({ conventionId: IdParams.shape.id });
  */
 export default async function conventionsRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
+  const getLlmForFeature: GetLlmForFeature = async (workspaceId, feature) => {
+    const { provider, model } = await resolveFeatureModel(app.container, workspaceId, feature);
+    const llm = await app.container.llm(provider);
+    return { llm, model };
+  };
   const service = new ConventionsService(
     new ConventionsRepository(app.container.db),
     app.container.git,
     app.container.repoIntel,
-    app.container, // for container.llm(provider) + resolveFeatureModel
+    getLlmForFeature,
   );
 
   app.post('/repos/:id/conventions/extract', { schema: { params: IdParams } }, async (req) => {

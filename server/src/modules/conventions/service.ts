@@ -4,13 +4,12 @@ import type {
   ConventionsList,
   ConventionStatus,
   GitClient,
+  LLMProvider,
   UpdateConventionBody,
 } from '@devdigest/shared';
-import type { Container } from '../../platform/container.js';
 import { NotFoundError, ValidationError } from '../../platform/errors.js';
 import { renderPrompt } from '../../platform/prompts.js';
 import { wrapUntrusted } from '../../platform/prompt.js';
-import { resolveFeatureModel } from '../settings/feature-models.js';
 import type { RepoIntel } from '../repo-intel/types.js';
 import type { Logger } from '../reviews/run-executor.js';
 import type { ConventionsRepository } from './repository.js';
@@ -39,17 +38,23 @@ const ConventionExtractionOutput = z.object({
     .max(MAX_OUTPUT_CANDIDATES),
 });
 
+/** Resolves the `conventions` feature's current provider/model and returns a ready-to-use LLM. */
+export type GetLlmForFeature = (
+  workspaceId: string,
+  feature: 'conventions',
+) => Promise<{ llm: LLMProvider; model: string }>;
+
 /**
  * Conventions Extractor service (server/specs/2026-11-28-conventions-extractor.md).
- * The model is resolved PER CALL (not cached at construction) since
- * `resolveFeatureModel` reads the workspace's current Settings override.
+ * The model is resolved PER CALL (not cached at construction) via `getLlmForFeature`,
+ * since the workspace's Settings override can change between calls.
  */
 export class ConventionsService {
   constructor(
     private repo: ConventionsRepository,
     private git: GitClient,
     private repoIntel: RepoIntel,
-    private container: Container,
+    private getLlmForFeature: GetLlmForFeature,
   ) {}
 
   /** Runs the extraction synchronously (one model call) and returns the fresh list. */
@@ -67,8 +72,7 @@ export class ConventionsService {
       });
     }
 
-    const { provider, model } = await resolveFeatureModel(this.container, workspaceId, 'conventions');
-    const llm = await this.container.llm(provider);
+    const { llm, model } = await this.getLlmForFeature(workspaceId, 'conventions');
 
     const systemPrompt = await renderPrompt('conventions.system.md', {
       max_candidates: String(MAX_OUTPUT_CANDIDATES),

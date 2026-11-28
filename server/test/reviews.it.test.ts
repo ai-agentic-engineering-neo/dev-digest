@@ -411,7 +411,7 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     const body = (
       await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { all: true } })
     ).json();
-    // seed has 2 enabled agents; we may have created more above in this PR's ws.
+    // seed has 4 enabled built-in agents; we may have created more above in this PR's ws.
     expect(body.runs.length).toBeGreaterThanOrEqual(2);
     await app.close();
   });

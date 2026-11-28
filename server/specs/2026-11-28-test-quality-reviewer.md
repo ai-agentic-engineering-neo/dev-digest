@@ -1,6 +1,6 @@
 # Test Quality Reviewer: built-in agent + seeded skills
 
-Status: approved
+Status: implemented
 Date: 2026-11-28
 
 ## Size & risk

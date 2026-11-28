@@ -1,6 +1,6 @@
 # e2e: Conventions flow
 
-Status: approved
+Status: implemented
 Date: 2026-11-28
 
 Behaviour, contracts and seed/schema detail are defined in the owner spec:

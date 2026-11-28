@@ -42,6 +42,8 @@
 - 2026-11-28: extended the same approved `nav.ts` exception (per `client/specs/2026-11-28-conventions-ui.md`) to add a third `SKILLS LAB` item, `{ key: 'conventions', icon: 'ListChecks', href: '/repos/:repoId/conventions', gKey: 'c' }`, plus its `SHORTCUTS` row. `ListChecks` was already in the vendored `IconName` union (`src/vendor/ui/icons.tsx`) — no icon addition needed. `nav-skills.test.ts`'s `SKILLS LAB` items assertion is now `["skills", "agents", "conventions"]`.
 - jsdom's `File` may lack `arrayBuffer()`. The import drawer tests define it on the instance (`Object.defineProperty(file, 'arrayBuffer', …)`); for drag-and-drop tests pass a fake `dataTransfer` object to `fireEvent.dragStart/dragOver/drop`.
 
+- The `src/vendor/ui/nav.ts` "do not touch" rule now has two user-approved exceptions on record (Skills Lab group: Skills, Agents, then Conventions). Each one only ever added a `SKILLS LAB` item + its `SHORTCUTS` row, never anything else in `vendor/ui`, and each was recorded in this file right after landing. A third exception in that same group should follow the identical shape (one nav entry, one shortcut row, `nav-skills.test.ts` updated, entry here) rather than re-litigating whether editing vendor/ui is allowed.
+
 ## Open Questions
 
 - Should `pnpm.overrides` move from `client/package.json` to a `pnpm-workspace.yaml` (or wherever pnpm 11 reads it) so installs stop rewriting the lockfile? This needs a maintainer decision, since CI's pnpm version may differ.

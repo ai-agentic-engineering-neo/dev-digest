@@ -1,6 +1,6 @@
 # Conventions UI: review candidates, create skill from accepted set
 
-Status: approved
+Status: implemented
 Date: 2026-11-28
 
 Contracts, routes (`GET/POST /repos/:id/conventions`, `PATCH`, bulk update),

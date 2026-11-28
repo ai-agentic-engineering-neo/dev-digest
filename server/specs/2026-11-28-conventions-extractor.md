@@ -1,6 +1,6 @@
 # Conventions Extractor
 
-Status: approved
+Status: implemented
 Date: 2026-11-28
 
 Owner spec: contracts, migration, routes, flow, and the trust model for repo

@@ -78,6 +78,9 @@ flowchart TB
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
   end
+  subgraph Conventions["Conventions"]
+    conventions["conventions<br/>POST /repos/:id/conventions/extract · GET /repos/:id/conventions<br/>PATCH /repos/:id/conventions/:conventionId · PATCH /repos/:id/conventions"]
+  end
   subgraph Platform["Platform"]
     settings["settings<br/>/settings · /providers"]
     workspace["workspace<br/>/workspace"]

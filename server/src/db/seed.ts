@@ -9,6 +9,7 @@ import {
   TEST_QUALITY_REVIEWER_PROMPT,
 } from './seed-prompts.js';
 import { SEED_SKILLS } from './seed-skills.js';
+import { SEED_CONVENTION_SCAN, SEED_CONVENTIONS } from './seed-conventions.js';
 
 /** Default provider/model for the built-in reviewer agents. */
 const DEFAULT_PROVIDER = 'openrouter' as const;
@@ -26,9 +27,15 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  *
  * Also seeds eight demo skills, each linked to one or more agents (a skill's
  * `links` array names every agent it is linked to); the Security Reviewer's
- * links are unchanged (3 of 6 enabled).
- * Later milestones populate the other tables (conventions, memory, eval,
- * …) once their features are built — they start empty here.
+ * links are unchanged (3 of 8 enabled — see the skills loop below).
+ *
+ * Also seeds one convention scan + three pending convention candidates for
+ * `acme/payments-api` (hand-written fixtures — the demo repo has
+ * `clonePath: null`, so there's no real clone to extract from). This step
+ * deliberately does NOT insert or link any skill/agent-skill row: it must
+ * never change the skills count above (flow 08 asserts "3 of 8 enabled").
+ * Later milestones populate the remaining tables (memory, eval, …) once
+ * their features are built — they start empty here.
  */
 
 export const DEFAULT_WORKSPACE_NAME = 'default';
@@ -315,6 +322,51 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
           enabled: link.enabled,
         })
         .onConflictDoNothing();
+    }
+  }
+
+  // ---- demo conventions (acme/payments-api): one scan + three pending
+  // candidates, idempotent by (workspaceId, repoId, rule). Deliberately does
+  // not touch t.skills / t.skillVersions / t.agentSkills — flow 08's skill
+  // count must stay unchanged.
+  let [conventionScan] = await db
+    .select()
+    .from(t.conventionScans)
+    .where(and(eq(t.conventionScans.workspaceId, workspaceId), eq(t.conventionScans.repoId, repoId)))
+    .orderBy(t.conventionScans.createdAt);
+  if (!conventionScan) {
+    [conventionScan] = await db
+      .insert(t.conventionScans)
+      .values({
+        workspaceId,
+        repoId,
+        sampleFileCount: SEED_CONVENTION_SCAN.sampleFileCount,
+        sourceSha: SEED_CONVENTION_SCAN.sourceSha,
+        model: SEED_CONVENTION_SCAN.model,
+      })
+      .returning();
+  }
+  const scanId = conventionScan!.id;
+
+  for (const c of SEED_CONVENTIONS) {
+    const [existing] = await db
+      .select()
+      .from(t.conventions)
+      .where(and(eq(t.conventions.workspaceId, workspaceId), eq(t.conventions.repoId, repoId), eq(t.conventions.rule, c.rule)));
+    if (!existing) {
+      await db.insert(t.conventions).values({
+        workspaceId,
+        repoId,
+        scanId,
+        rule: c.rule,
+        category: c.category,
+        evidencePath: c.evidencePath,
+        evidenceStartLine: c.evidenceStartLine,
+        evidenceEndLine: c.evidenceEndLine,
+        evidenceSnippet: c.evidenceSnippet,
+        confidence: c.confidence,
+        status: 'pending',
+      });
     }
   }
 

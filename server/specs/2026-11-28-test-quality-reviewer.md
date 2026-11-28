@@ -42,6 +42,7 @@ Non-goals:
 - `src/db/seed.ts`
 - `src/db/seed-skills.ts`
 - `test/skills.it.test.ts`
+- `test/reviews.it.test.ts`
 - `README.md`
 - `specs/README.md`
 - this spec file

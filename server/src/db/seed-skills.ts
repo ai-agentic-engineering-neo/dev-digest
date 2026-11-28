@@ -2,8 +2,10 @@ import type { SkillSource, SkillType } from '@devdigest/shared';
 
 /**
  * Demo skills (mirrors the Skills Lab design). Descriptions are directive: they
- * say when the agent applies the skill. `linkedToSecurity` lists the order and
- * per-agent enabled flag for the Security Reviewer ("3 of 6 enabled").
+ * say when the agent applies the skill. `links` lists, per agent the skill is
+ * linked to, the link's order and per-agent enabled flag (a skill may be linked
+ * to more than one agent — e.g. `test-coverage-nudge` links to both the
+ * Security Reviewer and the Test Quality Reviewer).
  */
 export interface SeedSkill {
   name: string;
@@ -12,7 +14,7 @@ export interface SeedSkill {
   source: SkillSource;
   enabled: boolean;
   body: string;
-  link: { order: number; enabled: boolean };
+  links: Array<{ agent: string; order: number; enabled: boolean }>;
 }
 
 export const SEED_SKILLS: SeedSkill[] = [
@@ -22,7 +24,7 @@ export const SEED_SKILLS: SeedSkill[] = [
     type: 'rubric',
     source: 'manual',
     enabled: true,
-    link: { order: 0, enabled: true },
+    links: [{ agent: 'Security Reviewer', order: 0, enabled: true }],
     body: `# PR Quality Rubric
 
 Evaluate the pull request against the following dimensions. For each, return a finding only when the issue is **worth the author's time** — aim for 5 high-signal findings, not 50.
@@ -49,7 +51,7 @@ Evaluate the pull request against the following dimensions. For each, return a f
     type: 'convention',
     source: 'extracted',
     enabled: true,
-    link: { order: 1, enabled: false },
+    links: [{ agent: 'Security Reviewer', order: 1, enabled: false }],
     body: `# No .then() chains
 
 Report new code that chains \`.then()\` / \`.catch()\` on a promise where \`async\`/\`await\` would read more clearly. Do not report existing untouched lines or callback APIs that have no promise form.`,
@@ -60,7 +62,7 @@ Report new code that chains \`.then()\` / \`.catch()\` on a promise where \`asyn
     type: 'security',
     source: 'community',
     enabled: true,
-    link: { order: 2, enabled: true },
+    links: [{ agent: 'Security Reviewer', order: 2, enabled: true }],
     body: `# Secret leakage gate
 
 Report as CRITICAL any added line that contains a live credential:
@@ -77,7 +79,7 @@ Quote only the first 4 characters of the value in the rationale.`,
     type: 'security',
     source: 'community',
     enabled: true,
-    link: { order: 3, enabled: true },
+    links: [{ agent: 'Security Reviewer', order: 3, enabled: true }],
     body: `# Lethal trifecta
 
 Flag a change when the same code path combines all three:
@@ -94,7 +96,7 @@ List which of the three components each file contributes.`,
     type: 'security',
     source: 'imported_file',
     enabled: false,
-    link: { order: 4, enabled: false },
+    links: [{ agent: 'Security Reviewer', order: 4, enabled: false }],
     body: `# Phantom API gate
 
 Flag an import or call to a function, method or module that cannot be found in the repository or its declared dependencies. Hallucinated APIs often look plausible; verify the symbol exists before accepting it.`,
@@ -105,9 +107,52 @@ Flag an import or call to a function, method or module that cannot be found in t
     type: 'custom',
     source: 'manual',
     enabled: true,
-    link: { order: 5, enabled: false },
+    links: [
+      { agent: 'Security Reviewer', order: 5, enabled: false },
+      { agent: 'Test Quality Reviewer', order: 2, enabled: true },
+    ],
     body: `# Test coverage nudge
 
 When the diff adds a conditional branch, an error path or a new exported function without a matching test change, suggest one concrete test case. Use SUGGESTION severity.`,
+  },
+  {
+    name: 'test-branch-coverage',
+    description: 'Checks that every branch the diff adds is exercised by a test, not just the happy path.',
+    type: 'rubric',
+    source: 'manual',
+    enabled: true,
+    links: [{ agent: 'Test Quality Reviewer', order: 0, enabled: true }],
+    body: `# Test branch coverage
+
+List every branch the diff adds (if/else arms, switch cases, early returns, catch blocks) and name the test that covers each one.
+
+## Error paths
+- Does a test exercise the catch block or error return, not just the success case?
+- Is a thrown/rejected error asserted on (type, message, or code), not merely swallowed?
+
+## Fallback operands
+- For every \`??\` or \`||\` used as a default, is there a test where the left-hand side is nullish/falsy so the fallback actually runs?
+
+## Happy-path-only tests
+- A test suite that only drives the success path counts as an uncovered-branch finding. Name the specific missing case(s) (e.g. "no test drives the \`items.length === 0\` branch", "the \`??\` fallback on line 42 is never exercised").`,
+  },
+  {
+    name: 'test-double-smells',
+    description: 'Checklist for mocks/stubs/fakes that make a test pass without testing anything.',
+    type: 'convention',
+    source: 'manual',
+    enabled: true,
+    links: [{ agent: 'Test Quality Reviewer', order: 1, enabled: true }],
+    body: `# Test double smells
+
+Check new or changed tests against this checklist:
+
+- **Mocking the unit under test.** The thing the test claims to verify is itself mocked or stubbed out.
+- **Interaction-only assertions.** The test asserts that a mock was called (\`toHaveBeenCalled\`/\`toHaveBeenCalledWith\`) instead of asserting on the observable output or state the call should produce.
+- **Fakes that never fail.** A fake/stub always returns the success case and has no path to simulate an error or edge case the real dependency can produce.
+- **Drifted mock signatures.** A mock's shape (args, return type, fields) no longer matches the real dependency it stands in for.
+- **No assertion at all.** The test runs code but never asserts anything, so it can't fail.
+- **Disabled tests.** \`.skip\` or \`.only\` left in the diff.
+- **Tautological expectations.** The expected value is computed with the same logic/formula as the implementation, so the test passes regardless of whether the implementation is correct.`,
   },
 ];

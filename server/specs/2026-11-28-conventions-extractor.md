@@ -160,6 +160,7 @@ Owns `convention_scans` and `conventions`, workspace- and repo-scoped throughout
 - **Re-scan could clobber accepted work**: explicitly designed around — accepted candidates are never deleted by a re-scan, and a re-scan's new candidates are suppressed if they'd duplicate an already-accepted rule.
 - **`CreateSkillBody` is a widely-used contract** (every skill creation path, manual included): the two new fields are both `.optional()`, so this is additive-only; existing manual-create payloads are unaffected.
 - **Unrelated client exception, noted for completeness**: the client spec will edit the vendored `client/src/vendor/ui/nav.ts` to add the Conventions nav item — an explicit, already-approved exception to that package's "don't touch vendor" rule. It doesn't touch anything this spec owns.
+- **Model-authored `rule` text reaches the reviewer prompt un-fenced**: `rule` is capped to 500 chars and collapsed to a single line in `evidence.ts` (matching `UpdateConventionBody`'s user-edit cap), but the content itself is not otherwise sanitised; the control on this hop is the mandatory human accept step (plus the create-skill modal's preview) before any rule text is saved as a Skill and reaches the review prompt.
 - **Rollback**: additive on every axis (new table, new nullable/defaulted columns, new optional contract fields, new module, new route). Revert the code; the migration can be left in place (nothing depends on the new columns/table without the new code) or reverted via a follow-up drizzle-kit down-migration.
 
 ## Test plan

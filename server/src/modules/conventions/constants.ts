@@ -53,3 +53,6 @@ export const MAX_SNIPPET_LINES = 40;
 /** Confidence is clamped into this closed range. */
 export const CONFIDENCE_MIN = 0;
 export const CONFIDENCE_MAX = 1;
+
+/** Max chars a model-authored `rule` is capped to (matches `UpdateConventionBody`'s user-edit cap). */
+export const MAX_RULE_LENGTH = 500;

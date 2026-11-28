@@ -4,7 +4,7 @@ import {
   type RawConventionCandidate,
 } from '../src/modules/conventions/evidence.js';
 import type { ConventionSample } from '../src/modules/conventions/samples.js';
-import { MAX_SNIPPET_LINES } from '../src/modules/conventions/constants.js';
+import { MAX_RULE_LENGTH, MAX_SNIPPET_LINES } from '../src/modules/conventions/constants.js';
 
 const FILE_PATH = 'src/foo.ts';
 const FILE_CONTENT = [
@@ -54,6 +54,21 @@ describe('verifyConventionCandidates', () => {
     expect(verified[0]!.evidence_snippet).toBe(
       '  if (!input) {\n    throw new Error("missing input");\n  }',
     );
+  });
+
+  it('drops a trivially generic snippet of only `}` even though it matches real lines', () => {
+    const generic = candidate({ evidence_snippet: '}' });
+    const { verified, droppedCount } = verifyConventionCandidates([generic], sample());
+    expect(verified).toHaveLength(0);
+    expect(droppedCount).toBe(1);
+  });
+
+  it('keeps a two-line snippet of non-punctuation-only lines even if neither line alone hits the alnum threshold', () => {
+    const twoLineSample = sample({ content: ['a b', 'c d'].join('\n') });
+    const shortButSubstantive = candidate({ evidence_path: FILE_PATH, evidence_snippet: 'a b\nc d' });
+    const { verified, droppedCount } = verifyConventionCandidates([shortButSubstantive], twoLineSample);
+    expect(droppedCount).toBe(0);
+    expect(verified).toHaveLength(1);
   });
 
   it('drops a fabricated snippet with no matching contiguous run', () => {
@@ -107,5 +122,14 @@ describe('verifyConventionCandidates', () => {
   it('keeps a recognised category as-is', () => {
     const { verified } = verifyConventionCandidates([candidate({ category: 'naming' })], sample());
     expect(verified[0]!.category).toBe('naming');
+  });
+
+  it('truncates an over-long rule to MAX_RULE_LENGTH and collapses it to a single line instead of dropping it', () => {
+    const longRule = `Multi-line\nrule. ${'x'.repeat(MAX_RULE_LENGTH + 50)}`;
+    const { verified, droppedCount } = verifyConventionCandidates([candidate({ rule: longRule })], sample());
+    expect(droppedCount).toBe(0);
+    expect(verified).toHaveLength(1);
+    expect(verified[0]!.rule.length).toBe(MAX_RULE_LENGTH);
+    expect(verified[0]!.rule).not.toContain('\n');
   });
 });

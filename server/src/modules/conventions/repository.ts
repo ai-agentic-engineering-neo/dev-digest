@@ -8,7 +8,7 @@ import type {
   ConventionsList,
   ConventionStatus,
 } from '@devdigest/shared';
-import type { VerifiedCandidate } from './evidence.js';
+import { normalizeRule, type VerifiedCandidate } from './evidence.js';
 
 /** Row shapes stay private to this file: callers only see the shared contracts. */
 type RepoRow = typeof t.repos.$inferSelect;
@@ -37,11 +37,6 @@ function toConventionCandidate(row: ConventionRow): ConventionCandidate {
     confidence: row.confidence ?? 0,
     status: row.status as ConventionStatus,
   };
-}
-
-/** Case/whitespace-insensitive normalisation of `rule`, used for accepted-rule dedup (mirrors evidence.ts). */
-function normalizeRule(rule: string): string {
-  return rule.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 export interface NewScan {

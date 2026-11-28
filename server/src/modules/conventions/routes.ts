@@ -26,7 +26,7 @@ export default async function conventionsRoutes(appBase: FastifyInstance) {
 
   app.post('/repos/:id/conventions/extract', { schema: { params: IdParams } }, async (req) => {
     const { workspaceId } = await getContext(app.container, req);
-    return service.extract(workspaceId, req.params.id);
+    return service.extract(workspaceId, req.params.id, req.log);
   });
 
   app.get('/repos/:id/conventions', { schema: { params: IdParams } }, async (req) => {

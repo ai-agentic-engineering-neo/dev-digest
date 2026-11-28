@@ -12,6 +12,7 @@ import { renderPrompt } from '../../platform/prompts.js';
 import { wrapUntrusted } from '../../platform/prompt.js';
 import { resolveFeatureModel } from '../settings/feature-models.js';
 import type { RepoIntel } from '../repo-intel/types.js';
+import type { Logger } from '../reviews/run-executor.js';
 import type { ConventionsRepository } from './repository.js';
 import { buildConventionSamples } from './samples.js';
 import { verifyConventionCandidates, type RawConventionCandidate } from './evidence.js';
@@ -52,7 +53,7 @@ export class ConventionsService {
   ) {}
 
   /** Runs the extraction synchronously (one model call) and returns the fresh list. */
-  async extract(workspaceId: string, repoId: string): Promise<ConventionsList> {
+  async extract(workspaceId: string, repoId: string, logger?: Logger): Promise<ConventionsList> {
     const repoRow = await this.requireRepo(workspaceId, repoId);
     if (!repoRow.clonePath) {
       throw new ValidationError('Repo is not cloned yet', { code: 'no_clone' });
@@ -90,10 +91,7 @@ export class ConventionsService {
     );
     if (droppedCount > 0) {
       // Operational signal only (spec step 4) — never surfaced to the DB or the API response.
-      // eslint-disable-next-line no-console
-      console.warn(
-        `[conventions] repo ${repoId}: dropped ${droppedCount} unverified/duplicate candidate(s)`,
-      );
+      logger?.warn({ repoId, droppedCount }, 'conventions: dropped unverified candidates');
     }
 
     const sourceSha = await this.safeCurrentHead(repoRow.owner, repoRow.name);

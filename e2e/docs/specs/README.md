@@ -42,3 +42,4 @@ Which flows run, how the hermetic stack is verified (`../../../scripts/e2e.sh`).
 ## Index
 
 - [2026-11-28 — e2e: Skills flow](2026-11-28-skills-flow.md) — `implemented` (behaviour: [server spec](../../../server/specs/2026-11-28-skills.md))
+- [2026-11-28 — e2e: Conventions flow](2026-11-28-conventions-flow.md) — `approved` (behaviour: [server spec](../../../server/specs/2026-11-28-conventions-extractor.md), UI: [client spec](../../../client/specs/2026-11-28-conventions-ui.md))

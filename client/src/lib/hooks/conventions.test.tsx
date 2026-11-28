@@ -162,6 +162,35 @@ describe("useUpdateConvention", () => {
     const cached = qc.getQueryData<ConventionsList>(["conventions", "repo-1"]);
     expect(cached?.candidates[0]?.status).toBe("accepted");
   });
+
+  it("reconciles the cache with the server's response, not the client's optimistic value", async () => {
+    // The server trims/normalizes `rule` (UpdateConventionBody: z.string().trim()).
+    // The optimistic write in onMutate merges the raw, untrimmed input; the
+    // committed cache state must end up with the server's normalized value,
+    // not the client-constructed optimistic one.
+    const { qc, wrapper } = makeWrapper();
+    const initial: ConventionsList = { scan, candidates: [candidate({ rule: "old rule" })] };
+    qc.setQueryData(["conventions", "repo-1"], initial);
+
+    const serverRule = "Use kebab-case for files"; // trimmed/normalized by the server
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(candidate({ rule: serverRule, status: "pending" })));
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const { result } = renderHook(() => useUpdateConvention("repo-1"), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({
+        conventionId: "c1",
+        patch: { rule: "  Use kebab-case for files  " }, // raw, unnormalized input
+      });
+    });
+
+    const cached = qc.getQueryData<ConventionsList>(["conventions", "repo-1"]);
+    // Would be "  Use kebab-case for files  " (the raw optimistic value) if
+    // onSuccess didn't reconcile with the server's actual response.
+    expect(cached?.candidates[0]?.rule).toBe(serverRule);
+  });
 });
 
 describe("useBulkUpdateConventions", () => {

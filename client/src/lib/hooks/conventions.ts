@@ -38,8 +38,8 @@ export interface UpdateConventionInput {
   patch: UpdateConventionBody;
 }
 
-/** Edit a single candidate's rule text or status. Optimistic with rollback —
- *  same shape as useSetAgentSkills in hooks/skills.ts. */
+/** Edit a single candidate's rule text or status. Optimistic with rollback and
+ *  reconciliation on success — same shape as useSetAgentSkills in hooks/skills.ts. */
 export function useUpdateConvention(repoId: string) {
   const qc = useQueryClient();
   const key = ["conventions", repoId];
@@ -64,6 +64,18 @@ export function useUpdateConvention(repoId: string) {
     },
     onError: (_e, _vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(key, ctx.prev);
+    },
+    onSuccess: (data) => {
+      // Reconcile with the server's authoritative response — `rule` is
+      // server-normalized (trimmed/validated), so the optimistic value from
+      // onMutate must not be left standing as the final cache state.
+      const current = qc.getQueryData<ConventionsList>(key);
+      if (current) {
+        qc.setQueryData<ConventionsList>(key, {
+          ...current,
+          candidates: current.candidates.map((c) => (c.id === data.id ? data : c)),
+        });
+      }
     },
   });
 }

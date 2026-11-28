@@ -301,7 +301,11 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     if (!skill) continue;
     for (const link of sk.links) {
       const agentId = agentIdByName.get(link.agent);
-      if (!agentId) continue;
+      if (!agentId) {
+        throw new Error(
+          `seed: skill "${sk.name}" links to unknown agent "${link.agent}" — no seeded agent with that name`,
+        );
+      }
       await db
         .insert(t.agentSkills)
         .values({

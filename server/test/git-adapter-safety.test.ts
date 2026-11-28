@@ -83,7 +83,11 @@ describe('SimpleGitClient.clone', () => {
     // repo — the scrub must already have happened before that.
     await client.clone({ owner: 'legacy', name: 'repo' }, 'unused').catch(() => undefined);
 
-    expect(run(dest, 'remote', 'get-url', 'origin')).toBe('https://github.com/legacy/repo.git');
+    // `git remote get-url` expands `url.*.insteadOf` rewrite rules (e.g. from
+    // `gh auth setup-git`), which can show a credential-embedded URL that was
+    // never actually written to this repo's config. Read the literal stored
+    // value instead, matching what `scrubRemote` itself now checks.
+    expect(run(dest, 'config', '--get', 'remote.origin.url')).toBe('https://github.com/legacy/repo.git');
   });
 
   it('never removes anything outside cloneDir for a traversal ref', async () => {

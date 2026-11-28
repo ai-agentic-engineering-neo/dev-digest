@@ -92,7 +92,7 @@ d('skills module (Testcontainers pg)', () => {
     return res.json() as { id: string; version: number; enabled: boolean; name: string };
   }
 
-  it('seeds six demo skills with three enabled links on the Security Reviewer', async () => {
+  it('seeds eight demo skills with three enabled links on the Security Reviewer', async () => {
     const app = await makeApp();
     const list = (await app.inject({ method: 'GET', url: '/skills' })).json();
     const names = list.map((s: { name: string }) => s.name);
@@ -104,17 +104,38 @@ d('skills module (Testcontainers pg)', () => {
         'lethal-trifecta',
         'phantom-api-gate',
         'test-coverage-nudge',
+        'test-branch-coverage',
+        'test-double-smells',
       ]),
     );
+    const nameById = new Map(list.map((s: { id: string; name: string }) => [s.id, s.name]));
+
     const agents = (await app.inject({ method: 'GET', url: '/agents' })).json();
     const sec = agents.find((a: { name: string }) => a.name === 'Security Reviewer');
     const links = (await app.inject({ method: 'GET', url: `/agents/${sec.id}/skills` })).json();
     expect(links).toHaveLength(6);
     expect(links.filter((l: { enabled: boolean }) => l.enabled)).toHaveLength(3);
     expect(sec.skill_count).toBe(3);
+
+    const tqr = agents.find((a: { name: string }) => a.name === 'Test Quality Reviewer');
+    expect(tqr).toBeTruthy();
+    expect(tqr.enabled).toBe(true);
+    expect(tqr.skill_count).toBe(3);
+    const tqrLinks = (await app.inject({ method: 'GET', url: `/agents/${tqr.id}/skills` })).json();
+    expect(tqrLinks).toHaveLength(3);
+    expect(tqrLinks.every((l: { enabled: boolean }) => l.enabled)).toBe(true);
+    expect(tqrLinks.map((l: { skill_id: string }) => nameById.get(l.skill_id))).toEqual([
+      'test-branch-coverage',
+      'test-double-smells',
+      'test-coverage-nudge',
+    ]);
+
     // Re-seeding is idempotent.
     await seed(pg.handle.db);
     expect((await app.inject({ method: 'GET', url: '/skills' })).json()).toHaveLength(list.length);
+    expect(
+      (await app.inject({ method: 'GET', url: `/agents/${tqr.id}/skills` })).json(),
+    ).toHaveLength(3);
     await app.close();
   });
 

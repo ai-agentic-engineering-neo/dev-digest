@@ -44,6 +44,15 @@ export function sortConventions(candidates: ConventionCandidate[]): ConventionCa
     .map(({ c }) => c);
 }
 
+/** CommonMark-compliant dynamic code fence: one more backtick than the
+ *  longest run of backticks found inside `content` (minimum 3), so a snippet
+ *  containing its own ``` fence doesn't break out of ours (review M3). */
+function fenceFor(content: string): string {
+  const runs = content.match(/`+/g) ?? [];
+  const longest = runs.reduce((max, run) => Math.max(max, run.length), 0);
+  return '`'.repeat(Math.max(3, longest + 1));
+}
+
 /** lowercase, kebab-case, ASCII-only; always starts with an alnum char so the
  *  result can satisfy SKILL_NAME_RE (`^[a-z0-9][a-z0-9-]{1,63}$`). */
 function slugify(text: string, maxLen = 64): string {
@@ -77,6 +86,7 @@ export function buildSkillDraft(repoName: string, accepted: ConventionCandidate[
   for (const c of accepted) {
     const range = `${c.evidence_path}:${c.evidence_start_line}-${c.evidence_end_line}`;
     evidence_files.push(range);
+    const fence = fenceFor(c.evidence_snippet);
     lines.push(
       "",
       `## ${slugify(c.rule, 60)}`,
@@ -85,9 +95,9 @@ export function buildSkillDraft(repoName: string, accepted: ConventionCandidate[
       "",
       `Detected in \`${range}\`:`,
       "",
-      "```",
+      fence,
       c.evidence_snippet,
-      "```",
+      fence,
     );
   }
 

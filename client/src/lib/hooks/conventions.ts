@@ -44,6 +44,10 @@ export function useUpdateConvention(repoId: string) {
   const qc = useQueryClient();
   const key = ["conventions", repoId];
   return useMutation({
+    // Same scope id ⇒ TanStack runs these one after another, so a rapid
+    // Accept→Reject on one card cannot arrive out of order at the server
+    // (same fix as useSetAgentSkills in hooks/skills.ts).
+    scope: { id: `convention:${repoId}` },
     mutationFn: ({ conventionId, patch }: UpdateConventionInput) =>
       api.patch<ConventionsList["candidates"][number]>(
         `/repos/${repoId}/conventions/${conventionId}`,

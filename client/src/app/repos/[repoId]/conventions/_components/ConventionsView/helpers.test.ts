@@ -113,6 +113,22 @@ describe("buildSkillDraft", () => {
     expect(evidence_files).toEqual(["src/a.ts:3-7", "src/b.ts:40-42"]);
   });
 
+  it("uses a longer fence when the snippet itself contains a triple-backtick sequence", () => {
+    const c1 = candidate({
+      id: "1",
+      rule: "Document examples in fenced code blocks",
+      evidence_path: "src/docs.ts",
+      evidence_start_line: 1,
+      evidence_end_line: 3,
+      evidence_snippet: "/**\n * ```ts\n * const x = 1;\n * ```\n */",
+    });
+    const { draft } = buildSkillDraft("my-repo", [c1]);
+
+    // The fence must be longer than any backtick run inside the snippet, so
+    // the embedded ``` can't prematurely close it.
+    expect(draft.body).toContain("````\n/**\n * ```ts\n * const x = 1;\n * ```\n */\n````");
+  });
+
   it("still produces a valid name and empty-rule body with zero accepted candidates", () => {
     const { draft, evidence_files } = buildSkillDraft("my-repo", []);
     expect(draft.name).toMatch(SKILL_NAME_RE);

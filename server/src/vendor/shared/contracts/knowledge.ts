@@ -156,6 +156,8 @@ export const CreateSkillBody = z.object({
   type: SkillType,
   body: z.string().min(1).max(100_000),
   enabled: z.boolean().optional(),
+  source: SkillSource.optional(),
+  evidence_files: z.array(z.string().max(300)).max(50).optional(),
 });
 export type CreateSkillBody = z.infer<typeof CreateSkillBody>;
 
@@ -242,15 +244,64 @@ export const CommunitySkillDetail = CommunitySkill.extend({
 export type CommunitySkillDetail = z.infer<typeof CommunitySkillDetail>;
 
 // ---- Conventions ----
+export const ConventionStatus = z.enum(['pending', 'accepted', 'rejected']);
+export type ConventionStatus = z.infer<typeof ConventionStatus>;
+
+export const ConventionCategory = z.enum([
+  'naming',
+  'error-handling',
+  'structure',
+  'async',
+  'typing',
+  'imports',
+  'data-access',
+  'other',
+]);
+export type ConventionCategory = z.infer<typeof ConventionCategory>;
+
 export const ConventionCandidate = z.object({
   id: z.string(),
   rule: z.string(),
+  category: ConventionCategory,
   evidence_path: z.string(),
+  evidence_start_line: z.number().int(),
+  evidence_end_line: z.number().int(),
   evidence_snippet: z.string(),
   confidence: z.number().min(0).max(1),
-  accepted: z.boolean(),
+  status: ConventionStatus,
 });
 export type ConventionCandidate = z.infer<typeof ConventionCandidate>;
+
+export const ConventionScan = z.object({
+  id: z.string(),
+  sample_file_count: z.number().int(),
+  source_sha: z.string().nullable(),
+  model: z.string(),
+  created_at: z.string(),
+});
+export type ConventionScan = z.infer<typeof ConventionScan>;
+
+export const ConventionsList = z.object({
+  scan: ConventionScan.nullable(),
+  candidates: z.array(ConventionCandidate),
+});
+export type ConventionsList = z.infer<typeof ConventionsList>;
+
+export const UpdateConventionBody = z
+  .object({
+    rule: z.string().min(1).max(500).trim().optional(),
+    status: ConventionStatus.optional(),
+  })
+  .refine((v) => v.rule !== undefined || v.status !== undefined, {
+    message: 'At least one field (rule or status) must be provided',
+  });
+export type UpdateConventionBody = z.infer<typeof UpdateConventionBody>;
+
+export const BulkUpdateConventionsBody = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(100),
+  status: ConventionStatus,
+});
+export type BulkUpdateConventionsBody = z.infer<typeof BulkUpdateConventionsBody>;
 
 // ---- Agents ----
 // 'openrouter' routes through the OpenAI-compatible API (OpenAIProvider with a

@@ -44,7 +44,8 @@ export class SkillsService {
       description: body.description,
       type: body.type,
       body: body.body,
-      source: 'manual',
+      source: body.source ?? 'manual',
+      evidenceFiles: body.evidence_files,
       enabled: body.enabled ?? true,
     });
   }

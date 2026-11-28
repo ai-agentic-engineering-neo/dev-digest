@@ -15,6 +15,14 @@ import {
   Settings,
   Repo,
   PrDetail,
+  ConventionStatus,
+  ConventionCategory,
+  ConventionCandidate,
+  ConventionScan,
+  ConventionsList,
+  UpdateConventionBody,
+  BulkUpdateConventionsBody,
+  CreateSkillBody,
 } from '@devdigest/shared';
 
 /**
@@ -206,5 +214,116 @@ describe('platform DTOs', () => {
         commits: [],
       }),
     ).not.toThrow();
+  });
+});
+
+describe('Conventions contracts', () => {
+  it('ConventionStatus accepts the three statuses, rejects anything else', () => {
+    expect(ConventionStatus.parse('pending')).toBe('pending');
+    expect(ConventionStatus.parse('accepted')).toBe('accepted');
+    expect(ConventionStatus.parse('rejected')).toBe('rejected');
+    expect(() => ConventionStatus.parse('done')).toThrow();
+  });
+
+  it('ConventionCategory accepts the closed enum, rejects anything else', () => {
+    for (const c of [
+      'naming',
+      'error-handling',
+      'structure',
+      'async',
+      'typing',
+      'imports',
+      'data-access',
+      'other',
+    ]) {
+      expect(() => ConventionCategory.parse(c)).not.toThrow();
+    }
+    expect(() => ConventionCategory.parse('bogus')).toThrow();
+  });
+
+  it('ConventionCandidate parses the full verified-evidence shape', () => {
+    const c = ConventionCandidate.parse({
+      id: 'c1',
+      rule: 'Use kebab-case for file names',
+      category: 'naming',
+      evidence_path: 'src/modules/skills/routes.ts',
+      evidence_start_line: 10,
+      evidence_end_line: 14,
+      evidence_snippet: 'export const skillsRoutes = ...',
+      confidence: 0.82,
+      status: 'pending',
+    });
+    expect(c.status).toBe('pending');
+    expect(() =>
+      ConventionCandidate.parse({
+        id: 'c2',
+        rule: 'r',
+        category: 'naming',
+        evidence_path: 'f.ts',
+        evidence_start_line: 1,
+        evidence_end_line: 2,
+        evidence_snippet: 's',
+        confidence: 1.5, // out of range
+        status: 'pending',
+      }),
+    ).toThrow();
+  });
+
+  it('ConventionScan parses, source_sha nullable', () => {
+    expect(() =>
+      ConventionScan.parse({
+        id: 's1',
+        sample_file_count: 12,
+        source_sha: null,
+        model: 'gpt-5.4',
+        created_at: '2026-11-28T00:00:00Z',
+      }),
+    ).not.toThrow();
+  });
+
+  it('ConventionsList: scan null means never scanned', () => {
+    expect(() => ConventionsList.parse({ scan: null, candidates: [] })).not.toThrow();
+  });
+
+  it('UpdateConventionBody rejects an empty body, accepts rule-only or status-only', () => {
+    expect(() => UpdateConventionBody.parse({})).toThrow();
+    expect(() => UpdateConventionBody.parse({ rule: 'New rule text' })).not.toThrow();
+    expect(() => UpdateConventionBody.parse({ status: 'accepted' })).not.toThrow();
+  });
+
+  it('BulkUpdateConventionsBody requires 1..100 uuids', () => {
+    expect(() => BulkUpdateConventionsBody.parse({ ids: [], status: 'rejected' })).toThrow();
+    expect(() =>
+      BulkUpdateConventionsBody.parse({
+        ids: ['3fa85f64-5717-4562-b3fc-2c963f66afa6'],
+        status: 'rejected',
+      }),
+    ).not.toThrow();
+    expect(() =>
+      BulkUpdateConventionsBody.parse({
+        ids: Array.from({ length: 101 }, () => '3fa85f64-5717-4562-b3fc-2c963f66afa6'),
+        status: 'rejected',
+      }),
+    ).toThrow();
+  });
+
+  it('CreateSkillBody works with and without the new optional source/evidence_files fields', () => {
+    const base = {
+      name: 'my-skill',
+      description: 'd',
+      type: 'convention' as const,
+      body: 'b',
+    };
+    expect(() => CreateSkillBody.parse(base)).not.toThrow();
+    expect(() =>
+      CreateSkillBody.parse({
+        ...base,
+        source: 'extracted',
+        evidence_files: ['src/a.ts', 'src/b.ts'],
+      }),
+    ).not.toThrow();
+    const parsed = CreateSkillBody.parse(base);
+    expect(parsed.source).toBeUndefined();
+    expect(parsed.evidence_files).toBeUndefined();
   });
 });

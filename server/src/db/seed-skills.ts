@@ -113,7 +113,7 @@ Flag an import or call to a function, method or module that cannot be found in t
     ],
     body: `# Test coverage nudge
 
-When the diff adds a conditional branch, an error path or a new exported function without a matching test change, suggest one concrete test case. Use SUGGESTION severity.`,
+When the diff adds a conditional branch, an error path or a new exported function without a matching test change, suggest one concrete test case.`,
   },
   {
     name: 'test-branch-coverage',

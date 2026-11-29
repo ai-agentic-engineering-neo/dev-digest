@@ -36,9 +36,24 @@ export const ToolCall = z.object({
 });
 export type ToolCall = z.infer<typeof ToolCall>;
 
+/** One skill that went into the system message, with its token cost. */
+export const SkillUsed = z.object({
+  id: z.string(),
+  name: z.string(),
+  version: z.number().int(),
+  tokens: z.number().int(),
+});
+export type SkillUsed = z.infer<typeof SkillUsed>;
+
 export const PromptAssembly = z.object({
+  /** Agent system prompt + injection guard. */
   system: z.string(),
+  /** Skills section sent between the agent prompt and the guard; null when none. */
   skills: z.string().nullish(),
+  /** Tokens the skills section adds to the prompt. */
+  skills_tokens: z.number().int().nullish(),
+  /** The enabled, linked skills in prompt order. */
+  skills_used: z.array(SkillUsed).nullish(),
   memory: z.string().nullish(),
   specs: z.string().nullish(),
   /** Callers-of-changed-symbols digest (T1.3); null when absent. */

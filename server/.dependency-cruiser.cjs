@@ -7,10 +7,9 @@
  * Regenerate that file only when you have FIXED old violations, never to hide new ones:
  *   pnpm exec depcruise src --config .dependency-cruiser.cjs --output-type baseline > .dependency-cruiser-known-violations.json
  *
- * The baseline stores resolved paths, including pnpm store paths such as
- * node_modules/.pnpm/drizzle-orm@<version>.../. After upgrading drizzle-orm (or another baselined package), old
- * violations show up as new: regenerate the baseline in the same commit as the upgrade and check the diff only
- * changes versions.
+ * The baseline stores package paths as node_modules/<pkg>/… (options.preserveSymlinks keeps pnpm's symlinks), so
+ * it is the same with the isolated and the hoisted node-linker and does not change on a version bump. If a package
+ * starts resolving to a different entry file, regenerate the baseline and check the diff only changes those paths.
  *
  * Note: dependency-cruiser is also a product dependency (repo-intel builds import graphs of indexed repos
  * with it in src/adapters/depgraph). This file is unrelated to that feature.
@@ -133,6 +132,11 @@ module.exports = {
     doNotFollow: { path: ['node_modules', '^\\.\\./reviewer-core'] },
     exclude: { path: ['^src/db/migrations/', '\\.test\\.ts$'] },
     tsPreCompilationDeps: true,
+    // Keep pnpm's symlinks (node_modules/<pkg>) instead of resolving them to
+    // node_modules/.pnpm/<pkg>@<version>_<peers>/…, so module paths, and the
+    // baseline, are the same with the isolated and the hoisted node-linker
+    // (server/.npmrc sets hoisted, local installs are often isolated).
+    preserveSymlinks: true,
     tsConfig: { fileName: 'tsconfig.json' },
     enhancedResolveOptions: {
       exportsFields: ['exports'],

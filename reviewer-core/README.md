@@ -15,7 +15,7 @@ emits JS — its `build` is a type-check.
 
 ```mermaid
 flowchart LR
-  IN["inputs<br/>diff · system prompt · repo map"] --> PROMPT["assemblePrompt()<br/>prompt.ts"]
+  IN["inputs<br/>diff · system prompt · skills · repo map"] --> PROMPT["assemblePrompt()<br/>prompt.ts"]
   PROMPT --> WRAP["wrapUntrusted() + INJECTION_GUARD<br/>fence untrusted content vs prompt injection"]
   WRAP --> LLM["LLMProvider (injected)<br/>llm/openrouter.ts"]
   LLM --> STRUCT["structured output<br/>llm/structured.ts<br/>Zod → JSON Schema · parse-with-repair"]
@@ -28,11 +28,17 @@ in the diff is dropped, so the engine can't hallucinate locations. The score is
 recomputed deterministically from the **surviving** findings, not trusted from the
 model. `review/run.ts` orchestrates the run (single-pass by default).
 
-The engine also accepts optional prompt slots the **later milestones** start
-feeding it — `skills` (M2), `memory` (M7), `specs` (M5), `callers` — plus a
-`reduce()`/map-reduce path and a `toReview()` CI payload helper used from M6.
-In the starter the server passes only the diff, system prompt, and repo map; the
-extra slots are omitted, so `assemblePrompt` simply leaves those sections out.
+The engine also accepts optional prompt slots — `skills` (M3), `memory` (M7),
+`specs` (M5), `callers` — plus a `reduce()`/map-reduce path and a `toReview()` CI
+payload helper used from M6. Slots left out are simply omitted from the prompt.
+
+**Skills** are the one slot that goes into the **system** message: the server passes
+one rendered block per linked and enabled skill, in the agent's order, and
+`assemblePrompt` places them as agent prompt → `## Skills` → injection guard (the
+guard stays last; a `</untrusted>` inside a skill is neutralised). Everything else
+(PR description, memory, repo map, specs, callers, diff) goes into the user message.
+In the trace, `assembly.system` is the agent prompt + guard and `assembly.skills` is
+the skills section.
 
 ## Public API
 

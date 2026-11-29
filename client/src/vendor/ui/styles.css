@@ -283,6 +283,63 @@ p {
   border-radius: 4px;
 }
 
+/* Markdown (primitives/Markdown): Tailwind's reset flattens headings, lists and code blocks. */
+.dd-md :is(h1, h2, h3, h4, h5, h6) {
+  margin: 16px 0 8px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+.dd-md h1 { font-size: 1.4em; }
+.dd-md h2 { font-size: 1.25em; }
+.dd-md h3 { font-size: 1.12em; }
+.dd-md > :first-child { margin-top: 0; }
+.dd-md :is(ul, ol) { margin: 0 0 10px; padding-left: 22px; }
+.dd-md ul { list-style: disc; }
+.dd-md ol { list-style: decimal; }
+.dd-md blockquote {
+  margin: 0 0 10px;
+  padding-left: 12px;
+  border-left: 3px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+.dd-md pre {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: var(--bg-hover);
+}
+/* The inline-code pill is an inline style, so it needs !important inside a block. */
+.dd-md pre code { padding: 0 !important; background: none !important; }
+
+/* Opt-in document scale for a markdown body shown on its own (skill preview and import).
+   `!important` beats the inline styles of the primitive. */
+.dd-md-doc .dd-md { font-size: 13px !important; color: var(--text-secondary); }
+.dd-md-doc .dd-md :is(h1, h2, h3, h4, h5, h6) { margin: 18px 0 8px; letter-spacing: -0.01em; }
+.dd-md-doc .dd-md h1 { font-size: 20px; margin: 4px 0 10px; }
+.dd-md-doc .dd-md h2 { font-size: 15.5px; }
+.dd-md-doc .dd-md :is(h3, h4, h5, h6) { font-size: 13.5px; }
+.dd-md-doc .dd-md > :first-child { margin-top: 0; }
+.dd-md-doc .dd-md p { margin: 8px 0 !important; line-height: 1.6; }
+.dd-md-doc .dd-md :is(ul, ol) { margin: 6px 0; padding-left: 20px; }
+.dd-md-doc .dd-md li { margin-top: 4px; line-height: 1.55; }
+.dd-md-doc .dd-md pre {
+  margin: 10px 0;
+  padding: 12px 14px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.dd-md-doc .dd-md pre code { font-size: inherit !important; color: inherit !important; }
+
+/* A router link that looks like the MonoLink primitive (which renders a button or a new-tab link). */
+.dd-mono-link { font-size: 12px; color: var(--text-secondary); text-underline-offset: 2px; }
+.dd-mono-link:hover { color: var(--accent-text); text-decoration: underline; }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

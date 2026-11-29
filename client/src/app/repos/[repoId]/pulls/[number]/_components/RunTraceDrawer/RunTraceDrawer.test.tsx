@@ -6,9 +6,9 @@ import messages from "../../../../../../../../messages/en/runs.json"; // apps/we
 
 // Mock the trace hooks so the drawer renders without a query client / SSE.
 const TRACE: RunTrace = {
-  config: { agent: "Security", version: "1", provider: "openai", model: "gpt-4.1", pr: 482, source: "local" },
+  config: { agent: "Security", version: "1", provider: "openai", model: "gpt-4.1", pr: 482, source: "local", skills: ["secret-gate", "pr-rubric"] },
   stats: { duration_ms: 8200, tokens_in: 12000, tokens_out: 1500, cost_usd: 0.06, findings: 2, grounding: "2/2 passed" },
-  prompt_assembly: { system: "You are a reviewer.", skills: "### skill", memory: null, specs: null, user: "Review PR #482" },
+  prompt_assembly: { system: "You are a reviewer.", skills: "### skill", skills_tokens: 1234, memory: null, specs: null, user: "Review PR #482" },
   tool_calls: [{ tool: "review_file", args: "src/config.ts", meta: "single-pass", ms: 1200 }],
   raw_output: '{"verdict":"request_changes"}',
   memory_pulled: [{ pr: 471, text: "rate-limit public endpoints" }],
@@ -49,6 +49,59 @@ describe("A5 Run Trace drawer (smoke)", () => {
     expect(screen.getByText("COST")).toBeInTheDocument();
     expect(screen.getByText("$0.060")).toBeInTheDocument();
     expect(screen.getByText("12K→1.5K")).toBeInTheDocument();
+  });
+
+  it("lists the loaded skills, in prompt order", () => {
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    expect(screen.getByText("Skills loaded")).toBeInTheDocument();
+    expect(screen.getAllByText(/^(secret-gate|pr-rubric)$/).map((el) => el.textContent)).toEqual([
+      "secret-gate",
+      "pr-rubric",
+    ]);
+  });
+
+  it("omits the skills row for a trace recorded without it", () => {
+    const { skills } = TRACE.config;
+    delete TRACE.config.skills;
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    expect(screen.queryByText("Skills loaded")).not.toBeInTheDocument();
+    TRACE.config.skills = skills;
+  });
+
+  it("opens a searchable dialog from a prompt block and copies the block", () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText } });
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Copy block" })[0]!);
+    expect(writeText).toHaveBeenCalledWith("You are a reviewer.");
+    // Copying does not open the dialog (the drawer is the only dialog).
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+
+    fireEvent.click(screen.getByText("Skills (dynamic)"));
+    expect(screen.getAllByRole("dialog")).toHaveLength(2);
+    const search = screen.getByPlaceholderText("Search in this block…");
+    fireEvent.change(search, { target: { value: "skill" } });
+    expect(screen.getByText("1 line")).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "zzz" } });
+    expect(screen.getByText("No lines match “zzz”")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(search).toHaveValue("");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+
+  it("opens the dialog from «expand»", () => {
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Expand System" }));
+    expect(screen.getByPlaceholderText("Search in this block…")).toBeInTheDocument();
+  });
+
+  it("shows the token count next to the skills block", () => {
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    expect(screen.getByText("Skills (dynamic)")).toBeInTheDocument();
+    expect(screen.getByText("~1,234 tokens")).toBeInTheDocument();
   });
 
   it("switches to the live log tab", () => {

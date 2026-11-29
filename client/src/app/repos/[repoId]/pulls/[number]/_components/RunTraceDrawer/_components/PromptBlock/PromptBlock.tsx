@@ -1,29 +1,29 @@
-/* PromptBlock — one labelled, collapsible prompt segment with copy + fullscreen
-   actions; fullscreen opens PromptModalBody in a Modal. */
+/* PromptBlock — one labelled prompt segment. Clicking the row (or «expand») opens the searchable
+   dialog; the row also copies the block. */
 "use client";
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Button, Icon, Modal } from "@devdigest/ui";
+import { Icon, Modal } from "@devdigest/ui";
+import { DIALOG_WIDTH } from "../../constants";
 import { s } from "../../styles";
 import { PromptModalBody } from "../PromptModalBody";
 
-const miniBtnStyle: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  padding: 4,
-  borderRadius: 5,
-  border: "1px solid var(--border)",
-  background: "var(--bg-elevated)",
-  color: "var(--text-muted)",
-  cursor: "pointer",
-};
-
-export function PromptBlock({ label, text, color }: { label: string; text: string; color: string }) {
+export function PromptBlock({
+  label,
+  text,
+  color,
+  meta,
+}: {
+  label: string;
+  text: string;
+  color: string;
+  /** Short note shown after the label (e.g. the block's token count). */
+  meta?: string;
+}) {
   const t = useTranslations("runs");
   const [open, setOpen] = React.useState(false);
-  const [full, setFull] = React.useState(false);
+  const [hover, setHover] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   const copy = () => {
     void navigator.clipboard?.writeText(text || "");
@@ -31,59 +31,46 @@ export function PromptBlock({ label, text, color }: { label: string; text: strin
     setTimeout(() => setCopied(false), 1200);
   };
   return (
-    <div style={s.promptRow}>
-      <div onClick={() => setOpen((o) => !o)} style={s.promptHead}>
+    <>
+      <div
+        onClick={() => setOpen(true)}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+        style={s.promptRow(hover)}
+      >
         <span style={s.promptDot(color)} />
-        <span style={s.promptLabel}>{label}</span>
-        <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
-          <button
-            type="button"
-            title={t("trace.prompt.copy")}
-            aria-label={t("trace.prompt.copy")}
-            onClick={(e) => {
-              e.stopPropagation();
-              copy();
-            }}
-            style={miniBtnStyle}
-          >
-            {copied ? <Icon.Check size={12} /> : <Icon.Copy size={12} />}
-          </button>
-          <button
-            type="button"
-            title={t("trace.prompt.fullscreen")}
-            aria-label={t("trace.prompt.fullscreen")}
-            onClick={(e) => {
-              e.stopPropagation();
-              setFull(true);
-            }}
-            style={miniBtnStyle}
-          >
-            <Icon.ExternalLink size={12} />
-          </button>
-          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            {open ? t("trace.collapse") : t("trace.expand")}
-          </span>
+        <span style={s.promptTitle}>
+          <span style={s.promptLabel}>{label}</span>
+          {meta && (
+            <span className="tnum" style={s.promptMeta}>
+              {meta}
+            </span>
+          )}
         </span>
-      </div>
-      {open && (
-        <pre className="mono" style={s.promptPre}>
-          {text || "—"}
-        </pre>
-      )}
-      {full && (
-        <Modal
-          width={1200}
-          title={label}
-          onClose={() => setFull(false)}
-          footer={
-            <Button kind="secondary" size="sm" icon={copied ? "Check" : "Copy"} onClick={copy}>
-              {copied ? t("drawer.copied") : t("trace.prompt.copy")}
-            </Button>
-          }
+        <button
+          type="button"
+          title={t("trace.prompt.copyBlock")}
+          aria-label={t("trace.prompt.copyBlock")}
+          onClick={(e) => {
+            e.stopPropagation();
+            copy();
+          }}
+          style={s.promptCopy}
         >
-          <PromptModalBody text={text} />
+          {copied ? <Icon.Check size={13} /> : <Icon.Copy size={13} />}
+        </button>
+        {/* The keyboard way in: its click bubbles to the row. */}
+        <button type="button" aria-label={t("trace.prompt.expandBlock", { label })} style={s.promptExpand(hover)}>
+          <Icon.ExternalLink size={12} />
+          {t("trace.prompt.expand")}
+        </button>
+      </div>
+      {/* A sibling of the row: clicks inside the dialog must not reach the row and reopen it. */}
+      {open && (
+        <Modal width={DIALOG_WIDTH} title={label} onClose={() => setOpen(false)}>
+          <PromptModalBody text={text} copied={copied} onCopy={copy} />
         </Modal>
       )}
-    </div>
+    </>
   );
 }

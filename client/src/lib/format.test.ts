@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  formatPercent,
   formatUsd,
   formatTokensCompact,
   formatTokenFlow,
@@ -56,5 +57,13 @@ describe("date formatters", () => {
   it("formats valid ISO with the locale formatters", () => {
     expect(formatDateTime(iso)).toBe(new Date(iso).toLocaleString());
     expect(formatTime(iso)).toBe(new Date(iso).toLocaleTimeString());
+  });
+});
+
+describe("formatPercent", () => {
+  it("rounds a fraction and shows a dash for no data", () => {
+    expect(formatPercent(0.425)).toBe("43%");
+    expect(formatPercent(0)).toBe("0%");
+    expect(formatPercent(null)).toBe("—");
   });
 });

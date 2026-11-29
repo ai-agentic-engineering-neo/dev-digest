@@ -59,6 +59,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** `FindingCard` copies `defaultExpanded` into state once; filtered lists reuse already-mounted cards (`key={f.id}`).
 **Do instead:** key the list container by the filter state (`key={`${severity ?? "all"}:${hideLow}`}` in `FindingsPanel.tsx`) so cards remount and the first one opens.
 
+### 2026-11-29 — master-detail state must live in the segment layout
+**Where:** `client/src/app/agents/layout.tsx:9` (`AgentsLayout`)
+**Symptom:** a list or editor rendered by both `/x/page.tsx` and `/x/[id]/page.tsx` is a different component on each route, so its local state is lost when a tab link moves from `/x` to `/x/:id`.
+**Cause:** App Router mounts a new page tree per route segment; only the shared layout persists.
+**Do instead:** render the list and the editor pane from the segment `layout.tsx` and let both pages return `null`, as `/agents` does; key the editor by id so edits do not leak between items.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 
@@ -67,6 +73,18 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** risk of breaking the dev server another session runs on :3000 when you only want to verify a production build.
 **Cause:** both commands write `client/.next`.
 **Do instead:** while dev is running, build a copy: `rsync -a --exclude node_modules --exclude .next client/ <scratch>/client/`, symlink `client/node_modules` into it, then `npx next build` there.
+
+### 2026-11-29 — Browser-pane mouse drag does not start HTML5 drag-and-drop
+**Where:** `client/src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/_components/SkillRow/SkillRow.tsx:65` (`onDragStart`)
+**Symptom:** `computer` `left_click_drag` on a `draggable` handle changes nothing, which looks like broken reorder.
+**Cause:** the synthetic mouse drag fired no `dragstart`; dispatching `DragEvent`s with a shared `DataTransfer` from `javascript_tool` reorders correctly.
+**Do instead:** test the handlers with dispatched `dragstart` → `dragover` → `drop` (await a re-render between them), and ask the user to try a real mouse drag.
+
+### 2026-11-29 — `Markdown` headings, lists and code blocks need explicit CSS
+**Where:** `client/src/vendor/ui/styles.css:287` (`.dd-md`), `client/src/vendor/ui/primitives/Markdown.tsx:32` (`Markdown`)
+**Symptom:** multi-section markdown rendered flat: no heading sizes or bullets, fenced code as one inline pill per line. jsdom tests pass.
+**Cause:** Tailwind's preflight resets these elements and `Markdown` styles only inline nodes.
+**Do instead:** block styles live under `.dd-md` in `styles.css`; extend them there and check in a real browser.
 
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->

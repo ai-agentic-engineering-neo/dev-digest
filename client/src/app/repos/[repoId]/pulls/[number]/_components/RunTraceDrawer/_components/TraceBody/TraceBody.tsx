@@ -33,6 +33,21 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
               {trace.config.provider ?? "—"}
             </span>
           </Row>
+          {trace.config.skills != null && (
+            <Row label={t("trace.config.skillsLoaded")}>
+              <div style={s.badgesWrap}>
+                {trace.config.skills.length === 0 ? (
+                  <span style={s.specsNone}>{t("trace.config.none")}</span>
+                ) : (
+                  trace.config.skills.map((name, i) => (
+                    <Badge key={i} mono color="var(--text-secondary)">
+                      {name}
+                    </Badge>
+                  ))
+                )}
+              </div>
+            </Row>
+          )}
           <Row label={t("trace.config.memoryPulled")}>
             <span>{t("trace.config.items", { count: trace.memory_pulled.length })}</span>
           </Row>
@@ -71,10 +86,19 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
 
       <FindingsSection findings={findings} />
 
-      <TraceSection icon="FileText" title={t("trace.promptAssembly")} defaultOpen={false}>
+      <TraceSection icon="FileText" title={t("trace.promptAssembly")}>
         <PromptBlock label={t("trace.prompt.system")} text={trace.prompt_assembly.system} color={PROMPT_COLORS.system} />
         {trace.prompt_assembly.skills != null && (
-          <PromptBlock label={t("trace.prompt.skills")} text={trace.prompt_assembly.skills} color={PROMPT_COLORS.skills} />
+          <PromptBlock
+            label={t("trace.prompt.skills")}
+            text={trace.prompt_assembly.skills}
+            color={PROMPT_COLORS.skills}
+            meta={
+              trace.prompt_assembly.skills_tokens != null
+                ? t("trace.prompt.tokens", { count: trace.prompt_assembly.skills_tokens })
+                : undefined
+            }
+          />
         )}
         {trace.prompt_assembly.memory != null && (
           <PromptBlock label={t("trace.prompt.memory")} text={trace.prompt_assembly.memory} color={PROMPT_COLORS.memory} />

@@ -74,6 +74,8 @@ export function useDeleteAgent() {
   return useMutation({
     mutationFn: (id: string) => api.del<{ ok: boolean }>(`/agents/${id}`),
     onSuccess: (_d, id) => {
+      // Drop it from the list at once: /agents opens the first agent of this cache.
+      qc.setQueryData<Agent[]>(["agents"], (list) => list?.filter((a) => a.id !== id));
       qc.invalidateQueries({ queryKey: ["agents"] });
       qc.removeQueries({ queryKey: ["agent", id] });
     },

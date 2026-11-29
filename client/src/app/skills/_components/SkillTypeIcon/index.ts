@@ -1,0 +1,1 @@
+export { SkillTypeIcon } from "./SkillTypeIcon";

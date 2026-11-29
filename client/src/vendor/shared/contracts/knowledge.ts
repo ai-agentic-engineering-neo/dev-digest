@@ -115,7 +115,13 @@ export type MemoryItem = z.infer<typeof MemoryItem>;
 export const SkillType = z.enum(['rubric', 'convention', 'security', 'custom']);
 export type SkillType = z.infer<typeof SkillType>;
 
-export const SkillSource = z.enum(['manual', 'imported_url', 'extracted', 'community']);
+export const SkillSource = z.enum([
+  'manual',
+  'imported_url',
+  'extracted',
+  'community',
+  'imported_file',
+]);
 export type SkillSource = z.infer<typeof SkillSource>;
 
 export const Skill = z.object({
@@ -130,6 +136,81 @@ export const Skill = z.object({
   evidence_files: z.array(z.string()).nullish(),
 });
 export type Skill = z.infer<typeof Skill>;
+
+/** One row of the Skills list. Rates are fractions 0..1 over the last 30 days; null = no data. */
+export const SkillListItem = Skill.extend({
+  used_by_count: z.number().int(),
+  pull_rate: z.number().min(0).max(1).nullable(),
+  accept_rate: z.number().min(0).max(1).nullable(),
+});
+export type SkillListItem = z.infer<typeof SkillListItem>;
+
+/** An immutable snapshot of a skill body. */
+export const SkillVersion = z.object({
+  version: z.number().int(),
+  body: z.string(),
+  note: z.string().nullable(),
+  created_at: z.string(),
+});
+export type SkillVersion = z.infer<typeof SkillVersion>;
+
+/** Usage stats over the last 30 days, based on the runs that had the skill in the prompt. */
+export const SkillStats = z.object({
+  used_by: z.array(z.object({ id: z.string(), name: z.string() })),
+  pull_rate: z.number().min(0).max(1).nullable(),
+  accept_rate: z.number().min(0).max(1).nullable(),
+  findings_30d: z.number().int(),
+  findings_by_category: z.array(z.object({ category: z.string(), count: z.number().int() })),
+});
+export type SkillStats = z.infer<typeof SkillStats>;
+
+/** Body of `POST /skills`. */
+export const CreateSkillInput = z.object({
+  name: z.string().trim().min(1).max(80),
+  description: z.string().max(500),
+  type: SkillType,
+  body: z.string().min(1).max(32_000),
+  enabled: z.boolean().optional(),
+});
+export type CreateSkillInput = z.infer<typeof CreateSkillInput>;
+
+/** Body of `PUT /skills/:id`. `note` describes a body change (the version history). */
+export const UpdateSkillInput = CreateSkillInput.partial().extend({
+  note: z.string().max(200).optional(),
+});
+export type UpdateSkillInput = z.infer<typeof UpdateSkillInput>;
+
+/** Body of `POST /skills/import/preview`. */
+export const SkillImportPreviewInput = z.object({
+  filename: z.string().min(1).max(255),
+  content_base64: z.string().min(1),
+});
+export type SkillImportPreviewInput = z.infer<typeof SkillImportPreviewInput>;
+
+/** What an uploaded `.md` / `.zip` would become. Nothing is saved yet. */
+export const SkillImportPreview = z.object({
+  name: z.string(),
+  description: z.string(),
+  type: SkillType,
+  body: z.string(),
+  ignored_files: z.array(
+    z.object({ path: z.string(), reason: z.enum(['executable', 'unsupported']) }),
+  ),
+  warnings: z.array(z.string()),
+});
+export type SkillImportPreview = z.infer<typeof SkillImportPreview>;
+
+/** Body of `POST /skills/import`: the preview the user confirmed (and may have edited). */
+export const SkillImportInput = CreateSkillInput.omit({ enabled: true }).extend({
+  filename: z.string().min(1).max(255),
+});
+export type SkillImportInput = z.infer<typeof SkillImportInput>;
+
+/** `POST /skills/count-tokens`. */
+export const CountTokensInput = z.object({ text: z.string().max(100_000) });
+export type CountTokensInput = z.infer<typeof CountTokensInput>;
+export const CountTokensResult = z.object({ tokens: z.number().int() });
+export type CountTokensResult = z.infer<typeof CountTokensResult>;
 
 export const CommunitySkill = z.object({
   name: z.string(),
@@ -182,6 +263,8 @@ export const Agent = z.object({
   // Inject repo-intel context (repo skeleton + callers + rank note) into this
   // agent's review prompt. Default on; gated again by the global flag.
   repo_intel: z.boolean().default(true),
+  /** Number of skills linked to the agent. */
+  skill_count: z.number().int().nullish(),
 });
 export type Agent = z.infer<typeof Agent>;
 

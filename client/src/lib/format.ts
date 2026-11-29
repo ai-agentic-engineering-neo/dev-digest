@@ -16,6 +16,12 @@ export function formatUsd(usd: number | null | undefined): string {
   return `$${usd.toFixed(digits)}`;
 }
 
+/** A 0..1 fraction as a whole percentage, e.g. 0.425 → "43%". */
+export function formatPercent(fraction: number | null | undefined): string {
+  if (fraction == null || !Number.isFinite(fraction)) return EMPTY;
+  return `${Math.round(fraction * 100)}%`;
+}
+
 /** Compact token count: 950, 8.2K, 12K, 1.2M. */
 export function formatTokensCompact(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return EMPTY;

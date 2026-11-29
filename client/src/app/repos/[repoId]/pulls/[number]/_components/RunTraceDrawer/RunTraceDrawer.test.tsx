@@ -73,4 +73,27 @@ describe("A5 Run Trace drawer (smoke)", () => {
     // LiveLogStream renders its filter input
     expect(screen.getByPlaceholderText("Filter log…")).toBeInTheDocument();
   });
+
+  it("M2: the Skills prompt block shows skill count, tokens and names", () => {
+    currentTrace = {
+      ...TRACE,
+      prompt_assembly: {
+        ...TRACE.prompt_assembly,
+        skill_names: ["test-branch-coverage", "test-edge-cases"],
+        skills_tokens: 4210,
+      },
+    };
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(screen.getByText("Skills (dynamic)")).toBeInTheDocument();
+    expect(
+      screen.getByText("2 skills · 4,210 tokens · test-branch-coverage, test-edge-cases"),
+    ).toBeInTheDocument();
+  });
+
+  it("M2: no skills metadata → no summary next to the Skills block", () => {
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(screen.queryByText(/tokens ·/)).not.toBeInTheDocument();
+  });
 });

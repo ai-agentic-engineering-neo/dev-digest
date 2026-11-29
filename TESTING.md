@@ -27,7 +27,7 @@ If a test wouldn't catch a class of regression we care about, we don't write it.
 | Suite | Package | Kind | Runner | Workflow | Docker? |
 |-------|---------|------|--------|----------|---------|
 | client | `client/` | component / unit (jsdom) | vitest | `client.yml` | no |
-| server-unit | `server/` | unit (hermetic) | vitest | `server-unit.yml` | no |
+| server-unit | `server/` | unit (hermetic) + architecture (dependency-cruiser) | vitest, depcruise | `server-unit.yml` | no |
 | server-integration | `server/` | integration (real Postgres) | vitest | `server-integration.yml` | **yes** |
 | reviewer-core | `reviewer-core/` | unit (engine) | vitest | `reviewer-core.yml` | no |
 | e2e web | `e2e/` | browser e2e (deterministic) | agent-browser + `run.ts` | `e2e-web.yml` | yes (stack) |
@@ -42,6 +42,9 @@ surface (list, diff, findings, run controls) and the agent editor.
 repo-intel ranking & indexing, pricing, route smoke. The `typecheck` job also
 runs on Windows, which doubles as the `@ast-grep/napi` prebuilt gate (install
 fails there if the win32 prebuilt is missing).
+Its `architecture` job runs dependency-cruiser (`server/.dependency-cruiser.cjs`)
+to enforce the onion layering; known legacy violations are baselined in
+`server/.dependency-cruiser-known-violations.json`.
 
 **server-integration** — the `*.it.test.ts` files. Each starts a real Postgres
 (pgvector) via testcontainers, builds the Fastify app, migrates + seeds, and
@@ -60,7 +63,7 @@ No `chat`, no model key.
 
 ```sh
 # per package
-cd client        && pnpm test           # + pnpm typecheck
+cd client        && pnpm test           # + pnpm typecheck, pnpm arch (architecture guard)
 cd reviewer-core && npm test
 
 # server — the unit/integration split (see note below)

@@ -21,3 +21,25 @@ export function traceLog(trace: RunTrace | undefined): LogLine[] {
 export function formatSeconds(ms: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
 }
+
+/** What the trace shows next to the Skills prompt block (M2). */
+export interface SkillsMeta {
+  count: number;
+  /** Token count formatted with thousands separators, or null when unknown. */
+  tokens: string | null;
+  /** Skill names in prompt order, comma-separated. */
+  names: string;
+}
+
+/** Skills block summary from the trace's prompt assembly; null when no skills. */
+export function skillsMeta(
+  names: string[] | null | undefined,
+  tokens: number | null | undefined,
+): SkillsMeta | null {
+  if (!names || names.length === 0) return null;
+  return {
+    count: names.length,
+    tokens: tokens == null ? null : tokens.toLocaleString("en-US"),
+    names: names.join(", "),
+  };
+}

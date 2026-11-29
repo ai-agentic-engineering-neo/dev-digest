@@ -9,6 +9,8 @@ in the DB). The canonical, reviewable copies live next to this file:
 - [`general-reviewer.md`](./general-reviewer.md)
 - [`security-reviewer.md`](./security-reviewer.md)
 - [`performance-reviewer.md`](./performance-reviewer.md)
+- [`architecture-reviewer.md`](./architecture-reviewer.md): onion-layering rules from the `onion-architecture` skill (seeded **disabled**; enable it on the Agents page)
+- [`test-quality-reviewer.md`](./test-quality-reviewer.md): test quality (untested branches, corner cases, over-mocking, flakiness). Deliberately generic: its checklists come from the linked skills (`test-branch-coverage`, `test-edge-cases`, `test-mocking-discipline`, plus the imported `flaky-test-patterns` from [`docs/skill-examples/`](../skill-examples/README.md))
 
 > The DB is the source of truth at run time. These files are the human-readable
 > originals — when you change a prompt, edit the file here **and** push it to the
@@ -38,13 +40,19 @@ delimiter-wrapped (`prompt.ts:104-122`):
 ```
 <task line, e.g. "Review PR #7 '…'">
 ## PR description        (untrusted, author-controlled, truncated to 4000 chars)
-## Skills / rules        (linked skill bodies)
+## Skills / rules        (enabled linked skills, in link order: "### name" + _description_ + body)
 ## Relevant memory       (curated memory items)
 ## Repo skeleton         (untrusted, repo-derived)
 ## Project context       (untrusted spec chunks)
 ## Callers of changed symbols  (untrusted, repo-derived)
 ## Diff to review        (untrusted)
 ```
+
+Skills (M2) are **not** delimiter-wrapped: they are instructions the workspace
+chose to give the agent, so a skill is trusted exactly as much as the person who
+enabled it. Globally disabled or unlinked skills leave no block at all. The run
+log records `Loaded N skill(s) (T tokens): …` and the trace's prompt assembly
+carries `skill_names` and `skills_tokens`.
 
 Sections with no content are omitted. Everything repo- or author-derived is wrapped
 in `<untrusted source="…">…</untrusted>` so the model can tell instructions

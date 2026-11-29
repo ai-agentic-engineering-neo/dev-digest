@@ -3,7 +3,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { Agent, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
+import type { Agent, AgentSkillLink, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
 
 export function useAgents() {
   return useQuery({
@@ -87,5 +87,30 @@ export function useProviderModels(provider: Provider | null | undefined) {
     queryFn: () => api.get<ModelInfo[]>(`/providers/${provider}/models`),
     enabled: !!provider,
     staleTime: 5 * 60_000,
+  });
+}
+
+// ---- Agent ↔ skill links (M2). Order = position in the assembled prompt. ----
+export const agentSkillsKeys = {
+  all: ["agent-skills"] as const,
+  byAgent: (agentId: string) => ["agent-skills", agentId] as const,
+};
+
+/** Ordered skill links of one agent. */
+export function useAgentSkills(agentId: string | null | undefined) {
+  return useQuery({
+    queryKey: agentSkillsKeys.byAgent(agentId ?? ""),
+    queryFn: () => api.get<AgentSkillLink[]>(`/agents/${agentId}/skills`),
+    enabled: !!agentId,
+  });
+}
+
+/** Replace the agent's linked skills with `skillIds`, in that order. */
+export function useSetAgentSkills(agentId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (skillIds: string[]) =>
+      api.post<AgentSkillLink[]>(`/agents/${agentId}/skills`, { skill_ids: skillIds }),
+    onSuccess: (links) => qc.setQueryData(agentSkillsKeys.byAgent(agentId), links),
   });
 }

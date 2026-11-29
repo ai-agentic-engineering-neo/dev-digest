@@ -33,6 +33,7 @@ import type {
   SecretKey,
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './git/diff-parser.js';
+import type { TxHandle, UnitOfWork } from '../platform/unit-of-work.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -328,5 +329,18 @@ export class MockSecretsProvider implements SecretsProvider {
   constructor(private secrets: Partial<Record<string, string>> = {}) {}
   async get(key: SecretKey): Promise<string | undefined> {
     return this.secrets[key as string];
+  }
+}
+
+/**
+ * In-memory UnitOfWork for hermetic service tests. Runs the work inline with a
+ * sentinel handle and counts calls, so a test can assert a use case is atomic.
+ * Pair it with fake repositories; a real repository must not receive this handle.
+ */
+export class MockUnitOfWork implements UnitOfWork {
+  runs = 0;
+  async run<T>(work: (tx: TxHandle) => Promise<T>): Promise<T> {
+    this.runs += 1;
+    return work({} as TxHandle);
   }
 }

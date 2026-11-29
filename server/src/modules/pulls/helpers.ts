@@ -1,4 +1,5 @@
-import type { PrStatus } from '@devdigest/shared';
+import type { PrCommit, PrDetail, PrFile, PrMeta, PrStatus } from '@devdigest/shared';
+import type { DiffStats, PullRecord } from './types.js';
 
 /**
  * PR-list rollup helpers (pure — no DB / `this`, so they unit-test cleanly).
@@ -70,4 +71,63 @@ export function totalCostByPr(
     cost.set(r.prId, (cost.get(r.prId) ?? 0) + r.costUsd);
   }
   return cost;
+}
+
+// ---- PR record → API DTO (pure) --------------------------------------------
+
+/** Freshly-imported PRs land with zeroed diff stats (not on GitHub's list payload). */
+export function needsDiffStats(pr: DiffStats): boolean {
+  return pr.additions === 0 && pr.deletions === 0 && pr.filesCount === 0;
+}
+
+/** List row: persisted PR + latest-review score + total run cost + derived status. */
+export function toPrMeta(
+  pr: PullRecord,
+  extras: { score: number | null; costUsd: number | null; now: number },
+): PrMeta {
+  return {
+    id: pr.id,
+    number: pr.number,
+    title: pr.title,
+    author: pr.author,
+    branch: pr.branch,
+    base: pr.base,
+    head_sha: pr.headSha,
+    additions: pr.additions,
+    deletions: pr.deletions,
+    files_count: pr.filesCount,
+    status: deriveReviewStatus({
+      ghStatus: pr.status,
+      lastReviewedSha: pr.lastReviewedSha,
+      headSha: pr.headSha,
+      updatedAt: pr.updatedAt,
+      now: extras.now,
+    }),
+    opened_at: pr.openedAt?.toISOString() ?? null,
+    updated_at: pr.updatedAt?.toISOString() ?? null,
+    score: extras.score,
+    cost_usd: extras.costUsd,
+  };
+}
+
+/** Offline PR detail: the persisted PR with its stored files and commits. */
+export function toPersistedPrDetail(pr: PullRecord, files: PrFile[], commits: PrCommit[]): PrDetail {
+  return {
+    id: pr.id,
+    number: pr.number,
+    title: pr.title,
+    author: pr.author,
+    branch: pr.branch,
+    base: pr.base,
+    head_sha: pr.headSha,
+    additions: pr.additions,
+    deletions: pr.deletions,
+    files_count: pr.filesCount,
+    status: pr.status as PrDetail['status'],
+    opened_at: pr.openedAt?.toISOString() ?? null,
+    updated_at: pr.updatedAt?.toISOString() ?? null,
+    body: pr.body ?? null,
+    files,
+    commits,
+  };
 }

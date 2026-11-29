@@ -9,10 +9,12 @@ on:
     branches: [main]
     paths:
       - 'client/**'
+      - '.claude/skills/frontend-ui-architecture/**'
       - '.github/workflows/client.yml'
   pull_request:
     paths:
       - 'client/**'
+      - '.claude/skills/frontend-ui-architecture/**'
       - '.github/workflows/client.yml'
 
 permissions:
@@ -45,5 +47,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm typecheck
+
+      # frontend-ui-architecture guard: import boundaries (dependency-cruiser) +
+      # text rules ratchet (.fua-baseline.json). New violations fail; legacy ones are baselined.
+      - run: pnpm arch
 
       - run: pnpm test

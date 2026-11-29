@@ -1,0 +1,13 @@
+{
+  "crumb": {
+    "list": "Pull Requests"
+  },
+  "loadError": {
+    "title": "Couldn't load this page",
+    "body": "Check that the DevDigest engine is running, then retry."
+  },
+  "selected": "Selected: {id}",
+  "__name__": {
+    "empty": "Nothing here yet."
+  }
+}

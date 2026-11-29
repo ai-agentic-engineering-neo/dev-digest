@@ -1,0 +1,22 @@
+[
+  {"query": "add a new Fastify route for agent run history", "should_trigger": true},
+  {"query": "куди покласти логіку синхронізації PR з GitHub на сервері?", "should_trigger": true},
+  {"query": "I need to integrate Jira issues into the review context on the server", "should_trigger": true},
+  {"query": "refactor server/src/modules/pulls/routes.ts, it has SQL inside handlers", "should_trigger": true},
+  {"query": "make AgentsRepository.setSkills atomic", "should_trigger": true},
+  {"query": "can a helper in modules/reviews import the FindingRow type?", "should_trigger": true},
+  {"query": "review my server diff for layering and dependency issues", "should_trigger": true},
+  {"query": "створи новий бекенд модуль skills з CRUD", "should_trigger": true},
+  {"query": "depcruise fails with oa-orm-only-in-persistence, how do I fix it?", "should_trigger": true},
+  {"query": "should reviewer-core call the GitHub client directly?", "should_trigger": true},
+  {"query": "add a new background job that re-indexes stale repos", "should_trigger": true},
+  {"query": "scaffold a new backend module for eval runs", "should_trigger": true},
+  {"query": "як зробити так, щоб update агента і запис версії були в одній транзакції?", "should_trigger": true},
+  {"query": "how do I configure @fastify/cors for credentials?", "should_trigger": false},
+  {"query": "write a drizzle migration adding an index on findings.review_id", "should_trigger": false},
+  {"query": "what Postgres type should I use for a cost column?", "should_trigger": false},
+  {"query": "where should a new component for the PR page go in the client?", "should_trigger": false},
+  {"query": "what is the difference between zod parse and safeParse?", "should_trigger": false},
+  {"query": "fix the typo in the onboarding system prompt", "should_trigger": false},
+  {"query": "why does my React useEffect run twice?", "should_trigger": false}
+]

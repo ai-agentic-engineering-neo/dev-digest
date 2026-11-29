@@ -8,8 +8,12 @@ hooks over the Fastify API. Human overview and UI route map: [README.md](README.
 - `pnpm dev`: web on `:3000` (expects the API on `NEXT_PUBLIC_API_BASE`, default `:3001`)
 - `pnpm test`: vitest + jsdom, `fetch` mocked, no API needed
 - `pnpm typecheck` · `pnpm build`
+- `pnpm arch`: architecture guard (dependency-cruiser + `frontend-ui-architecture` text rules, ratchet baselines). dependency-cruiser needs Node 20/22/24, not 23
 
 ## Rules
+
+Full code-organization rules (where files go, data layer, imports, Tailwind, i18n):
+the `frontend-ui-architecture` skill (`.claude/skills/frontend-ui-architecture`).
 
 - Pages (`src/app/**/page.tsx`) stay thin. Feature logic goes in colocated
   `_components/<Name>/` folders, each with its own `*.test.tsx`.

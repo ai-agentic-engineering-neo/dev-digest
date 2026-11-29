@@ -56,6 +56,11 @@ flowchart LR
   SSE and `/health*` are exempt.
 - Modules are registered statically in `src/modules/index.ts` (one import + one
   `app.register` each); the engine reaps orphaned `running` runs on boot.
+- Layering is Onion (ports & adapters), see [docs/adr/0001](docs/adr/0001-onion-architecture.md).
+  `modules/pulls` is the reference module (`routes → service → ports/repository`,
+  pure `helpers`, service wired as `container.pulls`). Scaffold a new one with
+  `node .claude/skills/onion-architecture/scripts/new-module.mjs <name> --table <schemaExport>`.
+  Multi-write use cases run in `container.uow.run(async (tx) => …)`.
 
 ## API map (starter)
 
@@ -65,14 +70,14 @@ Each module owns its routes (`modules/<name>/routes.ts`). Grouped by domain:
 flowchart TB
   subgraph Repos_PRs["Repos & PRs"]
     repos["repos<br/>/repos"]
-    pulls["pulls<br/>/pulls/:id · /pulls/:id/comments"]
-    polling["polling<br/>/repos/:id/poll"]
+    pulls["pulls<br/>/repos/:id/pulls · /repos/:id/poll<br/>/pulls/:id · /pulls/:id/comments"]
   end
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
   end
-  subgraph Agents["Agents"]
-    agents["agents<br/>/agents · /agents/:id"]
+  subgraph Agents["Agents & skills"]
+    agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
+    skills["skills<br/>/skills · /skills/:id · /skills/:id/versions<br/>/skills/import/preview"]
   end
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
@@ -106,13 +111,20 @@ through `SecretsProvider` (`~/.devdigest/secrets.json`, mode `0600`, with
 
 Migrations are **not** applied on boot — run `pnpm db:migrate` (pgvector is
 enabled by migration `0000`). `pnpm db:seed` is idempotent demo data
-(`acme/payments-api`, PR #482, the two built-in agents).
+(`acme/payments-api`, PR #482, the built-in agents incl. Test Quality Reviewer,
+and its three seeded skills).
 
 ## Review context (non-obvious)
 
 What the reviewer actually sends to the model is assembled in
 `reviewer-core/prompt.ts` from inputs gathered in `modules/reviews/run-executor.ts`:
 
+- **Skills (M2) are text-only instructions.** The run loads the agent's linked
+  skills (`agent_skills.order`), drops globally disabled ones, and passes them to
+  `reviewer-core` as the `## Skills / rules` block (`### name` + description +
+  body). They are not delimiter-wrapped: trust is decided by whoever enabled the
+  skill (imports start disabled). The run log and trace record the skill names and
+  token count. Spec: [specs/M2-skills.md](specs/M2-skills.md).
 - **Repo Intel is ON by default.** `REPO_INTEL_ENABLED` defaults to true (set it
   to `false` to opt out); each agent also has a `repo_intel` toggle in the Agent
   editor that gates enrichment per-agent. When on, the prompt gains a repo

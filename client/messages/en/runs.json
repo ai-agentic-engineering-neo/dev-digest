@@ -50,6 +50,8 @@
       "specs": "Project context (dynamic)",
       "callers": "Callers of changed symbols — repo-intel (dynamic)",
       "user": "User / diff (dynamic)",
+      "skillsMeta": "{count, plural, one {# skill} other {# skills}} · {tokens} tokens",
+      "skillsCount": "{count, plural, one {# skill} other {# skills}}",
       "copy": "Copy",
       "fullscreen": "Open fullscreen",
       "search": "Search in this block…",

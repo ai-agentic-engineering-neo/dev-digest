@@ -6,11 +6,17 @@ import {
   GENERAL_REVIEWER_PROMPT,
   SECURITY_REVIEWER_PROMPT,
   PERFORMANCE_REVIEWER_PROMPT,
+  ARCHITECTURE_REVIEWER_PROMPT,
+  TEST_QUALITY_REVIEWER_PROMPT,
 } from './seed-prompts.js';
+import { TEST_QUALITY_SKILLS } from './seed-skills.js';
 
 /** Default provider/model for the built-in reviewer agents. */
 const DEFAULT_PROVIDER = 'openrouter' as const;
 const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
+
+/** M2 — the agent the seeded skills are linked to. */
+const TEST_QUALITY_AGENT_NAME = 'Test Quality Reviewer';
 
 /**
  * Seed the starter's demo data. Idempotent: re-running upserts the default
@@ -175,7 +181,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     ]);
   }
 
-  // ---- built-in agents (the three starter presets) ----
+  // ---- built-in agents (starter presets; Architecture Reviewer is opt-in) ----
   // Prompt bodies live in ./seed-prompts.ts (mirrored in docs/agent-prompts/*.md).
   const seedAgents: Array<typeof t.agents.$inferInsert> = [
     {
@@ -211,6 +217,29 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       version: 1,
       createdBy: userId,
     },
+    {
+      workspaceId,
+      name: 'Architecture Reviewer',
+      description: 'Enforces onion layering: inward-only imports, thin routes, atomic use cases.',
+      provider: DEFAULT_PROVIDER,
+      model: DEFAULT_MODEL,
+      systemPrompt: ARCHITECTURE_REVIEWER_PROMPT,
+      // Opt-in: enabling it adds one more model call to every review run.
+      enabled: false,
+      version: 1,
+      createdBy: userId,
+    },
+    {
+      workspaceId,
+      name: TEST_QUALITY_AGENT_NAME,
+      description: 'Checks test quality: untested branches, missing corner cases, over-mocking, flakiness.',
+      provider: DEFAULT_PROVIDER,
+      model: DEFAULT_MODEL,
+      systemPrompt: TEST_QUALITY_REVIEWER_PROMPT,
+      enabled: true,
+      version: 1,
+      createdBy: userId,
+    },
   ];
   for (const a of seedAgents) {
     const [existing] = await db
@@ -220,7 +249,48 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     if (!existing) await db.insert(t.agents).values(a);
   }
 
+  await seedSkills(db, workspaceId);
+
   return { workspaceId, userId };
+}
+
+/**
+ * M2 — built-in skills (+ v1 snapshot) and their links to the Test Quality
+ * Reviewer. Idempotent: skills are matched by name, and links are only written
+ * when the agent has none (so a user's own linking/ordering is never reset).
+ */
+async function seedSkills(db: Db, workspaceId: string): Promise<void> {
+  const skillIds: string[] = [];
+  for (const sk of TEST_QUALITY_SKILLS) {
+    const [existing] = await db
+      .select({ id: t.skills.id })
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.name, sk.name)));
+    if (existing) {
+      skillIds.push(existing.id);
+      continue;
+    }
+    const [row] = await db
+      .insert(t.skills)
+      .values({ workspaceId, ...sk, source: 'manual', enabled: true, version: 1 })
+      .returning({ id: t.skills.id });
+    await db.insert(t.skillVersions).values({ skillId: row!.id, version: 1, body: sk.body });
+    skillIds.push(row!.id);
+  }
+
+  const [agent] = await db
+    .select({ id: t.agents.id })
+    .from(t.agents)
+    .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, TEST_QUALITY_AGENT_NAME)));
+  if (!agent) return;
+  const links = await db
+    .select({ skillId: t.agentSkills.skillId })
+    .from(t.agentSkills)
+    .where(eq(t.agentSkills.agentId, agent.id));
+  if (links.length > 0) return;
+  await db
+    .insert(t.agentSkills)
+    .values(skillIds.map((skillId, order) => ({ agentId: agent.id, skillId, order })));
 }
 
 // CLI entrypoint

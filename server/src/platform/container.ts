@@ -22,6 +22,19 @@ import { OpenAIEmbedder } from '../adapters/embedder/openai.js';
 import { OpenRouterProvider } from '@devdigest/reviewer-core';
 import { estimateCost } from '../adapters/llm/pricing.js';
 import { PriceBook } from './price-book.js';
+import type { UnitOfWork } from './unit-of-work.js';
+import { DrizzleUnitOfWork } from '../db/tx.js';
+import { PullsRepository } from '../modules/pulls/repository.js';
+import { PullsService } from '../modules/pulls/service.js';
+import { SkillsRepository } from '../modules/skills/repository.js';
+import { SkillsService } from '../modules/skills/service.js';
+// onion:module-imports (new-module.mjs inserts above this line)
+
+/** Minimal logger the container hands to services (Fastify's pino satisfies it). */
+export interface ContainerLogger {
+  warn: (obj: unknown, msg?: string) => void;
+}
+const silentLogger: ContainerLogger = { warn: () => {} };
 import { ConfigError } from './errors.js';
 import { AgentsRepository } from '../modules/agents/repository.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
@@ -51,6 +64,8 @@ export interface ContainerOverrides {
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
   depgraph?: DepGraph;
   tokenizer?: Tokenizer;
+  /** Transaction runner (OA-A3) — unit tests inject MockUnitOfWork. */
+  uow?: UnitOfWork;
 }
 
 export class Container {
@@ -76,8 +91,17 @@ export class Container {
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
   private _priceBook?: PriceBook;
+  private _uow?: UnitOfWork;
+  private _pulls?: PullsService;
+  private _skills?: SkillsService;
+  // onion:module-fields (new-module.mjs inserts above this line)
 
-  constructor(config: AppConfig, db: Db, private overrides: ContainerOverrides = {}) {
+  constructor(
+    config: AppConfig,
+    db: Db,
+    private overrides: ContainerOverrides = {},
+    private readonly log: ContainerLogger = silentLogger,
+  ) {
     this.config = config;
     this.db = db;
     this.secrets = overrides.secrets ?? new LocalSecretsProvider(config.secretsPath);
@@ -93,6 +117,37 @@ export class Container {
     });
     return this._git;
   }
+
+  /** Transaction boundary for use cases: `container.uow.run(async (tx) => …)`. */
+  get uow(): UnitOfWork {
+    if (this.overrides.uow) return this.overrides.uow;
+    return (this._uow ??= new DrizzleUnitOfWork(this.db));
+  }
+
+  /**
+   * PR import/read use cases (pulls module). Wired here, in the composition
+   * root, so routes never construct repositories (OA-F1/OA-C1).
+   */
+  get pulls(): PullsService {
+    return (this._pulls ??= new PullsService({
+      repo: new PullsRepository(this.db),
+      github: () => this.github(),
+      uow: this.uow,
+      log: this.log,
+    }));
+  }
+
+  /** skills use cases, wired in the composition root (OA-C1). */
+  get skills(): SkillsService {
+    return (this._skills ??= new SkillsService({
+      store: new SkillsRepository(this.db),
+      uow: this.uow,
+      log: this.log,
+      tokenizer: this.tokenizer,
+    }));
+  }
+
+  // onion:module-getters (new-module.mjs inserts above this line)
 
   get agentsRepo(): AgentsRepository {
     return (this._agentsRepo ??= new AgentsRepository(this.db));

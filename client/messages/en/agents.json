@@ -95,5 +95,23 @@
   },
   "mount": {
     "body": "Mount point for {owner}. The Agent Editor shell + tab routing are wired by A2 — {owner} renders this tab."
+  },
+  "skillsTab": {
+    "title": "Skills",
+    "linkedCount": "{linked} of {total} linked",
+    "filterPlaceholder": "Filter skills…",
+    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt. Linked skills are sent to this agent; unlinked ones are not.",
+    "loadError": "Could not load skills.",
+    "saveError": "Could not save the agent's skills.",
+    "saving": "Saving…",
+    "disabled": "disabled",
+    "disabledHint": "Disabled on the Skills page — it stays linked but is not sent in the prompt until you enable it.",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "open": "Open {name}",
+    "noMatch": "No skills match “{query}”.",
+    "emptyTitle": "No skills in this workspace yet",
+    "emptyBody": "Skills are reusable review rules you can link to any agent.",
+    "emptyCta": "Go to Skills"
   }
 }

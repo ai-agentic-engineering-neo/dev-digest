@@ -13,4 +13,4 @@ detailed for it.
 
 ## Index
 
-_No documents yet._
+- [frontend-ui-architecture-research.md](frontend-ui-architecture-research.md) — research & sources for the frontend UI architecture skill (folder layout, colocation, constants/helpers, data layer, import boundaries), mapped to the current `client/` code.

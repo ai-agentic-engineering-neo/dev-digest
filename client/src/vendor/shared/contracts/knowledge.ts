@@ -115,7 +115,13 @@ export type MemoryItem = z.infer<typeof MemoryItem>;
 export const SkillType = z.enum(['rubric', 'convention', 'security', 'custom']);
 export type SkillType = z.infer<typeof SkillType>;
 
-export const SkillSource = z.enum(['manual', 'imported_url', 'extracted', 'community']);
+export const SkillSource = z.enum([
+  'manual',
+  'imported_url',
+  'imported_file',
+  'extracted',
+  'community',
+]);
 export type SkillSource = z.infer<typeof SkillSource>;
 
 export const Skill = z.object({
@@ -128,8 +134,110 @@ export const Skill = z.object({
   enabled: z.boolean(),
   version: z.number().int(),
   evidence_files: z.array(z.string()).nullish(),
+  created_at: z.string().nullish(),
 });
 export type Skill = z.infer<typeof Skill>;
+
+/** Skill limits shared by the server validation and the editor UI. */
+export const SKILL_NAME_MAX = 80;
+export const SKILL_DESCRIPTION_MAX = 500;
+export const SKILL_BODY_MAX = 100_000;
+
+/** POST /skills — create (manual or a confirmed import). */
+export const SkillInput = z.object({
+  name: z.string().trim().min(1).max(SKILL_NAME_MAX),
+  description: z.string().trim().min(1).max(SKILL_DESCRIPTION_MAX),
+  type: SkillType.default('custom'),
+  body: z.string().min(1).max(SKILL_BODY_MAX),
+  source: SkillSource.default('manual'),
+  enabled: z.boolean().optional(),
+});
+export type SkillInput = z.input<typeof SkillInput>;
+
+/** PUT /skills/:id — partial update; content fields bump the version. */
+export const SkillPatch = z.object({
+  name: z.string().trim().min(1).max(SKILL_NAME_MAX).optional(),
+  description: z.string().trim().min(1).max(SKILL_DESCRIPTION_MAX).optional(),
+  type: SkillType.optional(),
+  body: z.string().min(1).max(SKILL_BODY_MAX).optional(),
+  enabled: z.boolean().optional(),
+});
+export type SkillPatch = z.infer<typeof SkillPatch>;
+
+/** One immutable body snapshot from `skill_versions`. */
+export const SkillVersion = z.object({
+  skill_id: z.string(),
+  version: z.number().int(),
+  body: z.string(),
+  created_at: z.string(),
+});
+export type SkillVersion = z.infer<typeof SkillVersion>;
+
+/** POST /skills/import/preview — a `.md` or `.zip` upload, base64-encoded. */
+export const SkillImportRequest = z.object({
+  filename: z.string().min(1).max(255),
+  content_base64: z.string().min(1),
+});
+export type SkillImportRequest = z.infer<typeof SkillImportRequest>;
+
+/** What happened to each file of an import: read into the skill, or ignored. */
+export const SkillImportFile = z.object({
+  path: z.string(),
+  status: z.enum(['used', 'skipped']),
+  reason: z.string(),
+});
+export type SkillImportFile = z.infer<typeof SkillImportFile>;
+
+/** Parsed skill core shown to the user before anything is saved. */
+export const SkillImportPreview = z.object({
+  name: z.string(),
+  description: z.string(),
+  type: SkillType,
+  body: z.string(),
+  source_kind: z.enum(['markdown', 'archive']),
+  files: z.array(SkillImportFile),
+  warnings: z.array(z.string()),
+});
+export type SkillImportPreview = z.infer<typeof SkillImportPreview>;
+
+/** An agent that links a skill (Stats tab). */
+export const SkillAgentUse = z.object({
+  agent_id: z.string(),
+  agent_name: z.string(),
+  agent_enabled: z.boolean(),
+  /** 0-based position of the skill in that agent's prompt. */
+  order: z.number().int(),
+});
+export type SkillAgentUse = z.infer<typeof SkillAgentUse>;
+
+/** A review run whose prompt included the skill. */
+export const SkillRunUse = z.object({
+  run_id: z.string(),
+  ran_at: z.string(),
+  agent_name: z.string().nullable(),
+  pr_id: z.string().nullable(),
+  pr_number: z.number().int().nullable(),
+  repo_id: z.string().nullable(),
+  status: z.string().nullable(),
+  findings: z.number().int().nullable(),
+  /** Tokens of the whole skills block in that run. */
+  skills_tokens: z.number().int().nullable(),
+});
+export type SkillRunUse = z.infer<typeof SkillRunUse>;
+
+/** GET /skills/:id/stats — what the skill costs and where it is used. */
+export const SkillStats = z.object({
+  skill_id: z.string(),
+  /** The exact block this skill adds to an agent's prompt. */
+  prompt_block: z.string(),
+  /** Tokens that block adds to every prompt it is in. */
+  tokens: z.number().int(),
+  agents: z.array(SkillAgentUse),
+  runs_total: z.number().int(),
+  last_used_at: z.string().nullable(),
+  recent_runs: z.array(SkillRunUse),
+});
+export type SkillStats = z.infer<typeof SkillStats>;
 
 export const CommunitySkill = z.object({
   name: z.string(),

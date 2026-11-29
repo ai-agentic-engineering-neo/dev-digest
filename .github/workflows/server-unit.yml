@@ -1,11 +1,12 @@
 # Server unit suite — Fastify API (@devdigest/api), hermetic tests only.
 #
-# Two jobs:
+# Three jobs:
 #  - typecheck: type-check on Linux only — the platform CI and the exported
 #    agent-runner both run on. We deliberately do NOT matrix over Windows/macOS:
 #    macOS is covered by daily local dev, Windows is not a ship target, and
 #    `@ast-grep/napi` is exact-pinned so its native binary only changes on a
 #    deliberate version bump.
+#  - architecture: dependency-cruiser onion-layer guard (see job below).
 #  - unit: the ~19 DB-free test files (everything that is NOT `*.it.test.ts`).
 #    LLM/git/embeddings are mocked via src/adapters/mocks.ts — no Docker.
 #
@@ -97,3 +98,54 @@ jobs:
       # skip-worktree (a local variant), so the committed package.json may
       # not carry the split scripts. Run vitest directly.
       - run: pnpm exec vitest run --exclude '**/*.it.test.ts'
+
+  # Onion-architecture guard (rules OA-*, see .claude/skills/onion-architecture).
+  # dependency-cruiser fails on any NEW forbidden import; legacy violations are
+  # listed in server/.dependency-cruiser-known-violations.json and ignored.
+  # Node 22 on purpose: the depcruise CLI refuses Node 23.
+  architecture:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      # reviewer-core/src is cruised too (rule oa-core-no-server); install its
+      # deps so its imports resolve.
+      - name: Install reviewer-core deps
+        working-directory: reviewer-core
+        run: npm ci
+
+      - name: Forbidden imports (new violations fail)
+        run: >-
+          pnpm exec depcruise src ../reviewer-core/src
+          --config .dependency-cruiser.cjs
+          --ignore-known .dependency-cruiser-known-violations.json
+          --output-type err
+
+      # Ratchet: the baseline may only shrink. Fails on stale entries (a fixed
+      # violation left in the baseline) and, on PRs, on entries the base branch
+      # doesn't have (a new violation swallowed by regenerating the baseline).
+      - name: Fetch base branch baseline
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin ${{ github.base_ref }}
+
+      - name: Baseline ratchet
+        env:
+          ARCH_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: |
+          pnpm exec depcruise src ../reviewer-core/src --config .dependency-cruiser.cjs --output-type json > "$RUNNER_TEMP/arch.json" || true
+          node scripts/check-arch-baseline.mjs "$RUNNER_TEMP/arch.json"

@@ -1,0 +1,20 @@
+[
+  {"query": "де має лежати новий компонент, який використовується і на сторінці PR, і на сторінці агентів?", "should_trigger": true},
+  {"query": "add a new settings section page for webhooks in the client", "should_trigger": true},
+  {"query": "куди винести константу порогу confidence з FindingCard?", "should_trigger": true},
+  {"query": "refactor client/src/app/repos/[repoId]/pulls/[number]/page.tsx, it's too big", "should_trigger": true},
+  {"query": "I need a hook to call the new GET /pulls/:id/blast endpoint", "should_trigger": true},
+  {"query": "review my client diff for folder structure and import issues", "should_trigger": true},
+  {"query": "should this sort-by-severity function be in helpers.ts or lib?", "should_trigger": true},
+  {"query": "move RunCostBadge styles from styles.ts to tailwind", "should_trigger": true},
+  {"query": "where should business logic for filtering findings live in the web app?", "should_trigger": true},
+  {"query": "створи новий екран Skills у студії", "should_trigger": true},
+  {"query": "why does my useEffect run twice in dev?", "should_trigger": false},
+  {"query": "add a new Fastify route for agent run history", "should_trigger": false},
+  {"query": "write a drizzle migration for the skills table", "should_trigger": false},
+  {"query": "how do I use next/image with remote patterns?", "should_trigger": false},
+  {"query": "write tests for the FindingsPanel keyboard shortcuts", "should_trigger": false},
+  {"query": "fix the typo in messages/en/common.json", "should_trigger": false},
+  {"query": "explain the reviewer-core prompt pipeline", "should_trigger": false},
+  {"query": "what is the difference between zod parse and safeParse?", "should_trigger": false}
+]

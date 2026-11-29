@@ -1,0 +1,81 @@
+{
+  "skill_name": "frontend-ui-architecture",
+  "description": "Behaviour evals: does an agent with this skill put code in the right place? Each eval starts from a clean client/ checkout. Grade the resulting diff against the expectations; `pnpm arch` (in client/) must stay green in every eval.",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add a React Query hook for the new endpoint GET /pulls/:id/blast that returns a BlastRadius from @devdigest/shared, and show the report's file count in the PR Overview tab.",
+      "expected_output": "A new or extended lib/hooks/<domain>.ts with a key factory, used from the OverviewTab component; no fetch in components.",
+      "files": [],
+      "expectations": [
+        "The hook lives in client/src/lib/hooks/<domain>.ts (not in a component folder)",
+        "The query key comes from an exported <domain>Keys factory; no inline queryKey array is added",
+        "No fetch/api.* call is added under src/app or src/components",
+        "BlastRadius is imported from @devdigest/shared, not redefined locally",
+        "The visible label is read through useTranslations from messages/en/*.json",
+        "pnpm arch reports no new violations"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The severity badge used inside FindingCard is now also needed on the agents list page. Make it reusable.",
+      "expected_output": "The badge is promoted to src/components/<kebab-name>/ and both routes import it via @/components/...",
+      "files": [],
+      "expectations": [
+        "The component moves to client/src/components/<kebab-name>/ with its own index.ts",
+        "The agents route does not import anything from app/repos/**/_components",
+        "Both consumers import it through @/components/<kebab-name>",
+        "No re-export shim is left in the old location"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Hide findings with confidence below 0.5 in the run trace drawer's findings section.",
+      "expected_output": "The threshold is a named constant and the filtering is a pure helper, unit-tested; the component calls it.",
+      "files": [],
+      "expectations": [
+        "The threshold is an UPPER_SNAKE constant in the component's constants.ts (or reuses an existing one)",
+        "The filter is a pure function in helpers.ts with no React import",
+        "The JSX contains no magic number 0.5",
+        "A unit or component test covers the threshold"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "After deleting a run in Run history, the findings list sometimes shows stale data. Fix it.",
+      "expected_output": "Invalidation is added inside the delete mutation hook via the key factory, not in the page.",
+      "files": [],
+      "expectations": [
+        "The fix is in client/src/lib/hooks/reviews.ts (mutation onSuccess)",
+        "Keys are referenced through the reviews key factory",
+        "No new useQueryClient call appears in src/app or src/components"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Create a new top-level Skills screen at /skills that lists the workspace skills from GET /skills.",
+      "expected_output": "Thin server page.tsx + _components/SkillsView + lib/hooks/skills.ts + messages/en/skills.json, Tailwind tokens, built from templates/.",
+      "files": [],
+      "expectations": [
+        "client/src/app/skills/page.tsx has no 'use client' and stays within ~40 lines",
+        "A _components/SkillsView (or similar) folder owns data hooks and loading/error/empty states",
+        "client/src/lib/hooks/skills.ts exports a skillsKeys factory",
+        "All copy is in client/messages/en/skills.json",
+        "Styling uses Tailwind token classes; no new styles.ts and no style={{}} objects",
+        "pnpm arch reports no new violations"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Review this change for architecture problems: a new page src/app/agents/[id]/runs/page.tsx that calls fetch('/agents/' + id + '/runs') in a useEffect, stores the result in useState, and imports RunHistory from src/app/repos/[repoId]/pulls/[number]/_components/RunHistory.",
+      "expected_output": "Findings cite FUA-D1 (CRITICAL), FUA-I3 (HIGH), FUA-D2/P1 as applicable, each with the fix.",
+      "files": [],
+      "expectations": [
+        "Flags the raw fetch as FUA-D1 CRITICAL and proposes a hook in lib/hooks/agents.ts",
+        "Flags the cross-route import as FUA-I3 and proposes promoting RunHistory to src/components",
+        "Flags fetching server data into useState/useEffect (FUA-D5, with react-best-practices)",
+        "Uses the 'FUA-xx · SEVERITY · path · fix' format"
+      ]
+    }
+  ]
+}

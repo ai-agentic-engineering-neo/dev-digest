@@ -48,6 +48,12 @@ export const PromptAssembly = z.object({
   repo_map: z.string().nullish(),
   /** PR author's description/body (truncated); null when absent. */
   pr_description: z.string().nullish(),
+  /** Names of the skills in `skills`, in prompt order; null when none. */
+  skill_names: z.array(z.string()).nullish(),
+  /** Ids of the skills in `skills`, same order as `skill_names`. */
+  skill_ids: z.array(z.string()).nullish(),
+  /** Token count of the `skills` block; null when none. */
+  skills_tokens: z.number().int().nullish(),
   user: z.string(),
 });
 export type PromptAssembly = z.infer<typeof PromptAssembly>;

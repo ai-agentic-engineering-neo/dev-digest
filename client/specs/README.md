@@ -31,3 +31,4 @@ What we deliberately are not doing.
 
 - [M1 — Run Cost Badge](M1-run-cost-badge.md) — per-run / per-PR cost and tokens
 - [M1 — Severity counters & filter](M1-severity-filter.md) — per-run findings counters with click-to-filter
+- [M2 — Skills in the product](M2-skills.md) — Skills page, editor, import modal, agent Skills tab, trace skills block

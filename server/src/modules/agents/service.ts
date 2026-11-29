@@ -70,8 +70,9 @@ export class AgentsService {
     return this.repo.deleteById(workspaceId, id);
   }
 
+  /** Agent row + its v1 snapshot are written atomically. */
   async create(workspaceId: string, input: CreateAgentInput, userId?: string): Promise<Agent> {
-    const row = await this.repo.insert({
+    const row = await this.container.uow.run((tx) => this.repo.insert({
       workspaceId,
       name: input.name,
       description: input.description,
@@ -84,7 +85,7 @@ export class AgentsService {
       ...(input.repo_intel !== undefined ? { repoIntel: input.repo_intel } : {}),
       enabled: input.enabled,
       createdBy: userId ?? null,
-    });
+    }, tx));
     return toAgentDto(row);
   }
 
@@ -93,7 +94,8 @@ export class AgentsService {
     id: string,
     patch: UpdateAgentInput,
   ): Promise<Agent | undefined> {
-    const row = await this.repo.update(workspaceId, id, {
+    // Update + version snapshot are one unit of work.
+    const row = await this.container.uow.run((tx) => this.repo.update(workspaceId, id, {
       ...(patch.name !== undefined ? { name: patch.name } : {}),
       ...(patch.description !== undefined ? { description: patch.description } : {}),
       ...(patch.provider !== undefined ? { provider: patch.provider } : {}),
@@ -104,7 +106,7 @@ export class AgentsService {
       ...(patch.ci_fail_on !== undefined ? { ciFailOn: patch.ci_fail_on } : {}),
       ...(patch.repo_intel !== undefined ? { repoIntel: patch.repo_intel } : {}),
       ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
-    });
+    }, tx));
     return row ? toAgentDto(row) : undefined;
   }
 
@@ -150,9 +152,13 @@ export class AgentsService {
     agentId: string,
     skillIds: string[],
   ): Promise<AgentSkillLink[] | undefined> {
-    const agent = await this.repo.getById(workspaceId, agentId);
-    if (!agent) return undefined;
-    await this.repo.setSkills(agentId, skillIds);
+    const found = await this.container.uow.run(async (tx) => {
+      const agent = await this.repo.getById(workspaceId, agentId, tx);
+      if (!agent) return false;
+      await this.repo.setSkills(agentId, skillIds, tx);
+      return true;
+    });
+    if (!found) return undefined;
     return this.skillLinks(agentId);
   }
 

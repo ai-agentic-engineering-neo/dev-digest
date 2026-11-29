@@ -13,4 +13,4 @@ detailed for it.
 
 ## Index
 
-_No documents yet._
+- [adr/0001-onion-architecture.md](adr/0001-onion-architecture.md): onion (ports & adapters) layering, enforced by dependency-cruiser

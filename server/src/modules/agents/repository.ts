@@ -1,5 +1,7 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
+import { executor } from '../../db/tx.js';
+import type { TxHandle } from '../../platform/unit-of-work.js';
 import * as t from '../../db/schema.js';
 import type { CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
 import { DEFAULT_AGENT_DESCRIPTION, INITIAL_AGENT_VERSION } from './constants.js';
@@ -62,8 +64,8 @@ export class AgentsRepository {
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.enabled, true)));
   }
 
-  async getById(workspaceId: string, id: string): Promise<AgentRow | undefined> {
-    const [row] = await this.db
+  async getById(workspaceId: string, id: string, tx?: TxHandle): Promise<AgentRow | undefined> {
+    const [row] = await executor(this.db, tx)
       .select()
       .from(t.agents)
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.id, id)));
@@ -82,8 +84,8 @@ export class AgentsRepository {
   }
 
   /** Insert an agent AND record version 1 in agent_versions (immutable snapshot). */
-  async insert(values: InsertAgent): Promise<AgentRow> {
-    const [row] = await this.db
+  async insert(values: InsertAgent, tx?: TxHandle): Promise<AgentRow> {
+    const [row] = await executor(this.db, tx)
       .insert(t.agents)
       .values({
         workspaceId: values.workspaceId,
@@ -101,7 +103,7 @@ export class AgentsRepository {
         createdBy: values.createdBy ?? null,
       })
       .returning();
-    await this.snapshotVersion(row!, INITIAL_AGENT_VERSION);
+    await this.snapshotVersion(row!, INITIAL_AGENT_VERSION, tx);
     return row!;
   }
 
@@ -113,15 +115,16 @@ export class AgentsRepository {
     workspaceId: string,
     id: string,
     patch: UpdateAgent,
+    tx?: TxHandle,
   ): Promise<AgentRow | undefined> {
-    const existing = await this.getById(workspaceId, id);
+    const existing = await this.getById(workspaceId, id, tx);
     if (!existing) return undefined;
 
     // A config-affecting change (anything except just toggling enabled) bumps version.
     const configChanged = isConfigChange(existing, patch);
     const nextVersion = configChanged ? existing.version + 1 : existing.version;
 
-    const [row] = await this.db
+    const [row] = await executor(this.db, tx)
       .update(t.agents)
       .set({
         ...(patch.name !== undefined ? { name: patch.name } : {}),
@@ -141,13 +144,13 @@ export class AgentsRepository {
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.id, id)))
       .returning();
 
-    if (configChanged && row) await this.snapshotVersion(row, nextVersion);
+    if (configChanged && row) await this.snapshotVersion(row, nextVersion, tx);
     return row;
   }
 
-  private async snapshotVersion(row: AgentRow, version: number): Promise<void> {
-    const skills = await this.skillIdsForAgent(row.id);
-    await this.db
+  private async snapshotVersion(row: AgentRow, version: number, tx?: TxHandle): Promise<void> {
+    const skills = await this.skillIdsForAgent(row.id, tx);
+    await executor(this.db, tx)
       .insert(t.agentVersions)
       .values({
         agentId: row.id,
@@ -189,8 +192,8 @@ export class AgentsRepository {
   // ---- agent_skills link table (A2 owns the agent side) -------------------
 
   /** Skills linked to an agent, in `order` ascending. */
-  async linkedSkills(agentId: string): Promise<LinkedSkillRow[]> {
-    const rows = await this.db
+  async linkedSkills(agentId: string, tx?: TxHandle): Promise<LinkedSkillRow[]> {
+    const rows = await executor(this.db, tx)
       .select({ skill: t.skills, order: t.agentSkills.order })
       .from(t.agentSkills)
       .innerJoin(t.skills, eq(t.agentSkills.skillId, t.skills.id))
@@ -199,8 +202,8 @@ export class AgentsRepository {
     return rows.map((r) => ({ skill: r.skill, order: r.order }));
   }
 
-  async skillIdsForAgent(agentId: string): Promise<string[]> {
-    const links = await this.linkedSkills(agentId);
+  async skillIdsForAgent(agentId: string, tx?: TxHandle): Promise<string[]> {
+    const links = await this.linkedSkills(agentId, tx);
     return links.map((l) => l.skill.id);
   }
 
@@ -224,12 +227,14 @@ export class AgentsRepository {
   /**
    * Replace the full set of linked skills for an agent with `skillIds`, assigning
    * order = index. Used by the "Skills" editor tab (attach/reorder). Skills not in
-   * the list are unlinked.
+   * the list are unlinked. Delete + insert: call it inside a UnitOfWork so a
+   * failed insert (e.g. unknown skill id) doesn't leave the agent with no skills.
    */
-  async setSkills(agentId: string, skillIds: string[]): Promise<void> {
-    await this.db.delete(t.agentSkills).where(eq(t.agentSkills.agentId, agentId));
+  async setSkills(agentId: string, skillIds: string[], tx?: TxHandle): Promise<void> {
+    const ex = executor(this.db, tx);
+    await ex.delete(t.agentSkills).where(eq(t.agentSkills.agentId, agentId));
     if (skillIds.length === 0) return;
-    await this.db
+    await ex
       .insert(t.agentSkills)
       .values(skillIds.map((skillId, i) => ({ agentId, skillId, order: i })));
   }

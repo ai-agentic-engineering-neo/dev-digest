@@ -8,6 +8,7 @@ import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './reposit
 import { REVIEW_STRATEGY } from './constants.js';
 import { taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
+import { renderSkills, type RenderedSkills } from '../_shared/skills-prompt.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -184,6 +185,10 @@ export class ReviewRunExecutor {
 
       const task = taskLine(pull) + rankNote;
 
+      // M2 — the agent's linked skills, in link order. Globally disabled skills
+      // are dropped here, so they never reach the prompt, the log or the trace.
+      const skills = await this.loadSkills(agent.id, runLog);
+
       // ---- Engine: assemble → single-pass → grounding -----------------------
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
@@ -204,6 +209,7 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        ...(skills.rendered.blocks.length > 0 ? { skills: skills.rendered.blocks } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
@@ -271,7 +277,12 @@ export class ReviewRunExecutor {
           findings: findingRows.length,
           grounding,
         },
-        prompt_assembly: outcome.assembly,
+        prompt_assembly: {
+          ...outcome.assembly,
+          skill_names: skills.rendered.names.length > 0 ? skills.rendered.names : null,
+          skill_ids: skills.rendered.ids.length > 0 ? skills.rendered.ids : null,
+          skills_tokens: skills.rendered.names.length > 0 ? skills.tokens : null,
+        },
         tool_calls: outcome.chunks.map((c) => ({
           tool: 'review_file',
           args: c.label,
@@ -378,6 +389,25 @@ export class ReviewRunExecutor {
       runLog.info(`repo map: repoIntel failed — ${(err as Error).message}`);
       return undefined;
     }
+  }
+
+  /**
+   * M2 — load + render the agent's linked skills. Logs one line naming the
+   * skills and the tokens they add; logs nothing when no enabled skill is linked.
+   */
+  private async loadSkills(
+    agentId: string,
+    runLog: RunLogger,
+  ): Promise<{ rendered: RenderedSkills; tokens: number }> {
+    const links = await this.agents.linkedSkills(agentId);
+    const rendered = renderSkills(links.map((l) => l.skill));
+    if (rendered.blocks.length === 0) return { rendered, tokens: 0 };
+    // Same join as assemblePrompt, so the count matches the traced block.
+    const tokens = this.container.tokenizer.count(rendered.blocks.join('\n\n'));
+    runLog.info(
+      `Loaded ${rendered.names.length} skill(s) (${tokens.toLocaleString('en-US')} tokens): ${rendered.names.join(', ')}`,
+    );
+    return { rendered, tokens };
   }
 
   /**

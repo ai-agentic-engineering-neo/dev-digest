@@ -1,0 +1,120 @@
+[
+  {
+    "type": "dependency",
+    "from": "src/app/onboarding/_components/AddRepoView/AddRepoView.tsx",
+    "to": "src/lib/hooks/index.ts",
+    "unresolvedTo": "@/lib/hooks",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "FUA-I4-no-hooks-barrel"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/page.tsx",
+    "to": "src/lib/hooks/index.ts",
+    "unresolvedTo": "../lib/hooks",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "FUA-I4-no-hooks-barrel"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/repos/[repoId]/pulls/[number]/page.tsx",
+    "to": "src/lib/hooks/index.ts",
+    "unresolvedTo": "../../../../../lib/hooks",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "FUA-I4-no-hooks-barrel"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/repos/[repoId]/pulls/page.tsx",
+    "to": "src/lib/hooks/index.ts",
+    "unresolvedTo": "@/lib/hooks",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "FUA-I4-no-hooks-barrel"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/settings/[section]/_components/SettingsView/_components/SettingsApiKeys/SettingsApiKeys.tsx",
+    "to": "src/lib/hooks/index.ts",
+    "unresolvedTo": "../../../../../../../lib/hooks",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "FUA-I4-no-hooks-barrel"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/settings/[section]/_components/SettingsView/_components/SettingsModels/SettingsModels.tsx",
+    "to": "src/lib/hooks/index.ts",
+    "unresolvedTo": "../../../../../../../lib/hooks",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "FUA-I4-no-hooks-barrel"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/app-shell/hooks/useShellContext.ts",
+    "to": "src/lib/hooks/index.ts",
+    "unresolvedTo": "../../../lib/hooks",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "FUA-I4-no-hooks-barrel"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/lib/repo-context.tsx",
+    "to": "src/lib/hooks/index.ts",
+    "unresolvedTo": "./hooks",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "FUA-I4-no-hooks-barrel"
+    }
+  }
+]

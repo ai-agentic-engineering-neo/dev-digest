@@ -30,3 +30,4 @@ What we deliberately are not doing.
 ## Index
 
 - [M1 — Run Cost Badge](M1-run-cost-badge.md) — per-run / per-PR cost and tokens
+- [M2 — Skills in the product](M2-skills.md) — skills module, import preview, skills in the review prompt + trace

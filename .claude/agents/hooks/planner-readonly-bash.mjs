@@ -1,0 +1,174 @@
+#!/usr/bin/env node
+// PreToolUse hook for the `planner` subagent (wired in .claude/agents/planner.md frontmatter).
+// The planner gets Bash only to read git history. This hook lets through read-only commands from an
+// allowlist and blocks everything else with exit 2 (stderr goes back to the agent).
+//
+// Best-effort guard for an honest agent, not a sandbox: it parses the command text conservatively and
+// refuses anything it cannot classify (command substitution, unknown commands, output redirection).
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const SIMPLE_COMMANDS = new Set([
+  'cd', 'pwd', 'ls', 'cat', 'head', 'tail', 'wc', 'grep', 'jq', 'sort', 'uniq', 'cut', 'tr', 'diff',
+  'echo', 'basename', 'dirname', 'realpath', 'file', 'stat', 'true',
+]);
+
+const GIT_SUBCOMMANDS = new Set([
+  'log', 'show', 'diff', 'grep', 'blame', 'rev-parse', 'status', 'ls-files', 'ls-tree', 'cat-file',
+  'shortlog', 'merge-base', 'describe', 'branch', 'remote', 'rev-list', 'name-rev',
+]);
+const GIT_BRANCH_FLAGS = new Set(['--show-current', '-a', '--all', '-r', '--remotes', '-l', '--list', '-v', '-vv']);
+const GIT_REMOTE_FLAGS = new Set(['-v', '--verbose']);
+const FIND_FORBIDDEN = new Set(['-delete', '-exec', '-execdir', '-ok', '-okdir', '-fprint', '-fprint0', '-fprintf', '-fls']);
+const GH_READ = { pr: new Set(['view', 'list', 'diff']), issue: new Set(['view', 'list']) };
+
+/**
+ * Split a command line into segments of words, honouring quotes. Returns { segments } or { error }.
+ * Operators |, ||, &&, ; and newlines separate segments. Output redirection is allowed only to
+ * /dev/null or as fd duplication (2>&1). Background `&`, `$(...)`, backticks and process substitution
+ * are refused outright.
+ */
+export function tokenize(cmd) {
+  const s = String(cmd ?? '');
+  if (/\$\(|`|<\(|>\(/.test(s)) return { error: 'command or process substitution is not allowed' };
+  const segments = [];
+  let words = [];
+  let word = '';
+  let inWord = false;
+  const endWord = () => {
+    if (inWord) words.push(word);
+    word = '';
+    inWord = false;
+  };
+  const endSegment = () => {
+    endWord();
+    if (words.length) segments.push(words);
+    words = [];
+  };
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === "'") {
+      const j = s.indexOf("'", i + 1);
+      if (j < 0) return { error: 'unbalanced quote' };
+      word += s.slice(i + 1, j);
+      inWord = true;
+      i = j;
+    } else if (c === '"') {
+      let j = i + 1;
+      while (j < s.length && s[j] !== '"') j += s[j] === '\\' ? 2 : 1;
+      if (j >= s.length) return { error: 'unbalanced quote' };
+      word += s.slice(i + 1, j).replace(/\\(.)/g, '$1');
+      inWord = true;
+      i = j;
+    } else if (c === '\\' && i + 1 < s.length) {
+      word += s[i + 1];
+      inWord = true;
+      i++;
+    } else if (c === ' ' || c === '\t') {
+      endWord();
+    } else if (c === '\n' || c === ';') {
+      endSegment();
+    } else if (c === '|') {
+      endSegment();
+      if (s[i + 1] === '|') i++;
+    } else if (c === '&') {
+      if (s[i + 1] === '&') {
+        endSegment();
+        i++;
+      } else if (s[i - 1] === '>' || s[i - 1] === '<') {
+        word += c; // part of 2>&1, handled below
+        inWord = true;
+      } else {
+        return { error: 'background jobs (&) are not allowed' };
+      }
+    } else if (c === '>') {
+      // Allow N>&M and >/dev/null, N>/dev/null; refuse any other output redirection.
+      const fdDup = /^&\d/.test(s.slice(i + 1));
+      const rest = s.slice(i + 1).replace(/^>/, '').trimStart();
+      if (fdDup) {
+        endWord();
+        i += 2;
+      } else if (rest.startsWith('/dev/null') && !/^\/dev\/null\S/.test(rest)) {
+        if (inWord && /^\d$/.test(word)) { word = ''; inWord = false; }
+        endWord();
+        i = s.indexOf('/dev/null', i) + '/dev/null'.length - 1;
+      } else {
+        return { error: 'output redirection to a file is not allowed' };
+      }
+    } else {
+      word += c;
+      inWord = true;
+    }
+  }
+  endSegment();
+  return { segments };
+}
+
+function checkGit(args) {
+  let i = 0;
+  while (i < args.length && args[i].startsWith('-')) {
+    if (args[i] === '-C') i += 2;
+    else if (args[i] === '--no-pager') i += 1;
+    else return `git option ${args[i]} before the subcommand is not allowed`;
+  }
+  const sub = args[i];
+  const rest = args.slice(i + 1);
+  if (!sub) return 'bare git is not allowed';
+  if (!GIT_SUBCOMMANDS.has(sub)) return `git ${sub} is not read-only`;
+  if (rest.some((a) => a.startsWith('--output') || a === '--ext-diff' || a === '-O' || a.startsWith('--open-files-in-pager'))) {
+    return `git ${sub} with a writing or program-running flag is not allowed`;
+  }
+  if (sub === 'branch' && rest.some((a) => !GIT_BRANCH_FLAGS.has(a))) return 'git branch may only list branches';
+  if (sub === 'remote' && rest.some((a) => !GIT_REMOTE_FLAGS.has(a))) return 'git remote may only list remotes';
+  return null;
+}
+
+function checkSegment(words) {
+  const [cmd, ...args] = words;
+  if (cmd === 'git') return checkGit(args);
+  if (cmd === 'find') {
+    const bad = args.find((a) => FIND_FORBIDDEN.has(a));
+    return bad ? `find ${bad} is not allowed` : null;
+  }
+  if (cmd === 'gh') {
+    const allowed = GH_READ[args[0]];
+    return allowed && allowed.has(args[1]) ? null : `gh ${args.slice(0, 2).join(' ')} is not a read command`;
+  }
+  if (cmd === 'sort' && args.some((a) => a === '-o' || a.startsWith('--output'))) return 'sort -o writes a file';
+  if (SIMPLE_COMMANDS.has(cmd)) return null;
+  return `\`${cmd}\` is not on the planner's read-only allowlist`;
+}
+
+/** @returns {string|null} reason to block, or null to allow */
+export function checkCommand(cmd) {
+  const { segments, error } = tokenize(cmd);
+  if (error) return error;
+  if (!segments.length) return null;
+  for (const words of segments) {
+    const reason = checkSegment(words);
+    if (reason) return reason;
+  }
+  return null;
+}
+
+function main() {
+  let input;
+  try {
+    input = JSON.parse(readFileSync(0, 'utf8') || '{}');
+  } catch {
+    process.stderr.write('planner-readonly-bash: could not parse hook input; blocking.\n');
+    process.exit(2);
+  }
+  if (input.tool_name !== 'Bash') process.exit(0);
+  const reason = checkCommand(input.tool_input?.command);
+  if (!reason) process.exit(0);
+  process.stderr.write(
+    `Blocked: the planner is read-only (${reason}).\n` +
+      'Allowed: git log/show/diff/grep/blame/rev-parse/status/ls-files/…, ls, cat, head, tail, wc, grep, jq, find ' +
+      '(no -exec/-delete), sort, uniq, cut, tr, diff, gh pr|issue view/list. No redirection to files, no $(…).\n' +
+      'Prefer the Read, Grep and Glob tools; put anything that needs other commands under "Risks & open questions".\n',
+  );
+  process.exit(2);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();

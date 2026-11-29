@@ -29,6 +29,11 @@ import {
 
 const MODES = ['auto', 'quick', 'full'];
 
+/** File names go into prompts inside backticks: they must not be able to close them or add lines. */
+export function promptSafe(p) {
+  return String(p).replace(/[`\r\n\t\u0000-\u001f]/g, '?');
+}
+
 export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = true, stateDir, routingPath } = {}) {
   if (!MODES.includes(mode)) throw new Error(`unknown mode "${mode}" (use auto, quick or full)`);
   const routing = loadRouting(routingPath);
@@ -133,7 +138,7 @@ export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = t
           INSIGHTS: insights.length ? insights.map((p) => `   - \`${p}\``).join('\n') : '   - (none)',
           BASE: `${snap.base.ref} @ ${snap.base.mergeBase.slice(0, 7)}`,
           DIFF_PATH: diffPath,
-          FILES: chunk.map((f) => `   - \`${f.path}\`${f.untracked ? ' (new, untracked)' : ''}`).join('\n'),
+          FILES: chunk.map((f) => `   - \`${promptSafe(f.path)}\`${f.untracked ? ' (new, untracked)' : ''}`).join('\n'),
           OUTPUT_PATH: outputPath,
         }),
       );
@@ -156,18 +161,18 @@ export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = t
     });
   }
 
-  // --- specs (full mode only) -----------------------------------------------------------------
+  // --- specs: matched in every mode (shown by --plan), reviewed in full mode only ---------------
+  const tracked = (git(['ls-files', '-z'], { cwd: root }) ?? '').split('\0').filter(Boolean);
+  const allFiles = [...new Set([...tracked, ...untrackedFiles(root)])];
+  const specMatches = matchSpecs({
+    candidates: specCandidates(allFiles, cfg.specs ?? []).filter((p) => existsSync(join(root, p))),
+    changedPaths: files.map((f) => f.path),
+    branch: snap.branch,
+    commitText: commitMessages(root, snap.base.mergeBase),
+  });
   let specs = [];
   if (resolved === 'full') {
-    const tracked = (git(['ls-files', '-z'], { cwd: root }) ?? '').split('\0').filter(Boolean);
-    const all = [...new Set([...tracked, ...untrackedFiles(root)])];
-    const matched = matchSpecs({
-      candidates: specCandidates(all, cfg.specs ?? []).filter((p) => existsSync(join(root, p))),
-      changedPaths: files.map((f) => f.path),
-      branch: snap.branch,
-      commitText: commitMessages(root, snap.base.mergeBase),
-    });
-    specs = matched.map((s) => {
+    specs = specMatches.map((s) => {
       const sid = safeId(`spec-${s.path.replace(/\.md$/, '')}`);
       const specPath = join(root, s.path);
       const cacheKey = sha256(readText(specPath), specTpl, fullDiff);
@@ -183,7 +188,7 @@ export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = t
           SPEC_REASONS: s.reasons.join('; '),
           BASE: `${snap.base.ref} @ ${snap.base.mergeBase.slice(0, 7)}`,
           DIFF_PATH: fullDiffPath,
-          FILES: files.filter((f) => f.category !== 'skipped').map((f) => `  - \`${f.path}\``).join('\n'),
+          FILES: files.filter((f) => f.category !== 'skipped').map((f) => `  - \`${promptSafe(f.path)}\``).join('\n'),
           OUTPUT_PATH: outputPath,
         }),
       );
@@ -212,6 +217,7 @@ export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = t
     fullDiffPath,
     buckets,
     specs,
+    specMatches,
     coverage: checkCoverage(root, cfg),
     maxParallelAgents: cfg.maxParallelAgents,
     warnings: [...snap.base.warnings],
@@ -259,8 +265,9 @@ export function formatPlan(plan, { dryRun = false } = {}) {
   }
 
   out.push('');
-  if (plan.mode.resolved !== 'full') out.push('Spec review: full mode only');
-  else if (!plan.specs.length) out.push('Spec review: no spec found');
+  if (!plan.specMatches.length) out.push('Spec review: no spec found');
+  else if (plan.mode.resolved !== 'full')
+    out.push(`Spec review (runs in full mode only): ${plan.specMatches.map((s) => `${s.path} (${s.reasons.join('; ')})`).join(', ')}`);
   else {
     out.push('Spec review:');
     for (const s of plan.specs)

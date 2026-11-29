@@ -29,6 +29,20 @@ export function addWaiver(P, { id, reason, by, now = new Date() }) {
   return f;
 }
 
+/** Re-apply waivers to the last run without re-reviewing, if nothing changed since. */
+function reapply(root, P) {
+  const plan = readJson(P.plan);
+  const routing = loadRouting();
+  const snap = plan && takeSnapshot(root, routing.config, { baseRef: plan.base.mergeBase, fetch: false });
+  if (plan && readJson(P.merged) && snap.diffHash === plan.diffHash) {
+    const result = finalize(P);
+    console.log(formatChat(result, P.report));
+    publish(root, P, routing);
+  } else {
+    console.log('files changed since the last run: rerun /pr-self-review to apply the change.');
+  }
+}
+
 function main() {
   const args = parseArgs(process.argv.slice(2), ['list']);
   const root = repoRoot();
@@ -45,6 +59,7 @@ function main() {
       store.waivers = (store.waivers ?? []).filter((w) => w.id !== args.remove);
       writeJson(P.waivers, store);
       console.log(`removed waiver ${args.remove}`);
+      reapply(root, P);
       return;
     }
     const [id, ...rest] = args._;
@@ -52,18 +67,7 @@ function main() {
     const by = (git(['config', 'user.name'], { cwd: root, allowFail: true }) ?? '').trim() || 'unknown';
     const f = addWaiver(P, { id, reason: rest.join(' '), by });
     console.log(`waived ${id}: ${f.title}`);
-
-    // Re-apply to the last run without re-reviewing, if nothing changed since.
-    const plan = readJson(P.plan);
-    const routing = loadRouting();
-    const snap = plan && takeSnapshot(root, routing.config, { baseRef: plan.base.mergeBase, fetch: false });
-    if (plan && readJson(P.merged) && snap.diffHash === plan.diffHash) {
-      const result = finalize(P);
-      console.log(formatChat(result, P.report));
-      publish(root, P, routing);
-    } else {
-      console.log('files changed since the last run: rerun /pr-self-review to apply the waiver.');
-    }
+    reapply(root, P);
   } catch (err) {
     console.error(`pr-self-review waive: ${err.message}`);
     process.exit(1);

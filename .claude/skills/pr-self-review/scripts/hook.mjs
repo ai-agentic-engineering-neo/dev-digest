@@ -16,9 +16,20 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-/** Remove quoting so `pr-self-"review"` or `w\aive.mjs` match like the plain text. */
+/** Remove quoting so `pr-self-"review"` or `w\aive.mjs` match like the plain text; collapse `//`, `/./`, `x/../`. */
 export function normalize(cmd) {
-  return String(cmd ?? '').replace(/["'`\\]/g, '');
+  return collapsePath(String(cmd ?? '').replace(/["'`\\]/g, ''));
+}
+
+/** `a//b/./c/../d` → `a/b/d`, without touching the file system (works inside command strings too). */
+export function collapsePath(s) {
+  let out = s.replace(/\/{2,}/g, '/').replace(/\/(\.\/)+/g, '/');
+  let prev;
+  do {
+    prev = out;
+    out = out.replace(/\/(?!\.\.\/)[^/\s]+\/\.\.\//g, '/');
+  } while (out !== prev);
+  return out;
 }
 
 // `gh pr [flags] create|merge|ready`, REST pulls create/merge, GraphQL mutations.
@@ -39,10 +50,10 @@ export function gatedAction(normCmd) {
 
 const WAIVE = /\bnode\b[^;&|\n]*waive\.mjs|(^|[;&|]\s*)[^\s;&|]*waive\.mjs/;
 const STATUS_FORGE = /\bgh\s+api\b[\s\S]*\bstatuses\b/;
-const STATE_REF = /pr-self-review\/(result\.json|waivers\.json|cache\b|report\.md|pr-summary\.md)/;
+const STATE_REF = /pr-self-review\/(result\.json|waivers\.json|cache\b|report\.md|pr-summary\.md)/i;
 const WRITE_OPS = /(^|[^<])>|<<|\btee\b|\bmv\b|\bcp\b|\brm\b|\bsed\s+-i|\bnode\s+(-e|--eval|-p|--print)\b|\bpython3?\b|\bperl\b|\bruby\b|\btruncate\b|\bln\b|\bdd\b/;
 const PUSH_OR_CREATE = /\bgit\s+push\b|\bgh\s+pr\s+(?:(?:-R|--repo)(?:\s+|=)\S+\s+)*create\b/;
-const PROTECTED_FILES = /[\\/]pr-self-review[\\/](result\.json|waivers\.json|report\.md|pr-summary\.md|cache[\\/])/;
+const PROTECTED_FILES = /\/pr-self-review\/(result\.json|waivers\.json|report\.md|pr-summary\.md|cache\/)/i;
 const EDIT_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'];
 
 const HOW_TO_FIX =
@@ -77,7 +88,7 @@ export function decide(input, deps) {
   }
 
   if (event === 'PreToolUse' && EDIT_TOOLS.includes(tool)) {
-    const p = String(ti.file_path ?? ti.notebook_path ?? '');
+    const p = editPath(ti);
     if (PROTECTED_FILES.test(p) && deps.isStatePath(p))
       return { action: 'deny', message: 'pr-self-review: review state is written only by the skill scripts; subagents write only their run/ output file.' };
     return { action: 'allow' };
@@ -92,8 +103,13 @@ export function mustFailClosed(input) {
   if (input.hook_event_name !== 'PreToolUse') return false;
   const ti = input.tool_input ?? {};
   if (input.tool_name === 'Bash') return Boolean(gatedAction(normalize(ti.command)));
-  if (EDIT_TOOLS.includes(input.tool_name)) return PROTECTED_FILES.test(String(ti.file_path ?? ti.notebook_path ?? ''));
+  if (EDIT_TOOLS.includes(input.tool_name)) return PROTECTED_FILES.test(editPath(ti));
   return false;
+}
+
+/** The edited path, normalised (`..`, `//`, `./`, backslashes) so tricks like `run/../waivers.json` still match. */
+export function editPath(ti) {
+  return collapsePath(String(ti.file_path ?? ti.notebook_path ?? '').replace(/\\/g, '/'));
 }
 
 function deny(message) {
@@ -132,7 +148,8 @@ async function main() {
     const c = needsCtx ? await context() : null;
     const decision = decide(input, {
       freshness: () => c.freshness(c.root, c.loadRouting(), { result: c.readJson(c.P.result) }),
-      isStatePath: (p) => resolve(c.root, p).startsWith(c.stateDir + sep),
+      // Case-insensitive: macOS file systems usually are.
+      isStatePath: (p) => resolve(c.root, p).toLowerCase().startsWith((c.stateDir + sep).toLowerCase()),
     });
 
     if (decision.action === 'deny') deny(decision.message);

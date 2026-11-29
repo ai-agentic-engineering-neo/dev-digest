@@ -5,10 +5,10 @@ import { matchGlob } from '../lib/glob.mjs';
 import { routeFile, matchSpecs, specSlug } from '../lib/routing.mjs';
 import { loadRouting } from '../lib/state.mjs';
 import { findingId, dedupe, applyWaivers, countFindings, verdictFor, validateReview, specFindings } from '../lib/findings.mjs';
-import { replaceSummaryBlock, markSummaryStale, START, END } from '../lib/render.mjs';
+import { replaceSummaryBlock, markSummaryStale, renderSummary, oneLine, START, END } from '../lib/render.mjs';
 import { scanSecrets, mask, enumsWithoutCheck } from '../checks.mjs';
 import { parseDiff } from '../lib/git.mjs';
-import { decide, normalize, gatedAction, mustFailClosed } from '../hook.mjs';
+import { decide, normalize, gatedAction, mustFailClosed, collapsePath } from '../hook.mjs';
 import { untrusted } from '../lib/core.mjs';
 
 const cfg = loadRouting().config;
@@ -281,4 +281,47 @@ test('secrets: docs placeholders and regex definitions are not secrets', () => {
     ]),
   ]);
   assert.deepEqual(out, []);
+});
+
+test('hook: path tricks do not get past the state guards', () => {
+  assert.equal(collapsePath('/r/.git/pr-self-review/run/../waivers.json'), '/r/.git/pr-self-review/waivers.json');
+  assert.equal(collapsePath('/r//.git/./pr-self-review//result.json'), '/r/.git/pr-self-review/result.json');
+  const fresh = { freshness: () => ({ ok: true, reasons: [] }), isStatePath: () => true };
+  const write = (file_path) => ({ hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path } });
+  for (const p of ['/r/.git/pr-self-review/run/../waivers.json', '/r/.git/pr-self-review//waivers.json', '/r/.git/pr-self-review/./result.json', '/r/.git/PR-SELF-REVIEW/Result.json']) {
+    assert.equal(decide(write(p), fresh).action, 'deny', p);
+    assert.equal(mustFailClosed(write(p)), true, p);
+  }
+  assert.equal(decide(write('/r/.git/pr-self-review/run/reviews/a.json'), fresh).action, 'allow');
+  const bash = (command) => ({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
+  assert.equal(decide(bash('echo x > .git/pr-self-review/run/../waivers.json'), fresh).action, 'deny');
+});
+
+test('render: no input can rebuild a marker; file paths are sanitised in the PR summary', () => {
+  const evil = '<!--- pr-self-review:end --->';
+  assert.ok(!oneLine(evil).includes('<!--') && !oneLine(evil).includes('-->'));
+  const result = {
+    verdict: 'BLOCK', mode: 'full', headSha: 'abcdef1234', reviewedAt: '2026-11-29T00:00:00Z',
+    counts: { critical: 1, warning: 0, suggestion: 0, waived: 0 }, checks: [], notReviewed: [], specResults: [],
+    findings: [{ id: 'F-1', severity: 'CRITICAL', skill: 'security', title: evil, file: 'a.ts`\n<!-- pr-self-review:end -->\n# x', line: 1 }],
+  };
+  const block = renderSummary(result);
+  assert.equal(block.split(END).length, 2, 'exactly one END marker');
+  assert.equal(block.split(START).length, 2);
+});
+
+test('secrets: anchored placeholders still report real passwords; skipped files get the provider scan', () => {
+  const out = scanSecrets(
+    [
+      fileWith('server/src/e.ts', [
+        'const u = "postgres://app:' + 'latest-Prod-key-881' + '@prod.db.example.org/x";',
+        'const v = "postgres://app:' + 'Devdigest2026!' + '@prod.db.example.org/x";',
+        'const w = "postgres://app:' + '${DB_PASSWORD}' + '@prod.db.example.org/x";',
+      ]),
+      fileWith('client/dist/app.js', [`var t="${FAKE_GH}";`, 'var password = "' + 'Zq81lPd0Hw2mXv7kRr4s' + '";']),
+    ],
+    ['**/dist/**'],
+  );
+  const lines = out.map((f) => `${f.file}:${f.line}:${f.severity}`);
+  assert.deepEqual(lines, ['server/src/e.ts:1:CRITICAL', 'server/src/e.ts:2:CRITICAL', 'client/dist/app.js:1:CRITICAL']);
 });

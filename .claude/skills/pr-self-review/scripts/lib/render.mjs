@@ -6,12 +6,16 @@ export const END = '<!-- pr-self-review:end -->';
 const ICON = { PASS: '✅', BLOCK: '⛔', INCOMPLETE: '⚠️' };
 
 function loc(f) {
-  return f.line ? `${f.file}:${f.line}` : f.file;
+  const file = oneLine(f.file, 200).replace(/`/g, "'");
+  return f.line ? `${file}:${f.line}` : file;
 }
 
-/** One line of untrusted (LLM or code) text; HTML comment delimiters are defused so they cannot fake our markers. */
-function oneLine(s, n = 160) {
-  const t = String(s ?? '').replace(/<!--/g, '<!-').replace(/-->/g, '->').replace(/\s+/g, ' ').trim();
+/**
+ * One line of untrusted (LLM or code) text. `<` and `>` become entities, so no input can rebuild an HTML comment
+ * or our start/end markers (single-pass replacements of "<!--" can be undone by inputs like "<!---").
+ */
+export function oneLine(s, n = 160) {
+  const t = String(s ?? '').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\s+/g, ' ').trim();
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 }
 
@@ -40,7 +44,7 @@ function specSection(specResults = [], lines) {
     const crit = s.criteria ?? [];
     const n = (st) => crit.filter((c) => c.status === st).length;
     lines.push(`- \`${s.spec}\`: ${n('met')} met, ${n('partial')} partial, ${n('missing')} missing, ${n('not-verifiable')} not verifiable`);
-    for (const c of crit.filter((x) => x.contradicts)) lines.push(`  - **contradicts spec:** ${oneLine(c.criterion)} (${oneLine(c.evidence, 100)})`);
+    for (const c of crit.filter((x) => x.contradicts)) lines.push(`  - **contradicts spec:** ${oneLine(c.criterion, 1000)} (${oneLine(c.evidence, 1000)})`);
     for (const c of crit.filter((x) => !x.contradicts && (x.status === 'missing' || x.status === 'partial')))
       lines.push(`  - ${c.status}: ${oneLine(c.criterion)}`);
   }

@@ -308,6 +308,10 @@ Differences from the plan above, and why:
 - **Untracked files**: symlinks are shown as `symlink → target` and never followed; files above 512 KB are stubbed,
   so nothing outside the repo or oversized reaches reviewer prompts.
 - **Verifier prompts** wrap the reviewer's title, rule, file and evidence in `<untrusted>`.
+- **Spec matching** runs in every mode so `--plan` always lists matched specs; the spec reviewer itself still runs
+  in `full` mode only.
+- **Untrusted text in outputs**: finding titles and file paths are entity-escaped in the PR summary, file names are
+  sanitised in prompts, and Write/Edit paths are normalised (`..`, `//`, case) before the hook checks them.
 - **drizzle-kit**: `out` must be relative to `server/` (it prefixes `./`), and it can exit 0 on errors, so only
   "No schema changes" counts as a pass.
 - **gh CLI** missing → the review and the local gate work; the GitHub status and PR-summary sync are skipped with a

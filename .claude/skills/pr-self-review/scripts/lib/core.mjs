@@ -1,6 +1,6 @@
 // merge → (verifiers) → finalize, plus the freshness check the hook and the GitHub status rely on.
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
 import { takeSnapshot } from './snapshot.mjs';
 import { headSha as gitHead } from './git.mjs';
 import {
@@ -75,8 +75,15 @@ export function merge(P, { failFast = false } = {}) {
   if (!failFast && plan.mode.resolved === 'full') {
     const tpl = readText(join(SKILL_DIR, 'verifier-prompt.md'));
     for (const f of findings.filter((x) => x.source === 'llm' && x.severity === 'CRITICAL')) {
-      const abs = join(plan.repoRoot, f.file);
-      const fileText = existsSync(abs) ? readFileSync(abs, 'utf8') : '';
+      // f.file comes from an LLM: read it only if it is a regular, reasonably sized file inside the repo.
+      const abs = resolve(plan.repoRoot, f.file);
+      let fileText = '';
+      try {
+        const st = statSync(abs);
+        if (abs.startsWith(plan.repoRoot + sep) && st.isFile() && st.size <= 2 * 1024 * 1024) fileText = readFileSync(abs, 'utf8');
+      } catch {
+        /* missing file → empty */
+      }
       const cacheKey = sha256(f.id, fileText, tpl);
       const cachePath = join(P.cache, `verify-${cacheKey}.json`);
       const sid = safeId(`verify-${f.id}`);

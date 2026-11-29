@@ -85,6 +85,7 @@ test('collect: auto picks quick for small diffs; diff hash is stable and tracks 
   assert.equal(a.mode.resolved, 'quick');
   assert.deepEqual([...new Set(a.buckets.map((b) => b.skill))].sort(), ['onion-architecture', 'security']);
   assert.equal(a.specs.length, 0, 'no spec review in quick mode');
+  assert.deepEqual(a.specMatches.map((s) => s.path), ['client/specs/M3-repo-stats.md'], 'but the match is shown (--plan)');
   const b = collect({ cwd: repo.root, mode: 'auto', fetch: false, stateDir: repo.stateDir });
   assert.equal(a.diffHash, b.diffHash);
   repo.write('server/src/modules/repos/routes.ts', 'export const routes = 4;\n');
@@ -260,4 +261,15 @@ test('collect: untracked symlinks are not followed; big files are stubbed; INSIG
   const onion = plan.buckets.find((b) => b.skill === 'onion-architecture');
   assert.deepEqual(onion.insights.map((p) => p.replace(`${plan.repoRoot}/`, '')), ['server/INSIGHTS.md', 'INSIGHTS.md']);
   assert.ok(readFileSync(onion.promptPath, 'utf8').includes(join(plan.repoRoot, 'server/INSIGHTS.md')));
+});
+
+test('collect: file names cannot inject lines into reviewer prompts', (t) => {
+  const { repo } = setup();
+  t.after(repo.cleanup);
+  repo.write('server/src/evil`name.ts', 'export const x = 1;\n');
+  const plan = collect({ cwd: repo.root, mode: 'quick', fetch: false, stateDir: repo.stateDir });
+  const b = plan.buckets.find((x) => x.files.includes('server/src/evil`name.ts'));
+  const prompt = readFileSync(b.promptPath, 'utf8');
+  assert.ok(prompt.includes('server/src/evil?name.ts'));
+  assert.ok(!prompt.includes('evil`name'));
 });

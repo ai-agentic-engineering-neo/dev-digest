@@ -177,7 +177,9 @@ const CODE_LIKE = /[()[\]|*{}]/;
 const SECRET_NAME = '[A-Za-z0-9_]*(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|private[_-]?key)[A-Za-z0-9_]*';
 const GENERIC_SECRET_QUOTED = new RegExp(`(${SECRET_NAME})["'\`]?\\s*[:=]\\s*["'\`]([^"'\`\\s]{12,})["'\`]`, 'i');
 const GENERIC_SECRET_ENV = new RegExp(`^\\s*(?:export\\s+)?(${SECRET_NAME})=([^\\s"'\`#]{12,})\\s*$`, 'i');
-const PLACEHOLDER = /example|sample|xxx|changeme|change-me|your[-_]|<|\$\{|\$[A-Z_]|process\.env|dummy|fake|placeholder|redacted|test|mock|devdigest|secret\.|config\./i;
+// Anchored: a real password that merely contains "test" or "$" must still be reported.
+const PLACEHOLDER =
+  /^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$|^<[^>]*>$|^process\.env\.|^(secret|config|env|settings)\.|example|changeme|change-me|^your[-_]|placeholder|redacted|^x{4,}$|^\*+$|^(dummy|fake|test|mock|sample|devdigest)[\w-]*$/i;
 const ENV_FILE = /(^|\/)\.env(\.[\w-]+)*$/;
 const ENV_OK = /\.(example|sample|template|dist)$/;
 
@@ -196,7 +198,8 @@ export function scanSecrets(snapFiles, skipGlobs = []) {
       );
       continue;
     }
-    if (matchAny(f.path, skipGlobs)) continue;
+    // Skipped files (dist/, snapshots, lockfiles) still get the provider-key scan; only the generic one is skipped.
+    const skipped = matchAny(f.path, skipGlobs);
     for (const { line, content } of f.diff.added) {
       let hit = false;
       for (const [label, re] of SECRET_PATTERNS) {
@@ -208,7 +211,7 @@ export function scanSecrets(snapFiles, skipGlobs = []) {
         );
         break;
       }
-      if (hit) continue;
+      if (hit || skipped) continue;
       const u = content.match(DB_URI);
       if (u && !LOCAL_HOST.test(u[2]) && !PLACEHOLDER.test(u[1]) && !PLACEHOLDER_WORD.test(u[1])) {
         out.push(

@@ -1,7 +1,7 @@
 import type { Container } from '../../platform/container.js';
 import type {
   Agent,
-  AgentSkillLink,
+  AgentSkill,
   AgentVersion,
   CiFailOn,
   ModelInfo,
@@ -10,6 +10,7 @@ import type {
 } from '@devdigest/shared';
 import { AgentsRepository } from './repository.js';
 import { toAgentDto, toAgentVersionDto } from './helpers.js';
+import { ValidationError } from '../../platform/errors.js';
 
 /**
  * A2 — agents service. Business logic for the Agents tab + Agent Editor.
@@ -56,13 +57,18 @@ export class AgentsService {
   }
 
   async list(workspaceId: string): Promise<Agent[]> {
-    const rows = await this.repo.list(workspaceId);
-    return rows.map(toAgentDto);
+    const [rows, counts] = await Promise.all([
+      this.repo.list(workspaceId),
+      this.repo.skillCounts(workspaceId),
+    ]);
+    return rows.map((r) => ({ ...toAgentDto(r), skill_count: counts.get(r.id) ?? 0 }));
   }
 
   async get(workspaceId: string, id: string): Promise<Agent | undefined> {
     const row = await this.repo.getById(workspaceId, id);
-    return row ? toAgentDto(row) : undefined;
+    if (!row) return undefined;
+    const links = await this.repo.skillIdsForAgent(id);
+    return { ...toAgentDto(row), skill_count: links.length };
   }
 
   /** Delete an agent (and its versions/skill-links, via cascade). */
@@ -135,40 +141,59 @@ export class AgentsService {
     return row ? toAgentVersionDto(row) : undefined;
   }
 
-  /** Linked skills for an agent as AgentSkillLink[] (ordered). */
-  async skillLinks(agentId: string): Promise<AgentSkillLink[]> {
-    const links = await this.repo.linkedSkills(agentId);
-    return links.map((l) => ({ agent_id: agentId, skill_id: l.skill.id, order: l.order }));
+  /** Linked skills for an agent, in prompt order. Undefined when the agent isn't in the workspace. */
+  async agentSkills(workspaceId: string, agentId: string): Promise<AgentSkill[] | undefined> {
+    const agent = await this.repo.getById(workspaceId, agentId);
+    if (!agent) return undefined;
+    return this.repo.agentSkills(agentId);
   }
 
   /**
-   * Set / reorder the agent's linked skills. If `skillIds` is provided, replaces
-   * the whole set in that order. Returns the resulting ordered links.
+   * Replace the agent's linked skills with `skillIds`, in that order (attach,
+   * detach and reorder all go through here). One transaction: every id must be
+   * a skill of this workspace (else 422), and a changed ordered set bumps the
+   * agent version + snapshots it, so a trace's `config.version` pins the prompt.
    */
   async setSkills(
     workspaceId: string,
     agentId: string,
     skillIds: string[],
-  ): Promise<AgentSkillLink[] | undefined> {
-    const agent = await this.repo.getById(workspaceId, agentId);
-    if (!agent) return undefined;
-    await this.repo.setSkills(agentId, skillIds);
-    return this.skillLinks(agentId);
+  ): Promise<AgentSkill[] | undefined> {
+    if (new Set(skillIds).size !== skillIds.length) {
+      throw new ValidationError('skill_ids contains duplicates', { field: 'skill_ids' });
+    }
+    return this.repo.transaction(async (repo) => {
+      const agent = await repo.getById(workspaceId, agentId);
+      if (!agent) return undefined;
+      const known = new Set(await repo.skillIdsInWorkspace(workspaceId, skillIds));
+      const unknown = skillIds.filter((id) => !known.has(id));
+      if (unknown.length > 0) {
+        throw new ValidationError('Unknown skill for this workspace', { skill_ids: unknown });
+      }
+      const current = await repo.skillIdsForAgent(agentId);
+      const changed =
+        current.length !== skillIds.length || current.some((id, i) => id !== skillIds[i]);
+      if (changed) {
+        await repo.setSkills(agentId, skillIds);
+        await repo.bumpVersion(workspaceId, agentId);
+      }
+      return repo.agentSkills(agentId);
+    });
   }
 
-  /** Link a single skill (append or set order) — additive to existing links. */
+  /** Link one skill at `order` (default: last). Same rules as setSkills. */
   async linkSkill(
     workspaceId: string,
     agentId: string,
     skillId: string,
     order?: number,
-  ): Promise<AgentSkillLink[] | undefined> {
+  ): Promise<AgentSkill[] | undefined> {
     const agent = await this.repo.getById(workspaceId, agentId);
     if (!agent) return undefined;
-    const existing = await this.repo.linkedSkills(agentId);
-    const resolvedOrder = order ?? existing.length;
-    await this.repo.linkSkill(agentId, skillId, resolvedOrder);
-    return this.skillLinks(agentId);
+    const ids = (await this.repo.skillIdsForAgent(agentId)).filter((id) => id !== skillId);
+    const at = Math.max(0, Math.min(order ?? ids.length, ids.length));
+    ids.splice(at, 0, skillId);
+    return this.setSkills(workspaceId, agentId, ids);
   }
 
   /**

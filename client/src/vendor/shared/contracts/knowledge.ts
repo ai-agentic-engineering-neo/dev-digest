@@ -115,7 +115,13 @@ export type MemoryItem = z.infer<typeof MemoryItem>;
 export const SkillType = z.enum(['rubric', 'convention', 'security', 'custom']);
 export type SkillType = z.infer<typeof SkillType>;
 
-export const SkillSource = z.enum(['manual', 'imported_url', 'extracted', 'community']);
+export const SkillSource = z.enum([
+  'manual',
+  'imported_url',
+  'imported_file',
+  'extracted',
+  'community',
+]);
 export type SkillSource = z.infer<typeof SkillSource>;
 
 export const Skill = z.object({
@@ -128,8 +134,70 @@ export const Skill = z.object({
   enabled: z.boolean(),
   version: z.number().int(),
   evidence_files: z.array(z.string()).nullish(),
+  /** How many agents link this skill (list/detail responses). */
+  agent_count: z.number().int().optional(),
 });
 export type Skill = z.infer<typeof Skill>;
+
+// Limits shared by the editor and the import flow.
+export const SKILL_NAME_MAX = 80;
+export const SKILL_DESCRIPTION_MAX = 500;
+export const SKILL_BODY_MAX = 64_000;
+
+/** POST /skills. `imported_file` is the confirm step of the import flow. */
+export const CreateSkillInput = z.object({
+  name: z.string().trim().min(1).max(SKILL_NAME_MAX),
+  description: z.string().trim().min(1).max(SKILL_DESCRIPTION_MAX),
+  type: SkillType,
+  body: z.string().trim().min(1).max(SKILL_BODY_MAX),
+  source: z.enum(['manual', 'imported_file']).optional(),
+  enabled: z.boolean().optional(),
+});
+export type CreateSkillInput = z.infer<typeof CreateSkillInput>;
+
+/** PUT /skills/:id. A changed body creates a new immutable version. */
+export const UpdateSkillInput = CreateSkillInput.omit({ source: true }).partial();
+export type UpdateSkillInput = z.infer<typeof UpdateSkillInput>;
+
+export const SkillVersion = z.object({
+  skill_id: z.string(),
+  version: z.number().int(),
+  body: z.string(),
+  created_at: z.string(),
+});
+export type SkillVersion = z.infer<typeof SkillVersion>;
+
+/** POST /skills/import/preview: a .md, .zip or .skill file, base64-encoded. */
+export const SkillImportRequest = z.object({
+  filename: z.string().trim().min(1).max(255),
+  content_base64: z.string().min(1),
+});
+export type SkillImportRequest = z.infer<typeof SkillImportRequest>;
+
+/** core = SKILL.md; reference = extra markdown shown only; skipped = never read or run. */
+export const SkillImportFileStatus = z.enum(['core', 'reference', 'skipped']);
+export type SkillImportFileStatus = z.infer<typeof SkillImportFileStatus>;
+
+export const SkillImportFile = z.object({
+  path: z.string(),
+  size: z.number().int(),
+  status: SkillImportFileStatus,
+  reason: z.string().nullish(),
+});
+export type SkillImportFile = z.infer<typeof SkillImportFile>;
+
+/** Nothing is saved by the preview; the user confirms with POST /skills. */
+export const SkillImportPreview = z.object({
+  draft: z.object({
+    name: z.string(),
+    description: z.string(),
+    type: SkillType,
+    body: z.string(),
+  }),
+  files: z.array(SkillImportFile),
+  warnings: z.array(z.string()),
+});
+export type SkillImportPreview = z.infer<typeof SkillImportPreview>;
 
 export const CommunitySkill = z.object({
   name: z.string(),
@@ -182,6 +250,8 @@ export const Agent = z.object({
   // Inject repo-intel context (repo skeleton + callers + rank note) into this
   // agent's review prompt. Default on; gated again by the global flag.
   repo_intel: z.boolean().default(true),
+  /** Number of linked skills (list/detail responses). */
+  skill_count: z.number().int().optional(),
 });
 export type Agent = z.infer<typeof Agent>;
 
@@ -191,3 +261,13 @@ export const AgentSkillLink = z.object({
   order: z.number().int(),
 });
 export type AgentSkillLink = z.infer<typeof AgentSkillLink>;
+
+/** A linked skill as the agent editor's Skills tab shows it. */
+export const AgentSkill = AgentSkillLink.extend({
+  name: z.string(),
+  description: z.string(),
+  type: SkillType,
+  enabled: z.boolean(),
+  version: z.number().int(),
+});
+export type AgentSkill = z.infer<typeof AgentSkill>;

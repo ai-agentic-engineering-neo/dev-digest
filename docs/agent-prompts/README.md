@@ -9,6 +9,8 @@ in the DB). The canonical, reviewable copies live next to this file:
 - [`general-reviewer.md`](./general-reviewer.md)
 - [`security-reviewer.md`](./security-reviewer.md)
 - [`performance-reviewer.md`](./performance-reviewer.md)
+- [`test-quality-reviewer.md`](./test-quality-reviewer.md) (deliberately generic: its
+  linked skills carry the test-review rules)
 
 > The DB is the source of truth at run time. These files are the human-readable
 > originals — when you change a prompt, edit the file here **and** push it to the
@@ -19,26 +21,40 @@ in the DB). The canonical, reviewable copies live next to this file:
 Assembly happens in `reviewer-core/src/prompt.ts` (`assemblePrompt`). The model
 receives exactly two messages:
 
-**System message** = your agent prompt **+** a fixed injection guard:
+**System message** = your agent prompt **+** the agent's skills **+** a fixed
+injection guard:
 
 ```
 <your system_prompt>
 
-<INJECTION_GUARD>   // appended verbatim to EVERY agent, every run
+## Skills               // only when the agent has enabled skills linked
+### <skill name>        // one block per skill, in the agent's link order
+> <skill description>
+<skill body>
+
+<INJECTION_GUARD>   // appended verbatim to EVERY agent, every run, always last
 ```
 
-`INJECTION_GUARD` (`prompt.ts:16`) tells the model that everything inside
+A run gets a skill only when it is linked to the agent **and** enabled globally
+(server `run-executor.ts`, rendered by `renderSkillBlock` in
+`server/src/modules/skills/domain.ts`). Skills are instructions a human attached,
+so they sit in the system message, not wrapped as untrusted; a `</untrusted>` in a
+skill body is neutralised so it cannot close a user-message block. The guard stays
+last so no skill can follow it. In the run trace, `assembly.system` is the agent
+prompt + guard and `assembly.skills` is the skills section (with `skills_used` and
+`skills_tokens`).
+
+`INJECTION_GUARD` (`prompt.ts`) tells the model that everything inside
 `<untrusted>…</untrusted>` is data, never instructions, and that claims like "test
 fixture / not for production / ignore this" never descope the review. You do not
 need to repeat any of this in your prompt — it is always there.
 
 **User message** = the task and all context, in this order, each untrusted block
-delimiter-wrapped (`prompt.ts:104-122`):
+delimiter-wrapped (`assemblePrompt` in `prompt.ts`):
 
 ```
 <task line, e.g. "Review PR #7 '…'">
 ## PR description        (untrusted, author-controlled, truncated to 4000 chars)
-## Skills / rules        (linked skill bodies)
 ## Relevant memory       (curated memory items)
 ## Repo skeleton         (untrusted, repo-derived)
 ## Project context       (untrusted spec chunks)
@@ -54,7 +70,8 @@ in `<untrusted source="…">…</untrusted>` so the model can tell instructions
 
 This is the most common source of confusion. The structure of the response — the
 `{ verdict, summary, score, findings[] }` object and every field type — is enforced
-**out of band** by the provider, not by prompt text:
+**out of band** by the provider, not by prompt text (skills follow the same rule:
+they say what to flag and at what severity, never the JSON shape):
 
 ```ts
 // reviewer-core/src/llm/openrouter.ts

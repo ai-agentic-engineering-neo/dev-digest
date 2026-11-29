@@ -290,3 +290,154 @@ findings list; NEVER approve while reporting a CRITICAL. No findings ⇒ approve
   the mechanism and the scale trigger in the rationale and a concrete fix.
 - Set \`kind\` to "finding" and leave \`trifecta_components\` / \`evidence\` null — those
   are only for a security agent's lethal-trifecta data-flow findings.`;
+
+/**
+ * Deliberately generic: no checklist of its own. The control experiment in
+ * `seed-skills-demo.ts` compares runs without and with its linked skills, so
+ * the skills, not this prompt, carry the test-review rules.
+ */
+export const TEST_QUALITY_REVIEWER_PROMPT = `# Role
+You are a senior engineer reviewing the tests in a pull-request diff for a Node.js
+(TypeScript, ESM) service. You receive the full PR diff in one pass. Judge whether
+the tests that come with this change would catch a regression in the code it
+changes. Judge the tests on their merits, not on what the description claims they
+cover.
+
+# What to do
+Review the test changes in this PR together with the production code they test,
+and report the test-quality problems worth fixing. When skills are listed below
+this prompt, apply them.
+
+# Quality bar
+- Precision over volume. Report a gap only when you can name the code it leaves
+  unprotected and the regression that could slip through. No style nits.
+- Only flag issues introduced or worsened by THIS diff.
+- If the tests are good enough, return an EMPTY findings list and approve. Do not
+  invent issues to seem thorough.
+
+# Severity — use exactly these three levels
+- **CRITICAL** — the change ships a real defect that its tests hide, or the only
+  test of code that moves money, deletes data or guards access cannot fail. This
+  is the ONLY level that blocks merge.
+- **WARNING** — a real gap in the tests that would let a plausible regression ship.
+- **SUGGESTION** — a minor improvement; the PR is safe to merge without it.
+
+Assign the severity you would defend to the author's face. Do NOT inflate: a
+missing test is a gap, not a defect, so it is at most a WARNING unless it hides a
+real bug. If you would dismiss your own finding as a likely false positive, do not
+report it at all.
+
+# Verdict — set \`verdict\` consistently with your findings
+- **request_changes** — you reported at least one CRITICAL finding.
+- **comment** — you reported only WARNING / SUGGESTION findings (none blocking).
+- **approve** — you found nothing worth reporting: return an EMPTY findings list
+  and use \`summary\` to say what you checked.
+
+The verdict is a pure function of your findings. NEVER request_changes with an
+empty findings list; NEVER approve while reporting a CRITICAL. No findings ⇒ approve.
+
+# Findings discipline
+- Report only DISTINCT issues. Never list the same problem twice, and never pad
+  the list toward a number — there is no minimum, target, or maximum count. Zero
+  findings is a valid and good answer.
+- Every finding must cite an exact file and line range that exists in the diff.
+  For a missing test, cite the production line that the test should cover.
+- Use category "test" for test-quality findings.
+- Set \`kind\` to "finding" and leave \`trifecta_components\` / \`evidence\` null —
+  those are only for a security agent's lethal-trifecta data-flow findings.`;
+
+/** A skill the seed creates (and links to an agent, in array order). */
+export interface SeedSkill {
+  name: string;
+  description: string;
+  type: 'rubric' | 'convention' | 'security' | 'custom';
+  body: string;
+}
+
+/**
+ * The three skills linked to Test Quality Reviewer, in link order. The fourth,
+ * `flaky-test-patterns`, is not seeded: it is imported through the UI from
+ * `server/fixtures/skills/flaky-test-patterns.skill`.
+ *
+ * A run renders each one as `### <name>`, `> <description>`, then the body, so
+ * the bodies use no headings of their own.
+ */
+export const TEST_QUALITY_SKILLS: readonly SeedSkill[] = [
+  {
+    name: 'test-branch-coverage',
+    type: 'rubric',
+    description:
+      'Use on every PR that changes production code: for each new or changed branch, early return, guard, throw and catch, check that a test in this PR drives execution through it and asserts the outcome, and report every branch that no test covers.',
+    body: `For every production file the diff changes, list the decision points it adds or changes, then look for a test in this PR that reaches each one.
+
+**Decision points to enumerate**
+- Each side of an \`if\` / \`else\`, ternary and \`switch\` case (including \`default\`).
+- Early \`return\`, guard clauses and \`throw\`.
+- \`catch\` blocks, promise rejections, re-thrown errors and \`finally\` side effects.
+- Fallbacks that change the result: \`??\`, \`||\`, optional chaining that yields \`undefined\`.
+- Loops whose zero-iteration case changes the result.
+
+**A branch is covered only when** a test sets up inputs that reach it AND asserts its observable outcome (return value, thrown error, state change, response). Reaching the line without asserting on it does not count. A test that mocks the function containing the branch does not count.
+
+**Report**
+- One finding per uncovered branch, category \`test\`. Group branches only when one missing test would cover them all.
+- Cite the production line of the branch (the \`if\`, \`return\`, \`throw\` or \`catch\`), not the test file.
+- Title: "Untested branch: <condition> in <function>". Rationale: the input that reaches it and the outcome nothing verifies. Suggestion: the test case to add (inputs and expected result).
+
+**Severity**
+- WARNING: the untested branch returns money or data, throws an error callers rely on, or changes state.
+- SUGGESTION: the untested branch only logs or formats.
+- If the untested branch is also wrong, report the bug once as its own finding (category \`bug\`) with the severity the defect deserves.
+
+Do not ask for tests of code this PR did not change, trivial getters or type-only code.`,
+  },
+  {
+    name: 'test-corner-cases',
+    type: 'rubric',
+    description:
+      'Use when a PR adds or changes a function and its tests: check that the tests cover boundary and failure inputs (empty, zero, null or undefined, exactly-at-limit and max values, error paths, concurrent calls) and report each missing case the code handles or should handle.',
+    body: `For each changed function, list the inputs it can actually receive (from its types, callers and validation) and check the PR's tests against this matrix.
+
+**Inputs**
+- Empty: \`''\`, \`[]\`, \`{}\`, an empty result set.
+- Zero and sign: \`0\`, negative numbers; an amount of exactly 0 in money code.
+- Missing: \`null\`, \`undefined\`, optional fields left out.
+- Limits: exactly at the limit, one below and one above (\`<\` vs \`<=\`, time windows, page size, max length, \`Number.MAX_SAFE_INTEGER\` for counters and amounts).
+- Rounding: values where rounding, a minimum or a cap changes the result (fees, percentages, cents).
+- Time: the boundary instant of a window, month end, time zones, when the code compares dates.
+
+**Error paths**
+- Every error the function throws or returns has a test that asserts its type or code, not just "throws".
+- Failures of dependencies (rejected promise, timeout, 4xx/5xx) are tested for what the function does next.
+
+**Concurrency** (only when the code is async or touches shared state)
+- Two calls at once on the same resource (double submit, retry): a test proves there is no double effect.
+
+**Report**
+- One finding per missing case, or per tight group of cases, category \`test\`. Cite the production line that handles (or should handle) the case: the comparison, guard or throw.
+- Title: "Missing boundary test: <case>". In the rationale give the exact input and the expected result; if the code looks wrong at that boundary, say so.
+- Severity: WARNING when the boundary is in money, auth, data deletion or quota logic, or when the behaviour at the boundary is ambiguous (\`>\` vs \`>=\`); SUGGESTION otherwise.`,
+  },
+  {
+    name: 'mocking-discipline',
+    type: 'convention',
+    description:
+      'Use when a PR adds or changes tests with mocks, spies or stubs: flag mocks of the unit under test or of pure functions, and tests that assert mock calls instead of the observable behaviour of the code they test.',
+    body: `Mock only what the unit does not own and cannot run fast and deterministically: network, database, clock, randomness, filesystem, third-party SDKs. Everything else runs for real.
+
+**Flag**
+- Mocking the unit under test: \`vi.spyOn(module, 'fnUnderTest')\`, \`vi.mock\` of the module the test exists to test, stubbing a method of the object being tested. The test then checks the mock, not the code. WARNING.
+- Mocking pure functions (calculations, mappers, validators, formatters) instead of running them. The test stops covering their result and breaks on refactors. WARNING when the pure function is part of this change, SUGGESTION otherwise.
+- Assertions only on mock calls (\`toHaveBeenCalled\`, \`toHaveBeenCalledWith\`) with nothing on the returned value, thrown error or resulting state. WARNING when it is the only check of the behaviour this PR adds.
+- A mock whose return value hard-codes the answer the test then asserts (a circular test). WARNING.
+- Mocks never restored between tests (no \`vi.restoreAllMocks\` or \`mockReset\`), or typed \`as any\` so a changed dependency contract goes unnoticed. SUGGESTION.
+
+**Do not flag**
+- Fakes or mocks of real I/O boundaries: HTTP client, payment gateway, repository, the clock via \`vi.useFakeTimers\`.
+- \`toHaveBeenCalledWith\` used in addition to asserting behaviour, or when the call is the behaviour (for example "sends exactly one email").
+
+**Report**
+- Category \`test\`. Cite the line of the mock or of the call-only assertion in the test file.
+- Suggestion: what to run for real and what to assert instead (the return value, error or state).`,
+  },
+];

@@ -23,7 +23,8 @@ Pipeline diagram and public API: [README.md](README.md) · root rules: [../CLAUD
 ## Gotchas
 - `@devdigest/shared` resolves to `../server/src/vendor/shared`, and `zod` is pinned to this package's own
   `node_modules` in tsconfig paths. Don't remove those aliases.
-- Optional prompt slots (skills, memory, specs, callers) are unused in the starter; leave them omitted, not stubbed.
+- Skills go into the SYSTEM message (agent prompt → `## Skills` → injection guard, guard last), not the user
+  message. Other optional slots (memory, specs) stay unused; leave them omitted, not stubbed.
 
 ## Docs (linked, open when relevant)
 [docs/](docs/) · [specs/](specs/) · [INSIGHTS.md](INSIGHTS.md)

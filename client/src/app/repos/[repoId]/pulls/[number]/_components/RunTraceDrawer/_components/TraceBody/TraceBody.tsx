@@ -14,11 +14,18 @@ import { TraceSection } from "../TraceSection";
 import { ToolCallRow } from "../ToolCallRow";
 import { PromptBlock } from "../PromptBlock";
 import { FindingsSection } from "../FindingsSection";
+import { SkillsUsed } from "../SkillsUsed";
 import { Row, Stat } from "../atoms";
 
 export function TraceBody({ trace, findings }: { trace: RunTrace; findings: FindingRecord[] }) {
   const t = useTranslations("runs");
   const stats = trace.stats;
+  const assembly = trace.prompt_assembly;
+  // "Skills (dynamic) · 1,234 tokens" when the run recorded the skills' token cost.
+  const skillsLabel =
+    assembly.skills_tokens != null
+      ? `${t("trace.prompt.skills")} · ${t("trace.prompt.skillsTokens", { count: assembly.skills_tokens })}`
+      : t("trace.prompt.skills");
   return (
     <>
       <TraceSection icon="Settings" title={t("trace.configuration")}>
@@ -73,8 +80,11 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
 
       <TraceSection icon="FileText" title={t("trace.promptAssembly")} defaultOpen={false}>
         <PromptBlock label={t("trace.prompt.system")} text={trace.prompt_assembly.system} color={PROMPT_COLORS.system} />
-        {trace.prompt_assembly.skills != null && (
-          <PromptBlock label={t("trace.prompt.skills")} text={trace.prompt_assembly.skills} color={PROMPT_COLORS.skills} />
+        {assembly.skills != null && (
+          <PromptBlock label={skillsLabel} text={assembly.skills} color={PROMPT_COLORS.skills} />
+        )}
+        {assembly.skills_used != null && assembly.skills_used.length > 0 && (
+          <SkillsUsed skills={assembly.skills_used} />
         )}
         {trace.prompt_assembly.memory != null && (
           <PromptBlock label={t("trace.prompt.memory")} text={trace.prompt_assembly.memory} color={PROMPT_COLORS.memory} />

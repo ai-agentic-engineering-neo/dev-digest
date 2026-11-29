@@ -42,7 +42,13 @@ const MAX_PR_DESCRIPTION_CHARS = 4000;
 export interface PromptParts {
   /** Agent's system prompt (trusted). */
   system: string;
-  /** Linked skill bodies (trusted-ish; community skills should be sanitized upstream). */
+  /**
+   * Linked skill blocks, already rendered and in the agent's order. They are
+   * INSTRUCTIONS (a human attached and enabled them), so they go into the
+   * system message after the agent prompt and before the injection guard, one
+   * block per skill. Not delimiter-wrapped, but a skill can't close an
+   * `<untrusted>` block of the user message. Empty/undefined → section omitted.
+   */
   skills?: string[];
   /** Relevant memory items (trusted, curated). */
   memory?: string[];
@@ -84,12 +90,22 @@ export interface AssembledPrompt {
  * Assemble the messages array + the PromptAssembly record for the run trace.
  * Untrusted blocks (specs, diff) are delimiter-wrapped; the injection guard is
  * appended to the system message.
+ *
+ * System message order: agent prompt → `## Skills` (one block per skill, in the
+ * given order) → injection guard. The guard stays last so no skill can follow it.
+ * In the trace, `assembly.system` is the agent prompt + guard and
+ * `assembly.skills` is the skills section, so the two don't duplicate each other.
  */
 export function assemblePrompt(parts: PromptParts): AssembledPrompt {
-  const system = `${parts.system}\n\n${INJECTION_GUARD}`;
-
   const skillsBlock =
-    parts.skills && parts.skills.length > 0 ? parts.skills.join('\n\n') : undefined;
+    parts.skills && parts.skills.length > 0
+      ? parts.skills.map((s) => s.trim().replace(CLOSING_DELIMITER, '<\\/untrusted>')).join('\n\n')
+      : undefined;
+
+  const system = `${parts.system}\n\n${INJECTION_GUARD}`;
+  const sentSystem = skillsBlock
+    ? `${parts.system}\n\n## Skills\n${skillsBlock}\n\n${INJECTION_GUARD}`
+    : system;
   const memoryBlock =
     parts.memory && parts.memory.length > 0
       ? parts.memory.map((m) => `- ${m}`).join('\n')
@@ -109,7 +125,6 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
   if (prDescription) {
     userSections.push(`## PR description\n${wrapUntrusted('pr-description', prDescription)}`);
   }
-  if (skillsBlock) userSections.push(`## Skills / rules\n${skillsBlock}`);
   if (memoryBlock) userSections.push(`## Relevant memory\n${memoryBlock}`);
   if (parts.repoMap && parts.repoMap.trim().length > 0) {
     userSections.push(`## Repo skeleton\n${wrapUntrusted('repo-map', parts.repoMap)}`);
@@ -125,7 +140,7 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
   const user = userSections.join('\n\n');
 
   const messages: ChatMessage[] = [
-    { role: 'system', content: system },
+    { role: 'system', content: sentSystem },
     { role: 'user', content: user },
   ];
 

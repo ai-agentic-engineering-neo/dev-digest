@@ -1,11 +1,14 @@
 import 'dotenv/config';
-import { createDb, type Db } from './client.js';
+import { createDb, type Db, type Tx } from './client.js';
 import * as t from './schema.js';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, sql } from 'drizzle-orm';
 import {
   GENERAL_REVIEWER_PROMPT,
   SECURITY_REVIEWER_PROMPT,
   PERFORMANCE_REVIEWER_PROMPT,
+  TEST_QUALITY_REVIEWER_PROMPT,
+  TEST_QUALITY_SKILLS,
+  type SeedSkill,
 } from './seed-prompts.js';
 
 /** Default provider/model for the built-in reviewer agents. */
@@ -18,12 +21,15 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  *
  * Seeds: default workspace + system user + membership, default settings,
  * demo repo (acme/payments-api), PR #482 with files/commits, a sample review
- * with a few findings, and the three built-in agents (General + Security +
- * Performance), all on the default openrouter/deepseek-v4-flash provider+model.
+ * with a few findings, the four built-in agents (General + Security +
+ * Performance + Test Quality), all on the default openrouter/deepseek-v4-flash
+ * provider+model, and Test Quality Reviewer's three skills (M3).
  *
- * Later milestones populate the other tables (skills, conventions, memory, eval,
- * …) once their features are built — they start empty here.
+ * Later milestones populate the other tables (conventions, memory, eval, …)
+ * once their features are built — they start empty here.
  */
+
+export const TEST_QUALITY_AGENT_NAME = 'Test Quality Reviewer';
 
 export const DEFAULT_WORKSPACE_NAME = 'default';
 export const SYSTEM_USER_EMAIL = 'you@local';
@@ -175,7 +181,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     ]);
   }
 
-  // ---- built-in agents (the three starter presets) ----
+  // ---- built-in agents (the three starter presets; Test Quality Reviewer below) ----
   // Prompt bodies live in ./seed-prompts.ts (mirrored in docs/agent-prompts/*.md).
   const seedAgents: Array<typeof t.agents.$inferInsert> = [
     {
@@ -220,7 +226,80 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     if (!existing) await db.insert(t.agents).values(a);
   }
 
+  await seedTestQualityReviewer(db, workspaceId, userId);
+
   return { workspaceId, userId };
+}
+
+/**
+ * Test Quality Reviewer + its three skills (M3), in one transaction.
+ *
+ * Idempotent without resetting user edits:
+ *  - a skill is matched by name, case-insensitively; an existing one is reused
+ *    as it is (body, enabled flag and version untouched);
+ *  - the agent is matched by name; an existing one is left alone;
+ *  - skills are linked only when this run creates the agent. Re-seeding never
+ *    re-links skills the user detached (the control experiment detaches them).
+ *
+ * Like the other seeded agents, the agent gets no agent_versions row here; the
+ * first config or skill-link change snapshots v2.
+ */
+async function seedTestQualityReviewer(db: Db, workspaceId: string, userId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const skillIds: string[] = [];
+    for (const s of TEST_QUALITY_SKILLS) skillIds.push(await ensureSkill(tx, workspaceId, s));
+
+    const [existing] = await tx
+      .select({ id: t.agents.id })
+      .from(t.agents)
+      .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, TEST_QUALITY_AGENT_NAME)));
+    if (existing) return;
+
+    const [agent] = await tx
+      .insert(t.agents)
+      .values({
+        workspaceId,
+        name: TEST_QUALITY_AGENT_NAME,
+        description: 'Checks test quality: uncovered branches, missed corner cases, over-mocking, flaky patterns.',
+        provider: DEFAULT_PROVIDER,
+        model: DEFAULT_MODEL,
+        systemPrompt: TEST_QUALITY_REVIEWER_PROMPT,
+        enabled: true,
+        version: 1,
+        createdBy: userId,
+      })
+      .returning({ id: t.agents.id });
+    await tx
+      .insert(t.agentSkills)
+      .values(skillIds.map((skillId, order) => ({ agentId: agent!.id, skillId, order })))
+      .onConflictDoNothing();
+  });
+}
+
+/** Find a skill by name (case-insensitive) or create it with its v1 snapshot. */
+async function ensureSkill(tx: Tx, workspaceId: string, s: SeedSkill): Promise<string> {
+  const [found] = await tx
+    .select({ id: t.skills.id })
+    .from(t.skills)
+    .where(and(eq(t.skills.workspaceId, workspaceId), sql`lower(${t.skills.name}) = lower(${s.name})`))
+    .limit(1);
+  if (found) return found.id;
+
+  const [created] = await tx
+    .insert(t.skills)
+    .values({
+      workspaceId,
+      name: s.name,
+      description: s.description,
+      type: s.type,
+      source: 'manual',
+      body: s.body,
+      enabled: true,
+      version: 1,
+    })
+    .returning({ id: t.skills.id });
+  await tx.insert(t.skillVersions).values({ skillId: created!.id, version: 1, body: s.body });
+  return created!.id;
 }
 
 // CLI entrypoint

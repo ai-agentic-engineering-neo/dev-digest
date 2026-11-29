@@ -33,6 +33,7 @@ import type {
   SecretKey,
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './git/diff-parser.js';
+import type { ArchiveEntry, ArchiveReader } from './archive/index.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -326,5 +327,25 @@ export class MockSecretsProvider implements SecretsProvider {
   constructor(private secrets: Partial<Record<string, string>> = {}) {}
   async get(key: SecretKey): Promise<string | undefined> {
     return this.secrets[key as string];
+  }
+}
+
+// ---------- Mock ArchiveReader ----------
+/** In-memory archive: entries + texts by path; ignores the bytes it is given. */
+export class MockArchiveReader implements ArchiveReader {
+  readonly reads: string[] = [];
+  constructor(
+    private entries: ArchiveEntry[] = [],
+    private texts: Record<string, string> = {},
+  ) {}
+  list(): ArchiveEntry[] {
+    return this.entries;
+  }
+  readText(_bytes: Uint8Array, path: string, maxBytes: number): string {
+    this.reads.push(path);
+    const text = this.texts[path];
+    if (text === undefined) throw new Error(`MockArchiveReader: no text for ${path}`);
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) throw new Error(`MockArchiveReader: ${path} too large`);
+    return text;
   }
 }

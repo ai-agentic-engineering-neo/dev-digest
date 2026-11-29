@@ -6,7 +6,9 @@ import {
   GENERAL_REVIEWER_PROMPT,
   SECURITY_REVIEWER_PROMPT,
   PERFORMANCE_REVIEWER_PROMPT,
+  TEST_QUALITY_REVIEWER_PROMPT,
 } from './seed-prompts.js';
+import { SEED_SKILLS } from './seed-skills.js';
 
 /** Default provider/model for the built-in reviewer agents. */
 const DEFAULT_PROVIDER = 'openrouter' as const;
@@ -18,10 +20,14 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  *
  * Seeds: default workspace + system user + membership, default settings,
  * demo repo (acme/payments-api), PR #482 with files/commits, a sample review
- * with a few findings, and the three built-in agents (General + Security +
- * Performance), all on the default openrouter/deepseek-v4-flash provider+model.
+ * with a few findings, and the four built-in agents (General + Security +
+ * Performance + Test Quality), all on the default openrouter/deepseek-v4-flash
+ * provider+model.
  *
- * Later milestones populate the other tables (skills, conventions, memory, eval,
+ * Also seeds eight demo skills, each linked to one or more agents (a skill's
+ * `links` array names every agent it is linked to); the Security Reviewer's
+ * links are unchanged (3 of 6 enabled).
+ * Later milestones populate the other tables (conventions, memory, eval,
  * …) once their features are built — they start empty here.
  */
 
@@ -195,7 +201,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     ]);
   }
 
-  // ---- built-in agents (the three starter presets) ----
+  // ---- built-in agents (the four starter presets) ----
   // Prompt bodies live in ./seed-prompts.ts (mirrored in docs/agent-prompts/*.md).
   const seedAgents: Array<typeof t.agents.$inferInsert> = [
     {
@@ -231,6 +237,17 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       version: 1,
       createdBy: userId,
     },
+    {
+      workspaceId,
+      name: 'Test Quality Reviewer',
+      description: 'Flags untested branches, missed corner cases, over-mocking and fake tests.',
+      provider: DEFAULT_PROVIDER,
+      model: DEFAULT_MODEL,
+      systemPrompt: TEST_QUALITY_REVIEWER_PROMPT,
+      enabled: true,
+      version: 1,
+      createdBy: userId,
+    },
   ];
   for (const a of seedAgents) {
     const [existing] = await db
@@ -238,6 +255,67 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       .from(t.agents)
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, a.name)));
     if (!existing) await db.insert(t.agents).values(a);
+  }
+
+  // ---- demo skills (idempotent by name) + per-skill agent links ----
+  const linkedAgentNames = new Set<string>();
+  for (const sk of SEED_SKILLS) {
+    for (const link of sk.links) linkedAgentNames.add(link.agent);
+  }
+  const agentIdByName = new Map<string, string>();
+  for (const name of linkedAgentNames) {
+    const [agent] = await db
+      .select()
+      .from(t.agents)
+      .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, name)));
+    if (agent) agentIdByName.set(name, agent.id);
+  }
+
+  for (const sk of SEED_SKILLS) {
+    let [skill] = await db
+      .select()
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.name, sk.name)));
+    if (!skill) {
+      [skill] = await db
+        .insert(t.skills)
+        .values({
+          workspaceId,
+          name: sk.name,
+          description: sk.description,
+          type: sk.type,
+          source: sk.source,
+          body: sk.body,
+          enabled: sk.enabled,
+          version: 1,
+        })
+        .returning();
+      await db.insert(t.skillVersions).values({
+        skillId: skill!.id,
+        version: 1,
+        body: sk.body,
+        description: sk.description,
+        message: null,
+      });
+    }
+    if (!skill) continue;
+    for (const link of sk.links) {
+      const agentId = agentIdByName.get(link.agent);
+      if (!agentId) {
+        throw new Error(
+          `seed: skill "${sk.name}" links to unknown agent "${link.agent}" — no seeded agent with that name`,
+        );
+      }
+      await db
+        .insert(t.agentSkills)
+        .values({
+          agentId,
+          skillId: skill.id,
+          order: link.order,
+          enabled: link.enabled,
+        })
+        .onConflictDoNothing();
+    }
   }
 
   return { workspaceId, userId };

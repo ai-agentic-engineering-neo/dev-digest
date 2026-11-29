@@ -72,7 +72,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
 
   // Module composition root: builds facades, registers job handlers (clone,
   // repo-intel index/refresh/resync) BEFORE any route can enqueue a job.
-  const composed = composeModules(container, opts.overrides);
+  const composed = composeModules(container, app.log, opts.overrides);
   app.decorate('modules', composed.modules);
   composed.registerJobs();
 

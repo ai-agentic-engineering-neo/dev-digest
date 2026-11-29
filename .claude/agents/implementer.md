@@ -62,7 +62,10 @@ lessons → `./insights.md`.
 1. Compare the plan with the code. Record small deviations and continue. If the design, a contract or the scope
    would have to change, stop and report `blocked` with the evidence.
 2. Before editing, run the tests of the affected packages, so earlier failures are told apart from yours.
-3. Do the steps in dependency order. Run each step's `verify` before moving on.
+3. Do the steps in dependency order. Run each step's `verify` before moving on. A step whose `owner` is not
+   `implementer` is not yours: leave it and list it under "Not done" as "handed to <agent>". An acceptance
+   criterion covered only by such a step is reported as not met, with the same note; it does not by itself
+   prevent `done`.
 4. Run the final checks below.
 5. Self-check: walk through every acceptance criterion and read your own diff. Remove leftovers and changes
    the plan did not ask for.
@@ -117,4 +120,5 @@ Branch: <at start> → <at end>
 insights: <the line required by engineering-insights>
 ```
 
-`done` means every acceptance criterion is met and no check you were able to run fails because of your changes.
+`done` means every acceptance criterion covered by your steps is met and no check you were able to run fails
+because of your changes.

@@ -10,8 +10,12 @@ disagree, the file wins.
 | [researcher](researcher.md) | Answers one question from the repository, external sources or both, with evidence | Changing files, running commands, implementing | `sonnet` |
 | [planner](planner.md) | Turns a feature or multi-file change into a Development Plan | Changing files, running commands, reviews | `opus` |
 | [implementer](implementer.md) | Executes an approved plan and verifies its own changes | Architecture and security review, commit, push | `sonnet` |
+| [test-writer](test-writer.md) | Writes tests for the four packages and proves each new test can fail | Product code, configs, dependencies | `sonnet` |
+| [architecture-reviewer](architecture-reviewer.md) | Checks a change against the written boundary rules, with evidence | Style, security, correctness, any write or command | `opus` |
+| [plan-verifier](plan-verifier.md) | Checks the finished work against every item of the plan and requirements | Advice, quality or architecture review, any write or command | `opus` |
+| [doc-writer](doc-writer.md) | Documents implemented features and turns plans or notes into docs with diagrams | Code, `CLAUDE.md`, `insights.md`, agent prompts | `sonnet` |
 
-Architecture review and security review are meant for separate agents. They are not in this folder yet.
+Security review is not an agent here: it stays with the `security` skill and `/pr-self-review`.
 
 ## Flow
 
@@ -21,63 +25,104 @@ question ──> researcher ──> research report
 task ──> planner ──> Development Plan (reply)
                         │  main session saves docs/plans/<date>-<slug>.md, user approves
                         v
-                   implementer ──> code changes + Implementation Report ──> reviewers
+           implementer  (+ test-writer and doc-writer for steps with that owner)
+                        │  main session collects .claude/agent-runs/<slug>/evidence.md
+                        v
+           plan-verifier  ∥  architecture-reviewer     (read-only, fresh context)
+                        │  main session relays gaps and findings to implementer, then verifies again
+                        v
+           doc-writer ──> user runs /pr-self-review
 ```
 
-- `researcher` is independent: neither of the other two calls it.
+- `researcher` is independent: no other agent calls it, and no agent can start another.
 - Subagents cannot ask the user. The main session relays questions and sends the answers to the same agent.
-- `implementer` shares the working tree and branch with the main session. Run one at a time, without
-  worktree isolation, and do not switch branches while it works.
-- Use the planner and implementer pair for medium and large tasks, not for one-line fixes.
+- `planner`, `implementer`, `test-writer`, `doc-writer` and both reviewers run in the current tree: a hook
+  refuses `isolation`. Run the writing agents one at a time when their files can overlap, and do not switch
+  branches while they work.
+- Reviewers do not save files. The main session saves their replies as `.claude/agent-runs/<slug>/<agent>.md`.
+  The folder is git-ignored.
+- Use this flow for medium and large tasks, not for one-line fixes.
+
+### Evidence pack
+
+The reviewers cannot run commands, so the main session writes `.claude/agent-runs/<slug>/evidence.md`:
+
+- base ref, merge-base, HEAD and branch;
+- `git status --short --untracked-files=all`, `git diff --stat <base>`, and `git diff <base>` saved as
+  `diff.patch` (untracked files are not in the diff: list them);
+- for `architecture-reviewer`, each with exit code and output:
+  - `node .claude/skills/onion-architecture/scripts/check-layers.mjs --base <base>` (repo root)
+  - `pnpm arch:check` (`server`)
+  - `pnpm test src/lib/architecture.test.ts src/lib/shared-imports.test.ts` (`client`)
+  - `git diff --stat <base> -- server/src/vendor/shared client/src/vendor/shared`
+- for `plan-verifier`: the output and exit code of every step `verify` and of the package checks, plus the
+  git log, so that rules such as "no commit" can be decided.
+
+Run server tests for the pack with
+`DATABASE_URL=postgres://devdigest:devdigest@127.0.0.1:1/devdigest`: building the app writes to its database.
+Put no secrets in the pack.
 
 ## Input and output
 
 | Agent | Input | Output | Statuses |
 |---|---|---|---|
 | researcher | A concrete question | Repository or external research report, or a round of questions | none |
-| planner | A task with its goal and limits | `Development Plan`: acceptance criteria, scope, constraints, steps with files, skills, insights and checks, test plan, notes for reviewers | `ready`, `needs-input` |
-| implementer | A plan file path or the plan text | Changes in the working tree, new `insights.md` entries when there is a lesson, `Implementation Report` with branch, evidence per criterion, checks and reviewer handoff | `done`, `partial`, `blocked` |
+| planner | A task with its goal and limits | `Development Plan`: acceptance criteria, scope, constraints, steps (with optional `owner`), test plan, notes for reviewers | `ready`, `needs-input` |
+| implementer | A plan file path or the plan text | Changes in the tree, `insights.md` entries, `Implementation Report` | `done`, `partial`, `blocked` |
+| test-writer | A requirement or its ids, and target files or behaviour | Test files, `Test Report` with red and green evidence | `done`, `partial`, `blocked`, `needs-input` |
+| architecture-reviewer | Evidence pack | `Architecture Review`: tool results, findings with rule id and `file:line`, unknowns | `pass`, `findings`, `incomplete` |
+| plan-verifier | Plan, task, evidence pack, optionally the reports | `Plan Verification`: one row per item, unplanned changes, unbacked claims | `complete`, `gaps`, `incomplete` |
+| doc-writer | Source material and what to document | Documentation files, `Documentation Report` with claims and evidence | `done`, `partial`, `blocked`, `needs-input` |
 
-The templates are at the end of each agent file.
+The templates are at the end of each agent file. Only `implementer` records `insights.md` entries; the new four
+return "Candidate lessons" or nothing, and the main session records them through `engineering-insights`.
 
 ## Permissions
 
-| | researcher | planner | implementer |
-|---|---|---|---|
-| Read and search files | yes | yes | yes (searches through Bash, see below) |
-| Edit and write files | no | no | yes |
-| Bash | no | no | yes, guarded |
-| Skill tool | no | no | yes |
-| Web search and fetch | yes | no | no |
-| Start subagents | no | no | no |
-| `tools` | `Read, Grep, Glob, WebSearch, WebFetch` | `Read, Grep, Glob` | `Read, Grep, Glob, Edit, Write, Bash, Skill` |
+| Agent | `tools` | `disallowedTools` | Writes | Bash |
+|---|---|---|---|---|
+| researcher | `Read, Grep, Glob, WebSearch, WebFetch` | `Write, Edit, NotebookEdit` | no | no |
+| planner | `Read, Grep, Glob` | none | no | no |
+| implementer | `Read, Grep, Glob, Edit, Write, Bash, Skill` | none | yes | guarded |
+| test-writer | `Read, Grep, Glob, Edit, Write, Bash, Skill` | none | test paths and scratchpad | guarded, stricter |
+| architecture-reviewer | `Read, Grep, Glob` | `Write, Edit, NotebookEdit, Bash` | no | no |
+| plan-verifier | `Read, Grep, Glob` | `Write, Edit, NotebookEdit, Bash` | no | no |
+| doc-writer | `Read, Grep, Glob, Edit, Write` | `NotebookEdit, Bash` | documentation paths | no |
 
-`researcher` also lists `Write, Edit, NotebookEdit` in `disallowedTools`. No agent sets `permissionMode`,
-`memory` or `isolation`.
+Only `researcher` has web access. No agent can start subagents or sets `permissionMode`, `memory`, `isolation`
+or frontmatter `hooks`. Agents with Bash search through it (see the root `insights.md`).
 
 ### Skills
 
-| Skills | planner | implementer |
+| Agent | Preloaded | On demand |
 |---|---|---|
-| `onion-architecture`, `frontend-architecture`, `fastify-best-practices`, `drizzle-orm-patterns`, `zod`, `react-best-practices`, `next-best-practices` | preloaded | preloaded |
-| `postgresql-table-design`, `react-testing-library`, `typescript-expert` | read as a file when needed | loaded through Skill when needed |
-| `engineering-insights` | not used, reads `insights.md` directly | called at start and end |
-| `security`, `pr-self-review`, review skills | not planned | forbidden by prompt |
+| planner | `onion-architecture`, `frontend-architecture`, `fastify-best-practices`, `drizzle-orm-patterns`, `zod`, `react-best-practices`, `next-best-practices` | `postgresql-table-design`, `react-testing-library`, `typescript-expert` (read as files) |
+| implementer | same list as planner | the same three through Skill, plus `engineering-insights` |
+| test-writer | `react-testing-library`, `onion-architecture`, `frontend-architecture` | `fastify-best-practices`, `drizzle-orm-patterns`, `zod`, `next-best-practices`, `react-best-practices`, `typescript-expert` |
+| architecture-reviewer | `onion-architecture`, `frontend-architecture` | none |
+| plan-verifier | none | reads the rule a plan item names |
+| doc-writer | `mermaid-diagram` | none |
 
-Keep both preload lists identical, so the plan and the code follow the same rules.
+Keep the planner and implementer preload lists identical, so the plan and the code follow the same rules.
 
 ### What actually enforces a limit
 
 | Limit | Enforced by | Strength |
 |---|---|---|
-| Which tools an agent has | `tools` in its frontmatter | hard |
-| No `isolation` for `planner` and `implementer` | [agent-guard.mjs](../hooks/agent-guard.mjs) | hook |
-| `implementer` only reads git state; no `gh`, dev-DB migrate or seed, `docker compose down` | [agent-guard.mjs](../hooks/agent-guard.mjs) | hook on command text |
+| Which tools an agent has | `tools` and `disallowedTools` in its frontmatter | hard |
+| Reviewers cannot edit, write or run commands | frontmatter, then [agent-guard.mjs](../hooks/agent-guard.mjs) | hard, with a second line |
+| No `isolation` for the six agents that work in the current tree | `agent-guard.mjs` | hook |
+| `doc-writer` writes only documentation; an existing ADR is not overwritten | `agent-guard.mjs`, resolved real path | hook |
+| `test-writer` Edit and Write stay on test paths; not the two client architecture tests | `agent-guard.mjs`, resolved real path | hook |
+| `implementer` only reads git state; no `gh`, dev-DB migrate or seed, `docker compose down` | `agent-guard.mjs` | hook on command text |
+| `test-writer` Bash: the above, no dependency changes, baselines, snapshot updates, in-place edits or shell writes outside its paths | `agent-guard.mjs` | hook on command text, bypassable |
 | Secrets files, force push, `down -v` and other `deny` rules | [settings.json](../settings.json), all sessions | permission rule on tool call patterns |
-| No review work, no edits to applied migrations, `.claude/` config or `server/clones/**` | agent prompt | instruction only |
+| Not weakening tests on allowed paths; no tests against the dev DB; review boundaries; `.claude/` config | agent prompt | instruction only |
 
-This is not a sandbox. The hook cannot see what a script runs, and Bash can reach files in ways the
-permission patterns do not match. Commands without an `allow` rule in `settings.json` ask for approval.
+This is not a sandbox. The hook reads command text: it does not follow `cd`, expand variables or see what a
+script, `node -e` or a test run writes. Wrappers such as `stdbuf` or `setsid` and tools such as `patch`, `tar`
+or `curl -o` are not covered. Check the diff after `test-writer` runs. Commands without an `allow` rule in
+`settings.json` ask for approval.
 
 ## Sources behind `planner` and `implementer`
 
@@ -115,11 +160,61 @@ file and by not using it for small changes.
 read-only git and current-branch work, baseline test run before editing, report statuses, and the check
 commands (taken from each package's `CLAUDE.md`).
 
+## Sources behind `test-writer`, `architecture-reviewer`, `plan-verifier` and `doc-writer`
+
+Checked on 2026-11-29. `text`: the wording was seen in the page text. `summary`: confirmed only from the fetch
+tool's summary of the page. Rules are quoted from the plan in its language.
+
+| Rule | Agent / mechanism | URL | Checked |
+|---|---|---|---|
+| name и description обязательны; `tools` задаёт allowlist, без него наследуется всё; неизвестные поля молча игнорируются | все 4, frontmatter | https://code.claude.com/docs/en/sub-agents | text |
+| `disallowedTools` применяется первым; спецификатор `Bash(...)` убирает инструмент целиком, поэтому указывать только простые имена | architecture-reviewer, plan-verifier, doc-writer | https://code.claude.com/docs/en/sub-agents | text |
+| Агент с Bash «can still change files through Bash»; без `Agent` делегирование невозможно | у ревьюеров нет Bash; ни у кого нет `Agent` | https://code.claude.com/docs/en/sub-agents | text |
+| `memory` сам включает Read/Write/Edit; `permissionMode` игнорируется у родителя в auto/acceptEdits/bypass | эти поля не задаются | https://code.claude.com/docs/en/sub-agents | text |
+| Паттерны Bash не граница безопасности; правила не покрывают файлы, которые открывают подпроцессы | Bash-guard test-writer только best-effort, это прописано в README | https://code.claude.com/docs/en/permissions | text |
+| Поля frontmatter для путей нет; нужен PreToolUse-хук на Edit/Write/NotebookEdit по `agent_type` и реальному пути (`file_path`, `notebook_path`), с учётом symlink | `agent-guard.mjs` (path guard) | https://code.claude.com/docs/en/hooks | summary |
+| Хуки по умолчанию fail-open; `onFailure: "block"`, exit 2 | `settings.json`, хук | https://code.claude.com/docs/en/hooks | summary |
+| Frontmatter-хуки пропускаются в недоверенной папке и при `-p` | хук в settings.json, а не во frontmatter | https://github.com/anthropics/claude-code/issues/95650 | summary |
+| Sandbox общий для сессии, не на отдельного субагента | sandbox не используется для ограничений агента | https://code.claude.com/docs/en/sandboxing.md | text |
+| Тестировать поведение; сначала `getByRole`, `findBy` для async, `queryBy` только для проверки отсутствия | test-writer (client) | https://testing-library.com/docs/guiding-principles , https://testing-library.com/docs/queries/about | summary |
+| `userEvent.setup()` до render, только если пакет установлен | test-writer: здесь `fireEvent`, зависимость не добавляется | https://testing-library.com/docs/user-event/intro | summary |
+| Vitest не поддерживает async Server Components, их покрывает e2e | test-writer | https://nextjs.org/docs/app/guides/testing/vitest | text |
+| AI-тесты склонны к over-mocking, слабым assert и одному happy path; запускать без watch | test-writer, чек-лист | https://vitest.dev/guide/learn/writing-tests-with-ai | summary |
+| API моков и конфига сверять с v2 | test-writer | https://v2.vitest.dev/config/ | summary |
+| Fastify: собрать app, `inject`, `close` | test-writer (server http) | https://fastify.dev/docs/latest/Guides/Testing/ | summary |
+| Давать pass/fail-проверку, показывать команду и вывод; жёсткие правила держать в хуках | test-writer (отчёт), хук | https://code.claude.com/docs/en/best-practices | text |
+| Не подгонять код под тесты, не удалять и не ослаблять тесты, сообщать о неверном тесте | test-writer | https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices | text |
+| Агенты меняют тесты и читят; строгий промпт и явный выход «передать человеку» снижают это | test-writer, статус `blocked` | https://arxiv.org/html/2510.20270v1 | summary |
+| LLM-оракулы фиксируют фактическое поведение, а не требуемое, поэтому ожидания берутся из требования | test-writer | https://arxiv.org/abs/2410.21136 | summary |
+| Свежий контекст; «every requirement is implemented…, report gaps that affect correctness and skip style»; ревьюер с `tools: Read, Grep, Glob` | plan-verifier, architecture-reviewer | https://code.claude.com/docs/en/best-practices | text |
+| Ревьюер, которого просят искать проблемы, всегда что-то найдёт | статус `pass`/`complete` разрешён, проверка на чистом случае | https://code.claude.com/docs/en/best-practices | text |
+| Сначала найти всё, фильтровать отдельным проходом | architecture-reviewer | https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-4-8 | text |
+| Поведенческие утверждения требуют `file:line`; то, что уже проверяет CI, исключается | оба ревьюера | https://code.claude.com/docs/en/code-review-customize | text |
+| Цитировать нарушенное правило; при неуверенности не флагать | architecture-reviewer | https://raw.githubusercontent.com/anthropics/claude-plugins-official/main/plugins/code-review/commands/code-review.md | summary |
+| Дать выход «Unknown»; предпочитать детерминированные проверки; тестировать положительные и отрицательные случаи | оба ревьюера, пробные запуски | https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents | summary |
+| У dependency-cruiser severity по умолчанию warn; `--ignore-known`, exclude и type-only импорты дают ложный pass | architecture-reviewer | https://raw.githubusercontent.com/sverweij/dependency-cruiser/HEAD/doc/rules-reference.md , https://raw.githubusercontent.com/sverweij/dependency-cruiser/HEAD/doc/options-reference.md | summary |
+| LLM-судьи часто отвергают верный код; просьба объяснить и починить это усиливает | plan-verifier без советов, проверка на чистом случае | https://arxiv.org/abs/2603.00539 | summary |
+| Матрица требований: у каждого обязательного требования уникальный id | plan-verifier | https://www.nasa.gov/reference/system-engineering-handbook-appendix/ | summary |
+| Один документ — один тип (Diátaxis); не создавать пустые структуры | doc-writer | https://diataxis.fr/compass/ , https://diataxis.fr/how-to-use-diataxis/ | summary |
+| Принятый ADR не переписывается, новый его заменяет, номера не переиспользуются | doc-writer, хук (Write поверх ADR) | https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions | summary |
+| C4: только полезные уровни; у диаграммы заголовок, подписанные связи, легенда | doc-writer | https://c4model.com/diagrams , https://c4model.com/diagrams/notation | summary |
+| Документация меняется вместе с кодом, мёртвая удаляется | doc-writer | https://google.github.io/styleguide/docguide/best_practices.html | summary |
+| GitHub рендерит ```mermaid, версия проверяется блоком `info` | doc-writer | https://raw.githubusercontent.com/github/docs/main/content/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams.md | text |
+| Mermaid C4 и architecture незрелые, лучше flowchart/sequence/state/ER | doc-writer | https://mermaid.js.org/syntax/c4.html | summary |
+| Каждое утверждение подтверждать кодом, иначе убрать | doc-writer | https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations.md | summary |
+| Frontmatter hooks are skipped until the folder is trusted, also with `-p` | hook wired in settings.json | https://code.claude.com/docs/en/sub-agents | text |
+
+**Project decisions without an external standard:** model choice and preload lists; the red proof in a scratch
+copy; the verdicts `Implemented`, `Partial`, `Missing`, `Not verifiable` and the rule that rows equal items;
+the `implemented` / `planned` / `unverified` labels; refusing worktree isolation; the evidence pack.
+
 ## Changing the set
 
 - Parse the frontmatter after editing; an unquoted `: ` inside `description` breaks the YAML.
 - A trial run should list the agent's tools: on native builds an agent with `Bash` does not get `Grep` and `Glob`.
 - A new project skill goes into the `skills` lists here if the agents need it, and into
   [routing.json](../skills/pr-self-review/references/routing.json) for review.
-- After changing `agent-guard.mjs`, check both refused and allowed commands.
+- After changing `agent-guard.mjs`, run `node --test .claude/hooks/agent-guard.test.mjs` and check both refused
+  and allowed calls.
+- A new test or documentation location goes into `TEST_PATHS` or `DOC_PATHS` in the hook and into the agent file.
 - Update this map when a responsibility, tool, model or artifact changes.

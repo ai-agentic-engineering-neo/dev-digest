@@ -99,6 +99,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** on native builds searches go through Bash, so the two names are dropped without an error once `Bash` is in the list.
 **Do instead:** word search steps in a Bash agent's prompt so that `grep` through Bash also satisfies them, and ask a trial run to list its tools.
 
+### 2026-11-29 — headless `claude -p` in an untrusted clone runs settings hooks but ignores allow rules
+**Where:** `.claude/settings.json` (`hooks.PreToolUse`, `permissions.allow`)
+**Symptom:** a trial run in a fresh clone printed `Ignoring 12 permissions.allow entries … workspace has not been trusted`, while `agent-guard` still refused Edit, Write, Bash and Agent calls (Claude Code 2.1.302).
+**Cause:** on this version the trust dialog gates the project allow list, not the project's settings hooks.
+**Do instead:** test hooks and agents in a disposable clone with `--agent`, passing the needed commands through `--allowedTools`; do not mark the clone as trusted just for that.
+
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 

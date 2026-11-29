@@ -159,6 +159,18 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** a failed job re-throws into its `done` promise, and fire-and-forget callers (`refresh`, `add`) never handle `done`, so Node 22 exits on the unhandled rejection. The seeded `acme/payments-api` is not on GitHub, so its clone always fails; a real repo with a network or auth error failed the same way.
 **Do instead:** fixed: `enqueue` now attaches `done.catch(onError)` (default `console.error`), the `jobs` row still records `failed` + error, and `done` still rejects for callers that await it. Never return a rejecting promise from a fire-and-forget API without handling it inside.
 
+### 2026-11-29 — server unit tests that call `buildApp` write to the dev database
+**Where:** `server/src/app.ts:90` (`reapStaleRuns`), `server/test/routes-smoke.test.ts:15` (`buildApp`)
+**Symptom:** a "hermetic" `pnpm exec vitest run --exclude '**/*.it.test.ts'` can mark running `agent_runs` in the dev DB as failed.
+**Cause:** `buildApp` reaps stale runs on boot, and without a `db` override it connects to `DATABASE_URL` or the default dev Postgres.
+**Do instead:** run server vitest with `DATABASE_URL=postgres://devdigest:devdigest@127.0.0.1:1/devdigest` when the dev DB must not change (an agent's trial run reported all 269 unit tests passing that way).
+
+### 2026-11-29 — `pnpm arch:check` reports false errors when `node_modules` is a symlink
+**Where:** `server/package.json:16` (`arch:check`), `server/.dependency-cruiser-known-violations.json`
+**Symptom:** in a scratch copy with `server/node_modules` symlinked to the real folder, a clean tree gave 4 `legacy-routes-no-new-persistence` errors (exit 4); with a real copy of `node_modules` it gave 0 errors.
+**Cause:** resolved paths become `../../…/node_modules/…`, so they no longer match the entries `--ignore-known` hides.
+**Do instead:** in a copy used for layer checks, `cp -a server/node_modules` instead of linking it (about 250 MB).
+
 ## Session Notes
 <!-- Dated wrap-ups: what changed, what is left. 2–3 lines each. -->
 

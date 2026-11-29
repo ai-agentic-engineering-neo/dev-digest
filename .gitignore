@@ -31,3 +31,6 @@ test-results/
 
 # pr-self-review run state (plan, findings, verdict, cache, waivers): per-checkout, never committed.
 .claude/pr-self-review/
+
+# Subagent evidence packs and review reports: per-checkout, never committed.
+.claude/agent-runs/

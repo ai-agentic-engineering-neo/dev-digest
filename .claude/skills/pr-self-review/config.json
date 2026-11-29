@@ -3,5 +3,26 @@
   "base": "origin/main",
   "maxFilesPerAgent": 20,
   "models": { "review": "sonnet", "verify": "opus" },
+  "smallChange": {
+    "maxFiles": 5,
+    "maxLines": 100,
+    "riskyPaths": [
+      "server/src/**/http/**",
+      "server/src/**/routes.ts",
+      "server/src/**/routes/**",
+      "server/src/adapters/**",
+      "server/src/platform/**",
+      "server/src/app.ts",
+      "server/src/db/migrations/**",
+      "server/src/db/schema.ts",
+      "server/src/db/schema/**",
+      "reviewer-core/src/**/*prompt*.ts",
+      ".github/workflows/**",
+      "scripts/**",
+      "docker-compose*.yml",
+      "**/Dockerfile*",
+      ".claude/settings.json"
+    ]
+  },
   "githubStatus": { "enabled": true, "context": "devdigest/self-review" }
 }

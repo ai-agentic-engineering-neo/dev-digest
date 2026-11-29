@@ -99,6 +99,39 @@ export function changedFiles(root, base) {
   return out.filter((f) => !f.path.startsWith(OWN_STATE));
 }
 
+/**
+ * Committed changes base..HEAD with the blob id of each file at HEAD: what a push or PR carries.
+ * The working tree plays no part. Returns [{ path, status, oldPath?, hash }].
+ */
+export function headFiles(root, base) {
+  const raw = sh('git', ['diff', '--raw', '--no-abbrev', '-z', '-M', base, 'HEAD'], { cwd: root }).split('\0');
+  const out = [];
+  for (let i = 0; i < raw.length - 1;) {
+    const [, , , blob, st] = raw[i++].split(' ');
+    const first = raw[i++];
+    const moved = st[0] === 'R' || st[0] === 'C';
+    const path = moved ? raw[i++] : first;
+    const status = moved ? 'R' : st[0] === 'A' ? 'A' : st[0] === 'D' ? 'D' : 'M';
+    out.push({ path, status, ...(moved ? { oldPath: first } : {}), hash: status === 'D' ? 'deleted' : blob });
+  }
+  return out.filter((f) => !f.path.startsWith(OWN_STATE));
+}
+
+/**
+ * Lines added + removed in one file since `fromBlob` (the content last reviewed), or since base when
+ * there is no such blob (never reviewed, or reviewed uncommitted content that git never stored).
+ * Binary files count as infinitely large.
+ */
+export function changedLineCount(root, base, file, fromBlob) {
+  const known = fromBlob && run('git', ['cat-file', '-e', fromBlob], { cwd: root }).code === 0;
+  const range = known ? [fromBlob, file.hash] : ['-M', base, 'HEAD', '--', ...[file.oldPath, file.path].filter(Boolean)];
+  const out = sh('git', ['diff', '--numstat', ...range], { cwd: root });
+  return out.split('\n').filter(Boolean).reduce((n, l) => {
+    const [a, d] = l.split('\t');
+    return n + (a === '-' ? Infinity : Number(a) + Number(d));
+  }, 0);
+}
+
 /** Content hash of a working-tree file ('deleted' if gone). Same as git's blob id. */
 export function fileHash(root, path) {
   if (!existsSync(join(root, path))) return 'deleted';
@@ -110,6 +143,20 @@ export function fingerprint(root, base, files) {
   const diff = sh('git', ['diff', '--binary', base], { cwd: root });
   const untracked = files.filter((f) => f.status === '?').map((f) => `${f.path}:${fileHash(root, f.path)}`).join('\n');
   return sha256(`${base}\n${diff}\n${untracked}`);
+}
+
+/** path → added lines of base..HEAD, from one git call (the hook has a time limit). */
+export function addedByFile(root, base) {
+  const diff = sh('git', ['-c', 'core.quotepath=false', 'diff', '-U0', '-M', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', base, 'HEAD'], { cwd: root });
+  const out = new Map();
+  let path = null, inHunk = false;
+  for (const l of diff.split('\n')) {
+    if (l.startsWith('diff --git ')) { path = null; inHunk = false; }
+    else if (l.startsWith('@@')) inHunk = true;
+    else if (!inHunk && l.startsWith('+++ b/')) { path = l.slice(6).replace(/\t$/, ''); out.set(path, []); }
+    else if (inHunk && path && l.startsWith('+')) out.get(path).push(l.slice(1));
+  }
+  return new Map([...out].map(([p, lines]) => [p, lines.join('\n')]));
 }
 
 /** Added lines of one file versus base (untracked → whole file). */
@@ -200,24 +247,100 @@ export function guardedAction(command = '') {
 }
 
 /**
- * Pure decision: may `action` go ahead given the last review state and the repo as it is now?
- * Returns { allow, reason }. `current` = { head, base, dirty }.
+ * Does the command move HEAD before the guarded action runs? The hook judges HEAD as it is *before*
+ * the command, so `git commit … && git push` would push content nobody looked at.
  */
-export function gateDecision(state, current, action) {
-  const rerun = action === 'pr' ? 'run /pr-self-review' : 'run /pr-self-review (or `prepare.mjs --quick` + `finalize.mjs` for a checks-only pass)';
-  if (!state) return { allow: false, reason: `no self-review found for this branch — ${rerun}.` };
-  if (state.head !== current.head) return { allow: false, reason: `the last self-review was for ${short(state.head)}, HEAD is now ${short(current.head)} — ${rerun}.` };
-  if (state.base !== current.base) return { allow: false, reason: `the branch base moved (rebase/merge) since the last self-review — ${rerun}.` };
-  if (action === 'pr' && state.scope !== 'full') return { allow: false, reason: 'only a quick (checks-only) self-review exists; opening or merging a PR needs the full review — run /pr-self-review.' };
-  if (action === 'pr' && state.dirty) return { allow: false, reason: 'the last self-review included uncommitted changes; commit everything and run /pr-self-review again (unchanged files come from cache).' };
-  if (state.verdict === 'incomplete') return { allow: false, reason: `the last self-review is incomplete: ${(state.incomplete ?? []).join('; ')} — fix that and re-run.` };
-  if (state.verdict === 'block') {
-    const list = (state.blocking ?? []).map((b) => `  - ${b.file}:${b.line} ${b.title} [${b.skill}] (${b.key})`).join('\n');
-    return { allow: false, reason: `self-review found ${state.blocking?.length ?? 0} critical finding(s):\n${list}\nFix them and re-run /pr-self-review. A critical can only be waived by the user (see SKILL.md "Waivers").` };
-  }
-  return { allow: true, reason: `self-review ${state.verdict} at ${short(state.head)}` };
+export function movesHead(command = '') {
+  const s = command.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, "''");
+  return /(?:^|[;&|(\s])git\s+(?:-C\s+\S+\s+)?(?:commit|merge|rebase|cherry-pick|revert|pull|am|reset)(?=$|[\s;&|)])/.test(s);
 }
-const short = (s) => String(s ?? '').slice(0, 8);
+
+/** Skills whose review a PR cannot go without: `"tier": "blocking"` in routing.json. */
+export function blockingRouting(routing) {
+  return { ...routing, skills: Object.fromEntries(Object.entries(routing.skills).filter(([, d]) => d.tier === 'blocking')) };
+}
+
+/**
+ * Compare HEAD with what has already been reviewed, by file content (blob id), not by commit.
+ *   files     [{ path, oldPath?, hash, skills }]  `skills` = blocking skills that own the file
+ *   cache     last-run.json → cache: { skill: { files: { path: { hash, findings } } } }
+ *   blocking  last-run.json → blocking (covers findings a reviewer filed outside its file list)
+ *   waivers   user-approved [{ key }]
+ *   lines     (file, fromBlob?) → changed line count
+ * Returns { criticals, uncovered, lines, small, why }. A cached review stays valid when a SKILL.md
+ * changes: the gate asks whether this content was looked at; prepare.mjs decides what to re-review.
+ */
+export function assessCoverage({ files, cache = {}, blocking = [], waivers = [], lines, smallChange }) {
+  const waived = new Set(waivers.map((w) => w.key));
+  const open = (f) => f.severity === 'critical' && f.source !== 'check' && !waived.has(f.key);
+  const criticals = new Map();
+  const hadCritical = new Set();
+  const live = new Map(files.map((f) => [f.path, f.hash]));
+  for (const entry of Object.values(cache)) {
+    for (const [path, reviewed] of Object.entries(entry.files ?? {})) {
+      for (const x of (reviewed.findings ?? []).filter(open)) {
+        hadCritical.add(path);
+        if (live.get(path) === reviewed.hash) criticals.set(x.key, x);
+      }
+    }
+  }
+  for (const x of blocking.filter((b) => b.source !== 'check' && !waived.has(b.key))) {
+    hadCritical.add(x.file);
+    if (x.hash && live.get(x.file) === x.hash) criticals.set(x.key, x);
+  }
+
+  const uncovered = [];
+  for (const f of files) {
+    const missing = f.skills.filter((s) => cache[s]?.files?.[f.path]?.hash !== f.hash);
+    if (!missing.length) continue;
+    const counts = missing.map((s) => lines(f, cache[s]?.files?.[f.path]?.hash));
+    uncovered.push({
+      path: f.path, skills: missing, lines: Math.max(...counts),
+      risky: matchesAny(f.path, smallChange.riskyPaths) || (f.oldPath ? matchesAny(f.oldPath, smallChange.riskyPaths) : false),
+      hadCritical: hadCritical.has(f.path),
+    });
+  }
+  const total = uncovered.reduce((n, u) => n + u.lines, 0);
+  const why = [];
+  if (uncovered.length > smallChange.maxFiles) why.push(`${uncovered.length} files (limit ${smallChange.maxFiles})`);
+  if (total > smallChange.maxLines) why.push(`${total} changed lines (limit ${smallChange.maxLines})`);
+  const risky = uncovered.filter((u) => u.risky).map((u) => u.path);
+  if (risky.length) why.push(`risky path(s): ${risky.slice(0, 3).join(', ')}`);
+  const again = uncovered.filter((u) => u.hadCritical).map((u) => u.path);
+  if (again.length) why.push(`file(s) with an earlier critical finding: ${again.slice(0, 3).join(', ')}`);
+  return { criticals: [...criticals.values()], uncovered, lines: total, small: why.length === 0, why };
+}
+
+/**
+ * Pure decision. `checks` / `checkFindings` come from running the deterministic checks on HEAD now;
+ * `coverage` from assessCoverage(). `push` needs no criticals and working checks; `pr` also needs
+ * every unreviewed change to be small and safe. Returns { allow, status, reason, warning? }, with
+ * status 'success' | 'failure' | 'pending' for the GitHub commit status.
+ */
+export function gateDecision({ action, checks, checkFindings, waivers = [], coverage }) {
+  const waived = new Set(waivers.map((w) => w.key));
+  const criticals = [
+    ...checkFindings.filter((f) => f.severity === 'critical' && !waived.has(f.key ?? findingKey(f))),
+    ...coverage.criticals,
+  ];
+  if (criticals.length) {
+    const list = criticals.map((b) => `  - ${b.file}:${b.line} ${b.title} [${b.skill}] (${b.key ?? findingKey(b)})`).join('\n');
+    return { allow: false, status: 'failure', reason: `${criticals.length} critical finding(s):\n${list}\nFix them; reviewer findings need /pr-self-review again. A critical can only be waived by the user (see SKILL.md "Waivers").` };
+  }
+  const broken = checks.filter((c) => c.status === 'error');
+  if (broken.length) {
+    return { allow: false, status: 'pending', reason: `check(s) could not run: ${broken.map((c) => `${c.name}: ${c.detail ?? ''}`.trim()).join('; ')}` };
+  }
+  const n = coverage.uncovered.length;
+  if (!n) return { allow: true, status: 'success', reason: 'passed: all reviewed content, no critical findings' };
+  const size = `${n} file(s), ${coverage.lines} changed line(s) not reviewed`;
+  if (coverage.small) {
+    return { allow: true, status: 'success', reason: `passed, small change: ${size}`, warning: `small change let through without review: ${coverage.uncovered.map((u) => u.path).join(', ')}` };
+  }
+  const pending = `review needed: ${size}; too much for the small-change allowance (${coverage.why.join('; ')}). Run /pr-self-review (already reviewed files come from cache).`;
+  if (action === 'push') return { allow: true, status: 'pending', reason: pending, warning: `push allowed, but a PR is not yet: ${pending}` };
+  return { allow: false, status: 'pending', reason: pending };
+}
 
 /** Hash of a skill's SKILL.md, so cached findings expire when the skill's rules change. */
 export function skillVersion(root, skill) {

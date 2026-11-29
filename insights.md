@@ -30,6 +30,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** exit 1 is the checker's "new error-level violations" code and also Node's default for an uncaught error or a missing script.
 **Do instead:** accept exit 0/1 only when stdout contains a `check-layers:` line; anything else is `error` (pr-self-review then reports `incomplete`, never a silent pass).
 
+### 2026-11-29 — a push/PR gate keyed on commit SHA and a clean tree loops on every harmless change
+**Where:** `.claude/skills/pr-self-review/scripts/lib.mjs` (`assessCoverage`, `gateDecision`), `.claude/skills/pr-self-review/scripts/evaluate.mjs` (`evaluate`)
+**Symptom:** the PR stayed blocked although 0 of 748 (skill, file) pairs needed re-review; an end-of-task `insights.md` edit or its revert asked for another run (a 21-agent run took about 1.97M subagent tokens).
+**Cause:** version 1 compared the review's HEAD SHA and dirty flag, while the per-file content cache was ignored by the gate.
+**Do instead:** judge HEAD by blob id against the cache; keep the gate independent of commits, the working tree and files no blocking skill owns.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 

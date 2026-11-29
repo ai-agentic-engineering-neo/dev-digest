@@ -1,5 +1,5 @@
 {
-  "$comment": "Which review skill looks at which changed file. A skill reviews a file if ANY rule matches: path in include, not in exclude, and (no contentMatch, or the regex hits the file's added lines). Every folder in .claude/skills must appear under skills or notReviewers; prepare.mjs warns otherwise. Optional per-skill `model` (haiku|sonnet|opus) picks the reviewer model; prepare.mjs --model <m> overrides all of them.",
+  "$comment": "Which review skill looks at which changed file. A skill reviews a file if ANY rule matches: path in include, not in exclude, and (no contentMatch, or the regex hits the file's added lines). Every folder in .claude/skills must appear under skills or notReviewers; prepare.mjs warns otherwise. Skills with `\"tier\": \"blocking\"` run on every review (one reviewer per `area`) and are what the gate requires; all others run only with prepare.mjs --deep and never need to. Optional per-skill `model` (haiku|sonnet|opus) picks the reviewer model; prepare.mjs --model <m> overrides all of them.",
   "exclude": [
     "**/pnpm-lock.yaml",
     "**/package-lock.json",
@@ -75,6 +75,8 @@
       ]
     },
     "onion-architecture": {
+      "tier": "blocking",
+      "area": "backend",
       "model": "sonnet",
       "rules": [
         {
@@ -116,6 +118,8 @@
       ]
     },
     "drizzle-orm-patterns": {
+      "tier": "blocking",
+      "area": "backend",
       "model": "sonnet",
       "rules": [
         {
@@ -134,6 +138,8 @@
       ]
     },
     "postgresql-table-design": {
+      "tier": "blocking",
+      "area": "backend",
       "model": "sonnet",
       "rules": [
         {
@@ -185,6 +191,8 @@
       ]
     },
     "security": {
+      "tier": "blocking",
+      "area": "security",
       "model": "sonnet",
       "rules": [
         {

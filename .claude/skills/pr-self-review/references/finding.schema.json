@@ -10,8 +10,9 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["file", "line", "rule", "severity", "confidence", "title", "evidence", "why", "fix"],
+        "required": ["skill", "file", "line", "rule", "severity", "confidence", "title", "evidence", "why", "fix"],
         "properties": {
+          "skill": { "type": "string", "description": "the listed skill whose rule is broken" },
           "file": { "type": "string", "description": "repo-relative path, one of the files you were given" },
           "line": { "type": "integer", "minimum": 1, "description": "line in the CURRENT working-tree file" },
           "rule": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },

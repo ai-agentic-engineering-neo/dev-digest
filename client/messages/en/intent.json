@@ -21,6 +21,8 @@
     "totalCost": "{cost} in total",
     "quoted": "“{text}”",
     "riskAreas": "Risk areas",
+    "riskChipTitle": "{kind} · {paths}",
+    "riskChipTitleNoPaths": "{kind}",
     "noneStated": "None stated",
     "sourcesCount": "Sources ({count})"
   },

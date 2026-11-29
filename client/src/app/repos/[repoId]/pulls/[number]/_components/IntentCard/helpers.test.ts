@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { IntentSource } from "@devdigest/shared";
-import { changeTypeKey, confidenceKey, hasRiskAreas, hasScope, isFailedIntent, isSafeSourceUrl, riskKindKey, riskTitlePaths, showTotalCost, sourceKindKey, sourceStateKey } from "./helpers";
+import { changeTypeKey, confidenceKey, hasRiskAreas, hasScope, isFailedIntent, isSafeSourceUrl, showTotalCost, sourceKindKey, sourceStateKey } from "./helpers";
 
 const source = (over: Partial<IntentSource> = {}): IntentSource => ({
   kind: "doc",
@@ -58,19 +58,6 @@ describe("showTotalCost", () => {
     expect(showTotalCost({ cost_usd: 0.001, total_cost_usd: 0.003 })).toBe(true);
     expect(showTotalCost({ cost_usd: 0.001, total_cost_usd: 0.001 })).toBe(false);
     expect(showTotalCost({ cost_usd: null, total_cost_usd: 0.003 })).toBe(false);
-  });
-});
-
-describe("riskKindKey", () => {
-  it("maps a kind to its message key", () => {
-    expect(riskKindKey("api_contract")).toBe("riskKind.api_contract");
-  });
-});
-
-describe("riskTitlePaths", () => {
-  it("joins the cited paths", () => {
-    expect(riskTitlePaths(["a.ts", "b.ts"])).toBe("a.ts, b.ts");
-    expect(riskTitlePaths([])).toBe("");
   });
 });
 

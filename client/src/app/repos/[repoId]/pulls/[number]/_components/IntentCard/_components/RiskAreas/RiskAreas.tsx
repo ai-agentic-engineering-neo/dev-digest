@@ -6,9 +6,9 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
 import type { IntentRiskArea } from "@devdigest/shared";
-import { RISK_KIND_STYLE } from "../../constants";
-import { riskKindKey, riskTitlePaths } from "../../helpers";
-import { s } from "../../styles";
+import { RISK_KIND_STYLE } from "./constants";
+import { riskChipTitle, riskKindKey } from "./helpers";
+import { s } from "./styles";
 
 interface RiskAreasProps {
   items: IntentRiskArea[];
@@ -18,7 +18,7 @@ export function RiskAreas({ items }: RiskAreasProps) {
   const t = useTranslations("intent");
   return (
     <div>
-      <h3 style={s.riskHeading}>
+      <h3 style={s.heading}>
         <Icon.AlertTriangle size={13} aria-hidden />
         {t("card.riskAreas")}
       </h3>
@@ -26,8 +26,9 @@ export function RiskAreas({ items }: RiskAreasProps) {
         {items.map(({ kind, label, paths }) => {
           const { icon, color } = RISK_KIND_STYLE[kind];
           const KindIcon = Icon[icon];
+          const title = riskChipTitle(paths);
           return (
-            <li key={`${kind}-${label}`} style={s.chip} title={`${t(riskKindKey(kind))} · ${riskTitlePaths(paths)}`}>
+            <li key={`${kind}-${label}`} style={s.chip} title={t(title.key, { kind: t(riskKindKey(kind)), paths: title.paths })}>
               <KindIcon size={13} style={s.chipIcon(color)} aria-hidden />
               {label}
             </li>

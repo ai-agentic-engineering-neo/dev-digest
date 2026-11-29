@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 
-const sectionHeading = {
+/** Uppercase section heading shared by the scope columns and the risk-areas block. */
+export const sectionHeading = {
   display: "flex",
   alignItems: "center",
   gap: 6,
@@ -16,18 +17,16 @@ export const s = {
   headBadges: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } satisfies CSSProperties,
   quote: { margin: 0, fontSize: 15, lineHeight: 1.55, fontStyle: "italic", color: "var(--text-primary)" } satisfies CSSProperties,
   scopeGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 24 } satisfies CSSProperties,
-  scopeHeading: { ...sectionHeading, marginBottom: 8 } satisfies CSSProperties,
-  scopeHeadingIn: { color: "var(--ok)" } satisfies CSSProperties,
-  scopeHeadingOut: { color: "var(--text-muted)" } satisfies CSSProperties,
+  scopeHeading: (kind: "in" | "out"): CSSProperties => ({
+    ...sectionHeading,
+    marginBottom: 8,
+    color: kind === "in" ? "var(--ok)" : "var(--text-muted)",
+  }),
   scopeList: { listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 6, fontSize: 13.5, color: "var(--text-secondary)" } satisfies CSSProperties,
   scopeItem: { display: "flex", gap: 8, alignItems: "baseline" } satisfies CSSProperties,
   bullet: { width: 4, height: 4, borderRadius: "50%", background: "var(--text-muted)", flexShrink: 0, transform: "translateY(-3px)" } satisfies CSSProperties,
   muted: { color: "var(--text-muted)" } satisfies CSSProperties,
   divider: { border: 0, borderTop: "1px solid var(--border)", margin: 0 } satisfies CSSProperties,
-  riskHeading: { ...sectionHeading, marginBottom: 8, color: "var(--text-muted)" } satisfies CSSProperties,
-  chipList: { display: "flex", flexWrap: "wrap", gap: 8, listStyle: "none", padding: 0, margin: 0 } satisfies CSSProperties,
-  chip: { display: "inline-flex", alignItems: "center", gap: 8, padding: "5px 12px", borderRadius: 6, border: "1px solid var(--border)", background: "transparent", fontSize: 13, fontWeight: 500, color: "var(--text-secondary)" } satisfies CSSProperties,
-  chipIcon: (color: string): CSSProperties => ({ color, flexShrink: 0 }),
   details: { fontSize: 13 } satisfies CSSProperties,
   detailsSummary: { fontSize: 12.5, color: "var(--text-muted)", cursor: "pointer" } satisfies CSSProperties,
   sources: { display: "flex", flexDirection: "column", gap: 4, margin: "8px 0 0", padding: 0, listStyle: "none" } satisfies CSSProperties,

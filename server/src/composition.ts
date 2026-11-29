@@ -11,6 +11,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import type { Container } from './platform/container.js';
 import { createSettingsModule } from './modules/settings/index.js';
+import { createSkillsModule } from './modules/skills/index.js';
 import { createReposModule } from './modules/repos/index.js';
 import { createPullsModule } from './modules/pulls/index.js';
 import { createPollingModule } from './modules/polling/index.js';
@@ -39,7 +40,8 @@ export interface ComposedApp {
 }
 
 export function composeModules(container: Container, overrides: ModuleOverrides = {}): ComposedApp {
-  const agents = createAgentsModule({ db: container.db });
+  const skills = createSkillsModule({ db: container.db, tokenizer: container.tokenizer });
+  const agents = createAgentsModule({ db: container.db, skills: skills.facade });
   const repos = createReposModule({ container });
   const repoIntel = createRepoIntelModule({
     container,
@@ -50,6 +52,7 @@ export function composeModules(container: Container, overrides: ModuleOverrides 
     runtime: container,
     agents: agents.facade,
     repoIntel: repoIntel.facade,
+    tokenizer: container.tokenizer,
   });
 
   return {
@@ -62,6 +65,7 @@ export function composeModules(container: Container, overrides: ModuleOverrides 
       createPollingModule().routes,
       createWorkspaceModule().routes,
       agents.routes,
+      skills.routes,
       reviews.routes,
       repoIntel.routes,
     ],

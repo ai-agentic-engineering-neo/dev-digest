@@ -9,6 +9,20 @@ in the DB). The canonical, reviewable copies live next to this file:
 - [`general-reviewer.md`](./general-reviewer.md)
 - [`security-reviewer.md`](./security-reviewer.md)
 - [`performance-reviewer.md`](./performance-reviewer.md)
+- [`test-quality-reviewer.md`](./test-quality-reviewer.md)
+- [`api-contract-reviewer.md`](./api-contract-reviewer.md)
+
+The seed copies of these prompts are in `server/src/db/seed-prompts.ts`; keep both
+in sync.
+
+### Agents whose rules live in skills
+
+`Test Quality Reviewer` and `API Contract Reviewer` are seeded with skills (bodies
+in `server/src/db/seed-skills.ts`, rendered under `## Skills / rules`). Their system
+prompts describe only role, scope and output discipline and **deliberately do not
+repeat the rules in those skills**, so that a run with the skills can be compared
+with a run without them. Do not move a skill's rule into these prompts. An example
+skill file for the import flow is in [`../skill-examples/`](../skill-examples/).
 
 > The DB is the source of truth at run time. These files are the human-readable
 > originals — when you change a prompt, edit the file here **and** push it to the
@@ -130,7 +144,8 @@ model's `verdict`. Keep your severities honest and the gate behaves.
 
 ## Checklist before shipping a prompt
 
-- [ ] Role + concrete "what to look for", in priority order.
+- [ ] Role + concrete "what to look for", in priority order (agents whose rules
+      live in skills: role + scope only, see above).
 - [ ] "Analyze along the execution path; state the mechanism" guidance.
 - [ ] Quality bar: precision over volume; empty list is allowed.
 - [ ] Severity rubric using `CRITICAL/WARNING/SUGGESTION` + anti-inflation rule.

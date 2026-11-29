@@ -6,6 +6,7 @@ import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
 import type { ReviewAgents, ReviewRepoIntel } from './application/ports.js';
+import type { RunSkills } from './application/run-skills.js';
 import { REVIEW_STRATEGY } from './constants.js';
 import { taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
@@ -51,6 +52,7 @@ export class ReviewRunExecutor {
     private repo: ReviewRepository,
     private agents: ReviewAgents<AgentRow>,
     private repoIntel: ReviewRepoIntel,
+    private runSkills: RunSkills,
   ) {}
 
   /**
@@ -193,6 +195,12 @@ export class ReviewRunExecutor {
 
       const task = taskLine(pull) + rankNote;
 
+      // Linked AND enabled skills, in the agent's order.
+      const skills = await this.runSkills.load(agent.id);
+      if (skills.blocks.length > 0) {
+        runLog.info(`skills: ${skills.blocks.length} blocks · ~${skills.tokens} tokens`);
+      }
+
       // ---- Engine: assemble → single-pass → grounding -----------------------
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
@@ -205,6 +213,7 @@ export class ReviewRunExecutor {
         // Per-agent review strategy (configured in the Agent editor); falls back
         // to the studio default. single-pass = whole diff in one call.
         strategy: agent.strategy ?? REVIEW_STRATEGY,
+        ...(skills.blocks.length > 0 ? { skills: skills.blocks } : {}),
         // T1.3 — pass the callers digest only when we built one. assemblePrompt
         // omits the section when this is empty/undefined.
         ...(callersDigest ? { callers: callersDigest } : {}),
@@ -250,6 +259,9 @@ export class ReviewRunExecutor {
       const blockers = countBlockers(keptFindings, agent.ciFailOn);
 
       // ---- Observability: agent_runs + ONE run_traces document --------------
+      // Written before the run turns `done`, so a reader never sees a done run
+      // without its skills (stats only count done runs).
+      await this.runSkills.record(workspaceId, runId, skills.used);
       await this.repo.completeAgentRun(runId, {
         status: 'done',
         durationMs,
@@ -271,6 +283,7 @@ export class ReviewRunExecutor {
           model: agent.model,
           pr: pull.number,
           source: 'local',
+          skills: skills.names,
         },
         stats: {
           duration_ms: durationMs,
@@ -280,7 +293,7 @@ export class ReviewRunExecutor {
           findings: findingRows.length,
           grounding,
         },
-        prompt_assembly: outcome.assembly,
+        prompt_assembly: { ...outcome.assembly, skills_tokens: skills.tokens },
         tool_calls: outcome.chunks.map((c) => ({
           tool: 'review_file',
           args: c.label,
@@ -435,7 +448,14 @@ export class ReviewRunExecutor {
         source: 'local',
       },
       stats: { duration_ms: durationMs, tokens_in: 0, tokens_out: 0, cost_usd: null, findings: 0, grounding },
-      prompt_assembly: { system: agent.systemPrompt, skills: null, memory: null, specs: null, user: '' },
+      prompt_assembly: {
+        system: agent.systemPrompt,
+        skills: null,
+        skills_tokens: null,
+        memory: null,
+        specs: null,
+        user: '',
+      },
       tool_calls: [],
       raw_output: '',
       memory_pulled: [],

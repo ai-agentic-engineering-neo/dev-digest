@@ -108,6 +108,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** `tsPreCompilationDeps: true` makes type-only imports edges of the graph.
 **Do instead:** put a type shared by two files that import each other in its own file (or in `application/ports.ts`), not in either of them.
 
+### 2026-11-29 — `fflate` `unzipSync` trusts the size the zip declares
+**Where:** `server/src/modules/skills/infrastructure/zip-archive.reader.ts:77` (`readEntry`)
+**Symptom:** a size limit checked on the declared `originalSize` does not protect against a zip bomb, and a false size truncates the output silently.
+**Cause:** fflate 0.8.3 `unzipSync` inflates into a buffer of the declared size.
+**Do instead:** for untrusted archives use the streaming `Inflate` with small input chunks, count the real output and stop at the limit, as `readEntry` does.
+
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 

@@ -15,6 +15,11 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   invalid_action: 400,
   github_unavailable: 400,
   github_comment_failed: 400,
+  skill_not_found: 404,
+  skill_name_taken: 409,
+  skill_import_invalid: 400,
+  skill_import_no_markdown: 400,
+  skill_import_too_large: 400,
 };
 
 /** Status for an `AppError` code; an unmapped code falls back to 400. */

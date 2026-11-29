@@ -14,7 +14,12 @@ export type ErrorCode =
   | 'invalid_run_request'
   | 'invalid_action'
   | 'github_unavailable'
-  | 'github_comment_failed';
+  | 'github_comment_failed'
+  | 'skill_not_found'
+  | 'skill_name_taken'
+  | 'skill_import_invalid'
+  | 'skill_import_no_markdown'
+  | 'skill_import_too_large';
 
 export class AppError extends Error {
   constructor(

@@ -11,6 +11,36 @@
 export interface ReviewAgents<A> {
   listEnabled(workspaceId: string): Promise<A[]>;
   getById(workspaceId: string, id: string): Promise<A | undefined>;
+  /** Linked AND enabled skills of the agent, in prompt order. */
+  promptSkillsFor(agentId: string): Promise<ReviewSkill[]>;
+}
+
+export type ReviewPromptSkills = Pick<ReviewAgents<unknown>, 'promptSkillsFor'>;
+
+/** The fields reviews reads from a skill that goes into the prompt. */
+export interface ReviewSkill {
+  id: string;
+  version: number;
+  name: string;
+  type: string;
+  description: string;
+  body: string;
+}
+
+/** One skill that was in a run's prompt. */
+export interface UsedSkill {
+  skillId: string;
+  version: number;
+  order: number;
+}
+
+export interface RunSkillsRepository {
+  /** Snapshot the skills of a completed run; skills deleted meanwhile are skipped. */
+  record(workspaceId: string, runId: string, used: UsedSkill[]): Promise<void>;
+}
+
+export interface TokenCounter {
+  count(text: string): number;
 }
 
 /** Repo-intel reads used for prompt enrichment (only the fields reviews reads). */

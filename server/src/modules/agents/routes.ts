@@ -6,6 +6,7 @@ import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
 import { AgentsService } from './service.js';
+import type { AttachSkillCounts, PrepareSkillLinks } from './application/skill-links.js';
 
 /** `/providers/:id` addresses a provider by name, not a uuid. */
 const ProviderParams = z.object({ id: Provider });
@@ -67,20 +68,24 @@ const SetSkillsBody = z
     message: 'Provide skill_ids (set/reorder) or skill_id (link one)',
   });
 
-export default async function agentsRoutes(appBase: FastifyInstance) {
+export default async function agentsRoutes(
+  appBase: FastifyInstance,
+  deps: { prepareSkillLinks: PrepareSkillLinks; attachSkillCounts: AttachSkillCounts },
+) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const service = new AgentsService(app.container);
 
   app.get('/agents', async (req) => {
     const { workspaceId } = await getContext(app.container, req);
-    return service.list(workspaceId);
+    return deps.attachSkillCounts.execute(workspaceId, await service.list(workspaceId));
   });
 
   app.get('/agents/:id', { schema: { params: IdParams } }, async (req) => {
     const { workspaceId } = await getContext(app.container, req);
     const agent = await service.get(workspaceId, req.params.id);
     if (!agent) throw new NotFoundError('Agent not found');
-    return agent;
+    const [dto] = await deps.attachSkillCounts.execute(workspaceId, [agent]);
+    return dto;
   });
 
   app.post('/agents', { schema: { body: CreateAgentBody } }, async (req, reply) => {
@@ -103,7 +108,8 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
       userId,
     );
     reply.status(201);
-    return agent;
+    const [dto] = await deps.attachSkillCounts.execute(workspaceId, [agent]);
+    return dto;
   });
 
   app.put(
@@ -113,7 +119,8 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
       const { workspaceId } = await getContext(app.container, req);
       const agent = await service.update(workspaceId, req.params.id, req.body);
       if (!agent) throw new NotFoundError('Agent not found');
-      return agent;
+      const [dto] = await deps.attachSkillCounts.execute(workspaceId, [agent]);
+      return dto;
     },
   );
 
@@ -155,10 +162,15 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
       const body = req.body;
+      // Both shapes: dedupe, and reject skills outside the workspace.
+      const skillIds = await deps.prepareSkillLinks.execute(
+        workspaceId,
+        body.skill_ids ?? [body.skill_id!],
+      );
       const links =
         body.skill_ids !== undefined
-          ? await service.setSkills(workspaceId, req.params.id, body.skill_ids)
-          : await service.linkSkill(workspaceId, req.params.id, body.skill_id!, body.order);
+          ? await service.setSkills(workspaceId, req.params.id, skillIds)
+          : await service.linkSkill(workspaceId, req.params.id, skillIds[0]!, body.order);
       if (!links) throw new NotFoundError('Agent not found');
       return links;
     },

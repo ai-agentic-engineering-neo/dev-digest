@@ -21,6 +21,18 @@ describe('stripBodyNoise', () => {
   it('drops HTML comments and collapses whitespace', () => {
     expect(stripBodyNoise('Hi <!-- template\nstuff -->   there\n\n\n\nend')).toBe('Hi there\nend');
   });
+
+  it('parses a hostile 64 KB body quickly (no quadratic regex on author text)', () => {
+    // These inputs took ~2 s each before the body was capped and the parsers made linear.
+    const hostile = ['\r'.repeat(65_536), '['.repeat(65_536), '<!--'.repeat(16_384), '[a]('.repeat(16_384)];
+    const started = performance.now();
+    for (const raw of hostile) {
+      const body = stripBodyNoise(raw);
+      parseDocLinks(body, repo, 'main');
+      parseIssueRefs(body, repo);
+    }
+    expect(performance.now() - started).toBeLessThan(500);
+  });
 });
 
 describe('parseIssueRefs', () => {

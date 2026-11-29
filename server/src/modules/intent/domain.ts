@@ -11,6 +11,7 @@ import {
   DOC_EXTENSIONS,
   INTENT_SYSTEM_PROMPT,
   MAX_BODY_CHARS,
+  MAX_RAW_BODY_CHARS,
   MAX_BRANCH_CHARS,
   MAX_COMMITS,
   MAX_COMMIT_CHARS,
@@ -72,14 +73,32 @@ export interface ParsedRefs {
 
 // ------------------------------------------------------------------ body
 
-/** Drops HTML comments (PR templates) and collapses whitespace runs. */
+/**
+ * Drops HTML comments (PR templates), collapses spaces and drops blank lines.
+ * The body is author-controlled, so it is cut to `MAX_RAW_BODY_CHARS` first and
+ * every step is linear (no backtracking regex over unbounded runs).
+ */
 export function stripBodyNoise(body: string): string {
-  return body
-    .replace(/<!--[\s\S]*?-->/g, ' ')
+  return removeHtmlComments(body.slice(0, MAX_RAW_BODY_CHARS))
     .replace(/[ \t]+/g, ' ')
-    .replace(/\s*\n\s*/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .join('\n');
+}
+
+/** Replaces each closed `<!-- … -->` with a space; an unclosed one is kept as text. */
+function removeHtmlComments(text: string): string {
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const start = text.indexOf('<!--', at);
+    if (start < 0) return out + text.slice(at);
+    const end = text.indexOf('-->', start + 4);
+    if (end < 0) return out + text.slice(at);
+    out += `${text.slice(at, start)} `;
+    at = end + 3;
+  }
 }
 
 // ------------------------------------------------------------------ issues
@@ -96,7 +115,7 @@ const ISSUE_REF_RE =
 export function parseIssueRefs(body: string, repo: RepoName): IssueRef[] {
   const seen = new Set<string>();
   const out: IssueRef[] = [];
-  for (const m of body.matchAll(ISSUE_REF_RE)) {
+  for (const m of body.slice(0, MAX_RAW_BODY_CHARS).matchAll(ISSUE_REF_RE)) {
     let ref: IssueRef;
     if (m[3]) ref = { owner: m[1]!, name: m[2]!, number: Number(m[3]) };
     else if (m[6]) ref = { owner: m[4]!, name: m[5]!, number: Number(m[6]) };
@@ -186,10 +205,11 @@ function cleanTarget(raw: string): string {
  * branch means the head SHA.
  */
 export function parseDocLinks(
-  body: string,
+  rawBody: string,
   repo: RepoName,
   branch: string,
 ): { docs: DocLink[]; external: string[] } {
+  const body = rawBody.slice(0, MAX_RAW_BODY_CHARS);
   const docs: DocLink[] = [];
   const external: string[] = [];
   const addDoc = (path: string | null, ref: string): void => {
@@ -235,7 +255,8 @@ export function parseDocLinks(
   };
 
   // Markdown links: [text](target)
-  for (const m of body.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+  // Quantifiers are bounded so a run of `[` cannot make this quadratic.
+  for (const m of body.matchAll(/\[[^\]\n]{0,300}\]\(([^)\s]{1,500})(?:\s+"[^"\n]{0,300}")?\)/g)) {
     const target = m[1]!;
     if (/^[a-z][a-z0-9+.-]*:/i.test(target)) {
       if (/^https?:/i.test(target)) handleUrl(target);

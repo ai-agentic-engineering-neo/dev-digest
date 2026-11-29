@@ -6,6 +6,11 @@
 // ---- Per-source caps ----
 export const MAX_TITLE_CHARS = 300;
 export const MAX_BODY_CHARS = 4000;
+/**
+ * The raw PR body is cut to this length before any parsing. The author controls
+ * it (GitHub allows 65,536 chars), so every regex over it must see a bounded input.
+ */
+export const MAX_RAW_BODY_CHARS = 16_000;
 export const MAX_BRANCH_CHARS = 200;
 export const MAX_COMMITS = 30;
 export const MAX_COMMIT_CHARS = 300;

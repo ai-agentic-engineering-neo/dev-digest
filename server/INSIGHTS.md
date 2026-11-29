@@ -45,6 +45,7 @@ also uses.
 
 - 2026-11-27 — Do not clear a run's cancellation flag in `RunBus.complete()`: `cancelRun` calls `complete()` right after `cancel()` (to end SSE for orphaned runs), so clearing there made cancel a no-op for a live run — it finished, saved findings and flipped back to `done`. The flag is now cleared by the run executor in `runOneAgent`'s `finally` (and in `failAll`), and by `cancelRun` only when the row was no longer running. A new path that ends a run must call `clearCancelled`. Evidence: server/src/modules/reviews/run-executor.ts:332
 - 2026-11-28 — `pnpm db:generate` asks an interactive rename question when one change drops a column and adds another, and fails in a non-TTY shell (agents, CI). Add columns without dropping (the M2 conventions migration kept `accepted` and mirrors `status`), or drop in a separate migration. Evidence: server/src/db/schema/knowledge.ts:49
+- 2026-11-29 — Do not run a regex over raw PR text before capping it: the body is author-controlled (up to 65,536 chars) and `/\s*\n\s*/g` or `/\[[^\]]*\]\(/` are quadratic on a run of `\r` or `[` (measured 2.3 s and 1.7 s for 64 KB, blocking the event loop on every review). Cut author text to a fixed length first, bound regex quantifiers (`{0,300}`), and prefer `split`/`indexOf` for whitespace and comment stripping. Evidence: server/src/modules/intent/domain.ts:81
 
 ## Codebase Patterns
 

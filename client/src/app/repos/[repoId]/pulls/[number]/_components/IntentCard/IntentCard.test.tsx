@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { cleanup, screen, waitFor, fireEvent } from "@testing-library/react";
-import type { PrIntentRecord, PrIntentResponse } from "@devdigest/shared";
+import { cleanup, screen, fireEvent } from "@testing-library/react";
+import type { PrIntentRecord } from "@devdigest/shared";
 import { renderWithProviders, mockApi, ApiErrorReply } from "@/test/render";
 import { IntentCard } from "./IntentCard";
 
@@ -30,11 +30,13 @@ const RECORD: PrIntentRecord = {
   created_at: new Date().toISOString(),
 };
 
-const reply = (res: PrIntentResponse) => () => res;
-
 describe("IntentCard", () => {
-  it("shows the stored intent, scope, confidence and only safe source links", async () => {
-    mockApi(reply({ intent: RECORD, stale: false }));
+  it("shows the stored intent with safe source links and the stale notice; a failed recompute shows inline", async () => {
+    mockApi((method) =>
+      method === "POST"
+        ? new ApiErrorReply(502, { error: { code: "external_service_error", message: "model down" } })
+        : { intent: RECORD, stale: true },
+    );
     renderWithProviders(<IntentCard prId="pr1" />);
     expect(await screen.findByText(/Rate limit the public API/)).toBeInTheDocument();
     expect(screen.getByText("From linked docs/issues")).toBeInTheDocument();
@@ -47,12 +49,12 @@ describe("IntentCard", () => {
     );
     expect(screen.queryByRole("link", { name: "#4" })).not.toBeInTheDocument();
     expect(screen.getByText(/not fetched — other repository/)).toBeInTheDocument();
-  });
+    expect(screen.getByText(/The PR changed since this intent was derived/)).toBeInTheDocument();
 
-  it("shows the stale notice", async () => {
-    mockApi(reply({ intent: RECORD, stale: true }));
-    renderWithProviders(<IntentCard prId="pr1" />);
-    expect(await screen.findByText(/The PR changed since this intent was derived/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Recompute" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/Could not derive the intent/);
+    expect(alert).toHaveTextContent(/model down/);
   });
 
   it("empty state: Derive now posts the recompute once and shows the result", async () => {
@@ -73,21 +75,10 @@ describe("IntentCard", () => {
   });
 
   it("failed record: shows the error and Recompute, not an intent", async () => {
-    mockApi(reply({ intent: { ...RECORD, status: "failed", intent: "", error: "schema invalid" }, stale: false }));
+    mockApi(() => ({ intent: { ...RECORD, status: "failed", intent: "", error: "schema invalid" }, stale: false }));
     renderWithProviders(<IntentCard prId="pr1" />);
     expect(await screen.findByText(/schema invalid/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Recompute" })).toBeInTheDocument();
-  });
-
-  it("shows a recompute error inline", async () => {
-    mockApi((method) =>
-      method === "POST"
-        ? new ApiErrorReply(502, { error: { code: "external_service_error", message: "model down" } })
-        : { intent: RECORD, stale: false },
-    );
-    renderWithProviders(<IntentCard prId="pr1" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Recompute" }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/Could not derive the intent/));
-    expect(screen.getByRole("alert")).toHaveTextContent(/model down/);
+    expect(screen.queryByText(/Rate limit the public API/)).not.toBeInTheDocument();
   });
 });

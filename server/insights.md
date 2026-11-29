@@ -158,3 +158,9 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** (found by reading the code, not reproduced) a cancelled run keeps going and later shows `done`, with a review and findings.
 **Cause:** `cancelRun` sets the cancel flag, awaits `cancelRunIfRunning`, then immediately calls `runBus.complete`, which deletes the flag. The runner reads the flag only synchronously at chunk checkpoints, so it sees it only if a checkpoint lands inside that one-UPDATE window. Every later checkpoint (all map-reduce chunks, the single-pass one if not yet reached) sees `false`. When the runner finishes, `completeAgentRun` (no `status = 'running'` guard) overwrites `cancelled` with `done`.
 **Do instead:** open. Keep the flag until the runner exits (do not clear it in `complete`, or clear it from the executor's `finally`), and guard `completeAgentRun('done')` with `status = 'running'`. Documented in `server/docs/run-events-and-trace.md` (Pitfalls).
+
+### 2026-11-29 — a conventions scan can fail once and the cause is only in the API log
+**Where:** `server/src/modules/conventions/infrastructure/llm-convention.extractor.ts:64` (`LlmConventionExtractor.extract`, `maxTokens: 4000`)
+**Symptom:** on `pmndrs/zustand` with `deepseek/deepseek-v4-flash`, 1 of 3 scans ended in `conventions_extraction_failed` after tens of seconds; the other two succeeded with the same input.
+**Cause:** unknown (the log line was not read). Candidates: JSON truncated at `maxTokens`, the 90 s OpenRouter cut, or a schema miss with `maxRetries: 0`.
+**Do instead:** open. Read the `conventions: extraction failed` log line first; raise `maxTokens` to 6000 only if it shows truncated JSON (`specs/m2-conventions.md`).

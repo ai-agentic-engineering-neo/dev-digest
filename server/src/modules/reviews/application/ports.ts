@@ -1,6 +1,6 @@
 /**
  * Ports the (not yet migrated) reviews module needs from other modules.
- * `src/composition.ts` passes the agents and repo-intel facades in; both
+ * `src/composition.ts` passes the agents, repo-intel and intent facades in; all
  * satisfy these shapes structurally, so this file imports nothing.
  */
 
@@ -52,4 +52,37 @@ export interface ReviewRepoIntel {
   ): Promise<{ file: string; symbol: string; signature: string }[]>;
   getRepoMap(repoId: string): Promise<{ text: string; tokens: number; cached: boolean; degraded?: boolean }>;
   getFileRank(repoId: string, paths: string[]): Promise<{ path: string; percentile: number }[]>;
+}
+
+/** A file of the run's diff, with its hunks as patch text. */
+export interface ReviewChangedFile {
+  path: string;
+  additions: number;
+  deletions: number;
+  patch: string | null;
+}
+
+/** The derived intent of a PR as one review run sees it. */
+export interface ReviewIntentContext {
+  /** Body of the prompt's `## Stated intent` slot. */
+  slot: string;
+  outcome: 'computed' | 'reused';
+  confidence: string;
+  sourcesUsed: string[];
+  missing: string[];
+  provider: string;
+  model: string;
+  tokensIn: number;
+  tokensOut: number;
+  /** Null = unknown cost. */
+  costUsd: number | null;
+}
+
+export interface ReviewIntent {
+  /** Null = skipped; `onSkip` gets the reason. */
+  forReview(
+    workspaceId: string,
+    prId: string,
+    opts: { changedFiles: ReviewChangedFile[]; onSkip?: (reason: string) => void },
+  ): Promise<ReviewIntentContext | null>;
 }

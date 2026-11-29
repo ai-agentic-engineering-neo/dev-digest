@@ -15,7 +15,7 @@ emits JS — its `build` is a type-check.
 
 ```mermaid
 flowchart LR
-  IN["inputs<br/>diff · system prompt · repo map"] --> PROMPT["assemblePrompt()<br/>prompt.ts"]
+  IN["inputs<br/>diff · system prompt<br/>optional slots (intent, skills, repo map, …)"] --> PROMPT["assemblePrompt()<br/>prompt.ts"]
   PROMPT --> WRAP["wrapUntrusted() + INJECTION_GUARD<br/>fence untrusted content vs prompt injection"]
   WRAP --> LLM["LLMProvider (injected)<br/>llm/openrouter.ts"]
   LLM --> STRUCT["structured output<br/>llm/structured.ts<br/>Zod → JSON Schema · parse-with-repair"]
@@ -29,13 +29,22 @@ recomputed deterministically from the **surviving** findings, not trusted from t
 model. `review/run.ts` orchestrates the run. The engine's own default strategy is
 `auto`; the studio server always passes `single-pass` unless an agent is set otherwise.
 
-The engine also accepts optional prompt slots the **later milestones** start
-feeding it — `skills` (M2), `memory` (M7), `specs` (M5) — plus a
-`reduceReviews()`/map-reduce path and a `toReviewPayload()` CI payload helper used from M6.
-In the starter the server passes the diff, system prompt, task line, PR description
-and, when repo-intel is on, the repo map and callers digest; the other slots are
-omitted, so `assemblePrompt` simply leaves those sections out.
-Deep dive: [`docs/review-engine.md`](docs/review-engine.md).
+The server passes the diff, system prompt and task line, plus these optional slots
+when it has them: `prDescription` (the PR body), `intent` (the derived PR intent),
+`skills` (the agent's linked and enabled skills) and, when the agent's repo-intel
+toggle is on, `repoMap` and `callers`
+(`server/src/modules/reviews/run-executor.ts:265`, `reviewPullRequest`). `memory`
+(M7) and `specs` (M5) are accepted but not passed yet. `assemblePrompt` leaves out
+the section of an absent slot.
+
+`intent` goes into a `## Stated intent` section right after the PR description: a
+trusted preamble marking it as unverified claims, then the text cut to 3000
+characters and wrapped as untrusted (`reviewer-core/src/prompt.ts:130`, `intent`).
+`skills` are resolved bodies, joined into `## Skills / rules` and not wrapped by the
+engine (`reviewer-core/src/prompt.ts:135`, `skillsBlock`).
+
+The package also has a map-reduce path (`reduceReviews()`) and a `toReviewPayload()`
+CI payload helper for M6. Deep dive: [`docs/review-engine.md`](docs/review-engine.md).
 
 ## Public API
 

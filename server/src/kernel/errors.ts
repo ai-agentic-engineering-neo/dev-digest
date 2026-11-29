@@ -28,7 +28,8 @@ export type ErrorCode =
   | 'conventions_none_verified'
   | 'conventions_extraction_failed'
   | 'conventions_none_accepted'
-  | 'convention_not_found';
+  | 'convention_not_found'
+  | 'intent_extraction_failed';
 
 export class AppError extends Error {
   constructor(

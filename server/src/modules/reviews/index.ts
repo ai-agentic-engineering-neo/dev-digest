@@ -3,7 +3,12 @@ import routes from './routes.js';
 import { ReviewService } from './service.js';
 import type { ReviewsRuntime } from './runtime.js';
 import type { AgentRow } from '../../db/rows.js';
-import type { ReviewAgents, ReviewRepoIntel, TokenCounter } from './application/ports.js';
+import type {
+  ReviewAgents,
+  ReviewIntent,
+  ReviewRepoIntel,
+  TokenCounter,
+} from './application/ports.js';
 import { RunSkills } from './application/run-skills.js';
 import { DrizzleRunSkillsRepository } from './infrastructure/drizzle-run-skills.repository.js';
 
@@ -24,6 +29,8 @@ export function createReviewsModule(deps: {
   agents: ReviewAgents<AgentRow>;
   repoIntel: ReviewRepoIntel;
   tokenizer: TokenCounter;
+  /** Without it runs carry no `## Stated intent` section. */
+  intent?: ReviewIntent;
 }): ReviewsModule {
   const runSkills = new RunSkills({
     agents: deps.agents,
@@ -34,6 +41,7 @@ export function createReviewsModule(deps: {
     agents: deps.agents,
     repoIntel: deps.repoIntel,
     runSkills,
+    ...(deps.intent ? { intent: deps.intent } : {}),
   });
   return {
     routes: async (app: FastifyInstance) => routes(app, service),

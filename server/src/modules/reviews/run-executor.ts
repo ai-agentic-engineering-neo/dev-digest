@@ -5,11 +5,12 @@ import { RunLogger } from '../../platform/run-logger.js';
 import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
-import type { ReviewAgents, ReviewRepoIntel } from './application/ports.js';
+import type { ReviewAgents, ReviewIntent, ReviewRepoIntel } from './application/ports.js';
 import type { RunSkills } from './application/run-skills.js';
-import { REVIEW_STRATEGY } from './constants.js';
-import { taskLine } from './helpers.js';
+import { INTENT_DEADLINE_MS, REVIEW_STRATEGY } from './constants.js';
+import { changedFilesOf, intentLogLine, taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
+import { TimeoutError, withTimeout } from '../../platform/resilience.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -53,6 +54,7 @@ export class ReviewRunExecutor {
     private agents: ReviewAgents<AgentRow>,
     private repoIntel: ReviewRepoIntel,
     private runSkills: RunSkills,
+    private options: { intent?: ReviewIntent; intentDeadlineMs?: number } = {},
   ) {}
 
   /**
@@ -113,6 +115,9 @@ export class ReviewRunExecutor {
     }
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
+    // Once for the whole set of runs: every agent gets the same snapshot.
+    const intent = await this.deriveIntent(workspaceId, pull.id, diff, runLog, logger);
+
     for (const { agent, runId } of jobs) {
       const agentStart = Date.now();
       logger?.info(
@@ -120,7 +125,16 @@ export class ReviewRunExecutor {
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog);
+        const outcome = await this.runOneAgent(
+          workspaceId,
+          pull,
+          repo,
+          diff,
+          intent,
+          agent,
+          runId,
+          runLog,
+        );
         logger?.info(
           {
             runId,
@@ -146,12 +160,55 @@ export class ReviewRunExecutor {
     }
   }
 
+  /**
+   * The intent slot for this set of runs. Optional context: a failure or a
+   * missed deadline is an `info` line (never `error`, which the UI toasts) and
+   * the review goes on without it.
+   */
+  private async deriveIntent(
+    workspaceId: string,
+    prId: string,
+    diff: UnifiedDiff,
+    runLog: RunLogger,
+    logger?: Logger,
+  ): Promise<string | undefined> {
+    const { intent, intentDeadlineMs = INTENT_DEADLINE_MS } = this.options;
+    if (!intent) return undefined;
+    runLog.info('Deriving PR intent…');
+    let skipped = 'unavailable';
+    try {
+      const context = await withTimeout(
+        intent.forReview(workspaceId, prId, {
+          changedFiles: changedFilesOf(diff),
+          onSkip: (reason) => {
+            skipped = reason;
+          },
+        }),
+        intentDeadlineMs,
+      );
+      if (!context) {
+        runLog.info(`Intent skipped: ${skipped}`);
+        return undefined;
+      }
+      runLog.info(intentLogLine(context));
+      return context.slot;
+    } catch (err) {
+      // An unknown error message may quote author content: log its name only.
+      const { name, message } = err as Error;
+      const timedOut = err instanceof TimeoutError;
+      logger?.warn({ prId, reason: timedOut ? message : name }, 'intent: skipped');
+      runLog.info(`Intent skipped: ${timedOut ? message : 'unexpected error'}`);
+      return undefined;
+    }
+  }
+
   /** Execute a single agent's review against a PR, streaming progress. */
   private async runOneAgent(
     workspaceId: string,
     pull: PullRow,
     repo: typeof schema.repos.$inferSelect,
     diff: UnifiedDiff,
+    intent: string | undefined,
     agent: AgentRow,
     runId: string,
     parentLog: RunLogger,
@@ -222,6 +279,8 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        // Derived intent — untrusted, same omit-when-empty contract.
+        ...(intent ? { intent } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),

@@ -99,6 +99,13 @@
       "when": 1795969296870,
       "tag": "0013_bizarre_sunspot",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795985639070,
+      "tag": "0014_lethal_anthem",
+      "breakpoints": true
     }
   ]
 }

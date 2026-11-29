@@ -279,6 +279,11 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       await container.db
         .update(t.pullRequests)
         .set({
+          // Kept current here too (not only by the list sync), so a stored PR
+          // intent can tell that the PR changed.
+          title: detail.title,
+          headSha: detail.head_sha,
+          branch: detail.branch,
           body: detail.body ?? null,
           // Diff stats aren't on GitHub's PR-list payload — backfill them from
           // the detail fetch so the Pull Requests list shows real size/files.

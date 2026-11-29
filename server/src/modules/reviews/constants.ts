@@ -10,3 +10,6 @@
  * model's context.
  */
 export const REVIEW_STRATEGY = 'single-pass' as const;
+
+/** How long a review run waits for the PR intent before going on without it. */
+export const INTENT_DEADLINE_MS = 45_000;

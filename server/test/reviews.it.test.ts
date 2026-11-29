@@ -4,7 +4,13 @@ import { waitForPrRuns } from './helpers/runs.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
-import { MockLLMProvider, MockEmbedder, MockGitClient } from '../src/adapters/mocks.js';
+import {
+  MockLLMProvider,
+  MockEmbedder,
+  MockGitClient,
+  MockGitHubClient,
+  MockSecretsProvider,
+} from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
 import type { Review } from '@devdigest/shared';
@@ -120,6 +126,9 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
         llm: {
           [provider]: new MockLLMProvider(provider, { structured }),
         },
+        // The intent step of a run must never reach real GitHub or OpenRouter.
+        secrets: new MockSecretsProvider(),
+        github: new MockGitHubClient(),
       },
     });
   }

@@ -8,7 +8,13 @@ import { waitForPrRuns } from './helpers/runs.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
-import { MockEmbedder, MockGitClient, MockGitHubClient, MockLLMProvider } from '../src/adapters/mocks.js';
+import {
+  MockEmbedder,
+  MockGitClient,
+  MockGitHubClient,
+  MockLLMProvider,
+  MockSecretsProvider,
+} from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { DrizzleSkillRepository } from '../src/modules/skills/infrastructure/drizzle-skill.repository.js';
 import { DrizzleAgentSkillsReader } from '../src/modules/agents/infrastructure/drizzle-agent-skills.reader.js';
@@ -85,6 +91,8 @@ d('skills (Testcontainers pg)', () => {
         embedder: new MockEmbedder(),
         git: new MockGitClient({ diff: DIFF }),
         github: new MockGitHubClient(),
+        // The intent step of a run must never read real keys and reach OpenRouter.
+        secrets: new MockSecretsProvider(),
         llm: { openai: new MockLLMProvider('openai', { structured: REVIEW }) },
       },
     });

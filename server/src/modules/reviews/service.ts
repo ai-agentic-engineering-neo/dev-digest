@@ -2,7 +2,7 @@ import type { ReviewsRuntime } from './runtime.js';
 import type { FindingActionKind, RunEventKind, RunTrace } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import type { AgentRow } from '../../db/rows.js';
-import type { ReviewAgents, ReviewRepoIntel } from './application/ports.js';
+import type { ReviewAgents, ReviewIntent, ReviewRepoIntel } from './application/ports.js';
 import type { RunSkills } from './application/run-skills.js';
 import { ReviewRepository } from './repository.js';
 import { type ReviewDto, type ReviewDtoFinding } from './helpers.js';
@@ -35,7 +35,12 @@ export class ReviewService {
   /** `deps` are other modules' facades, passed in by `src/composition.ts`. */
   constructor(
     private container: ReviewsRuntime,
-    deps: { agents: ReviewAgents<AgentRow>; repoIntel: ReviewRepoIntel; runSkills: RunSkills },
+    deps: {
+      agents: ReviewAgents<AgentRow>;
+      repoIntel: ReviewRepoIntel;
+      runSkills: RunSkills;
+      intent?: ReviewIntent;
+    },
   ) {
     this.repo = new ReviewRepository(container.db);
     this.agents = deps.agents;
@@ -45,6 +50,7 @@ export class ReviewService {
       this.agents,
       deps.repoIntel,
       deps.runSkills,
+      deps.intent ? { intent: deps.intent } : {},
     );
   }
 

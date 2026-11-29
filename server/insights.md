@@ -81,6 +81,24 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** clones are shallow, `git diff base...head` fails or is empty, and the fallback rebuilds the diff from `pr_files`, which only `GET /pulls/:id` fills.
 **Do instead:** open the PR page (or call `GET /pulls/:id`) and check the file list before running a review on such a PR.
 
+### 2026-11-29 — a new LLM step in the review run makes integration suites use the developer's real keys
+**Where:** `server/test/reviews.it.test.ts:130` (`appWith`), `server/test/skills.it.test.ts:95`, `server/src/adapters/secrets/local.ts:37` (`LocalSecretsProvider.get`)
+**Symptom:** suites that override only `llm.openai` stay green while the intent step resolves `openrouter` with the key from `~/.devdigest/secrets.json` or the environment (read from the code; both suites now override it).
+**Cause:** an adapter without an override is built from real secrets, and the step swallows its own errors, so no test fails.
+**Do instead:** every `buildApp` in a suite that starts a run passes `secrets: new MockSecretsProvider()` and `github: new MockGitHubClient()`.
+
+### 2026-11-29 — `adapters/mocks.ts` must not import npm-dependent server files
+**Where:** `server/src/adapters/mocks.ts:36` (`GitHubFileError` import), `.github/workflows/reviewer-core.yml:45` (`npm ci`)
+**Symptom:** a value import from `github/octokit.js` would make reviewer-core tests need `octokit`, which its CI job does not install (read from the workflow, not reproduced).
+**Cause:** `reviewer-core/test/run.test.ts` imports the server mocks, and that job installs only `reviewer-core/`.
+**Do instead:** put anything the mocks share with a real adapter in a dependency-free file, as `github/file-error.ts` does.
+
+### 2026-11-29 — a run is `done` before its trace row is saved
+**Where:** `server/src/modules/reviews/run-executor.ts:324` (`completeAgentRun`), `server/src/modules/reviews/run-executor.ts:370` (`saveRunTrace`), `server/test/intent.it.test.ts:579` (`vi.waitFor`)
+**Symptom:** a test that reads `run_traces` right after `waitForPrRuns` found no row in one full integration run, then passed.
+**Cause:** `runOneAgent` marks the run `done` first and writes the trace afterwards.
+**Do instead:** wait for the `run_traces` row itself, not only for the run status.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 
@@ -149,6 +167,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** with `"include": ["src", "test"]`, `tsc` fails in five files (also `adapters.test.ts`, `agents-versions.it.test.ts`).
 **Cause:** tests are never type-checked (see "`pnpm typecheck` does not type-check `server/test/**`").
 **Do instead:** read the output for the files you touched; zero errors overall is not the baseline.
+
+### 2026-11-29 — a failed Drizzle query puts its parameters into the error message
+**Where:** `server/src/modules/intent/index.ts:102` (`forReview` catch)
+**Symptom:** logging `err.message` after a failed write would print stored author or model text.
+**Cause:** drizzle-orm 0.45 `DrizzleQueryError` builds the message as `Failed query: <sql>` plus `params: <values>`.
+**Do instead:** where logs must stay free of content, log `err.name` (or an `AppError` message) for unknown errors.
 
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->

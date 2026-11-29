@@ -44,8 +44,10 @@ sequenceDiagram
 `queued`, and schedules it on a p-queue with concurrency 3. Each attempt is wrapped in a 120 s
 timeout and retried twice; the row moves through `running` → `done` / `failed` with `attempts`
 and `error`: `server/src/platform/jobs.ts:49` (`JobRunner.enqueue`), defaults at
-`server/src/platform/jobs.ts:40` (`JobRunner constructor`). Handlers are registered when module
-routes register: `server/src/modules/repos/routes.ts:24` (`registerCloneJobHandler`). Reviews do
+`server/src/platform/jobs.ts:40` (`JobRunner constructor`). Handlers are registered by each
+module's `registerJobs`, which `app.ts` runs before any route is registered:
+`server/src/app.ts:77` (`registerJobs`), `server/src/composition.ts:101` (`repos.registerJobs`),
+`server/src/modules/repos/service.ts:41` (`registerCloneJobHandler`). Reviews do
 **not** go through JobRunner (see [review-execution.md](review-execution.md)).
 
 ## PR list: synced on read
@@ -76,10 +78,13 @@ review: `server/src/modules/polling/routes.ts:65` (`reviewTriggered: false`).
 `GET /pulls/:id` is local-first:
 
 - With a GitHub client, it fetches the detail, **replaces** `pr_files` and `pr_commits`
-  (delete, then insert) and updates `body` and the diff stats:
-  `server/src/modules/pulls/routes.ts:245` (`getPullRequest`).
+  (delete, then insert): `server/src/modules/pulls/routes.ts:253` (`getPullRequest`).
+- It then updates `title`, `head_sha`, `branch`, `body` and the diff stats on the PR row:
+  `server/src/modules/pulls/routes.ts:279` (`update`). Title, head SHA and branch are kept current
+  here so that a stored PR intent can be marked stale (see
+  [data-model.md](data-model.md#pr_intent-columns)). `base` and `status` are not written.
 - Any failure (no token, offline, API error) falls back to the stored rows, so seeded or
-  previously imported PRs stay readable: `server/src/modules/pulls/routes.ts:286` (`catch`).
+  previously imported PRs stay readable: `server/src/modules/pulls/routes.ts:297` (`catch`).
 
 `pr_files.patch` matters beyond the UI: it is the fallback diff source for a review when
 `git diff` against the clone fails or is empty (`diffFromPrFiles`, see
@@ -88,10 +93,10 @@ review: `server/src/modules/polling/routes.ts:65` (`reviewTriggered: false`).
 ## Inline comments: proxied, never stored
 
 - `GET /pulls/:id/comments` returns GitHub review comments live. No client or any error →
-  `[]`: `server/src/modules/pulls/routes.ts:336` (`/pulls/:id/comments`).
+  `[]`: `server/src/modules/pulls/routes.ts:348` (`/pulls/:id/comments`).
 - `POST /pulls/:id/comments` posts against `pr.headSha`. Without a token it returns
   `github_unavailable` (400); a GitHub rejection becomes `github_comment_failed` (400):
-  `server/src/modules/pulls/routes.ts:358` (`/pulls/:id/comments`).
+  `server/src/modules/pulls/routes.ts:370` (`/pulls/:id/comments`).
 
 No table holds these comments; the Files changed tab always shows the GitHub state.
 
@@ -102,4 +107,5 @@ No table holds these comments; the Files changed tab always shows the GitHub sta
   `server/src/modules/repo-intel/routes.ts:34` (`resync`). Both repo-intel routes 404 for a repo outside
   the caller's workspace (`GetIndexState` / `RequestResync` in `server/src/modules/repo-intel/application/`).
 - The PR list upsert does **not** update `branch`, `base`, `additions`, `deletions` or `files_count` on
-  conflict. Stats change only through the backfill (all three at 0) or a detail fetch.
+  conflict. After the first insert, `branch` changes through a detail fetch, and stats through the
+  backfill (all three at 0) or a detail fetch.

@@ -41,6 +41,7 @@ Fastify 5 · fastify-type-provider-zod 4 · Drizzle ORM 0.45 + postgres.js · p-
 - Secrets come only from `SecretsProvider` (`~/.devdigest/secrets.json`, then `process.env`). They are never in the DB or `AppConfig`.
 - After saving a key, call `container.invalidateSecretCaches()`. Providers are cached.
 - Never clone from a URL taken from a payload: rebuild it from a validated `owner/name`.
+- Drizzle errors carry the statement parameters: wrap writes of author or model content before they can reach a log (`modules/intent/infrastructure/intent-store.error.ts`).
 - ZodError is detected by shape as well as `instanceof`, because the shared and api copies of zod can differ.
 - `platform/model-router.ts` and `adapters/depgraph/index.ts` contain a raw NUL byte: plain `grep` treats them as binary and prints nothing. Use `grep -a`.
 

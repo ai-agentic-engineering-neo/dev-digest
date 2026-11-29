@@ -7,14 +7,15 @@
 // After MAX_BLOCKS consecutive blocks it lets the agent stop, so a failure outside the plan cannot loop
 // forever; the agent must then report it. Tests and lint:arch stay in the agent's prompt (Docker, speed).
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { routeFile } from '../../skills/pr-self-review/scripts/lib/routing.mjs';
 import { matchAny } from '../../skills/pr-self-review/scripts/lib/glob.mjs';
+import { toolUses } from './lib/transcript.mjs';
+import { MAX_BLOCKS, stateFile, readBlocks, writeBlocks } from './lib/stop-state.mjs';
 
-export const MAX_BLOCKS = 3;
+export { MAX_BLOCKS };
 /** Routed skills the implementer does not own: security review is done by a separate agent. */
 export const NOT_IMPLEMENTER_SKILLS = new Set(['security']);
 const CODE_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$|(^|\/)(package\.json|tsconfig[^/]*\.json)$/;
@@ -61,21 +62,8 @@ export function preloadedSkills(agentMd) {
 /** Skills loaded with the Skill tool, from a JSONL transcript (tool_use blocks named "Skill"). */
 export function loadedSkills(jsonl) {
   const found = new Set();
-  const visit = (node) => {
-    if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) return node.forEach(visit);
-    if (node.type === 'tool_use' && node.name === 'Skill' && typeof node.input?.skill === 'string') {
-      found.add(node.input.skill.replace(/^\//, '').split(':').pop());
-    }
-    Object.values(node).forEach(visit);
-  };
-  for (const line of String(jsonl ?? '').split('\n')) {
-    if (!line.trim()) continue;
-    try {
-      visit(JSON.parse(line));
-    } catch {
-      /* partial line while the transcript is being written */
-    }
+  for (const t of toolUses(jsonl)) {
+    if (t.name === 'Skill' && typeof t.input?.skill === 'string') found.add(t.input.skill.replace(/^\//, '').split(':').pop());
   }
   return found;
 }
@@ -90,21 +78,6 @@ export function missingSkills(paths, routing, have, readFile) {
     if (lacking.length) missing[p] = lacking;
   }
   return missing;
-}
-
-function stateFile(input) {
-  const dir = join(tmpdir(), 'devdigest-implementer-stop');
-  mkdirSync(dir, { recursive: true });
-  const id = String(input.agent_id || input.session_id || 'default').replace(/[^\w-]/g, '_');
-  return join(dir, `${id}.json`);
-}
-
-function readCount(file) {
-  try {
-    return JSON.parse(readFileSync(file, 'utf8')).blocks ?? 0;
-  } catch {
-    return 0;
-  }
 }
 
 function readOr(path, fallback = '') {
@@ -149,8 +122,8 @@ function main() {
     process.exit(0); // never trap the agent on a hook bug
   }
   const projectDir = process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();
-  const file = stateFile(input);
-  let blocks = input.stop_hook_active ? readCount(file) : 0;
+  const file = stateFile(input, 'implementer');
+  let blocks = readBlocks(input, file);
 
   let paths;
   try {
@@ -167,11 +140,11 @@ function main() {
   const failed = packagesToCheck(paths).map((p) => runTypecheck(projectDir, p)).filter((r) => r.ok === false);
 
   if ((!failed.length && !missing) || blocks >= MAX_BLOCKS) {
-    writeFileSync(file, JSON.stringify({ blocks: 0 }));
+    writeBlocks(file, 0);
     process.exit(0);
   }
   blocks += 1;
-  writeFileSync(file, JSON.stringify({ blocks }));
+  writeBlocks(file, blocks);
   const parts = [`Stop check ${blocks}/${MAX_BLOCKS} failed.`];
   if (missing) {
     parts.push(

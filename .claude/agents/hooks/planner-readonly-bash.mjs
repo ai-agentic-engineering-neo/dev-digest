@@ -86,9 +86,10 @@ export function tokenize(cmd) {
       const fdDup = /^&\d/.test(s.slice(i + 1));
       const rest = s.slice(i + 1).replace(/^>/, '').trimStart();
       if (fdDup) {
+        if (inWord && /^\d$/.test(word)) { word = ''; inWord = false; } // the "2" of 2>&1 is not an argument
         endWord();
         i += 2;
-      } else if (rest.startsWith('/dev/null') && !/^\/dev\/null\S/.test(rest)) {
+      } else if (rest.startsWith('/dev/null') && !/^\/dev\/null[^\s;|&]/.test(rest)) {
         if (inWord && /^\d$/.test(word)) { word = ''; inWord = false; }
         endWord();
         i = s.indexOf('/dev/null', i) + '/dev/null'.length - 1;
@@ -139,12 +140,17 @@ function checkSegment(words) {
   return `\`${cmd}\` is not on the planner's read-only allowlist`;
 }
 
-/** @returns {string|null} reason to block, or null to allow */
-export function checkCommand(cmd) {
+/**
+ * @param {string} cmd
+ * @param {{ allowSegment?: (words: string[]) => boolean }} [opts] extra per-segment allowlist (reviewer profiles)
+ * @returns {string|null} reason to block, or null to allow
+ */
+export function checkCommand(cmd, { allowSegment } = {}) {
   const { segments, error } = tokenize(cmd);
   if (error) return error;
   if (!segments.length) return null;
   for (const words of segments) {
+    if (allowSegment?.(words)) continue;
     const reason = checkSegment(words);
     if (reason) return reason;
   }

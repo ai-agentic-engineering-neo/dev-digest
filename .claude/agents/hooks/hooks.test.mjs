@@ -2,12 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkCommand } from './planner-readonly-bash.mjs';
 import { checkBash, checkFile, check } from './implementer-guard.mjs';
 import { parsePorcelain, packagesToCheck, preloadedSkills, loadedSkills, missingSkills } from './implementer-stop-check.mjs';
+import { checkReviewerCommand, profileFromArgv } from './reviewer-readonly-bash.mjs';
+import { checkArchReport, checkVerifierReport, stepIds, tableRows, section } from './reviewer-stop-check.mjs';
+import { toolUses, firstUserText, finalReport } from './lib/transcript.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..', '..');
@@ -181,4 +185,208 @@ test('hooks: exit codes over stdin', () => {
   assert.equal(runHook('implementer-guard.mjs', { tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: ROOT }, env).status, 0);
   assert.equal(runHook('implementer-guard.mjs', { tool_name: 'Bash', tool_input: { command: 'git commit -m x' }, cwd: ROOT }, env).status, 2);
   assert.equal(runHook('implementer-guard.mjs', { tool_name: 'Edit', tool_input: { file_path: join(ROOT, '.claude/settings.json') } }, env).status, 2);
+});
+
+// ── S1: shared changes ──────────────────────────────────────────────────────
+test('planner: /dev/null followed directly by ; | && is allowed, real files still blocked', () => {
+  for (const cmd of ['grep x a 2>/dev/null; ls', 'grep x a 2>/dev/null| head', 'ls 2>/dev/null&& pwd', 'ls >/dev/null']) {
+    assert.equal(checkCommand(cmd), null, cmd);
+  }
+  for (const cmd of ['ls >/dev/nullx', 'ls 2>/dev/null.txt', 'pnpm lint:arch', 'cd server && pnpm typecheck']) {
+    assert.notEqual(checkCommand(cmd), null, cmd);
+  }
+});
+
+test('planner: allowSegment extends the allowlist per segment only', () => {
+  const allowSegment = (w) => w[0] === 'pnpm' && w[1] === 'lint:arch';
+  assert.equal(checkCommand('cd server && pnpm lint:arch', { allowSegment }), null);
+  assert.notEqual(checkCommand('pnpm lint:arch && rm x', { allowSegment }), null);
+  assert.notEqual(checkCommand('pnpm lint:arch > out.txt', { allowSegment }), null);
+});
+
+const line = (o) => JSON.stringify(o);
+const T_BRIEF = line({ type: 'user', message: { role: 'user', content: 'Verify this plan:\n**S1 [server] Add route**\n**S2 [client] Add tab**' } });
+const T_SKILL = line({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Skill', input: { skill: 'zod' } }] } });
+const T_BASH = (command) => line({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command } }] } });
+const T_TEXT = (text) => line({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+const T_HANDBACK = (message) => line({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'SubagentHandback', input: { message } }] } });
+
+test('transcript: tool uses, brief and both final-report shapes', () => {
+  const jsonl = [T_BRIEF, T_SKILL, T_BASH('cd server && pnpm lint:arch'), T_TEXT('working…'), T_HANDBACK('## Report A'), '{"partial":'].join('\n');
+  assert.deepEqual(toolUses(jsonl).map((t) => t.name), ['Skill', 'Bash', 'SubagentHandback']);
+  assert.match(firstUserText(jsonl), /\*\*S1 \[server\]/);
+  assert.equal(finalReport(jsonl), '## Report A');
+  assert.equal(finalReport([T_BRIEF, T_TEXT('## Report B')].join('\n')), '## Report B');
+  assert.equal(finalReport(T_BRIEF), '');
+  assert.equal(firstUserText(line({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'array brief' }] } })), 'array brief');
+  assert.deepEqual([...loadedSkills(jsonl)], ['zod']);
+});
+
+// ── S2: reviewer-readonly-bash ──────────────────────────────────────────────
+test('reviewer bash, arch profile', () => {
+  for (const cmd of [
+    'cd server && pnpm lint:arch',
+    'cd server && pnpm exec depcruise src --config .dependency-cruiser.cjs --no-ignore-known --output-type err',
+    'cd server && pnpm exec depcruise src --config=.dependency-cruiser.cjs --output-type=json',
+    'git diff origin/main...HEAD --name-only',
+    'git diff origin/main...HEAD -- server/.dependency-cruiser-known-violations.json | head -40',
+  ]) assert.equal(checkReviewerCommand(cmd, 'arch'), null, cmd);
+  for (const cmd of [
+    'cd server && pnpm test',
+    'cd server && pnpm exec depcruise src --config .dependency-cruiser.cjs --output-to x.txt',
+    'cd server && pnpm exec depcruise src --config .dependency-cruiser.cjs --output-type baseline > .dependency-cruiser-known-violations.json',
+    'cd server && pnpm exec depcruise src --output-type baseline',
+    'cd server && pnpm exec depcruise src -f out.txt',
+    'pnpm install',
+    'cd server && pnpm db:generate',
+    'pnpm exec tsx x.ts',
+    'cd client && pnpm typecheck',
+  ]) assert.notEqual(checkReviewerCommand(cmd, 'arch'), null, cmd);
+});
+
+test('reviewer bash, verify profile', () => {
+  for (const cmd of [
+    'cd client && pnpm typecheck',
+    "cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'",
+    'cd server && pnpm exec vitest run test/agent-stats-domain.test.ts --reporter=json',
+    'cd reviewer-core && npm test',
+    'cd reviewer-core && npm run typecheck',
+    'cd server && pnpm lint:arch',
+    'cd client && pnpm test 2>&1 | tail -30',
+  ]) assert.equal(checkReviewerCommand(cmd, 'verify'), null, cmd);
+  for (const cmd of [
+    'cd client && pnpm exec vitest run -u',
+    'cd client && pnpm exec vitest run --update',
+    'cd client && pnpm exec vitest',
+    'cd client && pnpm exec vitest run --outputFile=x.json',
+    'cd client && pnpm exec vitest run --coverage',
+    'cd e2e && npm run e2e:hermetic',
+    'cd server && pnpm db:migrate',
+    'cd client && pnpm dev',
+    'DOCKER_HOST=x pnpm test',
+    'cd server && pnpm test -- -u',
+  ]) assert.notEqual(checkReviewerCommand(cmd, 'verify'), null, cmd);
+});
+
+test('reviewer bash: unknown or missing profile falls back to the planner allowlist', () => {
+  assert.notEqual(checkReviewerCommand('cd server && pnpm lint:arch', undefined), null);
+  assert.equal(checkReviewerCommand('git log -1', undefined), null);
+  assert.equal(profileFromArgv(['node', 'x', '--profile', 'verify']), 'verify');
+});
+
+// ── S3: reviewer-stop-check ─────────────────────────────────────────────────
+const VERIFY_BRIEF = '## Development Plan — x\n**S1 [server] Route** · Depends on: —\n**S2 [client] Tab** · Depends on: S1';
+const matrix = (rows) => ['## Plan Verification Report', '### Matrix', '| ID | Source | Requirement | Method | Verdict | Evidence |', '|---|---|---|---|---|---|', ...rows].join('\n');
+
+test('stop-check verifier: step ids and table parsing', () => {
+  assert.deepEqual(stepIds(VERIFY_BRIEF), ['S1', 'S2']);
+  assert.deepEqual(stepIds('no steps here'), []);
+  assert.equal(tableRows(matrix(['| S1 | plan | a | Inspection | Met | `a.ts:1` |'])).length, 1);
+  assert.match(section('## R\n### Findings\n| a |\n### Next\nx', 'Findings'), /\| a \|/);
+});
+
+test('stop-check verifier: complete report passes', () => {
+  const r = matrix([
+    '| S1 | plan S1 | route | Inspection | Met | `server/src/modules/x/routes.ts:12` |',
+    '| **S2** | plan S2 | tab | Demonstration | Needs runtime | open the tab in the browser |',
+    '| R1 | `server/specs/M2.md §API` | 200 | Test | Not met | `pnpm exec vitest run x` → 1 failed |',
+  ]);
+  assert.deepEqual(checkVerifierReport(r, VERIFY_BRIEF), []);
+});
+
+test('stop-check verifier: missing step, Met without evidence, unknown verdict', () => {
+  const missing = checkVerifierReport(matrix(['| S1 | plan | a | Inspection | Met | `a.ts:3` |']), VERIFY_BRIEF);
+  assert.equal(missing.length, 1);
+  assert.match(missing[0], /S2/);
+  const noEvidence = checkVerifierReport(matrix(['| S1 | plan | a | Inspection | Met | looks fine |', '| S2 | plan | b | Inspection | Met | `b.tsx:9` |']), VERIFY_BRIEF);
+  assert.deepEqual(noEvidence.length, 1);
+  assert.match(noEvidence[0], /S1: "Met" without evidence/);
+  const unknown = checkVerifierReport(matrix(['| S1 | plan | a | Inspection | Done | `a.ts:3` |', '| S2 | plan | b | Inspection | Met | `b.tsx:9` |']), VERIFY_BRIEF);
+  assert.match(unknown[0], /S1: verdict must be one of/);
+  assert.deepEqual(checkVerifierReport(matrix(['| R1 | spec | x | Inspection | Partially met | `a.ts:2` |']), 'plan without steps'), []);
+});
+
+test('stop-check arch: lint:arch required for server changes, findings need path:line', () => {
+  const report = (rows) => ['## Architecture Review', '### Findings', '| ID | Severity | Location | Rule | Evidence | Why | Direction |', '|---|---|---|---|---|---|---|', ...rows, '### Pre-existing', '- none'].join('\n');
+  assert.match(checkArchReport(report([]), { serverChanged: true, ranLint: false })[0], /lint:arch/);
+  assert.deepEqual(checkArchReport(report([]), { serverChanged: false, ranLint: false }), []);
+  assert.deepEqual(checkArchReport(report([]), { serverChanged: true, ranLint: undefined }), []);
+  assert.deepEqual(checkArchReport(report(['| A1 | WARNING | `server/src/modules/x/routes.ts:42` | onion | `import db` | y | z |']), { serverChanged: true, ranLint: true }), []);
+  const bad = checkArchReport(report(['| A2 | WARNING | routes file | onion | imports db | y | z |']), { serverChanged: true, ranLint: true });
+  assert.match(bad[0], /A2 has no path:line/);
+  assert.deepEqual(checkArchReport(report(['| — | — | — | — | — | — | — |']), { serverChanged: true, ranLint: true }), []);
+});
+
+test('stop-check verifier over stdin: blocks 3 times, then lets the agent stop', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rsc-'));
+  const transcript = join(dir, 't.jsonl');
+  writeFileSync(transcript, [line({ type: 'user', message: { role: 'user', content: VERIFY_BRIEF } }), T_HANDBACK(matrix(['| S1 | plan | a | Inspection | Met | `a.ts:3` |']))].join('\n'));
+  const agentId = `test-${process.pid}-${Date.now()}`;
+  const run = (active) => spawnSync('node', [join(HERE, 'reviewer-stop-check.mjs'), '--agent', 'plan-verifier'], {
+    input: JSON.stringify({ hook_event_name: 'SubagentStop', agent_id: agentId, agent_transcript_path: transcript, stop_hook_active: active }),
+    encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT },
+  });
+  const first = run(false);
+  assert.equal(first.status, 2);
+  assert.match(first.stderr, /S2/);
+  assert.match(first.stderr, /Never invent evidence/);
+  assert.equal(run(true).status, 2);
+  assert.equal(run(true).status, 2);
+  assert.equal(run(true).status, 0, 'fourth stop passes');
+  const early = spawnSync('node', [join(HERE, 'reviewer-stop-check.mjs'), '--agent', 'plan-verifier'], {
+    input: JSON.stringify({ agent_id: `${agentId}-b`, last_assistant_message: '## Clarification needed\nno plan', stop_hook_active: false }),
+    encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT },
+  });
+  assert.equal(early.status, 0);
+  assert.equal(spawnSync('node', [join(HERE, 'reviewer-stop-check.mjs'), '--agent', 'plan-verifier'], { input: '{}', encoding: 'utf8' }).status, 0, 'fails open without report');
+});
+
+test('reviewer bash over stdin', () => {
+  const run = (profile, command) => spawnSync('node', [join(HERE, 'reviewer-readonly-bash.mjs'), '--profile', profile], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8' });
+  assert.equal(run('arch', 'cd server && pnpm lint:arch').status, 0);
+  const blocked = run('arch', 'cd server && pnpm test');
+  assert.equal(blocked.status, 2);
+  assert.match(blocked.stderr, /read-only/);
+  assert.equal(run('verify', 'cd server && pnpm test').status, 0);
+});
+
+// ── S4/S5: agent frontmatter contract (reads the real files) ────────────────
+function frontmatter(md) {
+  const fm = md.startsWith('---') ? md.slice(3, md.indexOf('\n---', 3)) : '';
+  const field = (k) => (fm.match(new RegExp(`^${k}:[ \\t]*(.*)$`, 'm'))?.[1] ?? '').trim();
+  return {
+    name: field('name'),
+    tools: field('tools').split(',').map((s) => s.trim()).filter(Boolean),
+    skills: preloadedSkills(md),
+    hookPaths: [...fm.matchAll(/\$CLAUDE_PROJECT_DIR\/([^"\s]+)/g)].map((m) => m[1]),
+  };
+}
+
+test('agent contract: no nesting, read-only tool sets, hook paths exist, preloaded skills exist', () => {
+  const AGENTS_DIR = join(HERE, '..');
+  const agents = readdirSync(AGENTS_DIR).filter((f) => f.endsWith('.md') && f !== 'README.md');
+  const READ_ONLY = {
+    'architecture-reviewer': ['Read', 'Grep', 'Glob', 'Bash'],
+    'plan-verifier': ['Read', 'Grep', 'Glob', 'Bash'],
+    planner: ['Read', 'Grep', 'Glob', 'Bash', 'Skill'],
+  };
+  const EXPECTED_SKILLS = {
+    'architecture-reviewer': ['onion-architecture', 'frontend-ui-architecture'],
+    'plan-verifier': [],
+    planner: ['onion-architecture', 'frontend-ui-architecture', 'zod', 'postgresql-table-design'],
+    implementer: ['onion-architecture', 'frontend-ui-architecture', 'zod'],
+  };
+  for (const file of agents) {
+    const fm = frontmatter(readFileSync(join(AGENTS_DIR, file), 'utf8'));
+    assert.equal(`${fm.name}.md`, file, `${file}: name matches file`);
+    assert.ok(fm.tools.length > 0, `${file}: explicit tools allowlist`);
+    assert.ok(!fm.tools.includes('Agent'), `${file}: no Agent tool`);
+    if (READ_ONLY[fm.name]) {
+      for (const t of fm.tools) assert.ok(READ_ONLY[fm.name].includes(t), `${file}: ${t} not allowed for a read-only agent`);
+    }
+    if (EXPECTED_SKILLS[fm.name]) assert.deepEqual(fm.skills, EXPECTED_SKILLS[fm.name], `${file}: preloaded skills`);
+    for (const s of fm.skills) assert.ok(existsSync(join(ROOT, '.claude/skills', s, 'SKILL.md')), `${file}: skill ${s} exists`);
+    for (const p of fm.hookPaths) assert.ok(existsSync(join(ROOT, p)), `${file}: hook ${p} exists`);
+  }
+  for (const name of ['architecture-reviewer', 'plan-verifier']) assert.ok(agents.includes(`${name}.md`), `${name}.md present`);
 });

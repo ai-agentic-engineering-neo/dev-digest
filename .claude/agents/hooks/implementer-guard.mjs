@@ -31,11 +31,11 @@ const BASH_RULES = [
   [/\bsudo\b/, () => 'sudo is not allowed'],
 ];
 
-const INSTALL = /\b(?:pnpm|npm|yarn)\s+(add|install|i|remove|rm|uninstall|update|up)\b/;
+export const INSTALL = /\b(?:pnpm|npm|yarn)\s+(add|install|i|remove|rm|uninstall|update|up)\b/;
 const CD_INTO_PACKAGE = new RegExp(String.raw`\bcd\s+(?:\S*/)?(?:${PACKAGES.join('|')})/?(?:\s|$)[^;|\n]*?(?:&&|;)\s*(?:pnpm|npm|yarn)\b`);
 const PKG_FLAG = new RegExp(String.raw`(?:--dir|--prefix|-C)\s+(?:\S*/)?(?:${PACKAGES.join('|')})\b`);
 
-const WRITE_OPS = /(^|[^<>&\d])>(?!\s*\/dev\/null|&)|\btee\b|\bmv\b|\bcp\b|\brm\b|\bsed\s+-i|\btruncate\b|\bln\b|\bdd\b|\bpython3?\b|\bperl\b|\bnode\s+(-e|--eval|-p|--print)\b/;
+export const WRITE_OPS = /(^|[^<>&\d])>(?!\s*\/dev\/null|&)|\btee\b|\bmv\b|\bcp\b|\brm\b|\bsed\s+-i|\btruncate\b|\bln\b|\bdd\b|\bpython3?\b|\bperl\b|\bnode\s+(-e|--eval|-p|--print)\b/;
 const PROTECTED_IN_BASH = /(server\/src\/db\/migrations\/|(^|[\s/])\.claude\/|(^|[\s/])\.git\/|(^|[\s/])\.env\b|CLAUDE\.md|INSIGHTS\.md)/;
 const ENV_READ = /\b(cat|head|tail|less|more|grep|sed|awk|source|\.)\b[^;&|\n]*(^|[\s/])\.env(?!\.example)\b/;
 

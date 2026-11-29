@@ -45,6 +45,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** `npm test` against a dev DB with other imported repos fails on the home redirect.
 **Fix / status:** run `./scripts/e2e.sh` (isolated stack, alternate ports). Never "reset" with `docker compose down -v`.
 
+### 2026-11-29 — a UI label change breaks `wait --text` while every package test passes
+**Where:** `e2e/specs/04-pr-findings.flow.json:12` (`wait --text`), `client/src/app/repos/[repoId]/pulls/[number]/_components/ReviewRunAccordion/ReviewRunAccordion.tsx:92` (`verdictMeta.labelKey`)
+**Symptom:** CI `browser flows` fails with `agent-browser wait --text request changes`; client unit tests and typecheck are green.
+**Cause:** moving the verdict to i18n changed the rendered text from `request changes` (`verdict.replace("_", " ")`) to `Request changes`; `wait --text` did not match the new casing.
+**Do instead:** when changing visible text or `client/messages/en/*.json`, grep `e2e/specs/` for the old string and update the flow and the table in `e2e/docs/how-e2e-works.md`.
+
 ## Session Notes
 <!-- Dated wrap-ups: what changed, what is left. 2–3 lines each. -->
 

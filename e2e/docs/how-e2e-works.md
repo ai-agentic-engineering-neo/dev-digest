@@ -77,7 +77,7 @@ the flows.
 | 01, 02, 04, 05 | `/` redirects to `/repos/<id>/pulls` of the **first** repo | the seed's only repo `acme/payments-api`: `server/src/db/seed.ts:85` (`fullName`) |
 | 02, 04, 05 | row "Add rate limiting to public API endpoints", URL `/pulls/482` | `server/src/db/seed.ts:105` (`number: 482`) |
 | 03 | "Security Reviewer" | `server/src/db/seed.ts:194` (`name`) |
-| 04 | "request changes" | `server/src/db/seed.ts:142` (`verdict`) |
+| 04 | "Request changes" (label from `client/messages/en/prReview.json`, `verdict.requestChanges`) | `server/src/db/seed.ts:142` (`verdict`) |
 | 04 | "2 findings" | the two finding rows: `server/src/db/seed.ts:158` and `server/src/db/seed.ts:170` (`title`) |
 | 04 | "Hardcoded Stripe secret key in commit" visible without a click | `server/src/db/seed.ts:158` (`title`) plus the first accordion being open by default |
 | 05 | "src/config.ts" in Files changed | `server/src/db/seed.ts:123` (`path`) |

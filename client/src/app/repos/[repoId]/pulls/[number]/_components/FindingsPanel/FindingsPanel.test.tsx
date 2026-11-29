@@ -4,13 +4,17 @@ import { NextIntlClientProvider } from "next-intl";
 import type { FindingRecord } from "@devdigest/shared";
 import messages from "../../../../../../../../messages/en/prReview.json";
 
+const mutate = vi.hoisted(() => vi.fn());
 vi.mock("../../../../../../../lib/hooks/reviews", () => ({
-  useFindingAction: () => ({ mutate: vi.fn(), isPending: false }),
+  useFindingAction: () => ({ mutate, isPending: false }),
 }));
 
 import { FindingsPanel } from "./FindingsPanel";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  mutate.mockClear();
+});
 
 function finding(o: Partial<FindingRecord> & Pick<FindingRecord, "id" | "severity" | "title">): FindingRecord {
   return {
@@ -116,5 +120,65 @@ describe("FindingsPanel severity counters", () => {
     );
     expect(screen.queryByRole("button", { name: /critical/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "2 Warning" })).toBeInTheDocument();
+  });
+});
+
+describe("FindingsPanel keyboard shortcuts", () => {
+  const press = (key: string, init: KeyboardEventInit = {}, target: Element = document.body) =>
+    fireEvent.keyDown(target, { key, ...init });
+
+  it("a accepts and d dismisses the focused finding; j moves the focus", () => {
+    renderWithIntl(<FindingsPanel findings={MIXED} prId="pr1" />);
+    press("a");
+    expect(mutate).toHaveBeenLastCalledWith({ findingId: "c1", action: "accept", prId: "pr1" });
+    press("j");
+    press("d");
+    expect(mutate).toHaveBeenLastCalledWith({ findingId: "w1", action: "dismiss", prId: "pr1" });
+  });
+
+  it.each([{ metaKey: true }, { ctrlKey: true }, { altKey: true }])(
+    "ignores a/d with a modifier held (%o)",
+    (mod) => {
+      renderWithIntl(<FindingsPanel findings={MIXED} prId="pr1" />);
+      press("a", mod);
+      press("d", mod);
+      expect(mutate).not.toHaveBeenCalled();
+    },
+  );
+
+  it("leaves the second key of a `g` navigation chord alone (g a opens Agents)", () => {
+    renderWithIntl(<FindingsPanel findings={MIXED} prId="pr1" />);
+    press("g");
+    press("a");
+    expect(mutate).not.toHaveBeenCalled();
+    press("a"); // a plain `a` after the chord works again
+    expect(mutate).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores keys typed into a text field", () => {
+    renderWithIntl(
+      <>
+        <input aria-label="search" />
+        <FindingsPanel findings={MIXED} prId="pr1" />
+      </>,
+    );
+    press("a", {}, screen.getByLabelText("search"));
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("with two panels open, only one of them acts on a key", () => {
+    renderWithIntl(
+      <>
+        <FindingsPanel findings={[MIXED[2]!]} prId="pr1" />
+        <FindingsPanel findings={[MIXED[1]!]} prId="pr2" />
+      </>,
+    );
+    press("a"); // typed outside both panels → the most recently opened one
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate).toHaveBeenLastCalledWith({ findingId: "w1", action: "accept", prId: "pr2" });
+
+    press("d", {}, screen.getByText("Missing auth")); // typed inside the first panel
+    expect(mutate).toHaveBeenCalledTimes(2);
+    expect(mutate).toHaveBeenLastCalledWith({ findingId: "c1", action: "dismiss", prId: "pr1" });
   });
 });

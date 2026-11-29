@@ -26,6 +26,11 @@ export function toAgentDto(row: AgentRow): Agent {
   };
 }
 
+/** Merge `skill_count` into agent DTOs; an agent absent from `counts` has no links. */
+export function withSkillCounts(agents: Agent[], counts: Map<string, number>): Agent[] {
+  return agents.map((a) => ({ ...a, skill_count: counts.get(a.id) ?? 0 }));
+}
+
 /**
  * Map a persisted `agent_versions` row to the public `AgentVersion` DTO. The
  * stored `config_json` is untyped jsonb (a snapshot from an older config shape

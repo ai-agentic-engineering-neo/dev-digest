@@ -4,6 +4,9 @@
 import React from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
+import { linkedSkillIds } from "../agent-skills";
+import { useDebounced } from "../useDebounced";
+import { agentKeys } from "./agents";
 import type {
   AgentSkillLink,
   CountTokensResult,
@@ -137,8 +140,8 @@ export function useDeleteSkill() {
       void qc.invalidateQueries({ queryKey: skillKeys.list });
       // Deleting detaches the skill from every agent.
       void qc.invalidateQueries({ queryKey: skillKeys.allAgentLinks });
-      void qc.invalidateQueries({ queryKey: ["agents"] });
-      void qc.invalidateQueries({ queryKey: ["agent"] });
+      void qc.invalidateQueries({ queryKey: agentKeys.list });
+      void qc.invalidateQueries({ queryKey: agentKeys.details });
     },
   });
 }
@@ -168,15 +171,6 @@ export function useImportSkill() {
   });
 }
 
-function useDebounced<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = React.useState(value);
-  React.useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return debounced;
-}
-
 /** Token count of a skill body (server tokenizer, debounced). `undefined` until known. */
 export function useSkillTokens(text: string): number | undefined {
   const debounced = useDebounced(text, TOKEN_COUNT_DEBOUNCE_MS);
@@ -203,11 +197,6 @@ export function useAgentSkills(agentId: string) {
   });
 }
 
-/** Linked skill ids in prompt order. */
-export function linkedSkillIds(links: readonly AgentSkillLink[]): string[] {
-  return [...links].sort((a, b) => a.order - b.order).map((l) => l.skill_id);
-}
-
 /**
  * Change the ordered set of an agent's skills. The change is a function of the *latest* ids, so rapid
  * clicks stack instead of overwriting each other; the cache is updated at once; requests run one at a
@@ -224,8 +213,8 @@ export function useChangeAgentSkills(agentId: string) {
     onSettled: () => {
       if (qc.isMutating({ mutationKey }) > 1) return;
       void qc.invalidateQueries({ queryKey: skillKeys.agentLinks(agentId) });
-      void qc.invalidateQueries({ queryKey: ["agents"] });
-      void qc.invalidateQueries({ queryKey: ["agent", agentId] });
+      void qc.invalidateQueries({ queryKey: agentKeys.list });
+      void qc.invalidateQueries({ queryKey: agentKeys.detail(agentId) });
       void qc.invalidateQueries({ queryKey: skillKeys.list });
       void qc.invalidateQueries({ queryKey: skillKeys.allStats });
     },

@@ -114,6 +114,18 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** fflate 0.8.3 `unzipSync` inflates into a buffer of the declared size.
 **Do instead:** for untrusted archives use the streaming `Inflate` with small input chunks, count the real output and stop at the limit, as `readEntry` does.
 
+### 2026-11-29 — `db:generate` does not clean data before a new unique index
+**Where:** `server/src/db/migrations/0012_low_ronan.sql:3` (`DO $$` dedupe block), `server/test/skills-name-migration.it.test.ts`
+**Symptom:** a generated `CREATE UNIQUE INDEX` fails to apply on any DB that already holds duplicates.
+**Cause:** drizzle-kit emits only the schema change.
+**Do instead:** hand-add the dedupe statement before the index in the new (not yet applied) SQL file, and test it by applying the earlier migrations, inserting duplicates, then applying the new one, as the test does.
+
+### 2026-11-29 — a zod response schema drops unknown fields and 500s on a type mismatch
+**Where:** `server/src/modules/agents/routes.ts:97` (`schema.response`)
+**Symptom:** after adding `schema.response`, a field disappears from the JSON, or the route answers 500.
+**Cause:** `fastify-type-provider-zod` `createSerializerCompiler` `safeParse`s the raw handler result.
+**Do instead:** make the schema cover every field the client reads, use `z.date()` for a `Date` value, and assert the fields in an integration test.
+
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 

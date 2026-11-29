@@ -7,7 +7,7 @@ import { Button, ErrorState, Icon } from "@devdigest/ui";
 import { useAgent } from "@/lib/hooks/agents";
 import { ApiError } from "@/lib/api";
 import { AgentEditor } from "../AgentEditor";
-import { PaneSkeleton } from "./PaneSkeleton";
+import { PaneSkeleton } from "../PaneSkeleton";
 import { s } from "./styles";
 
 /** The editor side of the agents screen: header (icon + name) and the tabbed editor of one agent. */

@@ -1,2 +1,2 @@
 export { SkillDetail } from "./SkillDetail";
-export { toSkillTab } from "./constants";
+export { toSkillTab } from "./helpers";

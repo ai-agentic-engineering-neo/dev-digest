@@ -4,7 +4,7 @@ import type { Skill } from "@devdigest/shared";
 import { makeSkill } from "@/test/skill-fixtures";
 import { mockApi, renderWithProviders } from "@/test/render";
 import { ConfigTab } from "./ConfigTab";
-import { clearDrafts } from "./draft-store";
+import { clearDrafts } from "@/app/skills/_components/skill-draft";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -123,6 +123,8 @@ describe("ConfigTab", () => {
     fireEvent.click(button("Save skill"));
     expect(await screen.findByText("A skill with this name already exists.")).toBeInTheDocument();
     expect(name()).toHaveValue("dup");
+    expect(name()).toHaveAttribute("aria-invalid", "true");
+    expect(name()).toHaveAccessibleDescription("A skill with this name already exists.");
     expect(push).not.toHaveBeenCalled();
   });
 

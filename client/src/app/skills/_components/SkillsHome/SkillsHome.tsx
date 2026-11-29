@@ -5,8 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, EmptyState } from "@devdigest/ui";
 import { useSkills } from "@/lib/hooks/skills";
+import { useOpenImport } from "@/app/skills/_components/open-import";
 import { ConfigTab } from "../ConfigTab";
-import { ImportModal } from "../ImportModal";
 import { s } from "./styles";
 
 /** Right pane of /skills: the creation form, the empty state, or a prompt to pick a skill. */
@@ -15,7 +15,7 @@ export function SkillsHome() {
   const router = useRouter();
   const creating = useSearchParams().get("new") != null;
   const { data: skills } = useSkills();
-  const [importing, setImporting] = React.useState(false);
+  const openImport = useOpenImport();
 
   if (creating) {
     return (
@@ -34,13 +34,12 @@ export function SkillsHome() {
 
   return (
     <div style={s.scroll}>
-      {importing && <ImportModal onClose={() => setImporting(false)} />}
       <EmptyState icon="Sparkles" title={t("page.empty.title")} body={t("page.empty.body")} />
       <div style={s.actions}>
         <Button kind="primary" icon="Plus" onClick={() => router.push("/skills?new=1")}>
           {t("page.empty.cta")}
         </Button>
-        <Button kind="secondary" icon="Upload" onClick={() => setImporting(true)}>
+        <Button kind="secondary" icon="Upload" onClick={openImport}>
           {t("page.empty.import")}
         </Button>
       </div>

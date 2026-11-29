@@ -59,11 +59,3 @@ function diffMiddle(a: string[], b: string[]): DiffLine[] {
   }
   return out;
 }
-
-/** The local calendar day as `YYYY-MM-DD`; an unparseable value is returned unchanged. */
-export function formatDay(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-}

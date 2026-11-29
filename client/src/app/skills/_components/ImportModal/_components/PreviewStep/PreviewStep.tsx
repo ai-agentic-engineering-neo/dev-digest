@@ -4,8 +4,12 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, FormField, Icon, Markdown, SelectInput, TextInput } from "@devdigest/ui";
 import type { SkillImportPreview, SkillType } from "@devdigest/shared";
-import { SKILL_TYPES } from "@/components/skill-type-badge";
-import { SKILL_LIMITS } from "../../../skill-limits";
+import {
+  isValidDescription,
+  isValidName,
+  SKILL_LIMITS,
+} from "@/app/skills/_components/skill-limits";
+import { skillTypeOptions } from "@/app/skills/_components/skill-type-options";
 import { s } from "../../styles";
 
 export type ImportFields = Pick<SkillImportPreview, "name" | "description" | "type">;
@@ -16,14 +20,22 @@ export function PreviewStep({
   onChange,
   invalid,
   error,
+  nameTaken,
 }: {
   preview: SkillImportPreview;
   fields: ImportFields;
   onChange: (fields: ImportFields) => void;
   invalid: boolean;
   error?: string;
+  /** `error` says the name is in use. */
+  nameTaken?: boolean;
 }) {
   const t = useTranslations("skills");
+  const invalidId = React.useId();
+  const errorId = React.useId();
+  const badName = !isValidName(fields.name);
+  const badDescription = !isValidDescription(fields.description);
+  const nameErrors = [invalid && badName && invalidId, nameTaken && errorId].filter(Boolean).join(" ");
   return (
     <div style={s.body}>
       <div style={s.banner}>
@@ -45,6 +57,8 @@ export function PreviewStep({
           value={fields.name}
           onChange={(name) => onChange({ ...fields, name })}
           aria-label={t("config.name")}
+          aria-invalid={badName || nameTaken || undefined}
+          aria-describedby={nameErrors || undefined}
           maxLength={SKILL_LIMITS.name}
           mono
         />
@@ -54,6 +68,8 @@ export function PreviewStep({
           value={fields.description}
           onChange={(description) => onChange({ ...fields, description })}
           aria-label={t("config.description")}
+          aria-invalid={badDescription || undefined}
+          aria-describedby={invalid && badDescription ? invalidId : undefined}
           maxLength={SKILL_LIMITS.description}
         />
       </FormField>
@@ -61,7 +77,7 @@ export function PreviewStep({
         <SelectInput
           value={fields.type}
           onChange={(type) => onChange({ ...fields, type: type as SkillType })}
-          options={SKILL_TYPES.map((v) => ({ value: v, label: t(`listItem.type.${v}`) }))}
+          options={skillTypeOptions(t)}
           mono={false}
         />
       </FormField>
@@ -87,12 +103,12 @@ export function PreviewStep({
         </FormField>
       )}
       {invalid && (
-        <div role="alert" style={s.error}>
+        <div id={invalidId} role="alert" style={s.error}>
           {t("import.invalid")}
         </div>
       )}
       {error && (
-        <div role="alert" style={s.error}>
+        <div id={errorId} role="alert" style={s.error}>
           {error}
         </div>
       )}

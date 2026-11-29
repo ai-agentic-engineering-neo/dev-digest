@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { GOOD_ACCEPT_RATE } from "./constants";
+import type { AcceptTone } from "./helpers";
 
 export const s = {
   /** A disabled skill dims the whole card. */
@@ -55,7 +55,7 @@ export const s = {
     fontSize: 11,
     color: "var(--text-muted)",
   } satisfies CSSProperties,
-  /** An unknown rate stays muted. */
-  accept: (rate: number | null): CSSProperties =>
-    rate == null ? {} : { color: rate >= GOOD_ACCEPT_RATE ? "var(--ok)" : "var(--warn)" },
+  /** An unknown rate (no tone) stays muted. */
+  accept: (tone: AcceptTone | null): CSSProperties =>
+    tone ? { color: tone === "good" ? "var(--ok)" : "var(--warn)" } : {},
 } as const;

@@ -8,6 +8,7 @@ import { SkillTypeBadge } from "@/components/skill-type-badge";
 import { formatPercent } from "@/lib/format";
 import { SkillTypeIcon } from "../SkillTypeIcon";
 import { SOURCE_ICONS } from "./constants";
+import { acceptTone } from "./helpers";
 import { s } from "./styles";
 
 export function SkillCard({
@@ -24,7 +25,7 @@ export function SkillCard({
   const t = useTranslations("skills");
   const SourceIcon = Icon[SOURCE_ICONS[skill.source]];
   return (
-    <div data-testid="skill-card" onClick={onClick} style={s.card(!!active, skill.enabled)}>
+    <div onClick={onClick} style={s.card(!!active, skill.enabled)}>
       <div style={s.headerRow}>
         <SkillTypeIcon type={skill.type} />
         {/* The button makes the card reachable by keyboard; its click bubbles to the card. */}
@@ -52,7 +53,7 @@ export function SkillCard({
         <div className="tnum" style={s.footer}>
           <span>{t("listItem.usedBy", { count: skill.used_by_count })}</span>
           <span>{t("listItem.pull", { value: formatPercent(skill.pull_rate) })}</span>
-          <span style={s.accept(skill.accept_rate)}>
+          <span style={s.accept(acceptTone(skill.accept_rate))}>
             {t("listItem.accept", { value: formatPercent(skill.accept_rate) })}
           </span>
         </div>

@@ -47,8 +47,8 @@ export function PromptModalBody({ text, copied, onCopy }: { text: string; copied
         {shown.length === 0 ? (
           <span style={s.noMatches}>{t("trace.prompt.noMatches", { q })}</span>
         ) : (
-          shown.map((line, i) => (
-            <div key={i}>
+          shown.map(({ number, text: line }) => (
+            <div key={number}>
               {splitMatches(line, q).map((part, j) =>
                 part.match ? (
                   <mark key={j} style={s.mark}>

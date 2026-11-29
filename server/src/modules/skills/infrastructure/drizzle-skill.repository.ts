@@ -2,8 +2,10 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
 import type { NewSkill, SkillRepository } from '../application/ports.js';
+import { skillNameTaken } from '../domain/errors.js';
 import type { NewSkillVersion, Skill, SkillChanges, SkillVersion } from '../domain/skill.js';
 import { toSkill, toSkillVersion } from './skill.mapper.js';
+import { isUniqueViolation } from './unique-violation.js';
 
 /** Accepts the root db or a transaction handle (same query API). */
 export type DbOrTx = Db | Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -53,7 +55,8 @@ export class DrizzleSkillRepository implements SkillRepository {
     const [row] = await this.db
       .insert(t.skills)
       .values({ workspaceId, ...skill })
-      .returning();
+      .returning()
+      .catch(rethrowNameClash(skill.name));
     return toSkill(row!);
   }
 
@@ -66,7 +69,8 @@ export class DrizzleSkillRepository implements SkillRepository {
       .update(t.skills)
       .set(changes)
       .where(this.owned(workspaceId, id))
-      .returning();
+      .returning()
+      .catch(rethrowNameClash(changes.name));
     return row ? toSkill(row) : null;
   }
 
@@ -109,4 +113,15 @@ export class DrizzleSkillRepository implements SkillRepository {
   private owned(workspaceId: string, id: string) {
     return and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.id, id));
   }
+}
+
+/**
+ * `lockForWrite` + `findByName` already reject a taken name; the unique index
+ * catches a writer that skips the lock (the seed, for example).
+ */
+function rethrowNameClash(name: string | undefined) {
+  return (err: unknown): never => {
+    if (name !== undefined && isUniqueViolation(err, 'skills_ws_name_uq')) throw skillNameTaken(name);
+    throw err;
+  };
 }

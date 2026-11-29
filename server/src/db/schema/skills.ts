@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, boolean, jsonb, primaryKey, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, integer, boolean, jsonb, primaryKey, uniqueIndex } from 'drizzle-orm/pg-core';
 import { now } from './_shared';
 import { workspaces } from './core';
 
@@ -21,7 +21,8 @@ export const skills = pgTable(
   evidenceFiles: jsonb('evidence_files').$type<string[]>(),
   createdAt: now(),
   },
-  (t) => ({ workspaceIdx: index('skills_workspace_idx').on(t.workspaceId) }),
+  // Also serves the workspace_id lookups.
+  (t) => ({ workspaceNameUq: uniqueIndex('skills_ws_name_uq').on(t.workspaceId, t.name) }),
 );
 
 export const skillVersions = pgTable(

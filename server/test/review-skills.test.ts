@@ -51,12 +51,17 @@ async function execute(opts: { linked: typeof LINKED; failLlm?: boolean }) {
   const runBus = new RunBus();
 
   const promptSkills = new PromptSkillsFor({
-    skills: { countByAgent: async () => new Map(), linkedSkills: async () => opts.linked },
+    skills: {
+      countByAgent: async () => new Map(),
+      linkedSkills: async (workspaceId, agentId) =>
+        workspaceId === 'ws-1' && agentId === 'agent-1' ? opts.linked : [],
+    },
   });
   const agents = {
     listEnabled: async () => [],
     getById: async () => undefined,
-    promptSkillsFor: (agentId: string) => promptSkills.execute(agentId),
+    promptSkillsFor: (workspaceId: string, agentId: string) =>
+      promptSkills.execute(workspaceId, agentId),
   };
   const runSkills = new RunSkills({
     agents,

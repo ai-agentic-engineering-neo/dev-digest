@@ -63,6 +63,18 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** the `if` rule is matched per subcommand like permission rules; verified live: `cd … && git push --dry-run` was blocked by the gate.
 **Do instead:** keep `if` filters (they avoid spawning node on every Bash call and make `onFailure: "block"` safe), plus a regex in the script for forms `if` can't see (`git -C path push`).
 
+### 2026-11-29 — check a branch in the browser without touching the dev DB or `client/.next`
+**Where:** `scripts/e2e.sh:148` (`next dev -p "$WEB_PORT"`)
+**Symptom:** `e2e.sh` starts a second `next dev` in `client/`, which shares `.next` with a dev server already on :3000 (risk read from the script, breakage not reproduced); it also needs `agent-browser`.
+**Cause:** the script isolates ports and Postgres, not the build directory.
+**Do instead:** rsync `server client reviewer-core e2e` (no `node_modules`, `.next`, `.env`, clones) to a scratch dir, symlink each `node_modules`, run a throwaway Postgres on :5433, then migrate, seed and start API :3101 and web :3100 from the copy. This worked with the Browser pane.
+
+### 2026-11-29 — pr-self-review can need more reviewers than can run at once
+**Where:** `.claude/skills/pr-self-review/SKILL.md:55` (`all in one message`)
+**Symptom:** with 33 reviewer groups, only 20 Agent calls started; the rest failed with `Concurrent subagent limit reached`.
+**Cause:** Claude Code caps concurrent subagents (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, 20 in that session).
+**Do instead:** launch the failed groups in waves as slots free up, then check `run/findings/` against `run/prompts/` before finalize.
+
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 

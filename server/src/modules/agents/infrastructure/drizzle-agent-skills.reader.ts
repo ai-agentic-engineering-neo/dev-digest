@@ -20,7 +20,10 @@ export class DrizzleAgentSkillsReader implements AgentSkillsReader {
     return new Map(rows.map((r) => [r.agentId, r.skills]));
   }
 
-  linkedSkills(agentId: string): Promise<(PromptSkill & { enabled: boolean })[]> {
+  linkedSkills(
+    workspaceId: string,
+    agentId: string,
+  ): Promise<(PromptSkill & { enabled: boolean })[]> {
     return this.db
       .select({
         id: t.skills.id,
@@ -37,7 +40,7 @@ export class DrizzleAgentSkillsReader implements AgentSkillsReader {
         t.skills,
         and(eq(t.skills.id, t.agentSkills.skillId), eq(t.skills.workspaceId, t.agents.workspaceId)),
       )
-      .where(eq(t.agentSkills.agentId, agentId))
+      .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agentSkills.agentId, agentId)))
       .orderBy(asc(t.agentSkills.order), asc(t.skills.name));
   }
 }

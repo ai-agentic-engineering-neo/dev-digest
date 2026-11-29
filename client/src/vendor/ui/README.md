@@ -61,5 +61,8 @@ fails CI. When you add or change a component, add it to the showcase.
 - **One component per file**, named in PascalCase; the layer's `index.ts` is the
   only re-export point.
 - **Inline styles** keyed off CSS variables (no per-component stylesheet).
+- **`Modal` handles the keyboard** (`kit/useDialogFocus.ts`): initial focus (first body control, else
+  the dialog; a child's `autoFocus` wins), Tab trap, Escape = `onClose`, focus restore. A child that
+  uses Escape itself calls `preventDefault()`. `Drawer` does none of this yet.
 - Prop types are exported alongside the component when consumers need them
   (e.g. `ButtonProps`, `Command`, `ChartSeries`).

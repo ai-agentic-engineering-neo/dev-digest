@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { AppShell } from "@/components/app-shell";
 import { useSkills, useToggleSkill } from "@/lib/hooks/skills";
+import { OpenImportContext } from "@/app/skills/_components/open-import";
 import { ImportModal } from "../ImportModal";
 import { SkillsList } from "../SkillsList";
 import { s } from "./styles";
@@ -18,6 +19,7 @@ export function SkillsLayout({ children }: { children: React.ReactNode }) {
   const { data: skills, isLoading, isError, refetch } = useSkills();
   const toggle = useToggleSkill();
   const [importing, setImporting] = React.useState(false);
+  const openImport = React.useCallback(() => setImporting(true), []);
 
   const active = skills?.find((sk) => sk.id === id);
   const crumb = [
@@ -40,10 +42,12 @@ export function SkillsLayout({ children }: { children: React.ReactNode }) {
             onSelect={(skillId) => router.push(`/skills/${skillId}${tab ? `?tab=${encodeURIComponent(tab)}` : ""}`)}
             onToggle={(skillId, enabled) => void toggle(skillId, enabled)}
             onCreate={() => router.push("/skills?new=1")}
-            onImport={() => setImporting(true)}
+            onImport={openImport}
           />
         </div>
-        <div style={s.right}>{children}</div>
+        <div style={s.right}>
+          <OpenImportContext.Provider value={openImport}>{children}</OpenImportContext.Provider>
+        </div>
       </div>
     </AppShell>
   );

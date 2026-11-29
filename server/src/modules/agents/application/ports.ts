@@ -19,6 +19,6 @@ export interface SkillOwnership {
 export interface AgentSkillsReader {
   /** Number of linked skills per agent; agents without links are absent. */
   countByAgent(workspaceId: string, agentIds: string[]): Promise<Map<string, number>>;
-  /** Skills linked to the agent (same workspace only), in link order. */
-  linkedSkills(agentId: string): Promise<(PromptSkill & { enabled: boolean })[]>;
+  /** Skills linked to the workspace's agent (same workspace only), in link order. */
+  linkedSkills(workspaceId: string, agentId: string): Promise<(PromptSkill & { enabled: boolean })[]>;
 }

@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, Modal } from "@devdigest/ui";
 import type { SkillImportPreview } from "@devdigest/shared";
+import { ApiError } from "@/lib/api";
 import { useImportSkill, useSkillImportPreview } from "@/lib/hooks/skills";
 import { useToast } from "@/lib/toast";
-import { isValidSkill } from "../skill-limits";
+import { isValidSkill } from "@/app/skills/_components/skill-limits";
 import { PickStep } from "./_components/PickStep";
 import { PreviewStep, type ImportFields } from "./_components/PreviewStep";
 import { MODAL_WIDTH } from "./constants";
@@ -122,6 +123,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
           }}
           invalid={!isValidSkill(input)}
           error={save.error?.message}
+          nameTaken={save.error instanceof ApiError && save.error.code === "skill_name_taken"}
         />
       ) : (
         <PickStep

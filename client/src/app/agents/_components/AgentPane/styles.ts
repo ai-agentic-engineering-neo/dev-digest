@@ -5,5 +5,4 @@ export const s = {
   icon: { color: "var(--accent)", flexShrink: 0 } satisfies CSSProperties,
   h1: { fontSize: 17, fontWeight: 700 } satisfies CSSProperties,
   actions: { marginLeft: "auto" } satisfies CSSProperties,
-  skeleton: { flex: 1, padding: 24, display: "flex", flexDirection: "column", gap: 16 } satisfies CSSProperties,
 } as const;

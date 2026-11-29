@@ -11,7 +11,8 @@ import type { Container } from '../../platform/container.js';
 import routes from './routes.js';
 import { RepoIntelService } from './service.js';
 import type { RepoIntel } from './types.js';
-import { IndexStateUseCases } from './application/index-state.js';
+import { GetIndexState } from './application/get-index-state.js';
+import { RequestResync } from './application/request-resync.js';
 import type { RepoLookup } from './application/ports.js';
 
 export * from './types.js';
@@ -39,9 +40,12 @@ export function createRepoIntelModule(deps: {
 }): RepoIntelModule {
   const service = new RepoIntelService(deps.container);
   const facade = deps.override ?? service;
-  const indexState = new IndexStateUseCases({ repos: deps.repos, reader: facade, jobs: deps.container.jobs });
+  const useCases = {
+    getIndexState: new GetIndexState({ repos: deps.repos, reader: facade }),
+    requestResync: new RequestResync({ repos: deps.repos, jobs: deps.container.jobs }),
+  };
   return {
-    routes: async (app: FastifyInstance) => routes(app, indexState),
+    routes: async (app: FastifyInstance) => routes(app, useCases),
     facade,
     registerJobs: () => service.registerIndexJobHandlers(),
   };

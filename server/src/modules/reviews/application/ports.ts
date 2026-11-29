@@ -12,7 +12,7 @@ export interface ReviewAgents<A> {
   listEnabled(workspaceId: string): Promise<A[]>;
   getById(workspaceId: string, id: string): Promise<A | undefined>;
   /** Linked AND enabled skills of the agent, in prompt order. */
-  promptSkillsFor(agentId: string): Promise<ReviewSkill[]>;
+  promptSkillsFor(workspaceId: string, agentId: string): Promise<ReviewSkill[]>;
 }
 
 export type ReviewPromptSkills = Pick<ReviewAgents<unknown>, 'promptSkillsFor'>;

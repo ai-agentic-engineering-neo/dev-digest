@@ -1,4 +1,7 @@
 import type { Agent } from "@devdigest/shared";
+import type { toModelOptions } from "@/lib/model-label";
+
+type ModelOptions = ReturnType<typeof toModelOptions>;
 
 /** The agent fields the Config form edits. */
 export type AgentFields = Pick<
@@ -32,4 +35,15 @@ export function toFields(a: Agent): AgentFields {
 export function dropSubmitted(draft: Partial<AgentFields>, submitted: Partial<AgentFields>): Partial<AgentFields> {
   const keys = Object.keys(draft) as (keyof AgentFields)[];
   return Object.fromEntries(keys.filter((k) => draft[k] !== submitted[k]).map((k) => [k, draft[k]]));
+}
+
+/** The options with the current model among them, so it stays selectable when the list lacks it. */
+export function withCurrentModel(options: ModelOptions, model: string): ModelOptions {
+  const listed = options.some((o) => (typeof o === "string" ? o : o.value) === model);
+  return listed ? options : [model, ...options];
+}
+
+/** The list loaded and is empty: the provider key is missing or invalid. */
+export function noModels(models: readonly unknown[] | undefined): boolean {
+  return models !== undefined && models.length === 0;
 }

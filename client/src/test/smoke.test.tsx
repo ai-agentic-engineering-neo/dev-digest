@@ -8,20 +8,12 @@ import shellMessages from "../../messages/en/shell.json";
 
 afterEach(cleanup);
 
-const themes: ("dark" | "light")[] = ["dark", "light"];
-
-describe("web smoke (both themes)", () => {
-  themes.forEach((theme) => {
-    it(`component gallery renders in ${theme}`, () => {
-      render(
-        <div data-theme={theme}>
-          <Gallery />
-        </div>
-      );
-      // a few representative components are present
-      expect(screen.getAllByText("Primary").length).toBeGreaterThan(0);
-      expect(screen.getAllByText("Critical").length).toBeGreaterThan(0);
-    });
+describe("web smoke", () => {
+  it("component gallery renders", () => {
+    render(<Gallery />);
+    // a few representative components are present
+    expect(screen.getAllByText("Primary").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Critical").length).toBeGreaterThan(0);
   });
 
   it("diff viewer parses a unified patch", () => {

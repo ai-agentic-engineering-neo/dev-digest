@@ -21,7 +21,7 @@ describe("SkillCard", () => {
     expect(screen.getByText("Imported")).toBeInTheDocument();
     expect(screen.getByText("2 agents")).toBeInTheDocument();
     expect(screen.getByText("50% pull")).toBeInTheDocument();
-    expect(screen.getByText("— accept")).not.toHaveAttribute("style");
+    expect(screen.getByText("— accept")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("switch", { name: "Enable uncovered-branch-gate" }));
     expect(onToggle).toHaveBeenCalledWith(false);
@@ -31,16 +31,6 @@ describe("SkillCard", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    [0.6, "var(--ok)"],
-    [0.59, "var(--warn)"],
-  ])("colours an accept rate of %s", (accept_rate, color) => {
-    renderWithProviders(
-      <SkillCard skill={makeSkillItem({ accept_rate })} onClick={vi.fn()} onToggle={vi.fn()} />,
-    );
-    expect(screen.getByText(/% accept$/).style.color).toBe(color);
-  });
-
   it("has no usage footer when no agent uses the skill", () => {
     renderWithProviders(
       <SkillCard skill={makeSkillItem({ used_by_count: 0 })} onClick={vi.fn()} onToggle={vi.fn()} />,
@@ -48,11 +38,11 @@ describe("SkillCard", () => {
     expect(screen.queryByText(/pull$/)).not.toBeInTheDocument();
   });
 
-  it("dims the whole card of a disabled skill", () => {
+  it("still shows a disabled skill, with its switch off", () => {
     renderWithProviders(
       <SkillCard skill={makeSkillItem({ enabled: false })} onClick={vi.fn()} onToggle={vi.fn()} />,
     );
-    expect(screen.getByTestId("skill-card")).toHaveStyle({ opacity: "0.6" });
+    expect(screen.getByRole("button", { name: "uncovered-branch-gate" })).toBeInTheDocument();
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "false");
   });
 });

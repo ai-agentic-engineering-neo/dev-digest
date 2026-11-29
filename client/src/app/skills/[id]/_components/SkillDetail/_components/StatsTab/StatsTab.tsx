@@ -21,7 +21,7 @@ interface Tile {
 
 export function StatsTab({ skillId }: { skillId: string }) {
   const t = useTranslations("skills");
-  const { data: stats, isLoading, isError, refetch } = useSkillStats(skillId);
+  const { data: stats, isLoading, refetch } = useSkillStats(skillId);
 
   if (isLoading) {
     return (
@@ -31,7 +31,8 @@ export function StatsTab({ skillId }: { skillId: string }) {
       </div>
     );
   }
-  if (isError || !stats) {
+  // A failed background refetch keeps the cached numbers on screen.
+  if (!stats) {
     return <ErrorState body={t("stats.loadError")} onRetry={() => void refetch()} />;
   }
   if (stats.used_by.length === 0) {

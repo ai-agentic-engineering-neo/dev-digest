@@ -10,6 +10,8 @@ import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
 import { MockEmbedder, MockGitClient, MockGitHubClient, MockLLMProvider } from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
+import { DrizzleSkillRepository } from '../src/modules/skills/infrastructure/drizzle-skill.repository.js';
+import { DrizzleAgentSkillsReader } from '../src/modules/agents/infrastructure/drizzle-agent-skills.reader.js';
 
 const hasDocker = await dockerAvailable();
 const d = hasDocker ? describe : describe.skip;
@@ -159,6 +161,25 @@ d('skills (Testcontainers pg)', () => {
     expect(codes.sort()).toEqual([201, 409]);
   });
 
+  it('the unique index rejects a writer that skips the name check', async () => {
+    const repo = new DrizzleSkillRepository(pg.handle.db);
+    const skill = {
+      name: 'unguarded',
+      description: '',
+      type: 'custom' as const,
+      source: 'manual' as const,
+      body: 'b',
+      enabled: true,
+      version: 1,
+    };
+    await repo.insert(workspaceId, skill);
+    await expect(repo.insert(workspaceId, skill)).rejects.toMatchObject({ code: 'skill_name_taken' });
+    const other = await repo.insert(workspaceId, { ...skill, name: 'unguarded-other' });
+    await expect(repo.update(workspaceId, other.id, { name: 'unguarded' })).rejects.toMatchObject({
+      code: 'skill_name_taken',
+    });
+  });
+
   it('validates the input', async () => {
     const base = { name: 'v', description: '', type: 'custom', body: 'b' };
     for (const bad of [{ name: '  ' }, { name: 'n'.repeat(81) }, { body: '' }, { body: 'x'.repeat(32_001) }, { type: 'nope' }]) {
@@ -294,6 +315,10 @@ d('skills (Testcontainers pg)', () => {
     }
     // A rejected request leaves the links untouched.
     expect((await get(url)).json()).toHaveLength(2);
+
+    const reader = new DrizzleAgentSkillsReader(pg.handle.db);
+    expect(await reader.linkedSkills(workspaceId, agentId)).toHaveLength(2);
+    expect(await reader.linkedSkills(foreignWorkspaceId, agentId)).toEqual([]);
 
     const agents = (await get('/agents')).json() as { id: string; skill_count: number }[];
     expect(agents.find((x) => x.id === agentId)!.skill_count).toBe(2);

@@ -5,11 +5,12 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { AppShell } from "@/components/app-shell";
 import { useAgents, useUpdateAgent } from "@/lib/hooks/agents";
-import { toTabKey } from "../AgentEditor";
-import { AgentPane, PaneSkeleton } from "../AgentPane";
+import { AgentPane } from "../AgentPane";
 import { AgentsEmpty } from "../AgentsEmpty";
 import { AgentsList } from "../AgentsList";
 import { CreateAgentModal } from "../CreateAgentModal";
+import { PaneSkeleton } from "../PaneSkeleton";
+import { pickAgentId, toTabKey } from "./helpers";
 import { s } from "./styles";
 
 /**
@@ -28,7 +29,11 @@ export function AgentsLayout({ children }: { children: React.ReactNode }) {
   const [creating, setCreating] = React.useState(false);
   const create = () => setCreating(true);
 
-  const shownId = id ?? agents?.[0]?.id;
+  // The agent `/agents` shows is held, so a refetch that reorders the list cannot swap the editor.
+  const [held, setHeld] = React.useState<string>();
+  const picked = pickAgentId(agents, held);
+  if (picked !== held) setHeld(picked);
+  const shownId = id ?? picked;
   const active = agents?.find((a) => a.id === id);
   const crumb = [
     { label: t("list.breadcrumbLab") },

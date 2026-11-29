@@ -11,19 +11,12 @@ export class PrepareSkillLinks {
   }
 }
 
-/** Adds `skill_count` to agent DTOs with one query for the whole list. */
-export class AttachSkillCounts {
+/** Linked skills per agent, one query for the whole list; agents without links are absent. */
+export class CountAgentSkills {
   constructor(private readonly deps: { skills: AgentSkillsReader }) {}
 
-  async execute<A extends { id: string }>(
-    workspaceId: string,
-    agents: A[],
-  ): Promise<(A & { skill_count: number })[]> {
-    const counts = await this.deps.skills.countByAgent(
-      workspaceId,
-      agents.map((a) => a.id),
-    );
-    return agents.map((a) => ({ ...a, skill_count: counts.get(a.id) ?? 0 }));
+  execute(workspaceId: string, agentIds: string[]): Promise<Map<string, number>> {
+    return this.deps.skills.countByAgent(workspaceId, agentIds);
   }
 }
 
@@ -31,8 +24,8 @@ export class AttachSkillCounts {
 export class PromptSkillsFor {
   constructor(private readonly deps: { skills: AgentSkillsReader }) {}
 
-  async execute(agentId: string): Promise<PromptSkill[]> {
-    const linked = await this.deps.skills.linkedSkills(agentId);
+  async execute(workspaceId: string, agentId: string): Promise<PromptSkill[]> {
+    const linked = await this.deps.skills.linkedSkills(workspaceId, agentId);
     return linked.filter((s) => s.enabled).map(({ enabled: _enabled, ...skill }) => skill);
   }
 }

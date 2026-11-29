@@ -3,12 +3,13 @@ export function formatSeconds(ms: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
-/** The lines containing `query` (case-insensitive); every line for an empty query. */
-export function matchingLines(text: string, query: string): string[] {
-  const lines = text.split("\n");
+/** The lines containing `query` (case-insensitive), numbered from 1 as in `text`; every line for an
+ *  empty query. */
+export function matchingLines(text: string, query: string): { number: number; text: string }[] {
+  const lines = text.split("\n").map((line, i) => ({ number: i + 1, text: line }));
   if (!query) return lines;
   const q = query.toLowerCase();
-  return lines.filter((line) => line.toLowerCase().includes(q));
+  return lines.filter((line) => line.text.toLowerCase().includes(q));
 }
 
 /** A line cut into plain and matching parts, for highlighting. */

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { diffLines, formatDay, MAX_DIFF_CELLS } from "./helpers";
+import { diffLines, MAX_DIFF_CELLS } from "./helpers";
 
 const render = (before: string, after: string) =>
   diffLines(before, after).map((l) => `${{ same: " ", add: "+", del: "-" }[l.kind]}${l.text}`);
@@ -22,12 +22,5 @@ describe("diffLines", () => {
     expect(lines).toHaveLength(size * 2);
     expect(lines[0]!.kind).toBe("del");
     expect(lines.at(-1)!.kind).toBe("add");
-  });
-});
-
-describe("formatDay", () => {
-  it("pads the local date and leaves an unparseable value alone", () => {
-    expect(formatDay(new Date(2026, 0, 5, 12).toISOString())).toBe("2026-01-05");
-    expect(formatDay("—")).toBe("—");
   });
 });

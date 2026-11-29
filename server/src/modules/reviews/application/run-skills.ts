@@ -22,8 +22,8 @@ export class RunSkills {
     },
   ) {}
 
-  async load(agentId: string): Promise<RunSkillsPrompt> {
-    const skills = await this.deps.agents.promptSkillsFor(agentId);
+  async load(workspaceId: string, agentId: string): Promise<RunSkillsPrompt> {
+    const skills = await this.deps.agents.promptSkillsFor(workspaceId, agentId);
     const blocks = skills.map(formatSkillBlock);
     return {
       names: skills.map((s) => s.name),

@@ -73,9 +73,12 @@ export function SkillsList({
           </div>
         )}
         {isError && <ErrorState body={t("page.loadError")} onRetry={onRetry} />}
-        {!isLoading && !isError && shown.length === 0 && (
-          <p style={s.note}>{skills.length === 0 ? t("page.empty.title") : t("page.noMatch")}</p>
-        )}
+        {/* Always mounted: a live region announces only what changes inside it. */}
+        <div aria-live="polite">
+          {!isLoading && !isError && shown.length === 0 && (
+            <p style={s.note}>{skills.length === 0 ? t("page.empty.title") : t("page.noMatch")}</p>
+          )}
+        </div>
         {shown.map((skill) => (
           <SkillCard
             key={skill.id}

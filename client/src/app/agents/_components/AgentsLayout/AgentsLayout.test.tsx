@@ -1,8 +1,12 @@
 import React from "react";
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import type { Agent } from "@devdigest/shared";
+import { NextIntlClientProvider } from "next-intl";
 import { mockApi, renderWithProviders, type ApiHandler } from "@/test/render";
+import agentsMessages from "../../../../../messages/en/agents.json";
+import shellMessages from "../../../../../messages/en/shell.json";
+import skillsMessages from "../../../../../messages/en/skills.json";
 
 /* A tiny router: the URL lives in a store the navigation hooks subscribe to, so a navigation
    re-renders the same tree, as a Next.js layout stays mounted across its child routes. */
@@ -27,6 +31,7 @@ vi.mock("next/navigation", async () => {
     new URL(useSyncExternalStore(nav.subscribe, () => nav.state.url), "http://test");
   return {
     useRouter: () => nav.router,
+    usePathname: () => useUrl().pathname,
     useParams: () => {
       const id = useUrl().pathname.split("/")[2];
       return id ? { id } : {};
@@ -34,9 +39,6 @@ vi.mock("next/navigation", async () => {
     useSearchParams: () => useUrl().searchParams,
   };
 });
-vi.mock("@/components/app-shell", () => ({
-  AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
 
 import { AgentsLayout } from "./AgentsLayout";
 
@@ -61,7 +63,7 @@ function server(initial: Agent[]) {
     const found = agents.find((a) => a.id === id);
     return found ? { body: found } : { status: 404, body: { error: { code: "not_found", message: "Gone" } } };
   };
-  return mockApi({
+  const http = mockApi({
     "GET /agents": () => ({ body: agents }),
     "GET /agents/ag1": one("ag1"),
     "GET /agents/ag2": one("ag2"),
@@ -74,14 +76,23 @@ function server(initial: Agent[]) {
     "GET /skills": () => ({ body: [] }),
     "GET /agents/ag1/skills": () => ({ body: [] }),
   });
+  /** The list comes back in another order, as an unordered query may after a write. */
+  const reorder = () => {
+    agents = [...agents].reverse();
+  };
+  return { ...http, reorder };
 }
 
 const TWO = [agent("ag1", "Security Reviewer"), agent("ag2", "Mentor")];
+const MESSAGES = { agents: agentsMessages, shell: shellMessages, skills: skillsMessages };
+// The real app shell reads the `shell` messages, which the shared harness does not load.
 const render = () =>
   renderWithProviders(
-    <AgentsLayout>
-      <></>
-    </AgentsLayout>,
+    <NextIntlClientProvider locale="en" messages={MESSAGES}>
+      <AgentsLayout>
+        <></>
+      </AgentsLayout>
+    </NextIntlClientProvider>,
   );
 const editorTitle = (name: string) => screen.findByRole("heading", { level: 1, name });
 const nameInput = (value: string) => screen.getByDisplayValue(value);
@@ -125,6 +136,25 @@ describe("AgentsLayout", () => {
     await editorTitle("Mentor");
     expect(nameInput("Mentor")).toBeInTheDocument();
     expect(screen.queryByDisplayValue("Edited name")).not.toBeInTheDocument();
+  });
+
+  it("keeps the shown agent and its unsaved edits when a refetch reorders the list", async () => {
+    const http = server(TWO);
+    const { client } = render();
+    await editorTitle("Security Reviewer");
+    fireEvent.change(nameInput("Security Reviewer"), { target: { value: "Edited name" } });
+
+    http.reorder();
+    await act(() => client.invalidateQueries({ queryKey: ["agents"] }));
+    const first = screen.getByText("Mentor");
+    const second = screen.getByText("Security Reviewer", { selector: "span" });
+    await waitFor(() =>
+      expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(),
+    );
+
+    expect(screen.getByRole("heading", { level: 1, name: "Security Reviewer" })).toBeInTheDocument();
+    expect(nameInput("Edited name")).toBeInTheDocument();
+    expect(nav.state.visited).toEqual([]);
   });
 
   it("deletes after confirmation and lands on /agents", async () => {

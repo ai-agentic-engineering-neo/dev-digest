@@ -4,7 +4,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Card, Markdown } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
-import { useSkillDraft } from "@/app/skills/_components/ConfigTab";
+import { useSkillDraft } from "@/app/skills/_components/skill-draft";
 import { s } from "./styles";
 
 /** The saved body, which is what a reviewing agent receives. */

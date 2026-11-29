@@ -33,7 +33,7 @@ describe("AgentsList", () => {
     const props = setup();
     fireEvent.click(screen.getByText("Mentor"));
     expect(props.onSelect).toHaveBeenCalledWith("ag2");
-    fireEvent.click(screen.getAllByRole("switch")[1]!);
+    fireEvent.click(screen.getByRole("switch", { name: "Enable Mentor" }));
     expect(props.onToggle).toHaveBeenCalledWith("ag2", true);
     expect(props.onSelect).toHaveBeenCalledTimes(1);
   });

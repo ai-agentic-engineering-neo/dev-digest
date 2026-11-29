@@ -6,6 +6,7 @@ import {
   formatTokenFlow,
   formatTokensTotal,
   formatDateTime,
+  formatDay,
   formatTime,
   EMPTY,
 } from "./format";
@@ -43,13 +44,13 @@ describe("token formatters", () => {
 describe("date formatters", () => {
   const iso = "2026-11-29T15:04:05Z";
   it("null/undefined → em dash", () => {
-    for (const f of [formatDateTime, formatTime]) {
+    for (const f of [formatDateTime, formatTime, formatDay]) {
       expect(f(null)).toBe(EMPTY);
       expect(f(undefined)).toBe(EMPTY);
     }
   });
   it("empty or unparseable input is returned unchanged", () => {
-    for (const f of [formatDateTime, formatTime]) {
+    for (const f of [formatDateTime, formatTime, formatDay]) {
       expect(f("")).toBe("");
       expect(f("not a date")).toBe("not a date");
     }
@@ -57,6 +58,9 @@ describe("date formatters", () => {
   it("formats valid ISO with the locale formatters", () => {
     expect(formatDateTime(iso)).toBe(new Date(iso).toLocaleString());
     expect(formatTime(iso)).toBe(new Date(iso).toLocaleTimeString());
+  });
+  it("pads the local calendar day", () => {
+    expect(formatDay(new Date(2026, 0, 5, 12).toISOString())).toBe("2026-01-05");
   });
 });
 

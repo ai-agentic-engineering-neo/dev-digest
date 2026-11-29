@@ -68,3 +68,9 @@ export function formatDateTime(iso: string | null | undefined): string {
 export function formatTime(iso: string | null | undefined): string {
   return formatDate(iso, (d) => d.toLocaleTimeString());
 }
+
+/** The local calendar day, e.g. "2026-11-29". */
+export function formatDay(iso: string | null | undefined): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return formatDate(iso, (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`);
+}

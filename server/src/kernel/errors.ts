@@ -8,6 +8,9 @@
 export type ErrorCode =
   | 'not_found'
   | 'validation_error'
+  | 'bad_request'
+  | 'payload_too_large'
+  | 'rate_limited'
   | 'external_service_error'
   | 'config_error'
   | 'invalid_repo_url'

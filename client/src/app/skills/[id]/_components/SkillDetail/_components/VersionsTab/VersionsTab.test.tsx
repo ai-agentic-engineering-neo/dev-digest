@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { makeSkill } from "@/test/skill-fixtures";
 import { mockApi, renderWithProviders } from "@/test/render";
 import { VersionsTab } from "./VersionsTab";
@@ -36,8 +36,24 @@ describe("VersionsTab", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Diff v1" }));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("old line").parentElement).toHaveAttribute("data-diff", "del");
-    expect(within(dialog).getByText("new line").parentElement).toHaveAttribute("data-diff", "add");
+    expect(within(dialog).getByRole("deletion")).toHaveTextContent("old line");
+    expect(within(dialog).getByRole("insertion")).toHaveTextContent("new line");
+  });
+
+  it("keeps the list when a background refetch fails", async () => {
+    let fail = false;
+    mockApi({
+      "GET /skills/sk1/versions": () =>
+        fail ? { status: 500, body: { error: { code: "boom", message: "boom" } } } : { body: VERSIONS },
+    });
+    const { client } = renderWithProviders(<VersionsTab skill={SKILL} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Diff v1" }));
+
+    fail = true;
+    await act(() => client.refetchQueries());
+    expect(client.getQueryState(["skill-versions", "sk1"])?.status).toBe("error");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Restore v1" })).toBeInTheDocument();
   });
 
   it("restores only after confirmation", async () => {

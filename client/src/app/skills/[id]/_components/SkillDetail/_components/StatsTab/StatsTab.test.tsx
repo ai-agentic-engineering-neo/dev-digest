@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { screen, cleanup, within } from "@testing-library/react";
+import { act, screen, cleanup, within } from "@testing-library/react";
 import type { SkillStats } from "@devdigest/shared";
 import { mockApi, renderWithProviders } from "@/test/render";
 import { StatsTab } from "./StatsTab";
@@ -51,6 +51,22 @@ describe("StatsTab", () => {
     expect(await screen.findByText("No findings yet.")).toBeInTheDocument();
     expect(tile("Pull frequency").getByText("—")).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Accept rate" })).toHaveTextContent(/^Accept rate—$/);
+  });
+
+  it("keeps the numbers when a background refetch fails", async () => {
+    let fail = false;
+    mockApi({
+      "GET /skills/sk1/stats": () =>
+        fail ? { status: 500, body: { error: { code: "boom", message: "boom" } } } : { body: STATS },
+    });
+    const { client } = renderWithProviders(<StatsTab skillId="sk1" />);
+    await screen.findByText("Test Quality Reviewer");
+
+    fail = true;
+    await act(() => client.refetchQueries());
+    expect(client.getQueryState(["skill-stats", "sk1"])?.status).toBe("error");
+    expect(screen.getByText("Test Quality Reviewer")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows an empty state when no agent uses the skill", async () => {

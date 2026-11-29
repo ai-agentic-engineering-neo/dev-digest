@@ -15,7 +15,7 @@ import { loadConfig, type AppConfig } from './platform/config.js';
 import { createDb, type Db } from './db/client.js';
 import { Container, type ContainerOverrides } from './platform/container.js';
 import { AppError } from './kernel/errors.js';
-import { statusForErrorCode } from './http/error-status.js';
+import { codeForClientStatus, statusForErrorCode } from './http/error-status.js';
 import { isAllowedHost, isAllowedOrigin } from './platform/local-only.js';
 import { composeModules, type AppModules, type ModuleOverrides } from './composition.js';
 
@@ -185,7 +185,10 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     // 4xx (Fastify parse/limit errors) keep their message; a 5xx message can
     // carry SQL fragments, paths or hostnames, so it stays in the log only.
     reply.status(status).send({
-      error: { code: 'internal_error', message: status < 500 ? (e.message ?? 'Bad request') : 'Internal error' },
+      error:
+        status < 500
+          ? { code: codeForClientStatus(status), message: e.message ?? 'Bad request' }
+          : { code: 'internal_error', message: 'Internal error' },
     });
   });
 

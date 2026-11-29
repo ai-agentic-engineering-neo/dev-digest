@@ -70,6 +70,10 @@ describe("ImportModal", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("The file is larger than 2 MB.");
     pick(new File(["x"], "run.sh"));
     expect(screen.getByRole("alert")).toHaveTextContent("Only .md and .zip files can be imported.");
+    expect(screen.getByLabelText("Skill file")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Skill file")).toHaveAccessibleDescription(
+      "Only .md and .zip files can be imported.",
+    );
     expect(http.requests).toHaveLength(0);
   });
 

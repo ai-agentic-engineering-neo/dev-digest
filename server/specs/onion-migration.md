@@ -62,9 +62,10 @@ folders inside the still-flat module, wired by a `modules/<m>/index.ts` factory 
 ## Fixes outside the move-only rule
 Security fixes from the step-0 PR self-review, landed with step 0 (each is a deliberate behaviour change):
 - `GET /repos/:id/index-state` and `POST /repos/:id/resync` return 404 for a repo outside the caller's
-  workspace (`repo-intel/application/index-state.ts`, ownership via the repos facade).
+  workspace (`repo-intel/application/get-index-state.ts` and `request-resync.ts`, ownership via the repos facade).
 - An unexpected 5xx error answers `{ code: 'internal_error', message: 'Internal error' }`; the raw
-  message is only logged. 4xx errors without an `AppError` keep their message.
+  message is only logged. 4xx errors without an `AppError` keep their message
+  and carry a client code: `payload_too_large` (413), `rate_limited` (429), otherwise `bad_request`.
 
 ## Steps
 Each step = one subagent, sequential (they all touch `composition.ts` / `app.ts`).

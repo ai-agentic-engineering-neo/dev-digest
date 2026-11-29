@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Checkbox, Icon } from "@devdigest/ui";
 import type { SkillListItem } from "@devdigest/shared";
 import { SkillTypeBadge } from "@/components/skill-type-badge";
-import { s } from "../../styles";
+import { s } from "./styles";
 
 export function SkillRow({
   skill,

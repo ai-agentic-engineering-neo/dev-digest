@@ -196,7 +196,7 @@ export class ReviewRunExecutor {
       const task = taskLine(pull) + rankNote;
 
       // Linked AND enabled skills, in the agent's order.
-      const skills = await this.runSkills.load(agent.id);
+      const skills = await this.runSkills.load(workspaceId, agent.id);
       if (skills.blocks.length > 0) {
         runLog.info(`skills: ${skills.blocks.length} blocks · ~${skills.tokens} tokens`);
       }

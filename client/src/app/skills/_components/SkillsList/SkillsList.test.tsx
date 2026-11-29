@@ -39,6 +39,17 @@ describe("SkillsList", () => {
     expect(screen.getByText("No skills match your search.")).toBeInTheDocument();
   });
 
+  it("announces the no-match note through a live region that is already there", () => {
+    setup();
+    const note = () => screen.queryByText("No skills match your search.");
+    const region = document.querySelector('[aria-live="polite"]');
+    expect(region).toBeEmptyDOMElement();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search skills…" }), {
+      target: { value: "zzz" },
+    });
+    expect(region).toContainElement(note());
+  });
+
   it("offers Import from file and Create from scratch from the add menu", () => {
     const h = setup();
     fireEvent.click(screen.getByRole("button", { name: "Add Skill" }));

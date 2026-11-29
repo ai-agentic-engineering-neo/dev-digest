@@ -65,6 +65,24 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** App Router mounts a new page tree per route segment; only the shared layout persists.
 **Do instead:** render the list and the editor pane from the segment `layout.tsx` and let both pages return `null`, as `/agents` does; key the editor by id so edits do not leak between items.
 
+### 2026-11-29 — showing `list[0]` by default lets a refetch swap a keyed editor
+**Where:** `client/src/app/agents/_components/AgentsLayout/AgentsLayout.tsx:34` (`pickAgentId`)
+**Symptom:** on `/agents`, saving or toggling an agent could remount the editor with another agent and drop unsaved edits.
+**Cause:** the shown agent was `agents[0]` on every render, the API list had no order, and the editor is keyed by agent id.
+**Do instead:** hold the picked id while it stays in the list (`pickAgentId`), and give list endpoints a stable order.
+
+### 2026-11-29 — a layout-owned dialog reaches route pages only through context
+**Where:** `client/src/app/skills/_components/open-import.ts:9` (`useOpenImport`)
+**Symptom:** a page and its layout each kept their own state and copy of the import modal.
+**Cause:** an App Router layout cannot pass props to the pages it renders.
+**Do instead:** own the dialog in the layout and expose its opener through a context, as `useOpenImport` does.
+
+### 2026-11-29 — `Modal` listens for keys on `document`
+**Where:** `client/src/vendor/ui/kit/useDialogFocus.ts:25` (`useDialogFocus`)
+**Symptom:** a child's own Escape would also close the dialog; a dialog opened from a `Dropdown` item does not restore focus.
+**Cause:** the hook handles any keydown the child did not `preventDefault()`, and the menu item that opened the dialog is already unmounted.
+**Do instead:** call `preventDefault()` in a child that uses Escape. Focus restore for menu-opened dialogs has to be solved in `Dropdown` (not done).
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 

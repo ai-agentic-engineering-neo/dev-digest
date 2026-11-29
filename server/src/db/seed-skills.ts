@@ -8,11 +8,13 @@
  * their system prompts (see `docs/agent-prompts/README.md`).
  */
 
+import type { SkillType } from '../vendor/shared/index.js';
+
 export interface SeedSkill {
   name: string;
   /** The skill's interface, written as a directive ("Flag X when Y"). */
   description: string;
-  type: 'rubric' | 'convention' | 'security' | 'custom';
+  type: SkillType;
   body: string;
 }
 

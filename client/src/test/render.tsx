@@ -1,5 +1,7 @@
 /* Shared harness for component tests that talk to the API through the real hooks: messages,
-   a query client, toasts, and a `fetch` stub that records every request. */
+   a query client, toasts, and a `fetch` stub that records every request.
+   The stub instead of MSW is deliberate: `lib/api.ts` is the only `fetch` caller, and this avoids
+   a new dependency. */
 import React from "react";
 import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

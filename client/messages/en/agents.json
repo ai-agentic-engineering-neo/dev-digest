@@ -1,6 +1,7 @@
 {
   "card": {
     "noDescription": "No description",
+    "toggle": "Enable {name}",
     "skillCount": "{count, plural, one {# skill} other {# skills}}"
   },
   "list": {

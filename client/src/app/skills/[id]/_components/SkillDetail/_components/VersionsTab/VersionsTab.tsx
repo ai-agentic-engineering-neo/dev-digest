@@ -4,18 +4,18 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Button, ErrorState, Skeleton } from "@devdigest/ui";
 import type { Skill, SkillVersion } from "@devdigest/shared";
+import { formatDay } from "@/lib/format";
 import { useRestoreSkillVersion, useSkillVersions } from "@/lib/hooks/skills";
 import { useToast } from "@/lib/toast";
-import { useSkillDraft } from "@/app/skills/_components/ConfigTab";
 import { ConfirmDialog } from "@/app/skills/_components/ConfirmDialog";
+import { useSkillDraft } from "@/app/skills/_components/skill-draft";
 import { DiffDialog } from "./_components/DiffDialog";
-import { formatDay } from "./helpers";
 import { s } from "./styles";
 
 export function VersionsTab({ skill }: { skill: Skill }) {
   const t = useTranslations("skills");
   const toast = useToast();
-  const { data: versions, isLoading, isError, refetch } = useSkillVersions(skill.id);
+  const { data: versions, isLoading, refetch } = useSkillVersions(skill.id);
   const restore = useRestoreSkillVersion();
   const draft = useSkillDraft(skill.id);
   const [diffing, setDiffing] = React.useState<SkillVersion | null>(null);
@@ -29,7 +29,8 @@ export function VersionsTab({ skill }: { skill: Skill }) {
       </div>
     );
   }
-  if (isError || !versions) {
+  // A failed background refetch keeps the cached list (and any open dialog) on screen.
+  if (!versions) {
     return <ErrorState body={t("versions.loadError")} onRetry={() => void refetch()} />;
   }
 

@@ -51,8 +51,13 @@ export interface LinkedSkillRow {
 export class AgentsRepository {
   constructor(private db: Db) {}
 
+  /** Creation order (id breaks ties), so an update never moves an agent in the list. */
   async list(workspaceId: string): Promise<AgentRow[]> {
-    return this.db.select().from(t.agents).where(eq(t.agents.workspaceId, workspaceId));
+    return this.db
+      .select()
+      .from(t.agents)
+      .where(eq(t.agents.workspaceId, workspaceId))
+      .orderBy(asc(t.agents.createdAt), asc(t.agents.id));
   }
 
   async listEnabled(workspaceId: string): Promise<AgentRow[]> {

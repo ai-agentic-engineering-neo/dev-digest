@@ -29,6 +29,7 @@ export function SkillBodyEditor({
   const t = useTranslations("skills");
   const lines = highlightMarkdown(value);
   const tooLong = value.length > maxLength;
+  const errorId = React.useId();
   return (
     <div>
       <div style={s.box(tooLong)}>
@@ -75,6 +76,7 @@ export function SkillBodyEditor({
               }}
               aria-label={t("config.body")}
               aria-invalid={tooLong || undefined}
+              aria-describedby={tooLong ? errorId : undefined}
               spellCheck={false}
               style={s.textarea}
             />
@@ -82,7 +84,7 @@ export function SkillBodyEditor({
         </div>
       </div>
       {tooLong && (
-        <div role="alert" style={s.error}>
+        <div id={errorId} role="alert" style={s.error}>
           {t("editor.tooLong", { max: maxLength, count: value.length })}
         </div>
       )}

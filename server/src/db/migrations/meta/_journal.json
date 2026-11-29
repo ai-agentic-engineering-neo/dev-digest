@@ -85,6 +85,13 @@
       "when": 1795960426227,
       "tag": "0011_worthless_ben_grimm",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795963147553,
+      "tag": "0012_low_ronan",
+      "breakpoints": true
     }
   ]
 }

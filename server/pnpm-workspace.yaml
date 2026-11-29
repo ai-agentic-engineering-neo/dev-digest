@@ -3,3 +3,6 @@ allowBuilds:
   esbuild: true
   protobufjs: true
   ssh2: true
+overrides:
+  esbuild: 0.21.5
+

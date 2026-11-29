@@ -34,32 +34,32 @@ Prerequisites: Node ≥ 22 · pnpm ≥ 10 · Docker. No keys required to boot �
 - Engineering insights research: [`./engineering-insights-research.md`](./engineering-insights-research.md)
 
 ## Learnings-loop governance
-Each module with real engineering surface has its own `LEARNINGS.md` (append-only). Full rules in [`engineering-insights-research.md`](./engineering-insights-research.md). Summary:
+Each module with real engineering surface has its own `INSIGHT.md` (append-only). Full rules in [`engineering-insights-research.md`](./engineering-insights-research.md). Summary:
 - **Trigger:** sessions > 30 min involving a problem, solution, or discovery. Run `/engineering-insights` at end of session. Do not skip — manual triggers are unreliable.
 - **Entry format:** `YYYY-MM-DD · category · gist · evidence: file:line` — actionable cold, no session context needed.
 - **Anti-banality test:** if it would be obvious to anyone reading the code, don't write it.
 - **Prune:** monthly. Cap: ~200 entries per file, then split by domain. LEARNINGS is a draft — human spot-checks before trusting.
 
-Module LEARNINGS.md files:
-- [`server/LEARNINGS.md`](./server/LEARNINGS.md)
-- [`server/src/adapters/LEARNINGS.md`](./server/src/adapters/LEARNINGS.md)
-- [`server/src/modules/repos/LEARNINGS.md`](./server/src/modules/repos/LEARNINGS.md)
-- [`server/src/modules/pulls/LEARNINGS.md`](./server/src/modules/pulls/LEARNINGS.md)
-- [`server/src/modules/reviews/LEARNINGS.md`](./server/src/modules/reviews/LEARNINGS.md)
-- [`server/src/modules/agents/LEARNINGS.md`](./server/src/modules/agents/LEARNINGS.md)
-- [`server/src/modules/polling/LEARNINGS.md`](./server/src/modules/polling/LEARNINGS.md)
-- [`server/src/modules/repo-intel/LEARNINGS.md`](./server/src/modules/repo-intel/LEARNINGS.md)
-- [`server/src/modules/settings/LEARNINGS.md`](./server/src/modules/settings/LEARNINGS.md)
-- [`server/src/modules/workspace/LEARNINGS.md`](./server/src/modules/workspace/LEARNINGS.md)
-- [`server/src/platform/LEARNINGS.md`](./server/src/platform/LEARNINGS.md)
-- [`server/src/db/LEARNINGS.md`](./server/src/db/LEARNINGS.md)
-- [`server/src/prompts/LEARNINGS.md`](./server/src/prompts/LEARNINGS.md)
-- [`client/LEARNINGS.md`](./client/LEARNINGS.md)
-- [`client/src/app/LEARNINGS.md`](./client/src/app/LEARNINGS.md)
-- [`client/src/components/LEARNINGS.md`](./client/src/components/LEARNINGS.md)
-- [`client/src/lib/LEARNINGS.md`](./client/src/lib/LEARNINGS.md)
-- [`reviewer-core/LEARNINGS.md`](./reviewer-core/LEARNINGS.md)
-- [`e2e/LEARNINGS.md`](./e2e/LEARNINGS.md)
+Module INSIGHT.md files:
+- [`server/INSIGHT.md`](./server/INSIGHT.md)
+- [`server/src/adapters/INSIGHT.md`](./server/src/adapters/INSIGHT.md)
+- [`server/src/modules/repos/INSIGHT.md`](./server/src/modules/repos/INSIGHT.md)
+- [`server/src/modules/pulls/INSIGHT.md`](./server/src/modules/pulls/INSIGHT.md)
+- [`server/src/modules/reviews/INSIGHT.md`](./server/src/modules/reviews/INSIGHT.md)
+- [`server/src/modules/agents/INSIGHT.md`](./server/src/modules/agents/INSIGHT.md)
+- [`server/src/modules/polling/INSIGHT.md`](./server/src/modules/polling/INSIGHT.md)
+- [`server/src/modules/repo-intel/INSIGHT.md`](./server/src/modules/repo-intel/INSIGHT.md)
+- [`server/src/modules/settings/INSIGHT.md`](./server/src/modules/settings/INSIGHT.md)
+- [`server/src/modules/workspace/INSIGHT.md`](./server/src/modules/workspace/INSIGHT.md)
+- [`server/src/platform/INSIGHT.md`](./server/src/platform/INSIGHT.md)
+- [`server/src/db/INSIGHT.md`](./server/src/db/INSIGHT.md)
+- [`server/src/prompts/INSIGHT.md`](./server/src/prompts/INSIGHT.md)
+- [`client/INSIGHT.md`](./client/INSIGHT.md)
+- [`client/src/app/INSIGHT.md`](./client/src/app/INSIGHT.md)
+- [`client/src/components/INSIGHT.md`](./client/src/components/INSIGHT.md)
+- [`client/src/lib/INSIGHT.md`](./client/src/lib/INSIGHT.md)
+- [`reviewer-core/INSIGHT.md`](./reviewer-core/INSIGHT.md)
+- [`e2e/INSIGHT.md`](./e2e/INSIGHT.md)
 
 ## Course arc note
 L01: `engineering-insights` skill written; manual wrap-up required after each qualifying session. L06: Stop hook automates capture — until then, "if it requires a human trigger, it won't happen consistently enough to be useful" (MindStudio, `engineering-insights-research.md §1`).

@@ -2,9 +2,9 @@
 ← Parent: [../../../CLAUDE.md](../../../CLAUDE.md) · [../../CLAUDE.md](../../CLAUDE.md)
 
 ## Session Protocol
-Before work: read [`./LEARNINGS.md`](./LEARNINGS.md) and summarize the top 3 points relevant to the current task. Treat entries as high-confidence unless the code contradicts them.
+Before work: read [`./INSIGHT.md`](./INSIGHT.md) and summarize the top 3 points relevant to the current task. Treat entries as high-confidence unless the code contradicts them.
 
-End of session (any session >30 min that involved a problem, solution, or discovery): run `/engineering-insights` to append new entries to `LEARNINGS.md`. Do not skip. Append-only — correct with a dated note, never overwrite.
+End of session (any session >30 min that involved a problem, solution, or discovery): run `/engineering-insights` to append new entries to `INSIGHT.md`. Do not skip. Append-only — correct with a dated note, never overwrite.
 
 ## Purpose
 Application infrastructure — DI container, config loading, error handling, and local-only security guard.
@@ -22,7 +22,7 @@ Application infrastructure — DI container, config loading, error handling, and
 
 ## Documentation
 - Server README DI flow: [`../../README.md#request--di-flow`](../../README.md#request--di-flow)
-- Learnings: [`./LEARNINGS.md`](./LEARNINGS.md) *(append-only, governed by [engineering-insights-research.md](../../../engineering-insights-research.md))*
+- Learnings: [`./INSIGHT.md`](./INSIGHT.md) *(append-only, governed by [engineering-insights-research.md](../../../engineering-insights-research.md))*
 
 ## Conventions
 - **Adapters injected, never imported in modules.** `container.ts` is the single wiring point.

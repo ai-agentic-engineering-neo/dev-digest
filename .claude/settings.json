@@ -39,5 +39,26 @@
       "Bash(docker compose ps:*)",
       "Bash(docker compose logs:*)"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "if": "Bash(git push*)", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/pr-self-review/scripts/gate.mjs\"", "timeout": 30, "onFailure": "block", "statusMessage": "pr-self-review gate" },
+          { "type": "command", "if": "Bash(gh pr create*)", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/pr-self-review/scripts/gate.mjs\"", "timeout": 30, "onFailure": "block", "statusMessage": "pr-self-review gate" },
+          { "type": "command", "if": "Bash(gh pr ready*)", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/pr-self-review/scripts/gate.mjs\"", "timeout": 30, "onFailure": "block", "statusMessage": "pr-self-review gate" },
+          { "type": "command", "if": "Bash(gh pr merge*)", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/pr-self-review/scripts/gate.mjs\"", "timeout": 30, "onFailure": "block", "statusMessage": "pr-self-review gate" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "if": "Bash(git push*)", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/pr-self-review/scripts/gate.mjs\"", "timeout": 30, "statusMessage": "pr-self-review: commit status" }
+        ]
+      }
+    ]
   }
 }

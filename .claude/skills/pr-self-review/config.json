@@ -1,0 +1,7 @@
+{
+  "mode": "enforce",
+  "base": "origin/main",
+  "maxFilesPerAgent": 20,
+  "models": { "review": "sonnet", "verify": "opus" },
+  "githubStatus": { "enabled": true, "context": "devdigest/self-review" }
+}

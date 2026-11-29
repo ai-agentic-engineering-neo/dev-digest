@@ -1,0 +1,21 @@
+[
+  { "query": "ok I think the M2 severity filter is done, can you check my branch before I open the PR? it touches client/src/app/repos/[repoId]/pulls and one server route", "should_trigger": true },
+  { "query": "проверь мои изменения перед PR, там рефакторинг модуля pulls в server/src/modules под onion", "should_trigger": true },
+  { "query": "is this branch ready to merge? I'd like a proper look at everything I changed since main, committed and not", "should_trigger": true },
+  { "query": "the hook blocked my git push with 'no self-review found for this branch', what do I do", "should_trigger": true },
+  { "query": "/pr-self-review --quick", "should_trigger": true },
+  { "query": "before we run /ship, do a self review of the diff against origin/main and tell me if anything critical is in there", "should_trigger": true },
+  { "query": "look over my local changes in client/ and server/ — I want the frontend stuff checked against our frontend rules and the backend stuff against the onion rules", "should_trigger": true },
+  { "query": "открой PR для этой ветки (feat/agent-archive), только сначала прогони ревью", "should_trigger": true },
+  { "query": "self-review said BLOCKED on a critical in FiltersPanel.tsx, I fixed it, re-run it please", "should_trigger": true },
+  { "query": "review PR #14 on github and leave comments on the risky lines", "should_trigger": false },
+  { "query": "where should a new useSeverityFilter hook live — next to the page or in src/lib/hooks?", "should_trigger": false },
+  { "query": "write a vitest test for the FindingsPanel severity grouping helper", "should_trigger": false },
+  { "query": "our CI job server-unit is failing on main after the merge, can you look at the logs", "should_trigger": false },
+  { "query": "add a pre-commit hook that runs prettier on staged files", "should_trigger": false },
+  { "query": "explain how reviewer-core turns a diff into grounded findings", "should_trigger": false },
+  { "query": "is sql.raw with a template string safe in drizzle? asking in general", "should_trigger": false },
+  { "query": "commit what I have with a good message, no PR yet", "should_trigger": false },
+  { "query": "migrate the repos module to rings, move-only PR", "should_trigger": false },
+  { "query": "security review of the whole server/src/adapters folder, not just my changes — I want an audit", "should_trigger": false }
+]

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "pr-self-review reviewer output",
+  "type": "object",
+  "required": ["status", "findings"],
+  "properties": {
+    "status": { "enum": ["ok", "error"], "description": "error = you could not review (say why in error)" },
+    "error": { "type": "string" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "line", "rule", "severity", "confidence", "title", "evidence", "why", "fix"],
+        "properties": {
+          "file": { "type": "string", "description": "repo-relative path, one of the files you were given" },
+          "line": { "type": "integer", "minimum": 1, "description": "line in the CURRENT working-tree file" },
+          "rule": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+          "severity": { "enum": ["critical", "high", "medium", "low"] },
+          "confidence": { "enum": ["high", "medium", "low"] },
+          "title": { "type": "string", "maxLength": 120 },
+          "evidence": { "type": "string", "description": "exact code copied from the file" },
+          "why": { "type": "string" },
+          "fix": { "type": "string" }
+        }
+      }
+    }
+  }
+}

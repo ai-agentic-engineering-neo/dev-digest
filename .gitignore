@@ -28,3 +28,6 @@ test-results/
 # The eval cases themselves live in .claude/skills/<skill>/evals/ and ARE committed.
 .claude/skills/*-workspace/
 .claude/skills/*/evals/results/
+
+# pr-self-review run state (plan, findings, verdict, cache, waivers): per-checkout, never committed.
+.claude/pr-self-review/

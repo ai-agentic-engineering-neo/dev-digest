@@ -13,9 +13,13 @@ export function stateFile(input, name, dir = tmpdir()) {
   return join(d, `${id}.json`);
 }
 
-/** Blocks already spent in this stop cycle (0 when the agent is stopping for the first time). */
+/**
+ * Blocks already spent in this cycle: 0 when the agent is stopping for the first time. Hand-back checks
+ * (PreToolUse SubagentHandback) have no stop_hook_active, so their count runs until a pass resets it;
+ * the file is keyed by agent_id, which is unique per run.
+ */
 export function readBlocks(input, file) {
-  if (!input?.stop_hook_active) return 0;
+  if (!input?.stop_hook_active && input?.hook_event_name !== 'PreToolUse') return 0;
   try {
     return JSON.parse(readFileSync(file, 'utf8')).blocks ?? 0;
   } catch {

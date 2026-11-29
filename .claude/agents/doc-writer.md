@@ -7,6 +7,11 @@ model: sonnet
 maxTurns: 40
 hooks:
   PreToolUse:
+    - matcher: SubagentHandback
+      hooks:
+        - type: command
+          command: node "$CLAUDE_PROJECT_DIR/.claude/agents/hooks/doc-writer-stop-check.mjs"
+          timeout: 120
     - matcher: Write|Edit|MultiEdit|NotebookEdit|Read
       hooks:
         - type: command
@@ -31,7 +36,7 @@ worse than missing documentation, so a claim you cannot point to in the code doe
    the code yourself. Omit everything else and list it under "Not documented". Plan items, TODOs and
    "intentionally not surfaced" comments are not features (root INSIGHTS.md, `e07efea`).
 2. **Every code reference is grounded.** Each path, symbol, route, option and env var you name must be in the code.
-   Record its `path:line` in the "Claims checked" table. A stop hook checks the inline code spans on lines you
+   Record its `path:line` in the "Claims checked" table. A hand-back check reads the inline code spans on lines you
    added and blocks while any is missing. Fix the name, or delete the claim. Never remove backticks to get past it.
 3. **One Diátaxis type per page:**
    - **reference** (what it is: describe, don't instruct);

@@ -17,6 +17,7 @@ import { PROFILES, testFilesByPackage, agentFromArgv } from './implementer-stop-
 import { takeSnapshot, restoreSnapshots, clearSnapshots, snapshotDir } from './lib/snapshots.mjs';
 import { isDocPath, checkDocWriterFile } from './doc-writer-guard.mjs';
 import { classifySpan, extractClaims, addedLines, unresolved, pathResolves } from './doc-writer-stop-check.mjs';
+import { agentTranscriptPath, hookReport, afterHandback, isHandback } from './lib/hook-input.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..', '..');
@@ -322,10 +323,10 @@ test('stop-check arch: lint:arch required for server changes, findings need path
   assert.deepEqual(checkArchReport(report(['| — | — | — | — | — | — | — |']), { serverChanged: true, ranLint: true }), []);
 });
 
-test('stop-check verifier over stdin: blocks 3 times, then lets the agent stop', () => {
+test('stop-check verifier over stdin (plain-text ending): blocks 3 times, then lets the agent stop', () => {
   const dir = mkdtempSync(join(tmpdir(), 'rsc-'));
   const transcript = join(dir, 't.jsonl');
-  writeFileSync(transcript, [line({ type: 'user', message: { role: 'user', content: VERIFY_BRIEF } }), T_HANDBACK(matrix(['| S1 | plan | a | Inspection | Met | `a.ts:3` |']))].join('\n'));
+  writeFileSync(transcript, [line({ type: 'user', message: { role: 'user', content: VERIFY_BRIEF } }), T_TEXT(matrix(['| S1 | plan | a | Inspection | Met | `a.ts:3` |']))].join('\n'));
   const agentId = `test-${process.pid}-${Date.now()}`;
   const run = (active) => spawnSync('node', [join(HERE, 'reviewer-stop-check.mjs'), '--agent', 'plan-verifier'], {
     input: JSON.stringify({ hook_event_name: 'SubagentStop', agent_id: agentId, agent_transcript_path: transcript, stop_hook_active: active }),
@@ -618,4 +619,93 @@ test('doc-writer claims: calibration rules from real docs (skips and shorthand p
   assert.equal(pathResolves('../reviewer-core/src', 'server/README.md', ctx), true, 'relative folder');
   assert.equal(pathResolves('src/vendor/ui', 'client/src/vendor/ui/README.md', ctx), true, 'folder');
   assert.equal(pathResolves('reviewer-core/prompt.ts', 'server/README.md', ctx), false, 'imprecise path stays flagged');
+});
+
+// ── S11 fix: checks run at hand-back (PreToolUse SubagentHandback), not after delivery ──
+test('hook-input: report and transcript for both events', () => {
+  const pre = { hook_event_name: 'PreToolUse', tool_name: 'SubagentHandback', agent_id: 'abc', transcript_path: '/p/proj/sess-1.jsonl', tool_input: { message: '## R' } };
+  assert.equal(isHandback(pre), true);
+  assert.equal(agentTranscriptPath(pre), '/p/proj/sess-1/subagents/agent-abc.jsonl');
+  assert.equal(agentTranscriptPath({ ...pre, agent_transcript_path: '/x.jsonl' }), '/x.jsonl');
+  assert.equal(agentTranscriptPath({ transcript_path: '/p/s.jsonl' }), null);
+  assert.equal(hookReport(pre, ''), '## R');
+  const stop = { hook_event_name: 'SubagentStop', last_assistant_message: null };
+  assert.equal(hookReport(stop, [T_BRIEF, T_HANDBACK('## From transcript')].join('\n')), '## From transcript');
+  assert.equal(hookReport({ ...stop, last_assistant_message: '## Plain' }, ''), '## Plain');
+  assert.equal(afterHandback(stop, [T_BRIEF, T_HANDBACK('x')].join('\n')), true);
+  assert.equal(afterHandback(stop, [T_BRIEF, T_TEXT('done')].join('\n')), false);
+  assert.equal(afterHandback(pre, [T_BRIEF, T_HANDBACK('x')].join('\n')), false, 'the hand-back check itself always runs');
+});
+
+function fakeSession(lines) {
+  const dir = mkdtempSync(join(tmpdir(), 'sess-'));
+  const agentId = `ag-${process.pid}-${Math.random().toString(36).slice(2)}`;
+  spawnSync('mkdir', ['-p', join(dir, 'sess', 'subagents')]);
+  writeFileSync(join(dir, 'sess', 'subagents', `agent-${agentId}.jsonl`), lines.join('\n'));
+  return { transcript_path: join(dir, 'sess.jsonl'), agent_id: agentId };
+}
+
+test('plan-verifier over stdin: hand-back with a missing step is blocked before delivery; stop after delivery is a no-op', () => {
+  const sess = fakeSession([line({ type: 'user', message: { role: 'user', content: VERIFY_BRIEF } })]);
+  const run = (input) => spawnSync('node', [join(HERE, 'reviewer-stop-check.mjs'), '--agent', 'plan-verifier'], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT } });
+  const bad = matrix(['| S1 | plan | a | Inspection | Met | `a.ts:3` |']);
+  const good = matrix(['| S1 | plan | a | Inspection | Met | `a.ts:3` |', '| S2 | plan | b | Inspection | Not met | `b.tsx:4` |']);
+  const pre = (message) => ({ hook_event_name: 'PreToolUse', tool_name: 'SubagentHandback', tool_input: { message }, ...sess });
+  const blocked = run(pre(bad));
+  assert.equal(blocked.status, 2);
+  assert.match(blocked.stderr, /S2/);
+  assert.equal(run(pre(good)).status, 0);
+  // after delivery: SubagentStop sees the hand-back as the last tool use and does nothing, even for a bad report
+  const atp = join(dirname(sess.transcript_path), 'sess', 'subagents', `agent-${sess.agent_id}.jsonl`);
+  writeFileSync(atp, [line({ type: 'user', message: { role: 'user', content: VERIFY_BRIEF } }), T_HANDBACK(bad)].join('\n'));
+  assert.equal(run({ hook_event_name: 'SubagentStop', agent_id: sess.agent_id, agent_transcript_path: atp, stop_hook_active: false }).status, 0);
+});
+
+test('plan-verifier over stdin: hand-back blocks stop after 3 attempts', () => {
+  const sess = fakeSession([line({ type: 'user', message: { role: 'user', content: VERIFY_BRIEF } })]);
+  const run = () => spawnSync('node', [join(HERE, 'reviewer-stop-check.mjs'), '--agent', 'plan-verifier'], {
+    input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'SubagentHandback', tool_input: { message: matrix([]) }, ...sess }),
+    encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT },
+  });
+  assert.deepEqual([run().status, run().status, run().status, run().status], [2, 2, 2, 0]);
+});
+
+test('test-writer over stdin: hand-back restores a forgotten mutant and blocks once; stop after delivery only restores', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'tw2-repo-'));
+  const rel = 'client/src/lib/format.ts';
+  spawnSync('mkdir', ['-p', join(repo, 'client/src/lib')]);
+  writeFileSync(join(repo, rel), 'export const f = (n) => n + 1;\n');
+  spawnSync('git', ['init', '-q'], { cwd: repo });
+  const sess = fakeSession([line({ type: 'user', message: { role: 'user', content: 'cover f' } })]);
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: repo };
+  const guard = () => spawnSync('node', [join(HERE, 'test-writer-guard.mjs')], { input: JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: join(repo, rel) }, agent_id: sess.agent_id }), encoding: 'utf8', env });
+  const check = (input) => spawnSync('node', [join(HERE, 'implementer-stop-check.mjs'), '--agent', 'test-writer'], { input: JSON.stringify(input), encoding: 'utf8', env });
+  assert.equal(guard().status, 0);
+  writeFileSync(join(repo, rel), 'export const f = (n) => n - 1;\n');
+  const pre = { hook_event_name: 'PreToolUse', tool_name: 'SubagentHandback', tool_input: { message: '## Test Report' }, ...sess };
+  const first = check(pre);
+  assert.equal(first.status, 2);
+  assert.match(first.stderr, /restored from snapshots/);
+  assert.equal(readFileSync(join(repo, rel), 'utf8'), 'export const f = (n) => n + 1;\n');
+  assert.ok(!existsSync(snapshotDir(sess.agent_id)), 'snapshots cleared right after the restore');
+  assert.equal(check(pre).status, 0, 'second hand-back passes');
+  // a new mutant planted after the hand-back passed is still restored by the stop hook, which never blocks
+  assert.equal(guard().status, 0);
+  writeFileSync(join(repo, rel), 'export const f = () => 0;\n');
+  const atp = join(dirname(sess.transcript_path), 'sess', 'subagents', `agent-${sess.agent_id}.jsonl`);
+  writeFileSync(atp, [line({ type: 'user', message: { role: 'user', content: 'cover f' } }), T_HANDBACK('## Test Report')].join('\n'));
+  assert.equal(check({ hook_event_name: 'SubagentStop', agent_id: sess.agent_id, agent_transcript_path: atp, stop_hook_active: false }).status, 0);
+  assert.equal(readFileSync(join(repo, rel), 'utf8'), 'export const f = (n) => n + 1;\n');
+});
+
+test('agent contract: every agent with a finish check also runs it at hand-back', () => {
+  for (const name of ['implementer', 'test-writer', 'architecture-reviewer', 'plan-verifier', 'doc-writer']) {
+    const md = readFileSync(join(HERE, '..', `${name}.md`), 'utf8');
+    const fm = md.slice(3, md.indexOf('\n---', 3));
+    const stopCmd = fm.split('\n  Stop:')[1]?.match(/command: (.+)/)?.[1];
+    const pre = fm.split('\n  Stop:')[0];
+    assert.ok(stopCmd, `${name}: has a Stop check`);
+    assert.match(pre, /matcher: SubagentHandback\n\s+hooks:\n\s+- type: command\n\s+command: (.+)/, `${name}: SubagentHandback hook`);
+    assert.equal(pre.match(/matcher: SubagentHandback\n\s+hooks:\n\s+- type: command\n\s+command: (.+)/)[1], stopCmd, `${name}: same command at hand-back and stop`);
+  }
 });

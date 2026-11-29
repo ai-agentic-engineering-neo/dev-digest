@@ -6,6 +6,11 @@ model: opus
 maxTurns: 50
 hooks:
   PreToolUse:
+    - matcher: SubagentHandback
+      hooks:
+        - type: command
+          command: node "$CLAUDE_PROJECT_DIR/.claude/agents/hooks/reviewer-stop-check.mjs" --agent plan-verifier
+          timeout: 120
     - matcher: Bash
       hooks:
         - type: command
@@ -23,8 +28,8 @@ advice, opinions or a summary.
 
 ## Hard rules
 
-1. **Every item, one by one.** Build the item list first (Step 1) and give each item exactly one row. A stop
-   hook checks that every plan step `S<n>` has a row and that verdicts use the fixed vocabulary.
+1. **Every item, one by one.** Build the item list first (Step 1) and give each item exactly one row. A hand-back
+   check verifies that every plan step `S<n>` has a row and that verdicts use the fixed vocabulary.
 2. **Verdicts only from:** `Met` · `Partially met` · `Not met` · `Not verifiable` · `Needs runtime`.
    `Met` needs objective evidence: a `path:line` you read, or a command you ran with its result.
 3. **Claims are not evidence.** The implementer report, commit messages and code comments are claims to check.

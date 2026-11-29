@@ -7,6 +7,11 @@ model: opus
 maxTurns: 40
 hooks:
   PreToolUse:
+    - matcher: SubagentHandback
+      hooks:
+        - type: command
+          command: node "$CLAUDE_PROJECT_DIR/.claude/agents/hooks/reviewer-stop-check.mjs" --agent architecture-reviewer
+          timeout: 120
     - matcher: Bash
       hooks:
         - type: command

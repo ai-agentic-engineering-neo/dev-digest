@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Stop hook (runs as SubagentStop) for the `doc-writer` subagent: claim grounding (decision D8).
+// Claim-grounding check for the `doc-writer` subagent (decision D8). Wired on PreToolUse SubagentHandback (blocks
+// the report's delivery) and on Stop (plain-text endings; a no-op after a delivered hand-back).
 // Every inline code span on a line the doc-writer added to a doc file must name something that exists:
 //   path        `server/src/app.ts`, `server/src/app.ts:42`, `src/lib/api.ts` (repo-, doc- or basename-relative)
 //   route       `/agents/:id`                     → found verbatim in non-Markdown files
@@ -14,6 +15,7 @@ import { pathToFileURL } from 'node:url';
 import { MAX_BLOCKS, stateFile, readBlocks, writeBlocks } from './lib/stop-state.mjs';
 import { parsePorcelain } from './implementer-stop-check.mjs';
 import { isDocPath } from './doc-writer-guard.mjs';
+import { readTranscript, afterHandback } from './lib/hook-input.mjs';
 
 const FILE_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|json|md|ya?ml|sql|sh|css|html|toml|env\.example)$/;
 const IDENT = /^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*(\(\))?$/;
@@ -115,6 +117,7 @@ function main() {
   } catch {
     process.exit(0);
   }
+  if (afterHandback(input, readTranscript(input))) process.exit(0); // checked at hand-back; the agent cannot continue now
   const projectDir = process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();
   const file = stateFile(input, 'doc-writer');
   let blocks = readBlocks(input, file);

@@ -1,14 +1,17 @@
 #!/usr/bin/env node
-// Stop hook (runs as SubagentStop) for the read-only reviewers: `--agent architecture-reviewer|plan-verifier`.
+// Report check for the read-only reviewers: `--agent architecture-reviewer|plan-verifier`. Wired twice:
+// PreToolUse SubagentHandback (blocks delivery, so the agent can still fix the report) and Stop (plain-text
+// endings). After a delivered hand-back it does nothing (lib/hook-input.mjs).
 // Checks the shape of the final report, not its judgement:
 //   architecture-reviewer  if server/src changed, lint:arch or depcruise was actually run; every finding cites path:line
 //   plan-verifier          every plan step **S<n>** from the brief has a matrix row; verdicts use the fixed
 //                          vocabulary; every `Met` row carries evidence (path:line or a backticked command)
 // Fails open when the report or transcript is missing, and stops blocking after MAX_BLOCKS (lib/stop-state.mjs).
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { firstUserText, finalReport, toolUses } from './lib/transcript.mjs';
+import { firstUserText, toolUses } from './lib/transcript.mjs';
+import { readTranscript, hookReport, afterHandback } from './lib/hook-input.mjs';
 import { MAX_BLOCKS, stateFile, readBlocks, writeBlocks } from './lib/stop-state.mjs';
 import { parsePorcelain } from './implementer-stop-check.mjs';
 
@@ -100,14 +103,6 @@ function changedPaths(cwd) {
   return [...paths];
 }
 
-function readOr(path) {
-  try {
-    return path && existsSync(path) ? readFileSync(path, 'utf8') : '';
-  } catch {
-    return '';
-  }
-}
-
 export function agentFromArgv(argv) {
   const i = argv.indexOf('--agent');
   return i >= 0 ? argv[i + 1] : undefined;
@@ -121,8 +116,9 @@ function main() {
   } catch {
     process.exit(0); // never trap the agent on a hook bug
   }
-  const transcript = readOr(input.agent_transcript_path);
-  const report = (typeof input.last_assistant_message === 'string' && input.last_assistant_message.trim()) || finalReport(transcript);
+  const transcript = readTranscript(input);
+  if (afterHandback(input, transcript)) process.exit(0); // checked at hand-back; the agent cannot continue now
+  const report = hookReport(input, transcript);
   if (!report || EARLY_EXIT.test(report.slice(0, 400))) process.exit(0);
 
   const projectDir = process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();

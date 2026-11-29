@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Stop hook (runs as SubagentStop) for the agents that edit code: `--agent implementer` (default) or `test-writer`.
-// Blocks the agent from finishing (exit 2, reasons on stderr) while a check of its profile fails:
+// Finish check for the agents that edit code: `--agent implementer` (default) or `test-writer`. Wired on
+// PreToolUse SubagentHandback (blocks the report's delivery, so the agent can still fix things) and on Stop
+// (plain-text endings; after a delivered hand-back it only restores mutated files, see lib/hook-input.mjs).
+// Blocks (exit 2, reasons on stderr) while a check of its profile fails:
 //   1. typecheck — `typecheck` in every package with relevant changed TypeScript/JS/config files;
 //   2. skills    — every relevant changed file's project skills (pr-self-review/routing.json, same routing code as
 //                  the PR gate, plus profile extras) were preloaded via `skills:` or loaded with the Skill tool;
@@ -19,6 +21,7 @@ import { toolUses } from './lib/transcript.mjs';
 import { MAX_BLOCKS, stateFile, readBlocks, writeBlocks } from './lib/stop-state.mjs';
 import { isTestPath, isUnitTestFile } from './lib/test-paths.mjs';
 import { restoreSnapshots, clearSnapshots } from './lib/snapshots.mjs';
+import { readTranscript, afterHandback } from './lib/hook-input.mjs';
 
 export { MAX_BLOCKS };
 /** Routed skills the implementer does not own: security review is done by a separate agent. */
@@ -158,14 +161,13 @@ function runTests(projectDir, pkg, files) {
   }
 }
 
-function skillProblems(input, projectDir, paths, agent, profile) {
+function skillProblems(transcript, projectDir, paths, agent, profile) {
   const routing = JSON.parse(readOr(join(projectDir, '.claude/skills/pr-self-review/routing.json'), '{}'));
   if (!routing.skills) return null;
-  const transcript = input.agent_transcript_path;
-  if (!transcript || !existsSync(transcript)) return null; // cannot verify; the prompt rule still applies
+  if (!transcript) return null; // cannot verify; the prompt rule still applies
   const have = new Set([
     ...preloadedSkills(readOr(join(projectDir, `.claude/agents/${agent}.md`))),
-    ...loadedSkills(readOr(transcript)),
+    ...loadedSkills(transcript),
   ]);
   const missing = missingSkills(paths, routing, have, (p) => readOr(join(projectDir, p)), profile);
   return Object.keys(missing).length ? missing : null;
@@ -187,13 +189,22 @@ function main() {
 
   // Mutants first, unconditionally: production code must end exactly as the snapshots recorded it.
   let restored = [];
+  // Snapshots are cleared right after the restore: once the originals are back they are no longer needed, and
+  // a SubagentStop that fires after SubagentHandback cannot make the agent continue (seen in 2.1.332).
   if (profile.snapshots && input.agent_id) {
     try {
       restored = restoreSnapshots(projectDir, input.agent_id);
+      clearSnapshots(input.agent_id);
     } catch (e) {
       process.stderr.write(`Could not restore mutated files from snapshots: ${e.message}. Restore them by hand before finishing.\n`);
       process.exit(2);
     }
+  }
+
+  const transcript = readTranscript(input);
+  if (afterHandback(input, transcript)) {
+    writeBlocks(file, 0);
+    process.exit(0); // checked at hand-back; after delivery only the restore above matters
   }
 
   let paths;
@@ -205,7 +216,7 @@ function main() {
   const relevant = paths.filter((p) => profile.relevant(p));
   let missing = null;
   try {
-    missing = skillProblems(input, projectDir, paths, agent, profile);
+    missing = skillProblems(transcript, projectDir, paths, agent, profile);
   } catch {
     missing = null; // a broken routing file must not trap the agent; pr-self-review reports it
   }

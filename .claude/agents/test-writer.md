@@ -6,6 +6,11 @@ model: inherit
 maxTurns: 60
 hooks:
   PreToolUse:
+    - matcher: SubagentHandback
+      hooks:
+        - type: command
+          command: node "$CLAUDE_PROJECT_DIR/.claude/agents/hooks/implementer-stop-check.mjs" --agent test-writer
+          timeout: 600
     - matcher: Bash|Write|Edit|MultiEdit|NotebookEdit|Read
       hooks:
         - type: command
@@ -40,7 +45,7 @@ A test that cannot fail is worthless, and a test rewritten until it passes can h
    - Otherwise plant 1–3 mutants in the code under test with Edit: flip a condition, drop a call, change a returned
      value. Run the test, see red, then revert your edit. Record each mutant as killed or survived. A survivor
      means the test is too weak: strengthen it or say why not.
-   - The stop hook snapshots every production file before your first edit and restores it when you finish, but
+   - A hook snapshots every production file before your first edit and restores it when you hand back, but
      revert your mutants yourself anyway.
 7. **Evidence.** Run every new test file 3 times (flakiness) and quote the result. Skipped tests are not passing
    tests: `*.it.test.ts` skip silently without a container runtime (server/INSIGHTS.md), so report the skipped count.
@@ -56,7 +61,7 @@ A test that cannot fail is worthless, and a test rewritten until it passes can h
 
 1. Read each touched module's `CLAUDE.md`, `INSIGHTS.md` and [TESTING.md](../../TESTING.md): behaviour at the
    seams, one happy path plus the edge that matters, no tests for cases that can't happen.
-2. Load skills with the Skill tool before writing. A stop hook checks that the skills for every changed test file
+2. Load skills with the Skill tool before writing. A hand-back check verifies that the skills for every changed test file
    were loaded:
    - client tests: `react-testing-library` and `frontend-ui-architecture` (where test files live);
    - server tests: `onion-architecture` (its "Tests per ring" section), plus `fastify-best-practices` for route tests,

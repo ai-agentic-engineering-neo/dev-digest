@@ -18,6 +18,42 @@ const DEFAULT_TIMEOUT = 60_000;
 const SDK_MAX_RETRIES = 2;
 const DEFAULT_MAX_TOKENS = 4096;
 
+/**
+ * Models that still accept `temperature`: Claude 3.x and the Claude 4 family up
+ * to 4.6. Opus 4.7+, every 5.x model and Fable / Mythos answer 400 "`temperature`
+ * is deprecated for this model", so for anything not matched here (newer or
+ * unknown) the parameter is left out.
+ */
+const SAMPLING_MODELS = /^claude-(3|instant|(opus|sonnet|haiku)-4(-[0-6])?(-\d{8})?$)/;
+
+/**
+ * Models that reject a forced `tool_choice` (`tool` / `any`) with a 400:
+ * Fable / Mythos 5.1+, Opus 5.5+, Sonnet 5.5+, Haiku 5.x.
+ */
+const NO_FORCED_TOOL_MODELS = /^claude-((fable|mythos)-5-[1-9]|(opus|sonnet)-5-[5-9]|haiku-5)/;
+
+/** `temperature` for the request body, or nothing when the model rejects it. */
+export function samplingParams(model: string, temperature: number): { temperature?: number } {
+  return SAMPLING_MODELS.test(model) ? { temperature } : {};
+}
+
+/**
+ * The tool choice for a structured call: forced on models that allow it, `auto`
+ * (with an instruction in the system prompt) on the ones that do not.
+ */
+export function structuredToolChoice(
+  model: string,
+  toolName: string,
+): { toolChoice: Anthropic.MessageCreateParams['tool_choice']; instruction: string | null } {
+  if (NO_FORCED_TOOL_MODELS.test(model)) {
+    return {
+      toolChoice: { type: 'auto' },
+      instruction: `Respond only by calling the \`${toolName}\` tool, exactly once, with no other text.`,
+    };
+  }
+  return { toolChoice: { type: 'tool', name: toolName }, instruction: null };
+}
+
 /** Anthropic has no embeddings API; embeddings come from the OpenAI Embedder. */
 function splitSystem(messages: ChatMessage[]): {
   system: string;
@@ -36,8 +72,9 @@ function splitSystem(messages: ChatMessage[]): {
 /**
  * Anthropic LLMProvider.
  * - listModels: dynamic via GET /models.
- * - completeStructured: FORCED tool-use (single tool, input_schema = our JSON
- *   schema, tool_choice forces it), parse tool_use.input, Zod validate + reprompt.
+ * - completeStructured: tool-use with a single tool (input_schema = our JSON
+ *   schema), forced where the model allows it (`structuredToolChoice`), parse
+ *   tool_use.input, Zod validate + reprompt.
  * - embed: NOT supported (throws) — use the OpenAI Embedder for vectors.
  */
 export class AnthropicProvider implements LLMProvider {
@@ -68,7 +105,7 @@ export class AnthropicProvider implements LLMProvider {
         system: system || undefined,
         messages: rest,
         max_tokens: req.maxTokens ?? DEFAULT_MAX_TOKENS,
-        temperature: req.temperature ?? 0.2,
+        ...samplingParams(req.model, req.temperature ?? 0.2),
       },
       req.timeoutMs ? { timeout: req.timeoutMs } : {},
     );
@@ -91,7 +128,9 @@ export class AnthropicProvider implements LLMProvider {
     const jsonSchema = toJsonSchema(req.schema, req.schemaName);
     const toolName = req.schemaName.replace(/[^a-zA-Z0-9_-]/g, '_');
     const maxRetries = req.maxRetries ?? 2;
-    const { system, rest } = splitSystem(req.messages);
+    const { system: baseSystem, rest } = splitSystem(req.messages);
+    const { toolChoice, instruction } = structuredToolChoice(req.model, toolName);
+    const system = [baseSystem, instruction].filter(Boolean).join('\n\n');
     const messages: Anthropic.MessageParam[] = [...rest];
     let tokensIn = 0;
     let tokensOut = 0;
@@ -104,7 +143,7 @@ export class AnthropicProvider implements LLMProvider {
           system: system || undefined,
           messages,
           max_tokens: req.maxTokens ?? DEFAULT_MAX_TOKENS,
-          temperature: req.temperature ?? 0,
+          ...samplingParams(req.model, req.temperature ?? 0),
           tools: [
             {
               name: toolName,
@@ -112,7 +151,7 @@ export class AnthropicProvider implements LLMProvider {
               input_schema: jsonSchema.schema as Anthropic.Tool.InputSchema,
             },
           ],
-          tool_choice: { type: 'tool', name: toolName },
+          tool_choice: toolChoice,
         },
         {
           ...(req.timeoutMs ? { timeout: req.timeoutMs } : {}),

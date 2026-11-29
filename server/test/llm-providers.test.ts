@@ -163,3 +163,40 @@ describe('default SDK clients', () => {
     });
   });
 });
+
+describe('Anthropic request shape per model', () => {
+  function capture() {
+    const bodies: Record<string, unknown>[] = [];
+    const client = {
+      messages: {
+        create: async (body: Record<string, unknown>) => {
+          bodies.push(body);
+          return {
+            content: [{ type: 'tool_use', id: 't1', name: 'Answer', input: { answer: '42' } }],
+            usage: { input_tokens: 1, output_tokens: 1 },
+          };
+        },
+      },
+    } as unknown as Anthropic;
+    return { client, bodies };
+  }
+
+  it.each([
+    ['claude-opus-5-5', false, 'auto'],
+    ['claude-fable-5', false, 'tool'],
+    ['claude-fable-5-2', false, 'auto'],
+    ['claude-sonnet-5-5', false, 'auto'],
+    ['claude-opus-5', false, 'tool'],
+    ['claude-opus-4-8', false, 'tool'],
+    ['claude-sonnet-4-6', true, 'tool'],
+    ['claude-sonnet-4', true, 'tool'],
+    ['claude-3-5-haiku-20241022', true, 'tool'],
+  ])('%s: temperature sent %s, tool_choice %s', async (model, sendsTemperature, choice) => {
+    const { client, bodies } = capture();
+    await new AnthropicProvider('key', client).completeStructured({ ...base, model });
+
+    expect('temperature' in bodies[0]!).toBe(sendsTemperature);
+    expect((bodies[0]!.tool_choice as { type: string }).type).toBe(choice);
+    if (choice === 'auto') expect(String(bodies[0]!.system)).toContain('`Answer` tool');
+  });
+});

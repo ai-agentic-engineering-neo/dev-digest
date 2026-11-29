@@ -30,6 +30,14 @@ describe('assemblePrompt — shared injection guard (server + CI)', () => {
     expect(sys).toMatch(/never reduce|never .*descope|REPORT it/i);
     expect(sys).toMatch(/any language/i);
   });
+
+  it('pins the output language to English for every agent', () => {
+    expect(sys).toMatch(/OUTPUT LANGUAGE.*in English, ALWAYS/s);
+    expect(sys).toMatch(/regardless of the language/i);
+    // appended AFTER the guard, never replacing the agent's own prompt
+    expect(sys.startsWith('AGENT-SYS')).toBe(true);
+    expect(sys.indexOf('OUTPUT LANGUAGE')).toBeGreaterThan(sys.indexOf('SECURITY'));
+  });
 });
 
 describe('assemblePrompt — ## PR description', () => {

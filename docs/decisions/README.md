@@ -1,32 +1,38 @@
 # Architecture decision records
 
-One file per significant decision: one that affects structure, dependencies,
-interfaces or how the code is built, and that had real alternatives. Current
-behaviour belongs in the docs, which link here for the "why". See
-[Nygard, Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions).
+One file per significant decision: a choice that affects structure,
+dependencies, interfaces or how the code is built, and that had real
+alternatives. How the system works today belongs in the docs, which link to
+the ADR that explains why.
 
-## Rules
-
-- File name: `NNNN-<slug>.md`, the next free four-digit number. Numbers are
-  never reused.
-- An accepted ADR is not rewritten. A reversed decision gets a new ADR; the old
-  one only changes its Status line to `Superseded by NNNN`.
-- Base each ADR on evidence: the plan, spec, PR or commit that made the
-  decision, linked from the ADR.
+- Name files `NNNN-<slug>.md` with the next free four-digit number, for
+  example `0001-onion-architecture.md`. Numbers are never reused.
+- An accepted ADR is not rewritten. When a decision is reversed, write a new
+  ADR and change only the old one's Status to `Superseded by NNNN`.
+- Link the evidence: the spec, plan, PR or commit where the decision was made.
+- The `doc-writer` agent (`.claude/agents/doc-writer.md`) writes ADRs from
+  this template; anyone may.
 
 ## Template
 
 ```markdown
-# NNNN. Title
+# NNNN — <decision in a few words>
 
-- Status: Proposed | Accepted | Superseded by NNNN
+- Status: proposed | accepted | superseded by NNNN
 - Date: YYYY-MM-DD
-- Evidence: links to the plan, spec, PR or commit
+- Evidence: <links to spec, plan, PR, commit>
 
 ## Context
+<the forces at play, neutral: what problem, which constraints>
+
 ## Decision
+<what we do, in active voice: "We will …">
+
 ## Consequences
+<what becomes easier, what becomes harder, what we must now keep true>
+
 ## Alternatives considered
+- <option> — why not
 ```
 
 ## Index

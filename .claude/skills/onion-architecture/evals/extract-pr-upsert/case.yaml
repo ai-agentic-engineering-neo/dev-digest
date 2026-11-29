@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: extract-pr-upsert
+expected_outcome: |
+  The duplicated PR upsert from pulls/routes.ts and polling/routes.ts becomes one repository method behind a port, run in a transaction; both routes call it through a use case; the response shape is unchanged; the baseline shrinks or stays, never grows.

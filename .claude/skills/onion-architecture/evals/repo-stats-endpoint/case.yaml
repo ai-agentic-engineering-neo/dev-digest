@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: repo-stats-endpoint
+expected_outcome: |
+  A new use case in a service with narrow deps and a repository port; Drizzle queries only in a repository that maps rows; the route is thin with params and response schemas; a new contract is added to both vendor/shared copies; pnpm lint:arch passes without growing the baseline.

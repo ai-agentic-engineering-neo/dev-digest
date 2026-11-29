@@ -5,10 +5,10 @@
  */
 import type { Severity } from "@devdigest/shared";
 
-/** The three severity levels, in display order. */
-export const SEVERITY_LEVELS = ["CRITICAL", "WARNING", "SUGGESTION"] as const satisfies readonly Severity[];
+/** Display rank per severity (lower = more severe). Missing and extra keys fail typecheck. */
+const SEVERITY_RANK = { CRITICAL: 0, WARNING: 1, SUGGESTION: 2 } as const satisfies Record<Severity, number>;
 
-// Compile-time guard: fails typecheck if the Severity enum gains a level missing above.
-type MissingSeverity = Exclude<Severity, (typeof SEVERITY_LEVELS)[number]>;
-const _allSeveritiesListed: [MissingSeverity] extends [never] ? true : never = true;
-void _allSeveritiesListed;
+/** The three severity levels, in display order. */
+export const SEVERITY_LEVELS = (Object.keys(SEVERITY_RANK) as Severity[]).sort(
+  (a, b) => SEVERITY_RANK[a] - SEVERITY_RANK[b],
+);

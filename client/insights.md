@@ -88,3 +88,9 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** `client/src/vendor/shared` lacks `'openrouter'` in `LLMProvider.id`, `sessionId`, `GitClient.sync` / `diffNameOnly`, `GitHubClient.commitFiles` / `findOpenPr`, and parts of `eval-ci`, `knowledge`, `productionize`, `trace`.
 **Cause:** the two copies are maintained by hand; server changes were not mirrored.
 **Fix / status:** open. Compare with `diff -r ../server/src/vendor/shared src/vendor/shared` before relying on a contract.
+
+### 2026-11-29 — `RunTraceDrawer` live-log path is unreachable
+**Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer/RunTraceDrawer.tsx:27` (`running`), `client/src/app/repos/[repoId]/pulls/[number]/page.tsx:175` (`<RunTraceDrawer`)
+**Symptom:** opening the trace of an in-flight run shows only the persisted log; the SSE live log never streams in the drawer.
+**Cause:** the only caller never passes `running`, so it defaults to `false` and `useRunEvents` gets `[]`.
+**Fix / status:** open. Decide whether to pass `running={liveRunIds.includes(traceRunId)}` from the page or drop the prop.

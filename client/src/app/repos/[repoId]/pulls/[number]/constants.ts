@@ -1,6 +1,8 @@
 import type { IconName } from "@devdigest/ui";
 import type { Verdict } from "@devdigest/shared";
 
+/** Constants shared by the PR detail route (/repos/:repoId/pulls/:number). */
+
 /** Per-verdict visual meta. `labelKey` resolves under the `verdict` namespace. */
 export const VERDICT_META: Record<
   Verdict,

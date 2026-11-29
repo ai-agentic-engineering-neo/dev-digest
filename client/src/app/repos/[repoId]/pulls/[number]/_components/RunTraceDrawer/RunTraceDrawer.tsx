@@ -12,7 +12,7 @@ import type { FindingRecord } from "@devdigest/shared";
 import { useRunTrace } from "@/lib/hooks/trace";
 import { useRunEvents } from "@/lib/hooks/reviews";
 import { DRAWER_WIDTH, LOG_HEIGHT, TABS } from "./constants";
-import { eventsToLog, traceLog } from "./helpers";
+import { eventsToLog, traceLog } from "@/app/repos/[repoId]/pulls/[number]/run-log";
 import { s } from "./styles";
 import { TraceBody } from "./_components/TraceBody";
 

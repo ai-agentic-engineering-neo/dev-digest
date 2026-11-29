@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { formatUsd, formatTokensCompact, formatTokenFlow, formatTokensTotal } from "./format";
+import {
+  formatUsd,
+  formatTokensCompact,
+  formatTokenFlow,
+  formatTokensTotal,
+  formatDateTime,
+  formatTime,
+  EMPTY,
+} from "./format";
 
 describe("formatUsd", () => {
   it("null/undefined → em dash, never $0.00", () => {
@@ -28,5 +36,25 @@ describe("token formatters", () => {
     expect(formatTokenFlow(null, 1)).toBe("—");
     expect(formatTokensTotal(8000, 1119)).toBe("9,119 tok");
     expect(formatTokensTotal(null, null)).toBe("—");
+  });
+});
+
+describe("date formatters", () => {
+  const iso = "2026-11-29T15:04:05Z";
+  it("null/undefined → em dash", () => {
+    for (const f of [formatDateTime, formatTime]) {
+      expect(f(null)).toBe(EMPTY);
+      expect(f(undefined)).toBe(EMPTY);
+    }
+  });
+  it("empty or unparseable input is returned unchanged", () => {
+    for (const f of [formatDateTime, formatTime]) {
+      expect(f("")).toBe("");
+      expect(f("not a date")).toBe("not a date");
+    }
+  });
+  it("formats valid ISO with the locale formatters", () => {
+    expect(formatDateTime(iso)).toBe(new Date(iso).toLocaleString());
+    expect(formatTime(iso)).toBe(new Date(iso).toLocaleTimeString());
   });
 });

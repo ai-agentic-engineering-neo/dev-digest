@@ -3,8 +3,12 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { RunCostBadge } from "@/components/run-cost-badge";
-import { Badge, Icon, CircularScore, type IconName } from "@devdigest/ui";
+import { Badge, Icon, CircularScore } from "@devdigest/ui";
 import type { RunSummary, PrCommit } from "@devdigest/shared";
+import { formatTime } from "@/lib/format";
+import { buildTimeline, runOutcomeKey } from "./helpers";
+import { OUTCOME_META } from "./constants";
+import { rowStyle, iconBtnStyle, commitRowStyle } from "./styles";
 
 /**
  * PR timeline — every agent run interleaved with the PR's commits, newest-first
@@ -17,73 +21,6 @@ import type { RunSummary, PrCommit } from "@devdigest/shared";
  * is derived from the denormalized blocker/finding counts on the run row, so it
  * matches the CI gate (deterministic) rather than the model's verdict.
  */
-
-type Outcome = { key: string; color: string; bg: string; icon: IconName };
-
-function outcomeOf(run: RunSummary): Outcome {
-  const status = run.status ?? "";
-  if (status === "running")
-    return { key: "running", color: "var(--accent)", bg: "var(--accent-bg)", icon: "RefreshCw" };
-  if (status === "failed")
-    return { key: "error", color: "var(--crit)", bg: "var(--crit-bg)", icon: "XCircle" };
-  if (status === "cancelled")
-    return { key: "cancelled", color: "var(--text-muted)", bg: "var(--bg-hover)", icon: "X" };
-  // Settled ("done"): color by the deterministic outcome.
-  if ((run.blockers ?? 0) > 0)
-    return { key: "rejected", color: "var(--crit)", bg: "var(--crit-bg)", icon: "XCircle" };
-  if ((run.findings_count ?? 0) > 0)
-    return { key: "reviewed", color: "var(--warn)", bg: "var(--warn-bg)", icon: "MessageSquare" };
-  return { key: "approved", color: "var(--ok)", bg: "var(--ok-bg)", icon: "CheckCircle" };
-}
-
-const rowStyle: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 12,
-  width: "100%",
-  padding: "10px 14px",
-  borderRadius: 8,
-  border: "1px solid var(--border)",
-  background: "var(--bg-elevated)",
-  textAlign: "left",
-};
-
-const iconBtnStyle: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  padding: 4,
-  borderRadius: 5,
-  border: "1px solid var(--border)",
-  background: "var(--bg-surface)",
-  color: "var(--text-muted)",
-  cursor: "pointer",
-  flexShrink: 0,
-};
-
-// Commits are markers, not actions — lighter (dashed, transparent) so they read
-// as separators between the runs they sit chronologically between.
-const commitRowStyle: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 12,
-  width: "100%",
-  padding: "8px 14px",
-  borderRadius: 8,
-  border: "1px dashed var(--border)",
-  background: "transparent",
-};
-
-type TimelineItem =
-  | { kind: "run"; ts: number; run: RunSummary }
-  | { kind: "commit"; ts: number; commit: PrCommit };
-
-/** Epoch ms for sorting; unparseable / missing timestamps sort last. */
-function tsOf(s: string | null | undefined): number {
-  if (!s) return 0;
-  const n = Date.parse(s);
-  return Number.isNaN(n) ? 0 : n;
-}
 
 export function RunHistory({
   runs,
@@ -103,14 +40,7 @@ export function RunHistory({
   const t = useTranslations("prReview");
   if (runs.length === 0 && commits.length === 0) return null;
 
-  const items: TimelineItem[] = [
-    ...runs.map((run) => ({ kind: "run" as const, ts: tsOf(run.ran_at), run })),
-    ...commits.map((commit) => ({
-      kind: "commit" as const,
-      ts: tsOf(commit.committed_at),
-      commit,
-    })),
-  ].sort((a, b) => b.ts - a.ts);
+  const items = buildTimeline(runs, commits);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -140,7 +70,7 @@ export function RunHistory({
               <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>{c.author}</span>
               {c.committed_at && (
                 <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>
-                  {new Date(c.committed_at).toLocaleTimeString()}
+                  {formatTime(c.committed_at)}
                 </span>
               )}
             </div>
@@ -148,12 +78,13 @@ export function RunHistory({
         }
 
         const r = item.run;
-        const o = outcomeOf(r);
+        const key = runOutcomeKey(r);
+        const o = OUTCOME_META[key];
         const settled = r.status === "done";
         return (
           <div key={`run:${r.run_id}`} style={rowStyle}>
             <Badge color={o.color} bg={o.bg} icon={o.icon}>
-              {t(`runStatus.${o.key}`)}
+              {t(`runStatus.${key}`)}
             </Badge>
             {settled && r.score != null && <CircularScore score={r.score} size={30} stroke={3} />}
             <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0 }}>
@@ -197,7 +128,7 @@ export function RunHistory({
               )}
             </div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>
-              {r.ran_at && <span>{new Date(r.ran_at).toLocaleTimeString()}</span>}
+              {r.ran_at && <span>{formatTime(r.ran_at)}</span>}
               {r.status !== "running" && (
                 <RunCostBadge variant="inline" tokens="total" usd={r.cost_usd} tokensIn={r.tokens_in} tokensOut={r.tokens_out} />
               )}

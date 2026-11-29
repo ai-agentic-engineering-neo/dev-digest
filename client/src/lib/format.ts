@@ -1,6 +1,8 @@
 /**
- * Number formatters shared across routes (M1 run cost badge).
+ * Number and date/time formatters shared across routes (M1 run cost badge).
  * `null`/`undefined` always render as "—": an unknown cost is never "$0.00".
+ * Date formatters: `null`/`undefined` → "—"; an empty or unparseable string is
+ * returned unchanged (never the browser's "Invalid Date").
  */
 
 export const EMPTY = "—";
@@ -43,4 +45,20 @@ export function formatTokensTotal(
 ): string {
   if (tokensIn == null && tokensOut == null) return EMPTY;
   return `${((tokensIn ?? 0) + (tokensOut ?? 0)).toLocaleString("en-US")} tok`;
+}
+
+function formatDate(iso: string | null | undefined, fmt: (d: Date) => string): string {
+  if (iso == null) return EMPTY;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : fmt(d);
+}
+
+/** Locale date + time, e.g. "11/29/2026, 3:04:05 PM". */
+export function formatDateTime(iso: string | null | undefined): string {
+  return formatDate(iso, (d) => d.toLocaleString());
+}
+
+/** Locale time of day only, e.g. "3:04:05 PM". */
+export function formatTime(iso: string | null | undefined): string {
+  return formatDate(iso, (d) => d.toLocaleTimeString());
 }

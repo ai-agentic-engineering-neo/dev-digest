@@ -1,6 +1,6 @@
 /* Showcase.tsx — renders every design-system component for visual verification.
-   Used by the /showcase route (both themes) and by the smoke tests.
-   Dev-only page: labels are intentionally not internationalized. */
+   Test-only gallery, mounted by src/test/smoke.test.tsx; there is no /showcase route.
+   Labels are intentionally not internationalized. */
 "use client";
 
 import React from "react";

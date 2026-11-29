@@ -1,6 +1,7 @@
 import type {
   CreateSkillInput,
   Skill,
+  SkillSource,
   SkillImportFile,
   SkillImportPreview,
   SkillImportRequest,
@@ -17,6 +18,16 @@ import {
 } from './constants.js';
 import { importKindOf, isBodyChange, nameFromFilename, parseSkillMarkdown, planArchive } from './domain.js';
 import type { ArchiveReader, SkillRepository } from './ports.js';
+
+/**
+ * Create input for other modules (e.g. conventions). Unlike the HTTP contract it
+ * may claim any source and carry evidence files, so it is never built from a
+ * request body directly.
+ */
+export interface InternalCreateSkillInput extends Omit<CreateSkillInput, 'source'> {
+  source: SkillSource;
+  evidence_files?: string[];
+}
 
 /** Narrow dependencies: only what these use cases call. Built in module.ts. */
 export interface SkillsServiceDeps {
@@ -42,10 +53,14 @@ export class SkillsService {
     return skill;
   }
 
-  /** Imported skills are saved disabled unless the caller enables them on purpose. */
-  async create(workspaceId: string, input: CreateSkillInput): Promise<Skill> {
+  /**
+   * Only manual skills are enabled by default. Imported and extracted skills come
+   * from untrusted text, so they stay disabled unless the caller enables them.
+   */
+  async create(workspaceId: string, input: CreateSkillInput | InternalCreateSkillInput): Promise<Skill> {
     const source = input.source ?? 'manual';
-    const enabled = input.enabled ?? source !== 'imported_file';
+    const enabled = input.enabled ?? source === 'manual';
+    const evidenceFiles = 'evidence_files' in input ? input.evidence_files : undefined;
     return this.deps.skills.transaction(async (skills) => {
       await this.assertNameFree(skills, workspaceId, input.name);
       return skills.insert(
@@ -57,6 +72,7 @@ export class SkillsService {
           source,
           body: input.body,
           enabled,
+          ...(evidenceFiles ? { evidenceFiles } : {}),
         },
         INITIAL_SKILL_VERSION,
       );

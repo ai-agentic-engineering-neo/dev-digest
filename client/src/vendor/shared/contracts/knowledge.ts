@@ -209,15 +209,78 @@ export const CommunitySkill = z.object({
 export type CommunitySkill = z.infer<typeof CommunitySkill>;
 
 // ---- Conventions ----
+// Limits shared by the extractor (server) and the review page (client).
+export const CONVENTION_RULE_MAX = 300;
+export const CONVENTION_CATEGORY_MAX = 40;
+
+/** pending = not reviewed yet; the user moves it to accepted or rejected (and back). */
+export const ConventionStatus = z.enum(['pending', 'accepted', 'rejected']);
+export type ConventionStatus = z.infer<typeof ConventionStatus>;
+
 export const ConventionCandidate = z.object({
   id: z.string(),
   rule: z.string(),
   evidence_path: z.string(),
   evidence_snippet: z.string(),
   confidence: z.number().min(0).max(1),
+  /** Derived: `status === 'accepted'`. Kept for existing consumers. */
   accepted: z.boolean(),
+  status: ConventionStatus,
+  category: z.string().nullable(),
+  evidence_start_line: z.number().int().nullable(),
+  evidence_end_line: z.number().int().nullable(),
+  /** GitHub blob link pinned to the scanned commit (branch when the sha is unknown). */
+  evidence_url: z.string().url().nullable(),
+  created_at: z.string(),
 });
 export type ConventionCandidate = z.infer<typeof ConventionCandidate>;
+
+/** GET /repos/:id/conventions. `scanned_at` is null when extraction never ran. */
+export const ConventionList = z.object({
+  items: z.array(ConventionCandidate),
+  scanned_at: z.string().nullable(),
+});
+export type ConventionList = z.infer<typeof ConventionList>;
+
+/** POST /repos/:id/conventions/extract. */
+export const ExtractConventionsResult = ConventionList.extend({
+  stats: z.object({
+    sampled_files: z.number().int(),
+    proposed: z.number().int(),
+    dropped_no_evidence: z.number().int(),
+    skipped_duplicates: z.number().int(),
+  }),
+});
+export type ExtractConventionsResult = z.infer<typeof ExtractConventionsResult>;
+
+/** PATCH /conventions/:id. Editing the rule keeps the evidence. */
+export const UpdateConventionInput = z
+  .object({
+    status: ConventionStatus.optional(),
+    rule: z.string().trim().min(1).max(CONVENTION_RULE_MAX).optional(),
+  })
+  .refine((v) => v.status !== undefined || v.rule !== undefined, {
+    message: 'Provide status or rule',
+  });
+export type UpdateConventionInput = z.infer<typeof UpdateConventionInput>;
+
+/** GET /repos/:id/conventions/skill-draft: built from accepted candidates only. */
+export const ConventionSkillDraft = z.object({
+  name: z.string(),
+  description: z.string(),
+  body: z.string(),
+  convention_ids: z.array(z.string()),
+});
+export type ConventionSkillDraft = z.infer<typeof ConventionSkillDraft>;
+
+/** POST /repos/:id/conventions/skill. Type and source are set by the server. */
+export const CreateConventionSkillInput = CreateSkillInput.pick({
+  name: true,
+  description: true,
+  body: true,
+  enabled: true,
+});
+export type CreateConventionSkillInput = z.infer<typeof CreateConventionSkillInput>;
 
 // ---- Agents ----
 export const Provider = z.enum(['openai', 'anthropic', 'openrouter']);

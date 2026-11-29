@@ -39,3 +39,19 @@ export class ConfigError extends AppError {
     super('config_error', message, 500, details);
   }
 }
+
+/**
+ * HTTP status per error `code`, for errors thrown as `new AppError(code, message)`
+ * without a status. The error handler applies it, so application code names the
+ * failure and never picks a status itself.
+ */
+const STATUS_BY_CODE: Readonly<Record<string, number>> = {
+  repo_not_indexed: 422,
+  no_accepted_conventions: 422,
+  extraction_running: 409,
+};
+
+/** The status the API returns for `err`: the code's mapped status, else the error's own. */
+export function httpStatusOf(err: AppError): number {
+  return STATUS_BY_CODE[err.code] ?? err.statusCode;
+}

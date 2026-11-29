@@ -1,5 +1,6 @@
 /* SkillFormFields — name, description (a directive), type and markdown body. Controlled;
-   used by the editor modal and by the import preview's editable draft. */
+   used by the Skills Lab editor and import modals, and by the Conventions "Create skill" modal
+   (which fixes the type, so it hides the type field). */
 "use client";
 
 import React from "react";
@@ -16,11 +17,14 @@ export function SkillFormFields({
   onChange,
   bodyHint,
   bodyRows = 14,
+  hideType = false,
 }: {
   value: SkillDraft;
   onChange: (next: SkillDraft) => void;
   bodyHint: string;
   bodyRows?: number;
+  /** Hide the type select when the caller fixes the type (e.g. `convention`). */
+  hideType?: boolean;
 }) {
   const t = useTranslations("skills");
   // "Required" shows only after a field was edited; "too long" shows at once.
@@ -82,9 +86,11 @@ export function SkillFormFields({
           aria-label={t("editor.description")}
         />
       </FormField>
-      <FormField label={t("editor.type")}>
-        <SelectInput value={value.type} onChange={(v) => set("type", v as SkillType)} options={typeOptions} mono={false} />
-      </FormField>
+      {!hideType && (
+        <FormField label={t("editor.type")}>
+          <SelectInput value={value.type} onChange={(v) => set("type", v as SkillType)} options={typeOptions} mono={false} />
+        </FormField>
+      )}
       <FormField
         label={t("editor.body")}
         required

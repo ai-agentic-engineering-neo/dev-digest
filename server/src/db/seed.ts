@@ -227,8 +227,57 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
   }
 
   await seedTestQualityReviewer(db, workspaceId, userId);
+  await seedConventions(db, workspaceId, repoId);
 
   return { workspaceId, userId };
+}
+
+/**
+ * Three pending convention candidates for the demo repo, so the Conventions
+ * page (and its e2e flow) has data without a model call or a repo-intel index.
+ * Inserted only when the repo has no candidates yet, so re-seeding never
+ * resets the user's review decisions.
+ */
+async function seedConventions(db: Db, workspaceId: string, repoId: string): Promise<void> {
+  const [existing] = await db
+    .select({ id: t.conventions.id })
+    .from(t.conventions)
+    .where(and(eq(t.conventions.workspaceId, workspaceId), eq(t.conventions.repoId, repoId)))
+    .limit(1);
+  if (existing) return;
+  const base = { workspaceId, repoId, status: 'pending' as const, headSha: 'a1b2c3d4e5f6' };
+  await db.insert(t.conventions).values([
+    {
+      ...base,
+      rule: 'Wrap every public route handler in the rateLimit middleware',
+      category: 'API',
+      evidencePath: 'src/api/public/index.ts',
+      evidenceSnippet: "router.get('/charges', rateLimit({ max: 100 }), listCharges);",
+      evidenceStartLine: 23,
+      evidenceEndLine: 23,
+      confidence: 0.86,
+    },
+    {
+      ...base,
+      rule: 'Read configuration from src/config.ts, never from process.env directly',
+      category: 'Configuration',
+      evidencePath: 'src/config.ts',
+      evidenceSnippet: 'export const config = {\n  port: Number(process.env.PORT ?? 3000),',
+      evidenceStartLine: 8,
+      evidenceEndLine: 9,
+      confidence: 0.72,
+    },
+    {
+      ...base,
+      rule: 'Name middleware files after the function they export',
+      category: 'Naming',
+      evidencePath: 'src/middleware/ratelimit.ts',
+      evidenceSnippet: 'export function rateLimit(opts: RateLimitOptions) {',
+      evidenceStartLine: 25,
+      evidenceEndLine: 25,
+      confidence: 0.55,
+    },
+  ]);
 }
 
 /**

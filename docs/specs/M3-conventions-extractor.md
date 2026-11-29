@@ -1,6 +1,7 @@
 # M3 — Conventions Extractor
 
-Status: draft, not started (branch `feat/review-agent-skills`, on top of the skills feature). One spec for contracts,
+Status: implemented on `feat/review-agent-skills` (2026-11-29), not committed. Automated checks green; the
+manual run with a real model is pending (see "Implementation notes"). Built on top of the skills feature. One spec for contracts,
 server, client and e2e. Builds on [M3-review-agent-skills.md](M3-review-agent-skills.md).
 
 ## Goal
@@ -47,7 +48,12 @@ reviews the skill text before it is saved.
    (with a CHECK constraint, see server INSIGHTS). `ConventionCandidate.accepted` stays, derived as
    `status === 'accepted'`, so existing consumers keep working.
 5. **Re-scan keeps the user's decisions.** It deletes only `pending` candidates of that repo, keeps `accepted` and
-   `rejected`, and skips a new candidate whose normalized rule (lowercase, whitespace collapsed) matches a kept one.
+   `rejected`, and skips a new candidate whose normalized rule (lowercase, whitespace collapsed) matches a kept one
+   **or whose evidence overlaps a kept one's** (same file, intersecting line ranges). The rule-text check alone let
+   the model re-propose an accepted rule in other words about the same lines (seen in a real run on 2026-11-29:
+   "Define a custom ApiError class and apiFetch…" at `client/src/lib/api.ts:8-19`, already accepted as "Client code
+   calls the API only through apiFetch…" at the same lines). Trade-off: a genuinely different rule about the same
+   lines is skipped too; the user can still write it by hand.
 6. **The skill is created by the conventions module, not by `POST /skills`.** `CreateSkillInput.source` allows only
    `manual` and `imported_file`; widening it would let any client claim `extracted`. The conventions endpoint
    calls the skills service through its public API with `type: convention`, `source: extracted` and
@@ -207,29 +213,79 @@ Every route has `params`, `body` and `response` schemas.
 ## Acceptance
 
 P1 (blocks the homework)
-- [ ] Running the analysis shows the list of found conventions in the UI.
-- [ ] Each convention can be accepted or rejected.
-- [ ] A skill is created from the accepted conventions; rejected ones are not in it.
-- [ ] The created skill can be linked to an agent and a review runs with it.
+- [ ] Running the analysis shows the list of found conventions in the UI. (Extract → list is covered by the
+  integration test with a mocked model, and the page renders seeded candidates in e2e flow 09. Not yet checked
+  with a real model in the browser.)
+- [x] Each convention can be accepted or rejected.
+- [x] A skill is created from the accepted conventions; rejected ones are not in it.
+- [x] The created skill can be linked to an agent and a review runs with it. (Integration test: link → review →
+  trace `skills_used`. The skill is saved disabled, so the user enables it in the modal or on /skills first.)
 - [ ] A PR in the fork with an implementation description and a 1–3 min demo video (video recorded by the user).
 
 P2
-- [ ] Each convention has evidence from real code (file and fragment); clicking it opens the file on GitHub.
-- [ ] Candidates without evidence are dropped by code, without a model call.
-- [ ] Files are selected by code via `getConventionSamples()`; one model call per run.
-- [ ] The convention text and the future skill text can be edited before saving.
-- [ ] The skill is saved with type `convention` and source `extracted`; the run trace shows it in the skills block.
-- [ ] Server tested with a mocked LLM; `pnpm test` and `pnpm typecheck` green.
+- [x] Each convention has evidence from real code (file and fragment); clicking it opens the file on GitHub.
+  (The stored snippet is the file's own lines, the link is pinned to the scanned sha. The link was not clicked
+  against github.com in a manual run yet.)
+- [x] Candidates without evidence are dropped by code, without a model call.
+- [x] Files are selected by code via `getConventionSamples()`; one model call per run.
+- [x] The convention text and the future skill text can be edited before saving.
+- [x] The skill is saved with type `convention` and source `extracted`; the run trace shows it in the skills block.
+- [x] Server tested with a mocked LLM; `pnpm test` and `pnpm typecheck` green.
 
 P3
-- [ ] Re-scan does not duplicate accepted conventions.
-- [ ] Empty state before the first run; a clear error when it fails.
-- [ ] Page strings come from `client/messages/en/conventions.json`.
+- [x] Re-scan does not duplicate accepted conventions.
+- [x] Empty state before the first run; a clear error when it fails.
+- [x] Page strings come from `client/messages/en/conventions.json`.
 
 Demo script (from the homework): open Conventions for your repo → run → show the list → accept two, reject one →
 create the skill and show that its text has the two accepted rules and not the rejected one → link it in an agent's
 Skills tab → run a review on a PR → open the trace and show the skills block → one sentence on why code, not the
 model, picks the files (decision 1).
+
+## Implementation notes (2026-11-29)
+
+Checks: server `pnpm test` 37 files / 279 tests (integration run with `DOCKER_HOST`, 0 skipped), `pnpm typecheck`,
+`pnpm lint:arch` (50 known, 0 new); client `pnpm test` 33 files / 170 tests, `pnpm typecheck`;
+`npm run e2e:hermetic` 9/9 flows. The dev DB is migrated (0012, 0013).
+
+Not done yet: the demo run with a real model on `AndriiKostenko/dev-digest` (needs a cheap model chosen in
+Settings → Feature Models → Conventions; the default is `gpt-5.4`), and clicking an evidence link on github.com.
+
+Deviations from the text above, and why:
+- **Output limits are applied by code, not by the JSON schema.** `ConventionExtraction` only types the fields;
+  `verifyCandidates` takes the first 15, drops rules over 300 chars and snippets over 20 non-blank lines (counted in
+  `dropped_no_evidence`), cuts categories to 40 chars and clamps confidence to 0..1. Strict JSON-schema mode and
+  cheaper models honour `maxLength`/`maxItems` unevenly, and with `maxRetries: 0` one violation would fail the run.
+- **Stored snippet = the file's own lines** for the matched range, not the model's copy. Line-number prefixes
+  (`12| `) copied from the prompt are stripped before matching when every snippet line has one.
+- **Error statuses**: no new error class. `repo_not_indexed` (422), `no_accepted_conventions` (422) and
+  `extraction_running` (409) are `AppError` codes; `platform/errors.ts` maps code → status and the error handler
+  applies it (onion-architecture: application code never picks a status).
+- **Skills module**: `SkillsService.create` also accepts an internal input (`source` of any kind, `evidence_files`),
+  exported with `makeSkillsModule` from `modules/skills/index.ts`. Default `enabled` is now `source === 'manual'`
+  (was `source !== 'imported_file'`), so extracted skills are off by default. `POST /skills` still rejects
+  `source: extracted` (tested).
+- **`modules/settings/index.ts`** added so `conventions/module.ts` can use `resolveFeatureModel` without a
+  cross-module import violation.
+- **Migration in two files** (0012 adds columns, CHECK and index; 0013 drops `accepted`): drizzle-kit asks an
+  interactive "rename or create" question when one generate both adds and drops columns.
+- **Model failure (502)** returns a fixed message naming provider/model, not the provider's raw error text.
+- Client: one-line evidence shows as `path:12`; a scan that found nothing shows "No conventions found" instead of
+  the never-scanned empty state; `toast.success` takes an optional link (for "Open Skills");
+  `SkillFormFields` moved to `src/components/skills/` and got a `hideType` prop.
+- Known edge: `scanned_at` comes from the newest stored candidate, so a scan that stores nothing in a repo with no
+  candidates still reads as "never scanned".
+
+Follow-up after a manual run with a real model (2026-11-29, `openrouter/deepseek/deepseek-v4-flash` on
+`AndriiKostenko/dev-digest`; demo script passed end to end):
+- **Re-scan dedupe also compares evidence** (decision 5 updated): the second run re-proposed an accepted and a
+  rejected rule in new words about the same lines.
+- **Skill cards label `extracted` skills** ("Extracted" badge), as in the homework screenshots; imported skills keep
+  the warning badge, manual ones get none (`sourceBadgeColor` in `app/skills/helpers.ts`).
+- **The run executor writes the trace before the terminal status** (success and failure paths). It used to mark the
+  run `done` first, so a reader polling `agent_runs` could fetch a missing trace; `reviews.it` and `conventions.it`
+  failed intermittently in full `pnpm test` runs because of it. The order came from the starter code.
+- Real-run numbers: 44 s per run, 15 proposed, 1 and 7 dropped for missing evidence on two runs of the same model.
 
 ## Out of scope
 

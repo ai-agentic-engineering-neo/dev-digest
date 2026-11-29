@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { loadConfig, type AppConfig } from './platform/config.js';
 import { createDb, type Db } from './db/client.js';
 import { Container, type ContainerOverrides } from './platform/container.js';
-import { AppError } from './platform/errors.js';
+import { AppError, httpStatusOf } from './platform/errors.js';
 import { isAllowedHost, isAllowedOrigin } from './platform/local-only.js';
 import { modules } from './modules/index.js';
 import { ReviewService } from './modules/reviews/service.js';
@@ -165,7 +165,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
       return;
     }
     if (err instanceof AppError) {
-      reply.status(err.statusCode).send({
+      reply.status(httpStatusOf(err)).send({
         error: { code: err.code, message: err.message, details: err.details },
       });
       return;

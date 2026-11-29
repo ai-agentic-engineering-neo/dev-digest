@@ -4,17 +4,26 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 
 type ToastKind = "success" | "error" | "info";
+
+/** Optional in-app link shown after the message (e.g. "Open Skills" → /skills). */
+export interface ToastAction {
+  label: string;
+  href: string;
+}
+
 interface Toast {
   id: number;
   kind: ToastKind;
   message: string;
+  action?: ToastAction;
 }
 
 interface ToastApi {
-  toast: (message: string, kind?: ToastKind) => void;
-  success: (m: string) => void;
+  toast: (message: string, kind?: ToastKind, action?: ToastAction) => void;
+  success: (m: string, action?: ToastAction) => void;
   error: (m: string) => void;
   info: (m: string) => void;
 }
@@ -48,9 +57,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = React.useState<Toast[]>([]);
   const seq = React.useRef(1);
 
-  const push = React.useCallback((message: string, kind: ToastKind = "info") => {
+  const push = React.useCallback((message: string, kind: ToastKind = "info", action?: ToastAction) => {
     const id = seq.current++;
-    setItems((prev) => [...prev, { id, kind, message }]);
+    setItems((prev) => [...prev, { id, kind, message, action }]);
     // auto-dismiss after 4s
     setTimeout(() => setItems((prev) => prev.filter((t) => t.id !== id)), 4000);
   }, []);
@@ -58,7 +67,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const api = React.useMemo<ToastApi>(
     () => ({
       toast: push,
-      success: (m) => push(m, "success"),
+      success: (m, action) => push(m, "success", action),
       error: (m) => push(m, "error"),
       info: (m) => push(m, "info"),
     }),
@@ -111,6 +120,15 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             >
               <span style={{ color: c.border, fontWeight: 700 }}>{c.icon}</span>
               <span style={{ flex: 1 }}>{t.message}</span>
+              {t.action && (
+                <Link
+                  href={t.action.href}
+                  onClick={() => setItems((prev) => prev.filter((x) => x.id !== t.id))}
+                  style={{ color: "var(--accent-text)", fontWeight: 600, whiteSpace: "nowrap" }}
+                >
+                  {t.action.label}
+                </Link>
+              )}
               <button
                 onClick={() => setItems((prev) => prev.filter((x) => x.id !== t.id))}
                 style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16 }}

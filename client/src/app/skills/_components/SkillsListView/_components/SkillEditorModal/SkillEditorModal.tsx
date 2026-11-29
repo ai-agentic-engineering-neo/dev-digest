@@ -7,8 +7,8 @@ import { Button, Modal } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
 import { useCreateSkill, useUpdateSkill } from "@/lib/hooks/skills";
 import { useToast } from "@/lib/toast";
-import { SkillFormFields } from "../SkillFormFields";
-import { EMPTY_DRAFT, cleanDraft, isDraftValid, toDraft, type SkillDraft } from "../SkillFormFields/helpers";
+import { SkillFormFields } from "@/components/skills/SkillFormFields";
+import { EMPTY_DRAFT, cleanDraft, isDraftValid, toDraft, type SkillDraft } from "@/components/skills/SkillFormFields/helpers";
 import { MODAL_WIDTH } from "./constants";
 import { s } from "./styles";
 

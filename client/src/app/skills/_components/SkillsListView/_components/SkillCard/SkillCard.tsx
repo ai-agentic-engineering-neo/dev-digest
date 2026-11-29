@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Badge, Icon, Toggle } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
 import { skillTypeColor } from "@/lib/skill-type";
-import { isImported } from "@/app/skills/helpers";
+import { sourceBadgeColor } from "@/app/skills/helpers";
 import { s } from "./styles";
 
 export function SkillCard({
@@ -23,6 +23,7 @@ export function SkillCard({
 }) {
   const t = useTranslations("skills");
   const color = skillTypeColor(skill.type);
+  const sourceColor = sourceBadgeColor(skill.source);
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.target !== e.currentTarget) return;
     if (e.key === "Enter" || e.key === " ") {
@@ -62,7 +63,7 @@ export function SkillCard({
       <div style={s.description}>{skill.description || t("card.noDescription")}</div>
       <div style={s.metaRow}>
         <Badge color={color}>{t(`listItem.type.${skill.type}`)}</Badge>
-        {isImported(skill.source) && <Badge color="var(--warn)">{t(`listItem.source.${skill.source}`)}</Badge>}
+        {sourceColor && <Badge color={sourceColor}>{t(`listItem.source.${skill.source}`)}</Badge>}
         <span className="mono" style={s.meta}>
           {t("preview.version", { version: skill.version })}
         </span>

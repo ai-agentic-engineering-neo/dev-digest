@@ -61,4 +61,15 @@ describe("SkillCard", () => {
     expect(screen.getByText("not attached")).toBeInTheDocument();
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "false");
   });
+
+  it("labels a skill built from conventions as Extracted", () => {
+    renderCard({ skill: { ...SKILL, type: "convention", source: "extracted" } });
+    expect(screen.getByText("Extracted")).toBeInTheDocument();
+  });
+
+  it("shows no source badge for a manual skill", () => {
+    renderCard();
+    expect(screen.queryByText("Manual")).not.toBeInTheDocument();
+    expect(screen.queryByText("Imported")).not.toBeInTheDocument();
+  });
 });

@@ -9,6 +9,8 @@ export interface NewSkill {
   source: SkillSource;
   body: string;
   enabled: boolean;
+  /** Files the skill was derived from (extracted skills). */
+  evidenceFiles?: string[] | null;
 }
 
 export interface SkillPatch {

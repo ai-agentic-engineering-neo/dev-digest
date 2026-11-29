@@ -174,6 +174,10 @@ export const PrMeta = z.object({
   score: z.number().int().nullish(),
   // Total cost of all agent runs for this PR; null until at least one run with cost data exists.
   total_cost_usd: z.number().nullish(),
+  // Severity counts from the latest review run; null until first reviewed.
+  findings_critical: z.number().int().nullish(),
+  findings_warning: z.number().int().nullish(),
+  findings_suggestion: z.number().int().nullish(),
 });
 export type PrMeta = z.infer<typeof PrMeta>;
 

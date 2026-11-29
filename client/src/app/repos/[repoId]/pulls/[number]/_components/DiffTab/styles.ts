@@ -1,7 +1,20 @@
 import type { CSSProperties } from "react";
 
 export const s = {
-  toolbar: { display: "flex", gap: 8, marginBottom: 12 } satisfies CSSProperties,
+  toolbar: {
+    display: "inline-flex",
+    gap: 2,
+    padding: 2,
+    marginBottom: 12,
+    border: "1px solid var(--border)",
+    borderRadius: 8,
+    background: "var(--bg-surface)",
+  } satisfies CSSProperties,
+  segmentActive: {
+    background: "var(--accent-bg)",
+    color: "var(--accent-text)",
+    borderColor: "var(--accent)",
+  } satisfies CSSProperties,
   note: { fontSize: 13, color: "var(--text-muted)", marginBottom: 12 } satisfies CSSProperties,
   groups: { display: "flex", flexDirection: "column", gap: 16 } satisfies CSSProperties,
   group: { display: "flex", flexDirection: "column", gap: 10 } satisfies CSSProperties,

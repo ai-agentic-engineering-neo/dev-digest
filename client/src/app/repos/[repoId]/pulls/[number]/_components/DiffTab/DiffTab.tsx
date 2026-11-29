@@ -99,9 +99,10 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
         {(["smart", "original"] as const).map((value) => (
           <Button
             key={value}
-            kind="ghost"
+            kind="tertiary"
             size="sm"
             active={order === value}
+            style={order === value ? s.segmentActive : undefined}
             aria-pressed={order === value}
             onClick={() => setOrder(value)}
           >

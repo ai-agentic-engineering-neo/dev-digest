@@ -23,3 +23,8 @@ test-results/
 
 # emdash worktree config (local)
 .emdash.json
+
+# Skill eval runs (skill-creator workspaces, `claude plugin eval` reports): one-off artifacts.
+# The eval cases themselves live in .claude/skills/<skill>/evals/ and ARE committed.
+.claude/skills/*-workspace/
+.claude/skills/*/evals/results/

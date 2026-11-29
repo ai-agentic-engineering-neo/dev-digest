@@ -3,7 +3,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { RepoInput } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
-import { RepoService } from './service.js';
+import type { RepoService } from './service.js';
 
 /**
  * F1 — repos module. Transport layer only: parses requests, maps status
@@ -16,12 +16,9 @@ import { RepoService } from './service.js';
  * The clone runs as a JobRunner job (kind 'clone') — real `git clone` via the
  * GitClient adapter into <cloneDir>/<owner>/<repo>.
  */
-export default async function reposRoutes(appBase: FastifyInstance) {
+export default async function reposRoutes(appBase: FastifyInstance, service: RepoService) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
-  const service = new RepoService(app.container);
-
-  // Register the clone job handler once.
-  service.registerCloneJobHandler();
+  // The clone job handler is registered by the module's `registerJobs` (index.ts).
 
   app.post('/repos', { schema: { body: RepoInput } }, async (req, reply) => {
     const { workspaceId, userId } = await getContext(app.container, req);

@@ -43,6 +43,7 @@ Only Postgres runs in Docker; API and web run on the host.
 - Product, roadmap, quick start, troubleshooting → `README.md`
 - Test strategy, suite map, CI workflows → `TESTING.md`
 - Writing or tuning agent system prompts → `docs/agent-prompts/`
+- Architecture decisions and their trade-offs (e.g. server onion layering) → `docs/adr/`
 - Every package has the same set:
   - `README.md`: what the package is and how it is wired (diagrams live here)
   - `docs/`: deep dives on how things work today

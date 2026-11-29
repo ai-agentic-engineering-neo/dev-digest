@@ -1,0 +1,2393 @@
+[
+  {
+    "type": "dependency",
+    "from": "src/modules/polling/routes.ts",
+    "to": "node_modules/drizzle-orm/index.js",
+    "unresolvedTo": "drizzle-orm",
+    "dependencyTypes": [
+      "npm",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "legacy-routes-no-new-persistence"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/polling/routes.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "legacy-routes-no-new-persistence"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/routes.ts",
+    "to": "node_modules/drizzle-orm/index.js",
+    "unresolvedTo": "drizzle-orm",
+    "dependencyTypes": [
+      "npm",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "legacy-routes-no-new-persistence"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/routes.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "legacy-routes-no-new-persistence"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/routes.ts",
+    "to": "node_modules/drizzle-orm/index.js",
+    "unresolvedTo": "drizzle-orm",
+    "dependencyTypes": [
+      "npm",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "legacy-routes-no-new-persistence"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/routes.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "legacy-routes-no-new-persistence"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/workspace/routes.ts",
+    "to": "node_modules/drizzle-orm/index.js",
+    "unresolvedTo": "drizzle-orm",
+    "dependencyTypes": [
+      "npm",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "legacy-routes-no-new-persistence"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/workspace/routes.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "legacy-routes-no-new-persistence"
+    }
+  },
+  {
+    "type": "cycle",
+    "from": "src/modules/agents/helpers.ts",
+    "to": "src/modules/agents/repository.ts",
+    "unresolvedTo": "./repository.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/modules/agents/repository.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "src/modules/agents/helpers.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/service.ts",
+    "to": "src/modules/repo-intel/constants.ts",
+    "unresolvedTo": "../repo-intel/constants.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-module-internals"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/helpers.ts",
+    "to": "src/modules/agents/repository.ts",
+    "unresolvedTo": "./repository.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/helpers.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/repository.ts",
+    "to": "node_modules/drizzle-orm/index.js",
+    "unresolvedTo": "drizzle-orm",
+    "dependencyTypes": [
+      "npm",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/repository.ts",
+    "to": "src/db/client.ts",
+    "unresolvedTo": "../../db/client.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/repository.ts",
+    "to": "src/db/rows.ts",
+    "unresolvedTo": "../../db/rows.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/repository.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/repository.ts",
+    "to": "src/modules/agents/constants.ts",
+    "unresolvedTo": "./constants.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/repository.ts",
+    "to": "src/modules/agents/helpers.ts",
+    "unresolvedTo": "./helpers.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/repository.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/routes.ts",
+    "to": "node_modules/fastify-type-provider-zod/dist/index.js",
+    "unresolvedTo": "fastify-type-provider-zod",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/routes.ts",
+    "to": "node_modules/fastify/fastify.js",
+    "unresolvedTo": "fastify",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/routes.ts",
+    "to": "node_modules/zod/index.js",
+    "unresolvedTo": "zod",
+    "dependencyTypes": [
+      "npm",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/routes.ts",
+    "to": "src/modules/_shared/context.ts",
+    "unresolvedTo": "../_shared/context.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/routes.ts",
+    "to": "src/modules/_shared/schemas.ts",
+    "unresolvedTo": "../_shared/schemas.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/routes.ts",
+    "to": "src/modules/agents/service.ts",
+    "unresolvedTo": "./service.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/routes.ts",
+    "to": "src/platform/errors.ts",
+    "unresolvedTo": "../../platform/errors.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/routes.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/service.ts",
+    "to": "src/modules/agents/helpers.ts",
+    "unresolvedTo": "./helpers.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/service.ts",
+    "to": "src/modules/agents/repository.ts",
+    "unresolvedTo": "./repository.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/service.ts",
+    "to": "src/platform/container.ts",
+    "unresolvedTo": "../../platform/container.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/agents/service.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/polling/routes.ts",
+    "to": "node_modules/drizzle-orm/index.js",
+    "unresolvedTo": "drizzle-orm",
+    "dependencyTypes": [
+      "npm",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/polling/routes.ts",
+    "to": "node_modules/fastify-type-provider-zod/dist/index.js",
+    "unresolvedTo": "fastify-type-provider-zod",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/polling/routes.ts",
+    "to": "node_modules/fastify/fastify.js",
+    "unresolvedTo": "fastify",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/polling/routes.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/polling/routes.ts",
+    "to": "src/modules/_shared/context.ts",
+    "unresolvedTo": "../_shared/context.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/polling/routes.ts",
+    "to": "src/modules/_shared/schemas.ts",
+    "unresolvedTo": "../_shared/schemas.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/polling/routes.ts",
+    "to": "src/platform/errors.ts",
+    "unresolvedTo": "../../platform/errors.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/cost.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/findings.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/routes.ts",
+    "to": "node_modules/drizzle-orm/index.js",
+    "unresolvedTo": "drizzle-orm",
+    "dependencyTypes": [
+      "npm",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/routes.ts",
+    "to": "node_modules/fastify-type-provider-zod/dist/index.js",
+    "unresolvedTo": "fastify-type-provider-zod",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/routes.ts",
+    "to": "node_modules/fastify/fastify.js",
+    "unresolvedTo": "fastify",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/routes.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/routes.ts",
+    "to": "src/modules/_shared/context.ts",
+    "unresolvedTo": "../_shared/context.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/routes.ts",
+    "to": "src/modules/_shared/schemas.ts",
+    "unresolvedTo": "../_shared/schemas.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/routes.ts",
+    "to": "src/modules/pulls/cost.ts",
+    "unresolvedTo": "./cost.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/routes.ts",
+    "to": "src/modules/pulls/findings.ts",
+    "unresolvedTo": "./findings.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/routes.ts",
+    "to": "src/modules/pulls/status.ts",
+    "unresolvedTo": "./status.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/routes.ts",
+    "to": "src/platform/errors.ts",
+    "unresolvedTo": "../../platform/errors.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/routes.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/pulls/status.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/constants.ts",
+    "to": "src/adapters/source-scope.ts",
+    "unresolvedTo": "../../adapters/source-scope.js",
+    "dependencyTypes": [
+      "local",
+      "export"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/repository.ts",
+    "to": "node_modules/drizzle-orm/index.js",
+    "unresolvedTo": "drizzle-orm",
+    "dependencyTypes": [
+      "npm",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/repository.ts",
+    "to": "src/db/client.ts",
+    "unresolvedTo": "../../db/client.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/repository.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/repository.ts",
+    "to": "src/db/schema/context.ts",
+    "unresolvedTo": "../../db/schema/context.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/repository.ts",
+    "to": "src/modules/repo-intel/types.ts",
+    "unresolvedTo": "./types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/routes.ts",
+    "to": "node_modules/fastify-type-provider-zod/dist/index.js",
+    "unresolvedTo": "fastify-type-provider-zod",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/routes.ts",
+    "to": "node_modules/fastify/fastify.js",
+    "unresolvedTo": "fastify",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/routes.ts",
+    "to": "src/modules/_shared/context.ts",
+    "unresolvedTo": "../_shared/context.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/routes.ts",
+    "to": "src/modules/_shared/schemas.ts",
+    "unresolvedTo": "../_shared/schemas.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/routes.ts",
+    "to": "src/modules/repo-intel/constants.ts",
+    "unresolvedTo": "./constants.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/routes.ts",
+    "to": "src/modules/repo-intel/types.ts",
+    "unresolvedTo": "./types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/service.ts",
+    "to": "path",
+    "unresolvedTo": "path",
+    "dependencyTypes": [
+      "core",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/service.ts",
+    "to": "src/adapters/astgrep/index.ts",
+    "unresolvedTo": "../../adapters/astgrep/index.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/service.ts",
+    "to": "src/adapters/codeindex/extract.ts",
+    "unresolvedTo": "../../adapters/codeindex/extract.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/service.ts",
+    "to": "src/modules/repo-intel/constants.ts",
+    "unresolvedTo": "./constants.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/service.ts",
+    "to": "src/modules/repo-intel/pipeline/full.ts",
+    "unresolvedTo": "./pipeline/full.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/service.ts",
+    "to": "src/modules/repo-intel/pipeline/incremental.ts",
+    "unresolvedTo": "./pipeline/incremental.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/service.ts",
+    "to": "src/modules/repo-intel/repository.ts",
+    "unresolvedTo": "./repository.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/service.ts",
+    "to": "src/modules/repo-intel/types.ts",
+    "unresolvedTo": "./types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/service.ts",
+    "to": "src/platform/contained-read.ts",
+    "unresolvedTo": "../../platform/contained-read.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/service.ts",
+    "to": "src/platform/container.ts",
+    "unresolvedTo": "../../platform/container.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repo-intel/service.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/helpers.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/helpers.ts",
+    "to": "src/modules/repos/constants.ts",
+    "unresolvedTo": "./constants.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/helpers.ts",
+    "to": "src/platform/errors.ts",
+    "unresolvedTo": "../../platform/errors.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/helpers.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/repository.ts",
+    "to": "node_modules/drizzle-orm/index.js",
+    "unresolvedTo": "drizzle-orm",
+    "dependencyTypes": [
+      "npm",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/repository.ts",
+    "to": "src/db/client.ts",
+    "unresolvedTo": "../../db/client.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/repository.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/routes.ts",
+    "to": "node_modules/fastify-type-provider-zod/dist/index.js",
+    "unresolvedTo": "fastify-type-provider-zod",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/routes.ts",
+    "to": "node_modules/fastify/fastify.js",
+    "unresolvedTo": "fastify",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/routes.ts",
+    "to": "src/modules/_shared/context.ts",
+    "unresolvedTo": "../_shared/context.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/routes.ts",
+    "to": "src/modules/_shared/schemas.ts",
+    "unresolvedTo": "../_shared/schemas.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/routes.ts",
+    "to": "src/modules/repos/service.ts",
+    "unresolvedTo": "./service.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/routes.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/service.ts",
+    "to": "src/modules/repo-intel/constants.ts",
+    "unresolvedTo": "../repo-intel/constants.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/service.ts",
+    "to": "src/modules/repos/constants.ts",
+    "unresolvedTo": "./constants.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/service.ts",
+    "to": "src/modules/repos/helpers.ts",
+    "unresolvedTo": "./helpers.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/service.ts",
+    "to": "src/modules/repos/repository.ts",
+    "unresolvedTo": "./repository.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/service.ts",
+    "to": "src/platform/container.ts",
+    "unresolvedTo": "../../platform/container.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/service.ts",
+    "to": "src/platform/errors.ts",
+    "unresolvedTo": "../../platform/errors.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/repos/service.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/diff-loader.ts",
+    "to": "src/adapters/git/diff-parser.ts",
+    "unresolvedTo": "../../adapters/git/diff-parser.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/diff-loader.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/diff-loader.ts",
+    "to": "src/modules/reviews/repository.ts",
+    "unresolvedTo": "./repository.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/diff-loader.ts",
+    "to": "src/platform/container.ts",
+    "unresolvedTo": "../../platform/container.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/diff-loader.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/findings.ts",
+    "to": "src/modules/reviews/helpers.ts",
+    "unresolvedTo": "./helpers.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/findings.ts",
+    "to": "src/modules/reviews/repository.ts",
+    "unresolvedTo": "./repository.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/findings.ts",
+    "to": "src/platform/errors.ts",
+    "unresolvedTo": "../../platform/errors.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/findings.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/helpers.ts",
+    "to": "../reviewer-core/src/index.ts",
+    "unresolvedTo": "@devdigest/reviewer-core",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "export"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/helpers.ts",
+    "to": "src/modules/reviews/repository.ts",
+    "unresolvedTo": "./repository.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/helpers.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/repository.ts",
+    "to": "src/db/client.ts",
+    "unresolvedTo": "../../db/client.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/repository.ts",
+    "to": "src/db/rows.ts",
+    "unresolvedTo": "../../db/rows.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/repository.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/repository.ts",
+    "to": "src/modules/reviews/repository/pull.repo.ts",
+    "unresolvedTo": "./repository/pull.repo.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/repository.ts",
+    "to": "src/modules/reviews/repository/review.repo.ts",
+    "unresolvedTo": "./repository/review.repo.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/repository.ts",
+    "to": "src/modules/reviews/repository/run.repo.ts",
+    "unresolvedTo": "./repository/run.repo.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/repository.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/routes.ts",
+    "to": "node_modules/fastify-type-provider-zod/dist/index.js",
+    "unresolvedTo": "fastify-type-provider-zod",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/routes.ts",
+    "to": "node_modules/fastify/fastify.js",
+    "unresolvedTo": "fastify",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/routes.ts",
+    "to": "src/modules/_shared/context.ts",
+    "unresolvedTo": "../_shared/context.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/routes.ts",
+    "to": "src/modules/_shared/schemas.ts",
+    "unresolvedTo": "../_shared/schemas.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/routes.ts",
+    "to": "src/modules/reviews/service.ts",
+    "unresolvedTo": "./service.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/routes.ts",
+    "to": "src/platform/errors.ts",
+    "unresolvedTo": "../../platform/errors.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/routes.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/run-executor.ts",
+    "to": "../reviewer-core/src/index.ts",
+    "unresolvedTo": "@devdigest/reviewer-core",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/run-executor.ts",
+    "to": "src/db/rows.ts",
+    "unresolvedTo": "../../db/rows.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/run-executor.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/run-executor.ts",
+    "to": "src/modules/reviews/application/ports.ts",
+    "unresolvedTo": "./application/ports.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/run-executor.ts",
+    "to": "src/modules/reviews/constants.ts",
+    "unresolvedTo": "./constants.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/run-executor.ts",
+    "to": "src/modules/reviews/diff-loader.ts",
+    "unresolvedTo": "./diff-loader.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/run-executor.ts",
+    "to": "src/modules/reviews/helpers.ts",
+    "unresolvedTo": "./helpers.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/run-executor.ts",
+    "to": "src/modules/reviews/repository.ts",
+    "unresolvedTo": "./repository.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/run-executor.ts",
+    "to": "src/platform/container.ts",
+    "unresolvedTo": "../../platform/container.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/run-executor.ts",
+    "to": "src/platform/run-logger.ts",
+    "unresolvedTo": "../../platform/run-logger.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/run-executor.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/service.ts",
+    "to": "src/db/rows.ts",
+    "unresolvedTo": "../../db/rows.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/service.ts",
+    "to": "src/modules/reviews/application/ports.ts",
+    "unresolvedTo": "./application/ports.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/service.ts",
+    "to": "src/modules/reviews/findings.ts",
+    "unresolvedTo": "./findings.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/service.ts",
+    "to": "src/modules/reviews/helpers.ts",
+    "unresolvedTo": "./helpers.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/service.ts",
+    "to": "src/modules/reviews/repository.ts",
+    "unresolvedTo": "./repository.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/service.ts",
+    "to": "src/modules/reviews/run-executor.ts",
+    "unresolvedTo": "./run-executor.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/service.ts",
+    "to": "src/platform/container.ts",
+    "unresolvedTo": "../../platform/container.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/service.ts",
+    "to": "src/platform/errors.ts",
+    "unresolvedTo": "../../platform/errors.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/reviews/service.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/constants.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/feature-models.ts",
+    "to": "node_modules/drizzle-orm/index.js",
+    "unresolvedTo": "drizzle-orm",
+    "dependencyTypes": [
+      "npm",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/feature-models.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/feature-models.ts",
+    "to": "src/modules/settings/helpers.ts",
+    "unresolvedTo": "./helpers.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/feature-models.ts",
+    "to": "src/platform/container.ts",
+    "unresolvedTo": "../../platform/container.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/feature-models.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/helpers.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/routes.ts",
+    "to": "node_modules/drizzle-orm/index.js",
+    "unresolvedTo": "drizzle-orm",
+    "dependencyTypes": [
+      "npm",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/routes.ts",
+    "to": "node_modules/fastify-type-provider-zod/dist/index.js",
+    "unresolvedTo": "fastify-type-provider-zod",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/routes.ts",
+    "to": "node_modules/fastify/fastify.js",
+    "unresolvedTo": "fastify",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/routes.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/routes.ts",
+    "to": "src/modules/_shared/context.ts",
+    "unresolvedTo": "../_shared/context.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/routes.ts",
+    "to": "src/modules/settings/constants.ts",
+    "unresolvedTo": "./constants.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/routes.ts",
+    "to": "src/modules/settings/helpers.ts",
+    "unresolvedTo": "./helpers.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/settings/routes.ts",
+    "to": "src/vendor/shared/index.ts",
+    "unresolvedTo": "@devdigest/shared",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/workspace/routes.ts",
+    "to": "node_modules/drizzle-orm/index.js",
+    "unresolvedTo": "drizzle-orm",
+    "dependencyTypes": [
+      "npm",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/workspace/routes.ts",
+    "to": "node_modules/fastify/fastify.js",
+    "unresolvedTo": "fastify",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/workspace/routes.ts",
+    "to": "src/db/schema.ts",
+    "unresolvedTo": "../../db/schema.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/modules/workspace/routes.ts",
+    "to": "src/modules/_shared/context.ts",
+    "unresolvedTo": "../_shared/context.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "warn",
+      "name": "legacy-flat-module-file"
+    }
+  }
+]

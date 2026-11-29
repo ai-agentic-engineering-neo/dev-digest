@@ -5,7 +5,7 @@ import type { RunEvent } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
-import { ReviewService } from './service.js';
+import type { ReviewService } from './service.js';
 
 /**
  * reviews module.
@@ -16,10 +16,9 @@ import { ReviewService } from './service.js';
  *   POST   /findings/:id/(accept|dismiss)              → finding actions
  */
 const FINDING_ACTIONS = ['accept', 'dismiss'] as const;
-export default async function reviewsRoutes(appBase: FastifyInstance) {
+export default async function reviewsRoutes(appBase: FastifyInstance, service: ReviewService) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const { container } = app;
-  const service = new ReviewService(container);
 
   // ---- Run a review (manual trigger) -------------------------------
   // Tight per-route limit: each call can fan out to expensive LLM runs.

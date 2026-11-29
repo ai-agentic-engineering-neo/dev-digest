@@ -63,6 +63,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** `DELETE /reviews/:id` removes the review and its findings but leaves the `agent_runs` row `done`; a "latest done run" picked from `agent_runs` alone selects the now-empty run.
 **Do instead:** any run-based aggregate that reads review content must inner-join `reviews` on `reviews.run_id = agent_runs.id AND kind = 'review'` before picking the latest run. Cost stays run-based (the money was spent). Test: `server/test/pulls-findings.it.test.ts`.
 
+### 2026-11-28 — clone dirs are shared by every workspace that adds the same repo
+**Where:** `server/src/adapters/git/simple-git.ts:124` (`SimpleGitClient.clonePathFor`), `server/src/db/schema/repos.ts:22` (`repos_ws_fullname_uq`)
+**Symptom:** deleting a repo's clone on `DELETE /repos/:id` would break the same repo in another workspace.
+**Cause:** the clone path is `<cloneDir>/<owner>/<name>` with no workspace segment, while `repos` is unique only per `(workspace_id, full_name)`.
+**Do instead:** before removing or rewriting a clone, check that no other `repos` row (any workspace) still has that `owner/name`.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 
@@ -77,6 +83,24 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** `grep -n PromptCache platform/model-router.ts` prints nothing; `file` reports `data`.
 **Cause:** `hashKey` joins its parts with a raw NUL byte typed into the source (not the `'\0'` escape), so grep treats the file as binary.
 **Do instead:** use `grep -a` (or the Grep tool) for this file.
+
+### 2026-11-28 — dependency-cruiser `exclude` silently disables rules on excluded targets
+**Where:** `.claude/skills/onion-architecture/assets/dependency-cruiser.cjs:110` (`options.doNotFollow`)
+**Symptom:** a rule forbidding `domain/` → `@devdigest/shared` (or → `drizzle-orm` types) never fired, although such imports existed.
+**Cause:** modules matched by `options.exclude` (e.g. `^src/vendor/`, `\.d\.ts$`) are dropped from the graph, so no dependency points at them and `to:` rules cannot match.
+**Do instead:** put such paths in `doNotFollow`, keep `exclude` for things nothing should depend on (`src/db/migrations`). Verify a new rule with a fixture import before trusting a green run.
+
+### 2026-11-28 — `pnpm typecheck` does not type-check `server/test/**`
+**Where:** `server/tsconfig.json:28` (`include: ["src/**/*.ts"]`)
+**Symptom:** a test file with a type error passes `pnpm typecheck`; vitest (esbuild) runs it without type-checking too.
+**Cause:** the server tsconfig includes only `src/`.
+**Do instead:** when a change touches tests or test helpers, also run `pnpm exec tsc --noEmit -p tsconfig.json` with the test files added (e.g. a temporary `tsconfig.test.json` extending it with `"include": ["src", "test"]`), or rely on the tests actually executing the changed paths.
+
+### 2026-11-29 — a route plugin with a second parameter is not a `FastifyPluginAsync`
+**Where:** `server/src/modules/repos/index.ts:18` (`createReposModule` → `routes`)
+**Symptom:** `app.register(reposRoutes)` fails to type-check (`TS2322 … not assignable to FastifyPluginAsync`) once the plugin is `(app, service) => …`.
+**Cause:** Fastify passes plugin *options* as the second argument; a service parameter there is not options.
+**Do instead:** keep `routes(app, deps)` a plain function and expose `routes: async (app: FastifyInstance) => routes(app, service)` from the module factory; register that in `src/composition.ts`.
 
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->

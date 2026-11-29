@@ -23,10 +23,6 @@ import { OpenRouterProvider } from '@devdigest/reviewer-core';
 import { estimateCost } from '../adapters/llm/pricing.js';
 import { PriceBook } from './price-book.js';
 import { ConfigError } from './errors.js';
-import { AgentsRepository } from '../modules/agents/repository.js';
-import { ReviewRepository } from '../modules/reviews/repository.js';
-import type { RepoIntel } from '../modules/repo-intel/types.js';
-import { RepoIntelService } from '../modules/repo-intel/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
 import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.js';
 
@@ -36,6 +32,9 @@ import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.j
  *
  * Tests construct a container with `overrides` to inject mock adapters; the
  * Services depend on these interfaces, not the concrete classes.
+ *
+ * Adapters + runtime only: it never imports `modules/**`. Module facades
+ * (agents, reviews, repo-intel …) are built in `src/composition.ts`.
  */
 export interface ContainerOverrides {
   secrets?: SecretsProvider;
@@ -46,8 +45,6 @@ export interface ContainerOverrides {
   embedder?: Embedder;
   /** Pre-built providers by id (skip key lookup). */
   llm?: Partial<Record<'openai' | 'anthropic' | 'openrouter', LLMProvider>>;
-  /** repo-intel facade (T1.1+) — tests inject mock RepoIntel implementations. */
-  repoIntel?: RepoIntel;
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
   depgraph?: DepGraph;
   tokenizer?: Tokenizer;
@@ -67,12 +64,6 @@ export class Container {
   private _embedder?: Embedder;
   private llmCache = new Map<string, LLMProvider>();
 
-  // Shared repositories for cross-cutting entities (agents, reviews/pulls,
-  // runs). Constructed here, in the composition root, so consuming modules use
-  // `container.agentsRepo` instead of reaching into another module's folder.
-  private _agentsRepo?: AgentsRepository;
-  private _reviewRepo?: ReviewRepository;
-  private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
   private _priceBook?: PriceBook;
@@ -94,29 +85,10 @@ export class Container {
     return this._git;
   }
 
-  get agentsRepo(): AgentsRepository {
-    return (this._agentsRepo ??= new AgentsRepository(this.db));
-  }
-
-  get reviewRepo(): ReviewRepository {
-    return (this._reviewRepo ??= new ReviewRepository(this.db));
-  }
-
   get codeIndex(): CodeIndex {
     if (this.overrides.codeIndex) return this.overrides.codeIndex;
     this._codeIndex ??= new RipgrepCodeIndex(this.git);
     return this._codeIndex;
-  }
-
-  /**
-   * The repo-intel facade (T1.1). All higher-level features (reviews,
-   * blast/onboarding migrations, phantom-gate) code against this interface.
-   * Tests inject a mock via `ContainerOverrides.repoIntel`.
-   */
-  get repoIntel(): RepoIntel {
-    if (this.overrides.repoIntel) return this.overrides.repoIntel;
-    this._repoIntel ??= new RepoIntelService(this);
-    return this._repoIntel;
   }
 
   /** Import-graph builder (dependency-cruiser). T3 indexer pipeline only. */

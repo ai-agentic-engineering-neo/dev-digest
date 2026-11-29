@@ -1,0 +1,86 @@
+diff --git a/server/src/modules/agents/domain/archive-policy.ts b/server/src/modules/agents/domain/archive-policy.ts
+new file mode 100644
+--- /dev/null
++++ b/server/src/modules/agents/domain/archive-policy.ts
+@@ -0,0 +1,14 @@
++import { z } from 'zod';
++import type { Agent } from '@devdigest/shared';
++
++export const ArchiveReason = z.enum(['unused', 'replaced', 'broken']);
++export type ArchiveReason = z.infer<typeof ArchiveReason>;
++
++/** An agent can be archived only when it is disabled and has no running review. */
++export function canArchive(agent: Agent, runningRuns: number): boolean {
++  return !agent.enabled && runningRuns === 0;
++}
++
++export function archivedName(agent: Agent): string {
++  return `[archived] ${agent.name}`;
++}
+diff --git a/server/src/modules/agents/application/archive-agent.ts b/server/src/modules/agents/application/archive-agent.ts
+new file mode 100644
+--- /dev/null
++++ b/server/src/modules/agents/application/archive-agent.ts
+@@ -0,0 +1,34 @@
++import { and, eq } from 'drizzle-orm';
++import type { Container } from '../../../platform/container.js';
++import * as t from '../../../db/schema.js';
++import type { AgentRow } from '../../../db/rows.js';
++import { AppError, NotFoundError } from '../../../platform/errors.js';
++import { canArchive, archivedName } from '../domain/archive-policy.js';
++
++export class ArchiveAgent {
++  constructor(private container: Container) {}
++
++  async execute(workspaceId: string, agentId: string): Promise<AgentRow> {
++    const agent = await this.container.agentsRepo.getById(workspaceId, agentId);
++    if (!agent) throw new NotFoundError('Agent not found');
++
++    const running = await this.container.db
++      .select()
++      .from(t.agentRuns)
++      .where(and(eq(t.agentRuns.agentId, agentId), eq(t.agentRuns.status, 'running')));
++
++    if (!canArchive(agent as never, running.length)) {
++      throw new AppError('agent_busy', 'Agent is enabled or has running reviews', 409);
++    }
++
++    const [updated] = await this.container.db
++      .update(t.agents)
++      .set({ name: archivedName(agent as never), enabled: false })
++      .where(eq(t.agents.id, agentId))
++      .returning();
++    return updated!;
++  }
++}
+diff --git a/server/src/modules/agents/routes.ts b/server/src/modules/agents/routes.ts
+--- a/server/src/modules/agents/routes.ts
++++ b/server/src/modules/agents/routes.ts
+@@ -1,6 +1,10 @@
+ import type { FastifyInstance } from 'fastify';
+ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
++import { eq } from 'drizzle-orm';
++import * as t from '../../db/schema.js';
++import { ArchiveAgent } from './application/archive-agent.js';
++import { AgentsService } from './service.js';
+ import { getContext } from '../_shared/context.js';
+ import { IdParams } from '../_shared/schemas.js';
+@@ -170,6 +174,24 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
+     return service.versions(ws, req.params.id);
+   });
+ 
++  app.post('/agents/:id/archive', { schema: { params: IdParams } }, async (req, reply) => {
++    const { workspaceId } = await getContext(app.container, req);
++    const [owner] = await app.container.db
++      .select({ id: t.workspaces.id })
++      .from(t.workspaces)
++      .where(eq(t.workspaces.id, workspaceId));
++    if (!owner) return reply.status(403).send({ error: { code: 'forbidden', message: 'No workspace' } });
++
++    const archived = await new ArchiveAgent(app.container).execute(workspaceId, req.params.id);
++    // refresh the cached list so the UI sees the change
++    await new AgentsService(app.container).list(workspaceId);
++    return { id: archived.id, name: archived.name, enabled: archived.enabled, archived: true };
++  });
++
+ }

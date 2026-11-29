@@ -54,8 +54,11 @@ flowchart LR
 - **Rate limiting:** a global 120/min limit (disabled under `NODE_ENV=test`), with
   tighter per-route caps on expensive endpoints (e.g. `POST /pulls/:id/review`);
   SSE and `/health*` are exempt.
-- Modules are registered statically in `src/modules/index.ts` (one import + one
-  `app.register` each); the engine reaps orphaned `running` runs on boot.
+- Modules are built in `src/composition.ts` (each from its `modules/<name>/index.ts`
+  factory): it registers job handlers before routes, decorates `app.modules` with the
+  facades, and returns the route plugins in a fixed order; the engine reaps orphaned
+  `running` runs on boot through `app.modules.reviews`. `AppError` carries only a code;
+  the status comes from `src/http/error-status.ts`.
 
 ## API map (starter)
 

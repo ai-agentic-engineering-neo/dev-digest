@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: settings-feature-models-endpoint
+expected_outcome: |
+  Endpoint added via a use case with a settings repository port; DB query for overrides moved/kept in infrastructure; http route thin with response schema; no Container in use case.

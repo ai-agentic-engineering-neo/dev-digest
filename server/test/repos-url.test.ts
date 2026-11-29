@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseRepoUrl, canonicalCloneUrl, isValidRepoRef } from '../src/modules/repos/helpers.js';
+import { statusForErrorCode } from '../src/http/error-status.js';
 
 /**
  * S1 (security hardening) — only `github.com/<owner>/<repo>` may reach
@@ -57,7 +58,9 @@ describe('parseRepoUrl', () => {
     '--upload-pack=touch /tmp/pwned',
     '',
   ])('rejects %s with a 400', (url) => {
-    expect(() => parseRepoUrl(url)).toThrow(expect.objectContaining({ code: 'invalid_repo_url', statusCode: 400 }));
+    expect(() => parseRepoUrl(url)).toThrow(expect.objectContaining({ code: 'invalid_repo_url' }));
+    // The status is mapped from the code at the HTTP edge (src/http/error-status.ts).
+    expect(statusForErrorCode('invalid_repo_url')).toBe(400);
   });
 });
 

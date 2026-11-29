@@ -29,6 +29,6 @@ export async function actOnFinding(
       return { finding: findingRowToDto(row!) };
     }
     default:
-      throw new AppError('invalid_action', `Action '${action}' is not available in the starter`, 400);
+      throw new AppError('invalid_action', `Action '${action}' is not available in the starter`);
   }
 }

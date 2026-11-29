@@ -28,6 +28,12 @@
   },
   "panel": {
     "hideLowConfidence": "Hide low confidence",
+    "severityFilter": "Filter findings by severity",
+    "severity": {
+      "CRITICAL": "CRITICAL",
+      "WARNING": "WARNING",
+      "SUGGESTION": "SUGGESTION"
+    },
     "noMatchTitle": "No findings match",
     "noMatchBody": "Adjust the filters above, or run a review to generate findings."
   },

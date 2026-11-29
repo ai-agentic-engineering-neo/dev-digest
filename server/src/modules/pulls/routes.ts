@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { PrMeta, PrDetail, GitHubClient, PrReviewComment } from '@devdigest/shared';
 import { PrCommentInput } from '@devdigest/shared';
 import * as t from '../../db/schema.js';
@@ -111,27 +111,72 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       }
     }
 
-    // Latest-review SCORE per PR for the list's score ring. Computed on read
-    // from reviews (no FK denorm); the list is small, so one IN-query + JS
-    // grouping is cheap. (The per-severity FINDINGS breakdown is intentionally
-    // not surfaced on the list — findings live on the PR detail page.)
+    // Latest-review SCORE + per-severity FINDINGS counts per PR for the list.
+    // Computed on read from reviews (no FK denorm); the list is small, so a few
+    // IN-queries + JS grouping are cheap.
     const prIds = rows.map((r) => r.id);
-    const latestReviewByPr = new Map<string, { score: number | null }>();
+    const latestReviewByPr = new Map<string, { score: number | null; reviewId: string }>();
+    const totalCostByPr = new Map<string, number | null>();
+    const sevCountsByPr = new Map<string, { critical: number; warning: number; suggestion: number }>();
     if (prIds.length > 0) {
       const reviewRows = await container.db
-        .select({ prId: t.reviews.prId, score: t.reviews.score })
+        .select({ prId: t.reviews.prId, score: t.reviews.score, id: t.reviews.id })
         .from(t.reviews)
         .where(and(inArray(t.reviews.prId, prIds), eq(t.reviews.kind, 'review')))
         .orderBy(desc(t.reviews.createdAt));
       // Rows are newest-first → first seen per PR is the latest review.
       for (const rv of reviewRows) {
-        if (!latestReviewByPr.has(rv.prId)) latestReviewByPr.set(rv.prId, { score: rv.score });
+        if (!latestReviewByPr.has(rv.prId)) {
+          latestReviewByPr.set(rv.prId, { score: rv.score, reviewId: rv.id });
+        }
+      }
+
+      // Total cost per PR — SUM of cost_usd across all settled agent runs.
+      const costRows = await container.db
+        .select({
+          prId: t.agentRuns.prId,
+          total: sql<number>`SUM(${t.agentRuns.costUsd})`,
+        })
+        .from(t.agentRuns)
+        .where(inArray(t.agentRuns.prId, prIds))
+        .groupBy(t.agentRuns.prId);
+      for (const cr of costRows) {
+        if (cr.prId) totalCostByPr.set(cr.prId, cr.total ?? null);
+      }
+
+      // Severity counts from each PR's latest review findings.
+      const latestReviewIds = [...latestReviewByPr.values()].map((r) => r.reviewId);
+      if (latestReviewIds.length > 0) {
+        const sevRows = await container.db
+          .select({
+            reviewId: t.findings.reviewId,
+            severity: t.findings.severity,
+            count: sql<number>`COUNT(*)::int`,
+          })
+          .from(t.findings)
+          .where(inArray(t.findings.reviewId, latestReviewIds))
+          .groupBy(t.findings.reviewId, t.findings.severity);
+        const reviewToPr = new Map(
+          [...latestReviewByPr.entries()].map(([prId, r]) => [r.reviewId, prId]),
+        );
+        for (const row of sevRows) {
+          const prId = reviewToPr.get(row.reviewId);
+          if (!prId) continue;
+          if (!sevCountsByPr.has(prId)) {
+            sevCountsByPr.set(prId, { critical: 0, warning: 0, suggestion: 0 });
+          }
+          const s = sevCountsByPr.get(prId)!;
+          if (row.severity === 'CRITICAL') s.critical = row.count;
+          else if (row.severity === 'WARNING') s.warning = row.count;
+          else if (row.severity === 'SUGGESTION') s.suggestion = row.count;
+        }
       }
     }
 
     const now = Date.now();
     return rows.map((r) => {
       const review = latestReviewByPr.get(r.id);
+      const sev = sevCountsByPr.get(r.id);
       return {
         id: r.id,
         number: r.number,
@@ -153,6 +198,10 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
         opened_at: r.openedAt?.toISOString() ?? null,
         updated_at: r.updatedAt?.toISOString() ?? null,
         score: review ? review.score : null,
+        total_cost_usd: totalCostByPr.get(r.id) ?? null,
+        findings_critical: sev?.critical ?? null,
+        findings_warning: sev?.warning ?? null,
+        findings_suggestion: sev?.suggestion ?? null,
       };
     });
   });

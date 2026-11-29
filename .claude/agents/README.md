@@ -1,6 +1,6 @@
 # Subagents — карта набору
 
-Чотири проєктні субагенти DevDigest. Це **карта**: хто що робить, що отримує й що
+Вісім проєктних субагентів DevDigest. Це **карта**: хто що робить, що отримує й що
 повертає. Повні правила — у файлах агентів (`<name>.md`); тут їх не дублюємо.
 
 Субагенти не можуть запускати інших субагентів. Увесь ланцюжок веде **головна
@@ -15,6 +15,10 @@
 | [`implementer-backend`](implementer-backend.md) | Реалізує **одну** backend-задачу (`server/`, `reviewer-core/`) | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
 | [`implementer-ui`](implementer-ui.md) | Реалізує **одну** frontend-задачу (`client/`) | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
 | [`researcher`](researcher.md) | Read-only дослідження: репозиторій і/або зовнішні джерела | `sonnet` | Read, Grep, Glob, Bash, WebSearch, WebFetch, AskUserQuestion | Write, Edit, NotebookEdit, Skill, Agent | не задано |
+| [`test-writer`](test-writer.md) | Пише або розширює тести для **однієї** цілі в одному треку (ui / backend); production-код не змінює | `sonnet` | Read, Grep, Glob, Edit, Write, Bash, Skill | Agent, NotebookEdit | 60 |
+| [`architecture-reviewer`](architecture-reviewer.md) | Read-only перевірка архітектурних меж у diff або шляхах (onion, frontend, контракти) | `opus` | Read, Grep, Glob, Bash, Skill | Write, Edit, NotebookEdit, Agent | 40 |
+| [`plan-verifier`](plan-verifier.md) | Read-only звірка готового коду з планом і вимогами (матриця PASS / PARTIAL / FAIL / UNVERIFIED) | `sonnet` | Read, Grep, Glob, Bash | Write, Edit, NotebookEdit, Skill, Agent | 50 |
+| [`doc-writer`](doc-writer.md) | Пише й оновлює документацію з mermaid-діаграмами у правильному місці | `sonnet` | Read, Grep, Glob, Edit, Write, Skill | Bash, Agent, NotebookEdit | 40 |
 
 ## Потік роботи
 
@@ -30,7 +34,17 @@ flowchart LR
   IB -->|звіт| O
   IU -->|звіт| O
   O -->|після хвилі: перевірки + ревʼю| O
+  O -->|після хвилі| PV[plan-verifier]
+  O --> AR[architecture-reviewer]
+  PV -->|вердикт| O
+  AR -->|вердикт| O
+  O -.->|"прогалини в тестах / баг"| TW[test-writer]
+  TW -->|звіт| O
+  O -->|фінальна хвиля| DW[doc-writer]
+  DW -->|звіт| O
 ```
+
+plan-verifier запускається між хвилями, ніколи паралельно з implementer-ами, що редагують checkout.
 
 Хвиля 0 — спільні основи (Zod-контракти в обох копіях `vendor/shared`, міграції),
 далі хвилі 1..N; задачі однієї хвилі йдуть паралельно й не ділять файли.
@@ -58,12 +72,43 @@ flowchart LR
 - **Вхід:** конкретне питання. Якщо питання розмите — спочатку **interview mode**: через `AskUserQuestion`, а як субагент — повертає блок `Need clarification before research` із запитаннями й дефолтом.
 - **Вихід:** структурований звіт (текст). Тип A — `Repo research`, тип B — `External research`, змішаний — один звіт із двома блоками доказів. Завжди: TL;DR, conclusions з confidence і evidence (`file:line` / URL), `Not found / unverified`.
 
+### test-writer
+- **Відповідальність:** тести для одної цілі в одному треку (`ui` або `backend`), режими `cover` (додати тести) і `red` (закріпити баг падаючим тестом). Production-код не змінює.
+- **Дозволи:** запис лише у **Files owned** (тестові файли й тестові хелпери). Спільні точки (`vitest.config.ts`, `package.json`, `client/messages/**`) заборонені. Git-запис, інсталяції, субагенти — заборонені. Обмеження на Bash — на рівні промпту.
+- **Вхід:** scope (ID задачі або шляхи), track, mode, поведінки для покриття, Files owned, verify. Немає Files owned / track / verify → `NEEDS_CONTEXT`.
+- **Вихід:** звіт зі статусом `DONE | DONE_WITH_CONCERNS | BUG_FOUND | NEEDS_CONTEXT | BLOCKED`: таблиця доданих тестів, `Not covered`, verify, `Bug evidence` (лише `BUG_FOUND`).
+- **Споживач:** головна сесія (після implementer-а або перед виправленням багу).
+
+### architecture-reviewer
+- **Відповідальність:** перевіряє межі onion у `server/` і `reviewer-core/`, frontend-architecture у `client/`, байт-ідентичність контрактів. Нічого не змінює.
+- **Дозволи:** лише читання; `Bash` — allowlist на рівні промпту (`git diff`, `scripts/check-contracts.sh`, окремий виняток для depcruise). `Skill` — лише `onion-architecture` / `frontend-architecture`.
+- **Вхід:** `mode` (`diff` за замовчуванням або `paths`), base ref (за замовчуванням `main`), опційно задачі з Files owned. Нечіткий scope → блок `Need clarification`; git недоступний → блок `Blocked`.
+- **Вихід:** `BLOCK | PASS_WITH_WARNINGS | PASS`; таблиця Findings (`CRITICAL | WARNING | SUGGESTION`, `verified`, `file:line`), окремо Legacy, Checks run, Not checked.
+- **Споживач:** головна сесія (перед `pr-self-review`).
+
+### plan-verifier
+- **Відповідальність:** звіряє готовий код із затвердженим планом і вимогами spec: Files owned, Acceptance, Interfaces, Verify, global constraints, non-goals. Не оцінює якість і не виправляє.
+- **Дозволи:** лише читання; `Bash` — allowlist на рівні промпту (verify-команди плану за безпечними шаблонами). `Skill` заборонено навмисно.
+- **Вхід:** план (текст або шлях), джерело вимог (SPEC або запит), задачі/хвилі, base ref; звіти implementer-ів — лише як твердження.
+- **Вихід:** `ALL_PASS | GAPS_FOUND | NEEDS_CONTEXT | BLOCKED`; матриця PASS / PARTIAL / FAIL / UNVERIFIED з доказами, Verify commands run, Requirements coverage, Scope check.
+- **Споживач:** головна сесія (між хвилями або перед PR).
+
+### doc-writer
+- **Відповідальність:** перетворює готову роботу, плани й spec на документацію з mermaid-діаграмами у правильному файлі й розділі. Код не змінює.
+- **Дозволи:** запис лише у **Files owned**; без `Bash`. Не пише `INSIGHTS.md`, `AGENTS.md`/`CLAUDE.md`, `docs/agent-prompts/**`, `.claude/**` (виняток — цей README, якщо він у Files owned).
+- **Вхід:** що документувати, матеріали (diff stat, звіти, spec), тип документа, Files owned. Немає Files owned → `NEEDS_CONTEXT`.
+- **Вихід:** звіт зі статусом `DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`: змінені файли й розділи, діаграми (не відрендерені), claims → evidence, перевірені посилання, кандидати в `INSIGHTS.md`.
+- **Споживач:** головна сесія (фінальна хвиля).
+
 ## Спільні угоди
 
 - **Мова відповіді** = мова запиту; код, шляхи й ідентифікатори — англійською.
 - **Нічого не вигадувати:** кожен модуль/файл/ключ існує або позначений `NEW`; кожен висновок має доказ.
 - **Skills — це guidance**, а не привід мігрувати наявний код.
 - **`INSIGHTS.md`** пише лише головна сесія (`engineering-insights`); паралельні агенти лише повертають інсайти у звіті.
+- **Статуси нових агентів:** test-writer — `DONE | DONE_WITH_CONCERNS | BUG_FOUND | NEEDS_CONTEXT | BLOCKED`; architecture-reviewer — `BLOCK | PASS_WITH_WARNINGS | PASS` (+ блоки `Need clarification` / `Blocked`); plan-verifier — `ALL_PASS | GAPS_FOUND | NEEDS_CONTEXT | BLOCKED`; doc-writer — `DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`.
+- test-writer пише лише тести (production-код не змінює); doc-writer і всі субагенти не пишуть `INSIGHTS.md` — це робить головна сесія через `engineering-insights`.
+- architecture-reviewer і plan-verifier — лише читання; Bash-allowlist діє на рівні промпту.
 - **Контракти** живуть у двох копіях (`server/src/vendor/shared`, `client/src/vendor/shared`), змінюються лише у хвилі 0; перевірка — `scripts/check-contracts.sh`.
 
 ## Джерела правил
@@ -85,6 +130,10 @@ flowchart LR
 | [`docs/improvement-plan.md`](../../docs/improvement-plan.md) | формат «Evidence / Do / Why» у планах і мінімальний footprint (адитивні зміни) |
 | [`.claude/skills/engineering-insights`](../skills/engineering-insights) | чому implementer не пише `INSIGHTS.md` (append-only файл, паралельні записи конфліктують) |
 | [`.claude/skills/pr-self-review`](../skills/pr-self-review/SKILL.md) і [`.claude/settings.json`](../settings.json) | чому implementer не комітить/не пушить: push гейтиться hook-ом і self-review, який запускає головна сесія |
+| [`.claude/skills/pr-self-review/severity-map.md`](../skills/pr-self-review/severity-map.md) і `.claude/skills/pr-self-review/references/reviewer-prompt.md` | architecture-reviewer: мапа CRITICAL / WARNING / SUGGESTION; правило «diff-режим звітує лише змінені рядки, решта — Legacy» |
+| [`TESTING.md`](../../TESTING.md) (lanes) і `client/src/app/skills/_components/test-utils.tsx` | test-writer: розміщення й lanes тестів (unit / `*.it.test.ts`); `mockFetch` + `renderWithProviders` для client |
+| [`AGENTS.md`](../../AGENTS.md) (корінь) §Docs layout і заголовки `<package>/README.md` | doc-writer: куди класти документацію, захищені заголовки з «Read when» |
+| Формат Output у [`planner.md`](planner.md) | plan-verifier: ID пунктів (`Tn.F`, `Tn.A<k>`, `Tn.I`, `Tn.V<k>`) і розділи плану, які він перевіряє |
 
 ### Зовнішні / непідтверджені
 
@@ -103,4 +152,4 @@ flowchart LR
 
 - Змінили `tools`/`model`/статуси/формат звіту в агенті — оновіть відповідний рядок тут.
 - Формат плану planner і формат вхідної задачі implementer — це **контракт**: правте обидва боки разом.
-Створи README.md у .claude/agents/. Опиши наявних агентів, їхню відповідальність, дозволи, модель, вхідні та вихідні артефакти. Для planner та implementer додай джерела, на яких ґрунтуються їхні правила. Не дублюй повний текст агентів — README має бути картою набору.
+- ID пунктів plan-verifier залежать від формату задач planner — змінювати разом.

@@ -195,12 +195,14 @@ Read, in this order, only what the feature touches:
 
 ## Orchestrator follow-ups
 - After each wave: overlap check (`git diff --stat`), full `pnpm typecheck` + `pnpm test` in touched packages, `scripts/check-contracts.sh`.
-- After each wave, before the next one: a fresh read-only reviewer subagent per task — verdict 1: spec compliance vs. Acceptance; verdict 2: code quality vs. the task's skills. Both verdicts required.
+- After each wave, before the next one: fresh read-only reviewer subagents (never run in parallel with implementers editing the checkout) — verdict 1: spec compliance vs. Acceptance → `plan-verifier`; verdict 2: code quality / boundaries vs. the task's skills → `architecture-reviewer` plus the task's skills. Both verdicts required.
+- Test gaps, or a PARTIAL from `plan-verifier` for missing tests → `test-writer` (mode `cover`). A bug repro → `test-writer` (mode `red`) before the fix task. One track per run; parallel runs need disjoint Files owned.
 - A report with a "Plan-changing insight" or status `NEEDS_CONTEXT`: update the plan (and tell the user if it changes scope) before dispatching the next wave; tasks that depend on the stopped part wait.
 - Triage every "Decisions under ambiguity" entry from the implementer reports. Implementers cannot ask while they work, so the orchestrator decides what happens next:
   - **Accept silently** (mention in the wave summary): low cost to change, matches the plan and the skills, affects only that task.
   - **Revise**: it conflicts with the plan, a contract, or another task — send the task back (SendMessage) with the corrected decision.
   - **Escalate to the user**: it is contentious for you too — high cost to change, user-visible behaviour, security / data, or you cannot tell which option is right. Present it as: *the question · what was implemented · the alternative and its trade-off · your recommendation*, then wait. Do not escalate the rest.
+- Docs (README §API map / §UI route map, specs) → `doc-writer` in the last wave, after `plan-verifier` passes.
 - e2e flows to run / update: …
 - `engineering-insights` wrap-up, `pr-self-review` before push.
 

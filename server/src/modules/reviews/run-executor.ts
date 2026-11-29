@@ -1,4 +1,4 @@
-import type { Container } from '../../platform/container.js';
+import type { ReviewsRuntime } from './runtime.js';
 import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
 import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
@@ -47,7 +47,7 @@ export type RunOutcome = {
  */
 export class ReviewRunExecutor {
   constructor(
-    private container: Container,
+    private container: ReviewsRuntime,
     private repo: ReviewRepository,
     private agents: ReviewAgents<AgentRow>,
     private repoIntel: ReviewRepoIntel,

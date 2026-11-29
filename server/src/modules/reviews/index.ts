@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
-import type { Container } from '../../platform/container.js';
 import routes from './routes.js';
 import { ReviewService } from './service.js';
+import type { ReviewsRuntime } from './runtime.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewAgents, ReviewRepoIntel } from './application/ports.js';
 
@@ -17,11 +17,12 @@ export interface ReviewsModule {
 }
 
 export function createReviewsModule(deps: {
-  container: Container;
+  /** Only the Container members reviews reads (db, runBus, git, llm). */
+  runtime: ReviewsRuntime;
   agents: ReviewAgents<AgentRow>;
   repoIntel: ReviewRepoIntel;
 }): ReviewsModule {
-  const service = new ReviewService(deps.container, { agents: deps.agents, repoIntel: deps.repoIntel });
+  const service = new ReviewService(deps.runtime, { agents: deps.agents, repoIntel: deps.repoIntel });
   return {
     routes: async (app: FastifyInstance) => routes(app, service),
     facade: { reapStaleRuns: () => service.reapStaleRuns() },

@@ -40,16 +40,17 @@ export interface ComposedApp {
 
 export function composeModules(container: Container, overrides: ModuleOverrides = {}): ComposedApp {
   const agents = createAgentsModule({ db: container.db });
+  const repos = createReposModule({ container });
   const repoIntel = createRepoIntelModule({
     container,
+    repos: repos.facade,
     ...(overrides.repoIntel ? { override: overrides.repoIntel } : {}),
   });
   const reviews = createReviewsModule({
-    container,
+    runtime: container,
     agents: agents.facade,
     repoIntel: repoIntel.facade,
   });
-  const repos = createReposModule({ container });
 
   return {
     modules: { agents: agents.facade, reviews: reviews.facade, repoIntel: repoIntel.facade },

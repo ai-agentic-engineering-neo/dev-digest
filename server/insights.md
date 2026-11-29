@@ -102,6 +102,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** Fastify passes plugin *options* as the second argument; a service parameter there is not options.
 **Do instead:** keep `routes(app, deps)` a plain function and expose `routes: async (app: FastifyInstance) => routes(app, service)` from the module factory; register that in `src/composition.ts`.
 
+### 2026-11-29 — `import type` cycles still fail `pnpm arch:check` (`no-circular`)
+**Where:** `server/.dependency-cruiser.cjs:126` (`tsPreCompilationDeps`), `server/src/modules/reviews/runtime.ts:8` (`ReviewsRuntime`)
+**Symptom:** a shared type exported from `reviews/service.ts` and imported by `run-executor.ts` (which `service.ts` imports) is a cycle for dependency-cruiser, although `tsc` accepts it and the JS has no import.
+**Cause:** `tsPreCompilationDeps: true` makes type-only imports edges of the graph.
+**Do instead:** put a type shared by two files that import each other in its own file (or in `application/ports.ts`), not in either of them.
+
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 

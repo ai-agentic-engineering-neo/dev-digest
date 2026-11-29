@@ -59,6 +59,13 @@ Until a module is migrated, feature tasks follow the skill's *Transition period*
 folders inside the still-flat module, wired by a `modules/<m>/index.ts` factory and called from the legacy
 `routes.ts` with one line; no new Drizzle calls or `Container`-taking services in legacy files.
 
+## Fixes outside the move-only rule
+Security fixes from the step-0 PR self-review, landed with step 0 (each is a deliberate behaviour change):
+- `GET /repos/:id/index-state` and `POST /repos/:id/resync` return 404 for a repo outside the caller's
+  workspace (`repo-intel/application/index-state.ts`, ownership via the repos facade).
+- An unexpected 5xx error answers `{ code: 'internal_error', message: 'Internal error' }`; the raw
+  message is only logged. 4xx errors without an `AppError` keep their message.
+
 ## Steps
 Each step = one subagent, sequential (they all touch `composition.ts` / `app.ts`).
 
@@ -67,8 +74,8 @@ Each step = one subagent, sequential (they all touch `composition.ts` / `app.ts`
 | 0 | Skeleton | `.dependency-cruiser.cjs` = copy of the skill's canonical `assets/dependency-cruiser.cjs` (never exclude `src/vendor` or `.d.ts`: excluded targets vanish from the graph; use `doNotFollow`), `pnpm arch:check`, known-violations baseline, CI step in `server-unit.yml`; `kernel/` (errors, ids, ports); `http/error-status.ts` + `app.ts` handler; `platform/errors.ts` → re-export shim deleted at step 7; `composition.ts` + `app.modules`; remove `container.agentsRepo/reviewRepo/repoIntel` (facades built in composition, consumers updated minimally); move repo-intel constants used by `adapters/astgrep` to the adapter or `kernel`; `ReviewService.reapStaleRuns` boot call goes through composition | `routes-smoke`, all route tests |
 | 1 | pulls (pilot) | `domain/` (cost, findings, status rewritten on own types), `application/` (ListPulls, GetPullDetail, ListComments, PostComment, SyncPullsFromGitHub), `infrastructure/` (PullsRepository, PrListReadModel), `http/` (routes + `toDto`); facade exposes `syncFromGitHub` for polling | `pulls-cost`, `pulls-status`, `pulls-findings` paths; new use-case unit tests |
 | 2 | workspace, polling, settings | workspace: use case + repo; polling: use case calling pulls facade (removes the duplicated upsert); settings: `SettingsRepository`, use cases for get/put/secrets-status/test-connection, `feature-models` split | `settings-models.it` path; new unit tests |
-| 3 | repos, agents | repos: helpers split (domain url parsing / http `toRepoDto`), `RepoService` → use cases with ports (`RepoRepository`, `GitClient`, `JobQueue`, `RepoIntelJobs`), clone job via `registerJobs`; agents: domain `isConfigChange`, repository port, `AgentsFacade` consumed by reviews | `repos-url`, `agents-versions.it` paths |
-| 4 | reviews | domain (`RunCancelledError`, `taskLine`, severity rules), application (RunReview, CancelRun, ActOnFinding, ReapStaleRuns, executor on ports: `RunEvents` (runBus), `LlmResolver`, `RepoIntelContext`, `AgentsFacade`, `DiffSource`), infrastructure (3 repos, diff-loader), http (routes + SSE, `toDto`) | `reviews-helpers` path; new unit tests for executor with fakes |
+| 3 | repos, agents | repos: helpers split (domain url parsing / http `toRepoDto`), `RepoService` → use cases with ports (`RepoRepository`, `GitClient`, `JobQueue`, `RepoIntelJobs`), clone job via `registerJobs`; agents: domain `isConfigChange`, repository port, `AgentsFacade` consumed by reviews — **must stop returning `AgentRow`** (step 0 left the facade as a plain object over `AgentsRepository`, still row-typed) | `repos-url`, `agents-versions.it` paths |
+| 4 | reviews | delete `reviews/runtime.ts` (`ReviewsRuntime = Pick<Container, 'db' \| 'runBus' \| 'git' \| 'llm'>`, the step-0 stand-in for ports); domain (`RunCancelledError`, `taskLine`, severity rules), application (RunReview, CancelRun, ActOnFinding, ReapStaleRuns, executor on ports: `RunEvents` (runBus), `LlmResolver`, `RepoIntelContext`, `AgentsFacade`, `DiffSource`), infrastructure (3 repos, diff-loader), http (routes + SSE, `toDto`) | `reviews-helpers` path; new unit tests for executor with fakes |
 | 5 | repo-intel | `types.ts` → domain + `application/ports.ts`; `rank`, `repo-map` → domain; pipelines → application on ports (`FileWalker`, `SymbolExtractor`, `ContainedReader`, `DepGraph`, `Tokenizer`, `GitClient`); `walk.ts` + repository → infrastructure; job registration via `registerJobs` | 7 test files' import paths |
 | 6 | Finish | delete baseline (zero known violations), `severity: error` everywhere, delete `platform/errors.ts` shim, update `server/CLAUDE.md` (Where things live, conventions), `server/README.md` (ring diagram), `server/docs/*` paths, `TESTING.md` if needed | — |
 | 7 | Verify | full run: server typecheck + unit + integration, `pnpm arch:check`, reviewer-core tests, client typecheck + tests, compare with baseline counts | — |

@@ -10,8 +10,8 @@ export const REFRESH_JOB_KIND = 'repo-intel-refresh';
 export const RESYNC_JOB_KIND = 'repo-intel-resync';
 
 // --- Walk / parse scope -----------------------------------------------------
-/** [T1] Files we parse — defined next to the adapters that use it (`adapters/source-scope.ts`). */
-export { SUPPORTED_EXT } from '../../adapters/source-scope.js';
+/** [T1] Files we parse — defined in `kernel/source-scope.ts` (shared with `adapters/astgrep`). */
+export { SUPPORTED_EXT } from '../../kernel/source-scope.js';
 
 /** [T1] Directories never walked. `.gitignore` is layered on top in T2 walk. */
 export const EXCLUDED_DIRS = [
@@ -49,5 +49,5 @@ export const INDEX_SOFT_BUDGET_MS = 110_000;
 export const BFS_DEPTH = 2;
 export const HOTNESS_WINDOW_DAYS = 180;
 export const DEFAULT_REPO_MAP_TOKEN_BUDGET = 1500;
-/** Signature trim length — defined in `adapters/source-scope.ts` (used by `adapters/astgrep`). */
-export { MAX_SIGNATURE_CHARS } from '../../adapters/source-scope.js';
+/** Signature trim length — defined in `kernel/source-scope.ts` (used by `adapters/astgrep`). */
+export { MAX_SIGNATURE_CHARS } from '../../kernel/source-scope.js';

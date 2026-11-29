@@ -11,6 +11,23 @@ import { MockGitHubClient, MockLLMProvider } from '../src/adapters/mocks.js';
 const config = loadConfig({ ...process.env, NODE_ENV: 'test' } as NodeJS.ProcessEnv);
 
 describe('routes (no DB)', () => {
+  it('unexpected 5xx errors hide their message; 4xx keep it', async () => {
+    const app = await buildApp({ config });
+    app.get('/__boom', async () => {
+      throw new Error('relation "secret_table" at /home/x does not exist');
+    });
+    app.get('/__too-large', async () => {
+      throw Object.assign(new Error('Body too large'), { statusCode: 413 });
+    });
+    const boom = await app.inject({ method: 'GET', url: '/__boom' });
+    expect(boom.statusCode).toBe(500);
+    expect(boom.json()).toEqual({ error: { code: 'internal_error', message: 'Internal error' } });
+    const large = await app.inject({ method: 'GET', url: '/__too-large' });
+    expect(large.statusCode).toBe(413);
+    expect(large.json().error.message).toBe('Body too large');
+    await app.close();
+  });
+
   it('GET /health → ok', async () => {
     const app = await buildApp({ config });
     const res = await app.inject({ method: 'GET', url: '/health' });

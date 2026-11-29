@@ -1,4 +1,4 @@
-import type { Container } from '../../platform/container.js';
+import type { ReviewsRuntime } from './runtime.js';
 import type { FindingActionKind, RunEventKind, RunTrace } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import type { AgentRow } from '../../db/rows.js';
@@ -33,7 +33,7 @@ export class ReviewService {
 
   /** `deps` are other modules' facades, passed in by `src/composition.ts`. */
   constructor(
-    private container: Container,
+    private container: ReviewsRuntime,
     deps: { agents: ReviewAgents<AgentRow>; repoIntel: ReviewRepoIntel },
   ) {
     this.repo = new ReviewRepository(container.db);

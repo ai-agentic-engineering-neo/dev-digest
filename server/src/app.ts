@@ -181,8 +181,11 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     }
     app.log.error(err);
     const e = err as { statusCode?: number; message?: string };
-    reply.status(e.statusCode ?? 500).send({
-      error: { code: 'internal_error', message: e.message ?? 'Internal error' },
+    const status = e.statusCode ?? 500;
+    // 4xx (Fastify parse/limit errors) keep their message; a 5xx message can
+    // carry SQL fragments, paths or hostnames, so it stays in the log only.
+    reply.status(status).send({
+      error: { code: 'internal_error', message: status < 500 ? (e.message ?? 'Bad request') : 'Internal error' },
     });
   });
 

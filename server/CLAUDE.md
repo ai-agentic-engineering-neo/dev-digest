@@ -16,7 +16,7 @@ Fastify 5 · fastify-type-provider-zod 4 · Drizzle ORM 0.45 + postgres.js · p-
 - Onion migration in progress (`specs/onion-migration.md`, skill `onion-architecture`): modules move to `domain/ application/ infrastructure/ http/` rings.
 - `src/modules/<name>/`: legacy flat `routes.ts` → `service.ts` → `repository.ts`, plus `index.ts` factory `createXModule(deps)` → `{ routes, facade?, registerJobs? }`.
 - `src/composition.ts`: app composition root. Builds every module, wires facades, registers job handlers, route order; exposed as `app.modules`.
-- `src/kernel/`: innermost ring, imports nothing: `errors.ts` (code-only `AppError`), `ids.ts`, `ports.ts`. `src/http/error-status.ts`: `ErrorCode` → HTTP status.
+- `src/kernel/`: innermost ring, imports nothing: `errors.ts` (code-only `AppError`), `ids.ts`, `ports.ts`, `source-scope.ts` (parsed extensions, shared by adapters and repo-intel). `src/http/error-status.ts`: `ErrorCode` → HTTP status.
 - `src/platform/container.ts`: adapters + runtime only (db, jobs, runBus, git, github, llm …); never imports `modules/`.
 - `src/platform/`: config, JobRunner, SSE run bus, run logger, price book. `platform/errors.ts` is a re-export shim of kernel.
 - `src/adapters/`: outside world (llm, github, git, ast-grep, ripgrep, tokenizer, secrets). Test doubles: `adapters/mocks.ts`.

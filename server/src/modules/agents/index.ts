@@ -6,7 +6,10 @@ import { AgentsRepository } from './repository.js';
 
 /**
  * agents module composition root. Exposes the read facade other modules
- * (reviews) consume. Narrowed to domain types in migration step 3.
+ * (reviews) consume. The facade is a plain object, not the repository, so
+ * consumers can't reach other repository methods. It still returns `AgentRow`;
+ * migration step 3 replaces that with an agents domain type
+ * (tracked in `server/specs/onion-migration.md`).
  */
 export interface AgentsFacade {
   listEnabled(workspaceId: string): Promise<AgentRow[]>;
@@ -19,5 +22,12 @@ export interface AgentsModule {
 }
 
 export function createAgentsModule(deps: { db: Db }): AgentsModule {
-  return { routes, facade: new AgentsRepository(deps.db) };
+  const repo = new AgentsRepository(deps.db);
+  return {
+    routes,
+    facade: {
+      listEnabled: (workspaceId) => repo.listEnabled(workspaceId),
+      getById: (workspaceId, id) => repo.getById(workspaceId, id),
+    },
+  };
 }

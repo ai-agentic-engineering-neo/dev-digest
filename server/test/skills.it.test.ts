@@ -92,7 +92,7 @@ d('skills module (Testcontainers pg)', () => {
     return res.json() as { id: string; version: number; enabled: boolean; name: string };
   }
 
-  it('seeds eight demo skills with three enabled links on the Security Reviewer', async () => {
+  it('seeds twelve demo skills with three enabled links on the Security Reviewer', async () => {
     const app = await makeApp();
     const list = (await app.inject({ method: 'GET', url: '/skills' })).json();
     const names = list.map((s: { name: string }) => s.name);
@@ -106,8 +106,13 @@ d('skills module (Testcontainers pg)', () => {
         'test-coverage-nudge',
         'test-branch-coverage',
         'test-double-smells',
+        'breaking-change',
+        'deprecation-policy',
+        'response-schema',
+        'semver-discipline',
       ]),
     );
+    expect(list).toHaveLength(12);
     const nameById = new Map(list.map((s: { id: string; name: string }) => [s.id, s.name]));
 
     const agents = (await app.inject({ method: 'GET', url: '/agents' })).json();
@@ -128,6 +133,20 @@ d('skills module (Testcontainers pg)', () => {
       'test-branch-coverage',
       'test-double-smells',
       'test-coverage-nudge',
+    ]);
+
+    const acr = agents.find((a: { name: string }) => a.name === 'API Contract Reviewer');
+    expect(acr).toBeTruthy();
+    expect(acr.enabled).toBe(true);
+    expect(acr.skill_count).toBe(4);
+    const acrLinks = (await app.inject({ method: 'GET', url: `/agents/${acr.id}/skills` })).json();
+    expect(acrLinks).toHaveLength(4);
+    expect(acrLinks.every((l: { enabled: boolean }) => l.enabled)).toBe(true);
+    expect(acrLinks.map((l: { skill_id: string }) => nameById.get(l.skill_id))).toEqual([
+      'breaking-change',
+      'deprecation-policy',
+      'response-schema',
+      'semver-discipline',
     ]);
 
     // Re-seeding is idempotent.

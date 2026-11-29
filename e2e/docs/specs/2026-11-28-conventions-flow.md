@@ -14,7 +14,7 @@ Medium+, per this package's `CLAUDE.md` triggers:
 - **Size:** a new flow (`09-conventions.flow.json`).
 - **Risk — seed data assumptions:** flows assume the seeded demo repo
   `acme/payments-api` is the only repo and that flow 08's agent-Skills-tab
-  denominator (`3 of 8 enabled`) is stable. This change adds a seed step that
+  denominator (`3 of 12 enabled`) is stable. This change adds a seed step that
   must not touch skills/agents tables, and flow 09 itself asserts against
   flow 08's unchanged count as a cross-flow dependency — a second flow
   (02/04/05-style) now implicitly depends on seed content it doesn't directly
@@ -57,7 +57,7 @@ Goals
   accept, then open/cancel a modal — that must not actually create anything)
   proving the Conventions page renders seeded candidates, accept updates the
   on-screen count, and the "Create skill" modal opens and can be dismissed.
-- Confirm the new seed step does not disturb flow 08's `3 of 8 enabled` text
+- Confirm the new seed step does not disturb flow 08's `3 of 12 enabled` text
   (no skill or agent-skill link is added by this seed).
 
 Non-goals
@@ -125,9 +125,9 @@ repo + rule text, or repo + a seed-only marker), never a blind insert that
 would duplicate rows on reseed.
 
 Critically, **no skill is added by this seed step**, so flow 08's seeded
-count stays `3 of 8 enabled` — unchanged. This flow (09) asserts that
+count stays `3 of 12 enabled` — unchanged. This flow (09) asserts that
 assumption only indirectly, by running alongside 08 in the same suite; it
-does not itself re-assert the `3 of 8` text.
+does not itself re-assert the `3 of 12` text.
 
 ## Affected packages & files
 - New: `e2e/specs/09-conventions.flow.json`.
@@ -144,7 +144,7 @@ does not itself re-assert the `3 of 8` text.
 - **Seed drift breaks exact-text waits:** keep flow text ("1 of 3 accepted",
   "Create skill from conventions") identical to whatever the server/client
   specs finalize; update this flow and spec together if either changes.
-- **Cross-flow coupling:** flow 09 implicitly depends on flow 08's `3 of 8
+- **Cross-flow coupling:** flow 09 implicitly depends on flow 08's `3 of 12
   enabled` text staying correct — if the conventions seed step is ever
   changed to also add a skill or agent-skill link, flow 08 (not 09) would be
   the one to break; call this out explicitly in the seed's code comments
@@ -163,7 +163,7 @@ does not itself re-assert the `3 of 8` text.
 ## Test plan
 - `./scripts/e2e.sh` (hermetic, alternate ports, fresh seed): all flows
   01–09 pass, including 08 and 09 together.
-- Confirm explicitly that flow 08 still reports `3 of 8 enabled` unchanged
+- Confirm explicitly that flow 08 still reports `3 of 12 enabled` unchanged
   after the conventions seed step is added (no skill/agent-skill row added).
 - Determinism: run the suite twice in a row (or run flow 09 twice) to
   confirm no clock/network dependence and that seed data (not live

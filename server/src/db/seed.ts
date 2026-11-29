@@ -7,6 +7,7 @@ import {
   SECURITY_REVIEWER_PROMPT,
   PERFORMANCE_REVIEWER_PROMPT,
   TEST_QUALITY_REVIEWER_PROMPT,
+  API_CONTRACT_REVIEWER_PROMPT,
 } from './seed-prompts.js';
 import { SEED_SKILLS } from './seed-skills.js';
 import { SEED_CONVENTION_SCAN, SEED_CONVENTIONS } from './seed-conventions.js';
@@ -21,19 +22,19 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  *
  * Seeds: default workspace + system user + membership, default settings,
  * demo repo (acme/payments-api), PR #482 with files/commits, a sample review
- * with a few findings, and the four built-in agents (General + Security +
- * Performance + Test Quality), all on the default openrouter/deepseek-v4-flash
+ * with a few findings, and the five built-in agents (General + Security +
+ * Performance + Test Quality + API Contract), all on the default openrouter/deepseek-v4-flash
  * provider+model.
  *
- * Also seeds eight demo skills, each linked to one or more agents (a skill's
+ * Also seeds twelve demo skills, each linked to one or more agents (a skill's
  * `links` array names every agent it is linked to); the Security Reviewer's
- * links are unchanged (3 of 8 enabled — see the skills loop below).
+ * links are unchanged (3 of 12 enabled — see the skills loop below).
  *
  * Also seeds one convention scan + three pending convention candidates for
  * `acme/payments-api` (hand-written fixtures — the demo repo has
  * `clonePath: null`, so there's no real clone to extract from). This step
  * deliberately does NOT insert or link any skill/agent-skill row: it must
- * never change the skills count above (flow 08 asserts "3 of 8 enabled").
+ * never change the skills count above (flow 08 asserts "3 of 12 enabled").
  * Later milestones populate the remaining tables (memory, eval, …) once
  * their features are built — they start empty here.
  */
@@ -208,7 +209,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     ]);
   }
 
-  // ---- built-in agents (the four starter presets) ----
+  // ---- built-in agents (the five starter presets) ----
   // Prompt bodies live in ./seed-prompts.ts (mirrored in docs/agent-prompts/*.md).
   const seedAgents: Array<typeof t.agents.$inferInsert> = [
     {
@@ -251,6 +252,20 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       provider: DEFAULT_PROVIDER,
       model: DEFAULT_MODEL,
       systemPrompt: TEST_QUALITY_REVIEWER_PROMPT,
+      enabled: true,
+      version: 1,
+      createdBy: userId,
+    },
+    {
+      workspaceId,
+      name: 'API Contract Reviewer',
+      description: 'backend changes only',
+      provider: 'openrouter',
+      model: 'deepseek/deepseek-v4-flash',
+      systemPrompt: API_CONTRACT_REVIEWER_PROMPT,
+      strategy: 'single-pass',
+      ciFailOn: 'critical',
+      repoIntel: true,
       enabled: true,
       version: 1,
       createdBy: userId,

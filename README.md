@@ -70,7 +70,7 @@ Each package has its own README with deeper diagrams:
 - **Add repository** — paste a repo URL; the server clones and indexes it.
 - **Import pull requests** — pull open PRs and their diff, commits, body, and linked issue.
 - **View diff** — GitHub-like diff in the browser.
-- **Agents** — four built-in reviewers (General, Security, Performance and Test Quality Reviewer); create/edit your own (model + system prompt).
+- **Agents** — five built-in reviewers (General, Security, Performance, Test Quality and API Contract Reviewer); create/edit your own (model + system prompt).
 - **Run a review** — single-pass analysis returning structured findings (severity + score), with the grounding gate and repo-map context working from the start.
 
 ## Roadmap

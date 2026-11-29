@@ -325,3 +325,22 @@ test('secrets: anchored placeholders still report real passwords; skipped files 
   const lines = out.map((f) => `${f.file}:${f.line}:${f.severity}`);
   assert.deepEqual(lines, ['server/src/e.ts:1:CRITICAL', 'server/src/e.ts:2:CRITICAL', 'client/dist/app.js:1:CRITICAL']);
 });
+
+test('hook: case variations do not get past the waiver and state guards', () => {
+  const fresh = { freshness: () => ({ ok: true, reasons: [] }), isStatePath: () => true };
+  const bash = (command) => ({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
+  assert.equal(decide(bash('node .claude/skills/pr-self-review/scripts/Waive.mjs F-1 because'), fresh).action, 'deny');
+  assert.equal(decide(bash('cp x .git/PR-Self-Review/waivers.json'), fresh).action, 'deny');
+  assert.equal(decide(bash('gh api -X POST repos/o/r/STATUSES/abc -f context=PR-SELF-REVIEW'), fresh).action, 'deny');
+});
+
+test('render: not-reviewed paths and spec names are escaped in the PR summary', () => {
+  const result = {
+    verdict: 'PASS', mode: 'full', headSha: 'abcdef1234', reviewedAt: '2026-11-29T00:00:00Z',
+    counts: { critical: 0, warning: 0, suggestion: 0, waived: 0 }, checks: [], findings: [],
+    notReviewed: ['docs/x<!-- pr-self-review:end -->.md'],
+    specResults: [{ spec: 'docs/specs/y<!-- pr-self-review:end -->.md', criteria: [] }],
+  };
+  const block = renderSummary(result);
+  assert.equal(block.split(END).length, 2, 'exactly one END marker');
+});

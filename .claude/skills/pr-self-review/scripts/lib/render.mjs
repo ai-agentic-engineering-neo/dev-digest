@@ -5,8 +5,13 @@ export const END = '<!-- pr-self-review:end -->';
 
 const ICON = { PASS: '✅', BLOCK: '⛔', INCOMPLETE: '⚠️' };
 
+/** A repo path for markdown inside backticks: escaped like any untrusted text, backticks replaced. */
+function pathText(p) {
+  return oneLine(p, 200).replace(/`/g, "'");
+}
+
 function loc(f) {
-  const file = oneLine(f.file, 200).replace(/`/g, "'");
+  const file = pathText(f.file);
   return f.line ? `${file}:${f.line}` : file;
 }
 
@@ -43,7 +48,7 @@ function specSection(specResults = [], lines) {
   for (const s of specResults) {
     const crit = s.criteria ?? [];
     const n = (st) => crit.filter((c) => c.status === st).length;
-    lines.push(`- \`${s.spec}\`: ${n('met')} met, ${n('partial')} partial, ${n('missing')} missing, ${n('not-verifiable')} not verifiable`);
+    lines.push(`- \`${pathText(s.spec)}\`: ${n('met')} met, ${n('partial')} partial, ${n('missing')} missing, ${n('not-verifiable')} not verifiable`);
     for (const c of crit.filter((x) => x.contradicts)) lines.push(`  - **contradicts spec:** ${oneLine(c.criterion, 1000)} (${oneLine(c.evidence, 1000)})`);
     for (const c of crit.filter((x) => !x.contradicts && (x.status === 'missing' || x.status === 'partial')))
       lines.push(`  - ${c.status}: ${oneLine(c.criterion)}`);
@@ -119,7 +124,7 @@ export function renderSummary(result) {
     L.push('', '**Spec coverage**', '');
     specSection(result.specResults, L);
   }
-  if (result.notReviewed?.length) L.push('', `Not reviewed by any skill: ${result.notReviewed.map((p) => `\`${p}\``).join(', ')}`);
+  if (result.notReviewed?.length) L.push('', `Not reviewed by any skill: ${result.notReviewed.map((p) => `\`${pathText(p)}\``).join(', ')}`);
   L.push(END);
   return `${L.join('\n')}\n`;
 }

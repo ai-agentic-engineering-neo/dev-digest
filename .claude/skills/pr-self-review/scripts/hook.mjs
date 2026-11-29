@@ -48,8 +48,9 @@ export function gatedAction(normCmd) {
   return null;
 }
 
-const WAIVE = /\bnode\b[^;&|\n]*waive\.mjs|(^|[;&|]\s*)[^\s;&|]*waive\.mjs/;
-const STATUS_FORGE = /\bgh\s+api\b[\s\S]*\bstatuses\b/;
+// Case-insensitive throughout: macOS file systems usually are, so Waive.mjs runs waive.mjs.
+const WAIVE = /\bnode\b[^;&|\n]*waive\.mjs|(^|[;&|]\s*)[^\s;&|]*waive\.mjs/i;
+const STATUS_FORGE = /\bgh\s+api\b[\s\S]*\bstatuses\b/i;
 const STATE_REF = /pr-self-review\/(result\.json|waivers\.json|cache\b|report\.md|pr-summary\.md)/i;
 const WRITE_OPS = /(^|[^<])>|<<|\btee\b|\bmv\b|\bcp\b|\brm\b|\bsed\s+-i|\bnode\s+(-e|--eval|-p|--print)\b|\bpython3?\b|\bperl\b|\bruby\b|\btruncate\b|\bln\b|\bdd\b/;
 const PUSH_OR_CREATE = /\bgit\s+push\b|\bgh\s+pr\s+(?:(?:-R|--repo)(?:\s+|=)\S+\s+)*create\b/;
@@ -74,7 +75,7 @@ export function decide(input, deps) {
     const cmd = normalize(ti.command);
     if (WAIVE.test(cmd))
       return { action: 'deny', message: 'pr-self-review: waivers are granted by the user only. Ask the user to run waive.mjs themselves (terminal or `! node …`).' };
-    if (STATUS_FORGE.test(cmd) && /pr-self-review/.test(cmd))
+    if (STATUS_FORGE.test(cmd) && /pr-self-review/i.test(cmd))
       return { action: 'deny', message: 'pr-self-review: the commit status is posted only by gate.mjs from a real review result.' };
     if (STATE_REF.test(cmd) && WRITE_OPS.test(cmd))
       return { action: 'deny', message: 'pr-self-review: review state (result, waivers, cache) is written only by the skill scripts.' };
@@ -127,7 +128,7 @@ async function main() {
   const cmd = normalize(input.tool_input?.command);
   const filePath = String(input.tool_input?.file_path ?? input.tool_input?.notebook_path ?? '');
   // Fast path: nothing here concerns us → no imports, no git calls.
-  const relevant = gatedAction(cmd) || WAIVE.test(cmd) || /statuses|pr-self-review/.test(cmd) || PUSH_OR_CREATE.test(cmd) || /pr-self-review/.test(filePath);
+  const relevant = gatedAction(cmd) || WAIVE.test(cmd) || /statuses|pr-self-review/i.test(cmd) || PUSH_OR_CREATE.test(cmd) || /pr-self-review/i.test(filePath);
   if (!relevant) process.exit(0);
 
   let ctx = null;

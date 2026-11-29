@@ -183,9 +183,9 @@ export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = t
         promptPath,
         fillTemplate(specTpl, {
           REPO_ROOT: root,
-          SPEC_PATH: specPath,
-          SPEC_REL: s.path,
-          SPEC_REASONS: s.reasons.join('; '),
+          SPEC_PATH: promptSafe(specPath),
+          SPEC_REL: promptSafe(s.path),
+          SPEC_REASONS: promptSafe(s.reasons.join('; ')),
           BASE: `${snap.base.ref} @ ${snap.base.mergeBase.slice(0, 7)}`,
           DIFF_PATH: fullDiffPath,
           FILES: files.filter((f) => f.category !== 'skipped').map((f) => `  - \`${promptSafe(f.path)}\``).join('\n'),

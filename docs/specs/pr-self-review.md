@@ -314,6 +314,10 @@ Differences from the plan above, and why:
   sanitised in prompts, and Write/Edit paths are normalised (`..`, `//`, case) before the hook checks them.
 - **drizzle-kit**: `out` must be relative to `server/` (it prefixes `./`), and it can exit 0 on errors, so only
   "No schema changes" counts as a pass.
+- **Offline base**: if `git fetch origin main` fails, the last fetched `origin/main` is used (with a warning);
+  local `main` only when `origin/main` does not exist. The merge base is what matters, and a stale `origin/main`
+  is closer to the PR's real base than a local `main` that may have diverged.
+- **Rejected criticals** take the severity the verifier suggests (WARNING or SUGGESTION), never CRITICAL.
 - **gh CLI** missing → the review and the local gate work; the GitHub status and PR-summary sync are skipped with a
   note.
 - **Eval `pass-then-stale`** checks freshness through `gate.mjs check`, which runs the same `freshness()` function

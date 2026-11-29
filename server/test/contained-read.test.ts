@@ -49,6 +49,16 @@ describe('readContainedFile', () => {
     expect(await readContainedFile(clone, 'missing.ts')).toBeNull();
   });
 
+  it('refuses git metadata, directly or through a symlink', async () => {
+    await mkdir(join(clone, '.git'));
+    await writeFile(join(clone, '.git', 'config'), '[core]\n');
+    await symlink(join('..', '.git', 'config'), join(clone, 'src', 'gitconfig'));
+    await writeFile(join(clone, '.gitignore'), 'dist\n');
+    expect(await readContainedFile(clone, '.git/config')).toBeNull();
+    expect(await readContainedFile(clone, 'src/gitconfig')).toBeNull();
+    expect(await readContainedFile(clone, '.gitignore')).toBe('dist\n');
+  });
+
   it('the diff-scoped ast-grep parse skips an escaping symlink', async () => {
     const both = await parseChangedFiles(clone, ['src/ok.ts', 'src/evil.ts']);
     const okOnly = await parseChangedFiles(clone, ['src/ok.ts']);

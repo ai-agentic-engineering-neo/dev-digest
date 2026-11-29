@@ -1,6 +1,6 @@
 import { simpleGit, type SimpleGit } from 'simple-git';
 import { join, resolve, sep } from 'node:path';
-import { mkdir, readFile, access, rm, realpath } from 'node:fs/promises';
+import { mkdir, access, rm } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import type {
   GitClient,
@@ -10,6 +10,7 @@ import type {
   BlameLine,
   GitCommit,
 } from '@devdigest/shared';
+import { readContainedFile } from '../../platform/contained-read.js';
 import { parseUnifiedDiff } from './diff-parser.js';
 
 /**
@@ -265,14 +266,13 @@ export class SimpleGitClient implements GitClient {
   }
 
   async readFile(repo: RepoRef, path: string): Promise<string> {
-    // S6 — the clone is untrusted: prove the real path (after symlinks) is
-    // still inside it before reading.
-    const root = await realpath(this.clonePathFor(repo));
-    const target = await realpath(resolve(root, path));
-    if (!target.startsWith(root + sep)) {
-      throw new Error(`Path escapes the repository checkout: ${path}`);
+    // S6 — the clone is untrusted: only a regular, size-capped file that really
+    // (after symlinks) lies in the checkout, outside `.git/`, is read.
+    const content = await readContainedFile(this.clonePathFor(repo), path);
+    if (content === null) {
+      throw new Error(`Refusing to read '${path}' from the repository checkout`);
     }
-    return readFile(target, 'utf8');
+    return content;
   }
 }
 

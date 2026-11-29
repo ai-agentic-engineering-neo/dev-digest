@@ -6,7 +6,7 @@ import messages from "../../../../../../../../messages/en/prReview.json";
 
 // One shared mutate so assertions see the calls made by the component.
 const { mutate } = vi.hoisted(() => ({ mutate: vi.fn() }));
-vi.mock("../../../../../../../lib/hooks/reviews", () => ({
+vi.mock("@/lib/hooks/reviews", () => ({
   useFindingAction: () => ({ mutate, isPending: false }),
 }));
 

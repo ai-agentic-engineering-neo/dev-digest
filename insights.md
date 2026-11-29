@@ -39,6 +39,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** the bracketed Next.js dynamic-segment paths confuse the harness's command parser.
 **Do instead:** use Read/Edit/Write with absolute paths, or a script in the scratchpad that takes the client root as an argument.
 
+### 2026-11-29 — skill-creator `run_eval` reads ~0% triggers for code-placement skills
+**Where:** n/a — external tool (skill-creator `scripts/run_eval.py`, `run_single_query`), not repo code
+**Symptom:** `trigger-evals.json` for `frontend-architecture` scored 0/10, then 1/10 should-trigger hits, even with a "load it FIRST" description.
+**Cause:** `run_eval` returns False at the first tool call that is not `Skill`/`Read` of the skill. Here, `engineering-insights` ("call at the START of every task") fires first, and for "where should this code go" queries Claude runs `Bash`/`Glob` on the code before loading any skill. Also, `run_eval` writes temp files into `<project>/.claude/commands/`.
+**Do instead:** run it in a scratch copy of `.claude/skills` without `engineering-insights`, never in the shared checkout. Read the score as "skill loaded before any exploration", not as "skill used". For real usage, run `claude plugin eval` on the case folders. Details: `.claude/skills/frontend-architecture/evals/RESULTS.md`.
+
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 

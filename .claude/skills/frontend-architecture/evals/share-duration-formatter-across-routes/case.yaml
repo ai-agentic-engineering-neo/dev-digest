@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: share-duration-formatter-across-routes
+expected_outcome: |
+  formatSeconds is promoted out of RunTraceDrawer/helpers.ts into a shared topic module in lib/ (lib/format.ts, next to
+  the existing number formatters), its old definition is deleted, the trace drawer imports it from the new place, and
+  AgentCard imports it from lib/ — never from app/repos/**. No new utils.ts/helpers/ folder, a unit test sits next to
+  the shared module, and typecheck plus the architecture test pass.

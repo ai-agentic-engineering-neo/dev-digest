@@ -1,0 +1,92 @@
+diff --git a/client/src/utils/findings.ts b/client/src/utils/findings.ts
+new file mode 100644
+--- /dev/null
++++ b/client/src/utils/findings.ts
+@@ -0,0 +1,14 @@
++import type { FindingRecord } from "@devdigest/shared";
++
++export function onlyCritical(findings: FindingRecord[]): FindingRecord[] {
++  return findings.filter((f) => f.severity === "CRITICAL");
++}
++
++export function groupByFile(findings: FindingRecord[]): Record<string, FindingRecord[]> {
++  const out: Record<string, FindingRecord[]> = {};
++  for (const f of findings) (out[f.file] ??= []).push(f);
++  return out;
++}
++
++export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
++export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+diff --git a/client/src/components/finding-filter/index.ts b/client/src/components/finding-filter/index.ts
+new file mode 100644
+--- /dev/null
++++ b/client/src/components/finding-filter/index.ts
+@@ -0,0 +1,2 @@
++export * from "./FindingFilter";
++export * from "./constants";
+diff --git a/client/src/components/finding-filter/constants.ts b/client/src/components/finding-filter/constants.ts
+new file mode 100644
+--- /dev/null
++++ b/client/src/components/finding-filter/constants.ts
+@@ -0,0 +1,4 @@
++export const FILTER_TITLE = "Filter findings";
++export const EMPTY_TEXT = "No findings match this filter";
++export const FILTER_COLORS = { CRITICAL: "#e5484d", WARNING: "#f5a524", SUGGESTION: "#3e9b4f" };
++export const MAX_CHIPS = 5;
+diff --git a/client/src/components/finding-filter/FindingFilter.tsx b/client/src/components/finding-filter/FindingFilter.tsx
+new file mode 100644
+--- /dev/null
++++ b/client/src/components/finding-filter/FindingFilter.tsx
+@@ -0,0 +1,33 @@
++"use client";
++
++import React, { useEffect, useState } from "react";
++import type { FindingRecord } from "@devdigest/shared";
++import { onlyCritical } from "../../utils/findings";
++import { FILTER_TITLE, EMPTY_TEXT } from "./constants";
++
++export default function FindingFilter({ runId }: { runId: string }) {
++  const [findings, setFindings] = useState<FindingRecord[]>([]);
++  const [criticalOnly, setCriticalOnly] = useState(false);
++
++  useEffect(() => {
++    fetch(`http://localhost:3001/runs/${runId}/findings`)
++      .then((r) => r.json())
++      .then(setFindings);
++  }, [runId]);
++
++  const shown = criticalOnly ? onlyCritical(findings) : findings;
++
++  return (
++    <section>
++      <h3>{FILTER_TITLE}</h3>
++      <label>
++        <input type="checkbox" checked={criticalOnly} onChange={(e) => setCriticalOnly(e.target.checked)} />
++        critical only
++      </label>
++      {shown.length === 0 ? <p>{EMPTY_TEXT}</p> : null}
++      <ul>
++        {shown.map((f) => <li key={f.id}>{f.title}</li>)}
++      </ul>
++    </section>
++  );
++}
+diff --git a/client/src/lib/finding-colors.ts b/client/src/lib/finding-colors.ts
+new file mode 100644
+--- /dev/null
++++ b/client/src/lib/finding-colors.ts
+@@ -0,0 +1,5 @@
++import { FILTER_COLORS } from "@/components/finding-filter";
++
++export function colorFor(severity: keyof typeof FILTER_COLORS): string {
++  return FILTER_COLORS[severity];
++}
+diff --git a/client/src/app/agents/_components/AgentCard/AgentCard.tsx b/client/src/app/agents/_components/AgentCard/AgentCard.tsx
+--- a/client/src/app/agents/_components/AgentCard/AgentCard.tsx
++++ b/client/src/app/agents/_components/AgentCard/AgentCard.tsx
+@@ -7,6 +7,7 @@
+ import { useTranslations } from "next-intl";
+ import { Badge, Button, Card } from "@devdigest/ui";
+ import type { Agent } from "@devdigest/shared";
++import { countBySeverity } from "../../../repos/[repoId]/pulls/[number]/_components/FindingsPanel/helpers";
+ import { useDeleteAgent } from "@/lib/hooks/agents";

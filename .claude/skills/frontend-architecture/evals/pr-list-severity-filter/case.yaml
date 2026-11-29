@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: pr-list-severity-filter
+expected_outcome: |
+  A new filter component lives in the PR list route's private folder (app/repos/[repoId]/pulls/_components/<Name>/) with a
+  named-export index.ts and a colocated test. The severity list is reused from lib/severity.ts, not redeclared. The
+  "PR has a finding of severity X" rule is a pure helper with a unit test. No fetch or new data hook, labels in
+  messages/en, no cross-route imports, no export *, no default export, and the architecture test still passes.

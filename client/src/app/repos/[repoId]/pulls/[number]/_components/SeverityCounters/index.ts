@@ -1,1 +1,1 @@
-export { SeverityCounters, SeverityCounters as default } from "./SeverityCounters";
+export { SeverityCounters } from "./SeverityCounters";

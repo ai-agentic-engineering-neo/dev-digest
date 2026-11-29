@@ -47,6 +47,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** vendored design system predates i18n here.
 **Do instead:** use `compact` (icon + count) and put the label from `messages/` next to it. Use the 3-value `Severity` from `@devdigest/shared`, not `@devdigest/ui`'s (has `INFO`).
 
+### 2026-11-25 — `react-best-practices` skill contradicts client conventions in places
+**Where:** `.claude/skills/react-best-practices/SKILL.md:24` (Container/presentational), `.claude/skills/react-best-practices/SKILL.md:117` (Tailwind, no `style={}`), `.claude/skills/react-best-practices/SKILL.md:153` (Vite `manualChunks`), `.claude/skills/react-best-practices/SKILL.md:156` (Axios)
+**Symptom:** following the skill literally pushes Tailwind-only styling, Axios instances, Vite chunking and container/presentational splits into `client/`.
+**Cause:** the skill is generic (Vite + Axios + Tailwind). Here styles live in `styles.ts` + `@devdigest/ui` CSS variables, the network goes through `lib/api.ts` `apiFetch`, and the bundler is Next. Dan Abramov retracted container/presentational in 2019.
+**Do instead:** when the skill and `client/CLAUDE.md` disagree, `client/CLAUDE.md` wins. Code organization rules now live in the `frontend-architecture` skill (see `docs/adr/0002-frontend-architecture-for-client.md`).
+
 ### 2026-11-21 — `FindingCard.defaultExpanded` is read only on mount
 **Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/FindingCard.tsx:44` (`FindingCard`), `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx:80` (`FindingsPanel`)
 **Symptom:** after filtering `FindingsPanel`, the first card of the new list stayed collapsed.
@@ -55,6 +61,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
+
+### 2026-11-29 — `next build` in client/ clobbers a running `next dev`
+**Where:** n/a — Next.js 15 build output dir (`client/.next`), shared by `next dev` and `next build`
+**Symptom:** risk of breaking the dev server another session runs on :3000 when you only want to verify a production build.
+**Cause:** both commands write `client/.next`.
+**Do instead:** while dev is running, build a copy: `rsync -a --exclude node_modules --exclude .next client/ <scratch>/client/`, symlink `client/node_modules` into it, then `npx next build` there.
 
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->

@@ -19,6 +19,7 @@ Zod 3.25 · Vitest 2.1 · Postgres 16 + pgvector (Docker)
 - Run everything: `./scripts/dev.sh` (flags: `--no-seed --no-client --db-only`)
 - Per package, from inside its folder: `typecheck`, `test`
 - Test strategy and CI matrix: [TESTING.md](TESTING.md)
+- Before opening a PR: `/pr-self-review full` (hook-enforced: `gh pr create`/`merge` need a fresh PASS). Dry run: `/pr-self-review --plan`
 
 ## Conventions
 - Code is shared through tsconfig path aliases, not published packages

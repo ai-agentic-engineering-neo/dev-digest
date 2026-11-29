@@ -3,6 +3,7 @@ import type {
   GitHubClient,
   IntentChangeType,
   IntentConfidence,
+  IntentRiskArea,
   IntentSource,
   IntentStatus,
   LLMProvider,
@@ -35,6 +36,7 @@ export interface NewIntentRecord {
   tokensOut: number;
   costUsd: number | null;
   error: string | null;
+  riskAreas: IntentRiskArea[];
 }
 
 /** Persistence for the latest intent of a PR (the `pr_intent` table). */

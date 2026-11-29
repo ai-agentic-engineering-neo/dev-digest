@@ -43,6 +43,7 @@ export function toIntentPrompt(record: PrIntentRecord | null | undefined): Inten
     outOfScope: record.out_of_scope,
     changeType: record.change_type,
     confidence: record.confidence,
+    riskAreas: record.risk_areas.map(({ kind, label }) => ({ kind, label })),
   };
 }
 

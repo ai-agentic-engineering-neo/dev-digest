@@ -5,9 +5,11 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Button, Card, EmptyState, ErrorState, SectionLabel, Skeleton } from "@devdigest/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, SectionLabel, Skeleton } from "@devdigest/ui";
+import type { PrIntentRecord } from "@devdigest/shared";
 import { usePrIntent, useRecomputeIntent } from "@/lib/hooks/intent";
-import { isFailedIntent } from "./helpers";
+import { CONFIDENCE_STYLE } from "./constants";
+import { changeTypeKey, confidenceKey, isFailedIntent } from "./helpers";
 import { ReadyBody } from "./_components/ReadyBody";
 import { s } from "./styles";
 
@@ -60,8 +62,10 @@ export function IntentCard({ prId }: IntentCardProps) {
 
   return (
     <section>
-      <SectionLabel icon="Target">{t("card.title")}</SectionLabel>
       <Card pad>
+        <SectionLabel icon="Target" right={record && !isFailedIntent(record) ? <MetaBadges record={record} /> : undefined}>
+          {t("card.title")}
+        </SectionLabel>
         <div style={s.card}>
           {body}
           {recompute.error && (
@@ -81,5 +85,18 @@ function RecomputeButton({ pending, onClick }: { pending: boolean; onClick: () =
     <Button size="sm" icon="RefreshCw" loading={pending} disabled={pending} onClick={onClick}>
       {pending ? t("card.recomputing") : t("card.recompute")}
     </Button>
+  );
+}
+
+function MetaBadges({ record }: { record: PrIntentRecord }) {
+  const t = useTranslations("intent");
+  const style = CONFIDENCE_STYLE[record.confidence];
+  return (
+    <div style={s.headBadges}>
+      <Badge>{t(changeTypeKey(record.change_type))}</Badge>
+      <Badge color={style.color} bg={style.bg}>
+        {t(confidenceKey(record.confidence))}
+      </Badge>
+    </div>
   );
 }

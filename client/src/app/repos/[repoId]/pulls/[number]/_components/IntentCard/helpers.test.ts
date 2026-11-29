@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { IntentSource } from "@devdigest/shared";
-import { changeTypeKey, confidenceKey, isFailedIntent, isSafeSourceUrl, showTotalCost, sourceKindKey, sourceStateKey } from "./helpers";
+import { changeTypeKey, confidenceKey, hasRiskAreas, hasScope, isFailedIntent, isSafeSourceUrl, showTotalCost, sourceKindKey, sourceStateKey } from "./helpers";
 
 const source = (over: Partial<IntentSource> = {}): IntentSource => ({
   kind: "doc",
@@ -58,5 +58,20 @@ describe("showTotalCost", () => {
     expect(showTotalCost({ cost_usd: 0.001, total_cost_usd: 0.003 })).toBe(true);
     expect(showTotalCost({ cost_usd: 0.001, total_cost_usd: 0.001 })).toBe(false);
     expect(showTotalCost({ cost_usd: null, total_cost_usd: 0.003 })).toBe(false);
+  });
+});
+
+describe("hasRiskAreas", () => {
+  it("is true only when the record has at least one risk area", () => {
+    expect(hasRiskAreas({ risk_areas: [{ kind: "security", label: "Auth surface touched", paths: ["src/auth.ts"] }] })).toBe(true);
+    expect(hasRiskAreas({ risk_areas: [] })).toBe(false);
+  });
+});
+
+describe("hasScope", () => {
+  it("is true when either list has an item, false when both are empty", () => {
+    expect(hasScope({ in_scope: ["a"], out_of_scope: [] })).toBe(true);
+    expect(hasScope({ in_scope: [], out_of_scope: ["b"] })).toBe(true);
+    expect(hasScope({ in_scope: [], out_of_scope: [] })).toBe(false);
   });
 });

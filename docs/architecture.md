@@ -80,14 +80,14 @@ sequenceDiagram
   alt same hash already stored as ready
     IN->>DB: read stored record (no LLM call)
   else new input
-    IN->>LLM: classify (one structured call)
-    IN->>IN: derive confidence from the sources found
+    IN->>LLM: classify (one structured call: intent, scope, risk areas)
+    IN->>IN: keep risk areas that cite changed paths, derive confidence
     IN->>DB: upsert record
   end
   IN-->>EX: record, cached flag, note
   loop each agent
     EX->>CORE: reviewPullRequest(intent slot)
-    CORE->>CORE: formatIntent: framing + fenced pr-intent section
+    CORE->>CORE: formatIntent: framing + fenced pr-intent section (with risk areas)
   end
   EX->>DB: trace with prompt_assembly.intent and intent step outcome
 ```
@@ -100,12 +100,19 @@ sequenceDiagram
 - **Classification.** One call to the `review_intent` feature model per input
   hash. Confidence is derived from the sources, not reported by the model
   ([ADR 0001](decisions/0001-intent-confidence-derived-from-sources.md)).
+  The same call returns up to five **risk areas**: a closed `kind`, a short
+  label and the changed paths it cites. The server keeps only areas that cite a
+  path the PR really changes, so a PR with no stored file list has none.
 - **Prompt.** `reviewer-core` renders the intent as a fenced, capped section
-  that is marked derived and unverified. It is not evidence: findings still need
-  a diff line (grounding).
+  that is marked derived and unverified. Risk areas appear in it as
+  `kind: label` lines (no paths) between the intent and the scope lists, with
+  one trusted line saying they are hints about where to look. Neither the
+  intent nor a risk area is evidence: findings still need a diff line
+  (grounding), and the score is unchanged by them.
 - **Trace and UI.** Each run's trace records the step (`used`, `absent` or
   `failed`, tokens, cost); the PR Overview tab shows the stored intent in an
-  Intent card with sources, confidence and a Recompute button.
+  Intent card with the quoted intent, scope, risk areas, sources, confidence
+  and a Recompute button.
 
 Module internals are in
 [`server/docs/architecture.md`](../server/docs/architecture.md#pr-intent-m3);

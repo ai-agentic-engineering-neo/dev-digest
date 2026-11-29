@@ -2,6 +2,7 @@ import { wrapUntrusted } from '@devdigest/reviewer-core';
 import type {
   ChatMessage,
   IntentClassification,
+  IntentRiskArea,
   IntentConfidence,
   IntentSource,
   IntentSourceKind,
@@ -20,6 +21,10 @@ import {
   MAX_EXTERNAL_LINKS,
   MAX_INTENT_TEXT,
   MAX_PATHS,
+  MAX_RISK_AREAS,
+  MAX_RISK_LABEL_CHARS,
+  MAX_RISK_PATH_RAW_CHARS,
+  MAX_RISK_PATHS,
   MAX_SCOPE_ITEM_CHARS,
   MAX_SCOPE_ITEMS,
   MAX_TICKETS,
@@ -400,8 +405,40 @@ export function deriveConfidence(items: readonly GatheredSource[], unclear: bool
   return 'weak';
 }
 
+const STAT_SUFFIX = / \(\+\d{1,9}\/-\d{1,9}\)$/;
+
+/**
+ * Keeps risk areas that cite a path the PR really changes: capped, deduped
+ * (kind + label, first wins), model order preserved.
+ */
+function clampRiskAreas(items: readonly IntentRiskArea[], changedPaths: ReadonlySet<string>): IntentRiskArea[] {
+  const out: IntentRiskArea[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    const label = item.label.trim().slice(0, MAX_RISK_LABEL_CHARS);
+    if (label === '') continue;
+    const paths = [
+      ...new Set(
+        item.paths
+          .map((p) => p.slice(0, MAX_RISK_PATH_RAW_CHARS).trim().replace(STAT_SUFFIX, ''))
+          .filter((p) => changedPaths.has(p)),
+      ),
+    ].slice(0, MAX_RISK_PATHS);
+    if (paths.length === 0) continue;
+    const key = `${item.kind}|${label.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ kind: item.kind, label, paths });
+    if (out.length >= MAX_RISK_AREAS) break;
+  }
+  return out;
+}
+
 /** Bounds the model's answer; the contract itself has none (strict json_schema). */
-export function clampClassification(out: IntentClassification): IntentClassification {
+export function clampClassification(
+  out: IntentClassification,
+  changedPaths: ReadonlySet<string>,
+): IntentClassification {
   const list = (xs: readonly string[]): string[] =>
     xs
       .map((x) => x.trim().slice(0, MAX_SCOPE_ITEM_CHARS))
@@ -413,6 +450,7 @@ export function clampClassification(out: IntentClassification): IntentClassifica
     out_of_scope: list(out.out_of_scope),
     change_type: out.change_type,
     unclear: out.unclear,
+    risk_areas: clampRiskAreas(out.risk_areas, changedPaths),
   };
 }
 

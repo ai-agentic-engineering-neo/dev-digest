@@ -66,12 +66,20 @@ export const CLASSIFY_TEMPERATURE = 0.1;
 export const CLASSIFY_MAX_TOKENS = 2000;
 export const SCHEMA_NAME = 'IntentClassification';
 /** Part of the input hash: bump it when the prompt text changes. */
-export const PROMPT_VERSION = 'intent-v1';
+export const PROMPT_VERSION = 'intent-v2';
 
 // ---- Clamping of the model's answer ----
 export const MAX_INTENT_TEXT = 600;
 export const MAX_SCOPE_ITEMS = 8;
 export const MAX_SCOPE_ITEM_CHARS = 200;
+/** Risk areas kept from one answer. */
+export const MAX_RISK_AREAS = 5;
+/** Characters kept of one risk-area label. */
+export const MAX_RISK_LABEL_CHARS = 80;
+/** Changed paths kept per risk area. */
+export const MAX_RISK_PATHS = 3;
+/** A model-cited path is cut to this before any regex runs on it (ReDoS bound). */
+export const MAX_RISK_PATH_RAW_CHARS = 300;
 
 /** Trusted system prompt of the classification call. No tools. */
 export const INTENT_SYSTEM_PROMPT = [
@@ -82,6 +90,9 @@ export const INTENT_SYSTEM_PROMPT = [
   'List in `in_scope` and `out_of_scope` the items the sources state or clearly imply. Leave a list empty when the sources say nothing.',
   'Pick `change_type` from the allowed values; use "unknown" when unsure.',
   'Set `unclear` to true when the sources do not state a motivation and you are only guessing from names and paths.',
+  'List in `risk_areas` at most 5 places a reviewer should look first. Give each a `kind` from the allowed values and a short noun-phrase `label` of under 8 words, for example "New dependency: ioredis".',
+  'Give each risk area `paths`: changed paths copied exactly from the changed-paths block, without the (+N/-M) counts.',
+  'Name a risk area only when the paths, stats or sources show it; leave `risk_areas` empty when nothing stands out. A risk area says where to look, it is not a defect.',
   'Do not judge code quality and do not invent requirements.',
   'Return JSON only.',
 ].join('\n');

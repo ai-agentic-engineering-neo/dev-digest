@@ -41,3 +41,13 @@ export function sourceStateKey(source: IntentSource): "fetched" | "notFetched" {
 export function showTotalCost(record: Pick<PrIntentRecord, "cost_usd" | "total_cost_usd">): boolean {
   return record.cost_usd != null && record.total_cost_usd > record.cost_usd;
 }
+
+/** Whether either scope list has an item; both empty hides the scope grid. */
+export function hasScope(record: Pick<PrIntentRecord, "in_scope" | "out_of_scope">): boolean {
+  return record.in_scope.length > 0 || record.out_of_scope.length > 0;
+}
+
+/** Whether the record has risk areas; none hides the whole Risk areas block. */
+export function hasRiskAreas(record: Pick<PrIntentRecord, "risk_areas">): boolean {
+  return record.risk_areas.length > 0;
+}

@@ -103,6 +103,30 @@ export const IntentSource = z.object({
 });
 export type IntentSource = z.infer<typeof IntentSource>;
 
+export const IntentRiskKind = z.enum([
+  'security',
+  'dependency',
+  'performance',
+  'data',
+  'api_contract',
+  'config',
+  'other',
+]);
+export type IntentRiskKind = z.infer<typeof IntentRiskKind>;
+
+/**
+ * A place in the PR worth a reviewer's attention. Model output over untrusted
+ * PR text: a hint, never a finding. Deliberately free of `.min/.max` (it is
+ * also the LLM output item, server/INSIGHTS.md 2026-11-28); limits are clamped
+ * in `modules/intent/domain.ts`, which also keeps only changed paths.
+ */
+export const IntentRiskArea = z.object({
+  kind: IntentRiskKind,
+  label: z.string(),
+  paths: z.array(z.string()),
+});
+export type IntentRiskArea = z.infer<typeof IntentRiskArea>;
+
 /** Intent persisted for a PR (the Intent plus the metadata of how it was derived). */
 export const PrIntentRecord = Intent.extend({
   pr_id: z.string(),
@@ -119,6 +143,7 @@ export const PrIntentRecord = Intent.extend({
   cost_usd: z.number().nullable(),
   total_cost_usd: z.number(),
   error: z.string().nullable(),
+  risk_areas: z.array(IntentRiskArea),
   created_at: z.string(),
 });
 export type PrIntentRecord = z.infer<typeof PrIntentRecord>;
@@ -142,6 +167,7 @@ export const IntentClassification = z.object({
   out_of_scope: z.array(z.string()),
   change_type: IntentChangeType,
   unclear: z.boolean(),
+  risk_areas: z.array(IntentRiskArea),
 });
 export type IntentClassification = z.infer<typeof IntentClassification>;
 

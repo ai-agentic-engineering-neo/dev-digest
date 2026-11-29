@@ -39,6 +39,7 @@ d('IntentRepository (Testcontainers pg)', () => {
     tokensOut: 180,
     costUsd: 0.0004,
     error: null,
+    riskAreas: [{ kind: 'dependency', label: 'New dependency: ioredis', paths: ['package.json'] }],
     ...over,
   });
 
@@ -81,6 +82,7 @@ d('IntentRepository (Testcontainers pg)', () => {
       cost_usd: 0.0004,
       total_cost_usd: 0.0004,
       error: null,
+      risk_areas: [{ kind: 'dependency', label: 'New dependency: ioredis', paths: ['package.json'] }],
     });
     expect(saved.sources[0]!.label).toBe('docs/x.md');
     expect(Number.isNaN(Date.parse(saved.created_at))).toBe(false);
@@ -101,13 +103,35 @@ d('IntentRepository (Testcontainers pg)', () => {
   });
 });
 
+d('pr_intent risk_areas default (Testcontainers pg)', () => {
+  it('a row inserted without risk_areas reads back []', async () => {
+    const pg = await startPg();
+    try {
+      const db = pg.handle.db;
+      const [ws] = await db.insert(t.workspaces).values({ name: 'ws' }).returning();
+      const [r] = await db
+        .insert(t.repos)
+        .values({ workspaceId: ws!.id, owner: 'acme', name: 'api', fullName: 'acme/api' })
+        .returning();
+      const [pr] = await db
+        .insert(t.pullRequests)
+        .values({ workspaceId: ws!.id, repoId: r!.id, number: 1, title: 'x', author: 'a', branch: 'b', base: 'main', headSha: 'h' })
+        .returning();
+      await db.insert(t.prIntent).values({ prId: pr!.id, intent: 'old row' });
+      expect((await new IntentRepository(db).get(pr!.id))!.risk_areas).toEqual([]);
+    } finally {
+      await pg.stop();
+    }
+  });
+});
+
 d('intent routes (Testcontainers pg)', () => {
   let pg: PgFixture;
   let app: Awaited<ReturnType<typeof buildApp>>;
   let prId: string;
   const llm = new MockLLMProvider('openai', {
     structuredBySchema: {
-      IntentClassification: { intent: 'Why.', in_scope: ['a'], out_of_scope: [], change_type: 'bugfix', unclear: false },
+      IntentClassification: { intent: 'Why.', in_scope: ['a'], out_of_scope: [], change_type: 'bugfix', unclear: false, risk_areas: [] },
     },
   });
 

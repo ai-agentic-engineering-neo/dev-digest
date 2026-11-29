@@ -54,6 +54,10 @@ const RECORD: PrIntentRecord = {
   cost_usd: 0.0004,
   total_cost_usd: 0.0004,
   error: null,
+  risk_areas: [
+    { kind: 'security', label: 'Auth surface touched', paths: ['src/auth.ts'] },
+    { kind: 'dependency', label: 'New dependency: ioredis', paths: ['package.json'] },
+  ],
   created_at: '2026-01-01T00:00:00.000Z',
 };
 
@@ -131,6 +135,9 @@ describe('review run with an intent', () => {
     for (const p of prompts) {
       expect(p).toContain('<untrusted source="pr-intent">');
       expect(p).toContain('Intent: Add a users field.');
+      const fenced = p.match(/<untrusted source="pr-intent">\n([\s\S]*?)\n<\/untrusted>/)![1]!;
+      expect(fenced).toContain('Risk areas:\n- security: Auth surface touched\n- dependency: New dependency: ioredis');
+      expect(fenced).not.toContain('src/auth.ts');
     }
     expect(traces).toHaveLength(2);
     for (const t of traces) {

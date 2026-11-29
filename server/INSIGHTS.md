@@ -104,6 +104,8 @@ also uses.
 
 - 2026-11-29 — M3 intent: a missing LLM key (`NotConfiguredError`) or a failure in `prepare` stores no `failed` `pr_intent` record — a stored failure starts the 10-minute backoff (`FAILURE_BACKOFF_MS`), which would keep blocking classification after the user adds the key. Only a failed classification call is recorded. Keep this when touching `forReview`; `recompute` rethrows `NotConfiguredError` as the 409. Evidence: server/src/modules/intent/service.ts:131
 
+- 2026-11-29 — Bumping the intent `PROMPT_VERSION` changes every input hash, so each cached `pr_intent` record is reclassified once on its next review (one cheap-model call per PR). Bump it only when the classification output or prompt meaning changes, and expect that cost across all open PRs. Evidence: server/src/modules/intent/constants.ts:69
+
 ## Recurring Errors & Fixes
 
 <!-- An error seen more than once, with its fix. -->
@@ -140,6 +142,7 @@ also uses.
 - 2026-11-28 — M2 review fixes: `updateLinks` dispatch in `AgentsService`, cross-module table reads moved behind ports, `agent_skills_skill_id_idx` + `skill_versions` backfill/drop-defaults in migration 0015, enum casts removed, seed links only for newly created agents.
 - 2026-11-28 — M2 Conventions Extractor built (`modules/conventions`, migration 0016); second dev stack run from a worktree on API_PORT=3101 / WEB_PORT=3100 with `.env` symlinked.
 - 2026-11-29 — M3 intent layer implemented (modules/intent, migration 0018, reviews executor step); route 200/404 tests live in intent.it.test.ts because routes-smoke has no DB and getContext needs one.
+- 2026-11-29 — M3 risk areas (migration 0019, `intent-v2`): `IntentRiskArea` is both the LLM item and the stored item; `clampClassification(out, changedPaths)` keeps only risks citing a changed path, so a PR with no stored file list gets none; only `kind: label` reaches the review prompt.
 
 ## Open Questions
 

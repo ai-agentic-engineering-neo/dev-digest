@@ -63,6 +63,7 @@ class MemoryStore implements IntentStore {
       cost_usd: r.costUsd,
       total_cost_usd: (prev?.total_cost_usd ?? 0) + (r.costUsd ?? 0),
       error: r.error,
+      risk_areas: r.riskAreas,
       created_at: this.clock.toISOString(),
     };
     this.rows.set(r.prId, rec);
@@ -76,6 +77,10 @@ const CLASSIFICATION = {
   out_of_scope: ['auth'],
   change_type: 'feature',
   unclear: false,
+  risk_areas: [
+    { kind: 'performance', label: 'Hot path limiter', paths: ['src/a.ts (+3/-1)'] },
+    { kind: 'security', label: 'Unknown file', paths: ['src/ghost.ts'] },
+  ],
 };
 
 function setup(opts: {
@@ -133,6 +138,8 @@ describe('IntentService.forReview', () => {
     const first = await t.service.forReview('ws', 'pr1');
     expect(first.cached).toBe(false);
     expect(first.record).toMatchObject({ status: 'ready', confidence: 'inferred', change_type: 'feature' });
+    // only the risk area that cites a changed path survives, with the stat suffix stripped
+    expect(first.record!.risk_areas).toEqual([{ kind: 'performance', label: 'Hot path limiter', paths: ['src/a.ts'] }]);
     const second = await t.service.forReview('ws', 'pr1');
     expect(second.cached).toBe(true);
     expect(t.llmCalls()).toBe(1);
@@ -255,12 +262,25 @@ describe('IntentService.forReview', () => {
     const llm = new MockLLMProvider('openai', { structuredBySchema: { IntentClassification: { nope: 1 } } });
     const t = setup({ llm });
     const first = await t.service.forReview('ws', 'pr1');
-    expect(first.record).toMatchObject({ status: 'failed', intent: '', in_scope: [] });
+    expect(first.record).toMatchObject({ status: 'failed', intent: '', in_scope: [], risk_areas: [] });
     expect(first.note).toMatch(/schema/i);
     const again = await t.service.forReview('ws', 'pr1');
     expect(again.record!.status).toBe('failed');
     expect(t.llmCalls()).toBe(1);
     t.store.clock = new Date('2026-01-01T00:11:00Z');
+    await t.service.forReview('ws', 'pr1');
+    expect(t.llmCalls()).toBe(2);
+  });
+
+  it('reclassifies once when the stored record came from an older prompt version', async () => {
+    const t = setup();
+    await t.service.forReview('ws', 'pr1');
+    const stored = t.store.rows.get('pr1')!;
+    t.store.rows.set('pr1', { ...stored, input_hash: 'hash-from-intent-v1', risk_areas: [] });
+    const r = await t.service.forReview('ws', 'pr1');
+    expect(r.cached).toBe(false);
+    expect(t.llmCalls()).toBe(2);
+    expect(r.record!.risk_areas).toHaveLength(1);
     await t.service.forReview('ws', 'pr1');
     expect(t.llmCalls()).toBe(2);
   });

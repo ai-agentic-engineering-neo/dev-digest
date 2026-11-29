@@ -116,15 +116,29 @@ flowchart LR
   `fetched: false` with a note. With no token, docs come from the clone.
 - **Caps.** Every author-controlled source is capped in `constants.ts`; the
   whole classification input is cut to `MAX_INPUT_CHARS`, indirect data first.
+- **Risk areas.** The classification answer carries `risk_areas` (`kind` from
+  `IntentRiskKind`, `label`, `paths`). The contract has no length bounds
+  (strict `json_schema`), so `clampClassification` in `domain.ts` applies them:
+  at most `MAX_RISK_AREAS` (5) items, labels cut to `MAX_RISK_LABEL_CHARS` (80),
+  at most `MAX_RISK_PATHS` (3) paths each, duplicates (same kind and label)
+  dropped. Each cited path is first cut to `MAX_RISK_PATH_RAW_CHARS` (300), has
+  a trailing ` (+N/-M)` stat suffix removed, and must equal a path of the PR's
+  changed files (`changedPaths`, built in `gather` from the stored file list).
+  An area with no surviving path is dropped. A `failed` record stores `[]`.
+- **Prompt version.** `PROMPT_VERSION` is `intent-v2` and is part of the input
+  hash, so a cached `intent-v1` record no longer matches: the next review of
+  that PR (or Recompute) classifies once and stores `risk_areas`. Old rows keep
+  the column default `[]` until then.
 - **Cost.** Each call adds to `total_cost_usd` in the upsert statement. The
   classification cost is not added to the PR list `total_cost_usd`.
-- **Schema.** Migration `0018` adds columns to `pr_intent` only. `sources` is
-  `jsonb`.
+- **Schema.** Migration `0018` adds columns to `pr_intent` only; `0019` adds
+  `risk_areas` (`jsonb`, not null, default `[]`). `sources` is `jsonb`.
 
 The executor runs the step as "Deriving PR intent" before the agent loop
 (`run-executor.ts`), passes a `ready` record to each agent as the `intent`
 slot, and stores the step in `RunTrace.intent`. A `failed` or missing record
-means no prompt section.
+means no prompt section. `toIntentPrompt` (`reviews/domain.ts`) maps
+`risk_areas` to `{ kind, label }` for the prompt; paths stay in the record.
 
 ## Adding a milestone module
 

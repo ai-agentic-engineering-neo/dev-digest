@@ -163,7 +163,11 @@ export class SimpleGitClient implements GitClient {
    */
   private async scrubRemote(dest: string, repo: RepoRef): Promise<void> {
     const g = gitAt(dest);
-    const current = await g.remote(['get-url', 'origin']).catch(() => undefined);
+    // `git remote get-url` always expands `url.*.insteadOf`/`pushInsteadOf`,
+    // so on a machine with such a rule configured (e.g. `gh auth setup-git`)
+    // it would show a credential that was never actually written to this
+    // repo's config. Read the literal stored value instead.
+    const current = await g.raw(['config', '--get', 'remote.origin.url']).catch(() => undefined);
     if (typeof current === 'string' && /^https:\/\/[^/]*@/.test(current.trim())) {
       await g.remote(['set-url', 'origin', `${GITHUB_ORIGIN}${repo.owner}/${repo.name}.git`]);
     }

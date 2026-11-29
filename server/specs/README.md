@@ -39,3 +39,4 @@ Unit / integration / e2e: what is covered, and what is deliberately not.
 
 - [2026-11-28 — Skills: storage, CRUD, import, agent binding, prompt injection](2026-11-28-skills.md) — `implemented` (owner spec; client and e2e specs link here)
 - [2026-11-28 — Test Quality Reviewer: built-in agent + seeded skills](2026-11-28-test-quality-reviewer.md) — `implemented`
+- [2026-11-28 — Conventions Extractor](2026-11-28-conventions-extractor.md) — `implemented` (owner spec; client and e2e specs link here)

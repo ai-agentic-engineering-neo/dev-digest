@@ -1,0 +1,17 @@
+{
+  "name": "Conventions page lists seeded candidates, accept updates the count, and Create skill opens/cancels",
+  "description": "Loads the app root, clicks the sidebar 'Conventions' nav entry (first flow to click a sidebar item rather than `open` a URL directly), and confirms the seeded acme/payments-api candidates render. Accepts the FIRST card (highest-confidence candidate, sorted first by ConventionsView's stable sort; above the fold so agent-browser can click it) and confirms the on-screen accepted count updates. Opens 'Create skill' and confirms the modal heading, then cancels without creating anything. Read-only seeded data (server/src/db/seed-conventions.ts): one scan + three pending candidates for acme/payments-api, no model call, no mutation that survives (accept toggles status; Cancel discards the skill-creation draft). Assumes a freshly seeded DB; keep this flow's text in step with that seed and with client/messages/en/conventions.json.",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "initial data fetch settles" },
+    { "cmd": ["find", "role", "link", "click", "--name", "Conventions"], "label": "click the sidebar Conventions nav entry" },
+    { "cmd": ["wait", "--url", "/conventions"], "label": "conventions route reached" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "conventions fetch settles" },
+    { "cmd": ["wait", "--text", "Repository classes are named"], "label": "the first (highest-confidence) seeded candidate renders" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Accept"], "label": "accept the first card (above the fold)" },
+    { "cmd": ["wait", "--text", "1 of 3 accepted"], "label": "accepted count updates" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Create skill"], "label": "open the Create skill modal" },
+    { "cmd": ["wait", "--text", "Create skill from conventions"], "label": "modal heading renders" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Cancel"], "label": "dismiss the modal" }
+  ]
+}

@@ -5,9 +5,9 @@ import { activeKeyFor } from "./helpers";
 describe("Skills Lab navigation", () => {
   const items = NAV.flatMap((g) => g.items);
 
-  it("has a SKILLS LAB group with Skills and Agents", () => {
+  it("has a SKILLS LAB group with Skills, Agents and Conventions", () => {
     const lab = NAV.find((g) => g.section === "SKILLS LAB");
-    expect(lab?.items.map((i) => i.key)).toEqual(["skills", "agents"]);
+    expect(lab?.items.map((i) => i.key)).toEqual(["skills", "agents", "conventions"]);
   });
 
   it("Skills routes to /skills with the g s shortcut, and g a still goes to Agents", () => {

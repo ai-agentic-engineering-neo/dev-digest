@@ -11,10 +11,13 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  IssueRef,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
 
 const TIMEOUT = 30_000;
+/** Hard cap on listFiles pages (GitHub itself stops at 3000 files). */
+export const MAX_FILE_PAGES = 30;
 
 function mapStatus(state: string, merged: boolean | undefined): PrStatus {
   if (merged) return 'merged';
@@ -71,17 +74,22 @@ export class OctokitGitHubClient implements GitHubClient {
     return withRetry(() =>
       withTimeout(
         (async () => {
+          let pages = 0;
           const { data: pr } = await this.octokit.rest.pulls.get({
             owner: repo.owner,
             repo: repo.name,
             pull_number: n,
           });
-          const { data: files } = await this.octokit.rest.pulls.listFiles({
-            owner: repo.owner,
-            repo: repo.name,
-            pull_number: n,
-            per_page: 100,
-          });
+          // GitHub caps the files listing at 3000 (30 pages of 100).
+          const files = await this.octokit.paginate(
+            this.octokit.rest.pulls.listFiles,
+            { owner: repo.owner, repo: repo.name, pull_number: n, per_page: 100 },
+            (res, done) => {
+              pages++;
+              if (pages >= MAX_FILE_PAGES) done();
+              return res.data;
+            },
+          );
           const { data: commits } = await this.octokit.rest.pulls.listCommits({
             owner: repo.owner,
             repo: repo.name,
@@ -360,7 +368,76 @@ export class OctokitGitHubClient implements GitHubClient {
       title: res.data.title,
       body: res.data.body,
       state: res.data.state,
+      is_pull_request: Boolean(res.data.pull_request),
     };
+  }
+
+  /** Issues GitHub links as closed by the PR (GraphQL). Throws on error; the caller falls back. */
+  async listClosingIssues(repo: RepoRef, n: number): Promise<IssueRef[]> {
+    const res = await withRetry(() =>
+      withTimeout(
+        this.octokit.graphql<{
+          repository: {
+            pullRequest: {
+              closingIssuesReferences: {
+                nodes: { number: number; repository: { name: string; owner: { login: string } } }[];
+              };
+            } | null;
+          } | null;
+        }>(
+          `query($owner: String!, $name: String!, $number: Int!) {
+            repository(owner: $owner, name: $name) {
+              pullRequest(number: $number) {
+                closingIssuesReferences(first: 10) {
+                  nodes { number repository { name owner { login } } }
+                }
+              }
+            }
+          }`,
+          { owner: repo.owner, name: repo.name, number: n },
+        ),
+        TIMEOUT,
+      ),
+    );
+    const nodes = res.repository?.pullRequest?.closingIssuesReferences.nodes ?? [];
+    return nodes.map((x) => ({
+      owner: x.repository.owner.login,
+      name: x.repository.name,
+      number: x.number,
+    }));
+  }
+
+  /**
+   * Text of one file via the contents API. Path and ref travel as Octokit
+   * parameters (encoded by Octokit), never concatenated into a URL. Returns
+   * null for 404, directories, symlinks/submodules, oversize files (refused on
+   * the reported size before decoding) and missing content.
+   */
+  async getFileContent(
+    repo: RepoRef,
+    path: string,
+    ref: string,
+    maxBytes: number,
+  ): Promise<string | null> {
+    let data: unknown;
+    try {
+      const res = await withRetry(() =>
+        withTimeout(
+          this.octokit.rest.repos.getContent({ owner: repo.owner, repo: repo.name, path, ref }),
+          TIMEOUT,
+        ),
+      );
+      data = res.data;
+    } catch (err) {
+      if (typeof err === 'object' && err !== null && 'status' in err && err.status === 404) return null;
+      throw err;
+    }
+    if (Array.isArray(data) || !data || typeof data !== 'object') return null;
+    const file = data as { type?: string; size?: number; content?: string };
+    if (file.type !== 'file') return null;
+    if (typeof file.size !== 'number' || file.size > maxBytes) return null;
+    if (typeof file.content !== 'string' || file.content === '') return null;
+    return Buffer.from(file.content, 'base64').toString('utf8');
   }
 
   async currentLogin(): Promise<string> {

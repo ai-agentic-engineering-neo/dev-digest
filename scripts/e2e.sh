@@ -41,6 +41,9 @@ export DATABASE_URL="postgres://${PG_USER}:${PG_PASS}@127.0.0.1:${PG_PORT}/${PG_
 export API_PORT WEB_PORT
 export NEXT_PUBLIC_API_BASE="http://localhost:${API_PORT}"
 export E2E_BASE_URL="http://localhost:${WEB_PORT}"
+# Own Next build folder: a second `next dev` writing into client/.next would
+# overwrite the dev server's compiled pages with this stack's API base (:3101).
+export NEXT_DIST_DIR="${E2E_NEXT_DIST_DIR:-.next-e2e}"
 
 log()  { printf '\033[1;36m▸ %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m! %s\033[0m\n' "$*"; }
@@ -54,6 +57,10 @@ command -v agent-browser >/dev/null || \
 # --- teardown trap (installed before we start anything) ----------------------
 SERVER_PID=""
 WEB_PID=""
+# `next dev` rewrites the tracked client/next-env.d.ts to point at NEXT_DIST_DIR;
+# keep the original and put it back on exit so the run leaves no git diff.
+NEXT_ENV_DTS="client/next-env.d.ts"
+NEXT_ENV_BACKUP=""
 # Recursively kill a process and all its descendants. `pnpm exec tsx` / `next dev`
 # spawn the real listener as a GRANDCHILD, so a plain `kill $PID` + `pkill -P`
 # leaves it orphaned (port stays bound). Walk the tree leaves-first instead.
@@ -77,6 +84,9 @@ cleanup() {
     [ -n "$pids" ] && kill $pids 2>/dev/null || true
   done
   docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
+  if [ -n "$NEXT_ENV_BACKUP" ] && [ -f "$NEXT_ENV_BACKUP" ]; then
+    cp "$NEXT_ENV_BACKUP" "$NEXT_ENV_DTS" && rm -f "$NEXT_ENV_BACKUP"
+  fi
   exit "$code"
 }
 trap cleanup EXIT INT TERM
@@ -143,8 +153,12 @@ done
 [ "$api_up" -eq 1 ] || { echo "API never became healthy on :$API_PORT"; exit 1; }
 log "API healthy"
 
-# --- web on :$WEB_PORT (next dev → reads NEXT_PUBLIC_API_BASE from env) -------
-log "starting web on :$WEB_PORT"
+# --- web on :$WEB_PORT (next dev → reads NEXT_PUBLIC_API_BASE, NEXT_DIST_DIR) --
+log "starting web on :$WEB_PORT (build dir client/$NEXT_DIST_DIR)"
+if [ -f "$NEXT_ENV_DTS" ]; then
+  NEXT_ENV_BACKUP="$(mktemp)"
+  cp "$NEXT_ENV_DTS" "$NEXT_ENV_BACKUP"
+fi
 (cd client && pnpm exec next dev -p "$WEB_PORT") &
 WEB_PID=$!
 log "waiting for web :$WEB_PORT"

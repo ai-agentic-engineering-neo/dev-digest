@@ -21,6 +21,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 ## What Doesn't Work
 <!-- Dead ends, rejected approaches, antipatterns: what was tried, why it failed, what to do instead. Most valuable section. -->
 
+### 2026-11-29 — a subagent drops its report template when asked to be brief
+**Where:** `.claude/agents/researcher.md:99` (`Your final reply is always one of these templates`)
+**Symptom:** a `claude -p --agent researcher` repo question ending in "answer briefly" came back as free prose, without the "Not found" or references sections.
+**Cause:** the prompt listed the templates but did not say they outrank the caller's wording.
+**Do instead:** state that the final reply is always the template, brevity shortens text inside sections only; retest with a "be brief" question.
+
 ## Codebase Patterns
 <!-- Conventions and architecture decisions that are not obvious from the code. -->
 
@@ -81,8 +87,26 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** Claude Code caps concurrent subagents (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, 20 in that session).
 **Do instead:** launch the failed groups in waves as slots free up, then check `run/findings/` against `run/prompts/` before finalize.
 
+### 2026-11-29 — Claude Code 2.1.302 subagents get Grep/Glob without Bash when `tools` lists them
+**Where:** `.claude/agents/researcher.md:4` (`tools`)
+**Symptom:** native Linux/macOS builds have no Grep/Glob by default, so a no-shell search agent looks impossible.
+**Cause:** searches normally go through Bash; naming `Grep, Glob` in an agent's `tools` without `Bash` restores them for that agent.
+**Do instead:** for a read-only agent list `Read, Grep, Glob` and omit `Bash` (and `Skill`, so it cannot invoke skills); check the `init` event of `--output-format stream-json`.
+
+### 2026-11-29 — a subagent that has `Bash` silently loses the `Grep, Glob` named in its `tools`
+**Where:** `.claude/agents/implementer.md:4` (`tools`)
+**Symptom:** in a headless trial run on 2.1.302 the `implementer` listed only Read, Edit, Write, Bash and Skill, while the read-only `planner` had Read, Grep and Glob.
+**Cause:** on native builds searches go through Bash, so the two names are dropped without an error once `Bash` is in the list.
+**Do instead:** word search steps in a Bash agent's prompt so that `grep` through Bash also satisfies them, and ask a trial run to list its tools.
+
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
+
+### 2026-11-29 — a colon followed by a space in an agent `description` breaks the YAML frontmatter
+**Where:** `.claude/agents/researcher.md:3` (`description`)
+**Symptom:** a strict YAML parser fails with `mapping values are not allowed here`; headless `claude -p --agent researcher` runs still answered like the agent, so behaviour tests did not show it.
+**Cause:** `description` is an unquoted YAML scalar, where `: ` starts a new mapping.
+**Do instead:** avoid `: ` in unquoted frontmatter values (or quote the value) and after each edit parse the frontmatter, e.g. `python3 -c` with `yaml.safe_load`.
 
 ## Session Notes
 <!-- Dated wrap-ups: what changed, what is left. 2–3 lines each. -->

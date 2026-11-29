@@ -16,7 +16,9 @@
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
       "Bash(git reset --hard:*)",
-      "Bash(git clean:*)"
+      "Bash(git clean:*)",
+      "Bash(docker compose down -v:*)",
+      "Bash(docker compose down --volumes:*)"
     ],
     "ask": [
       "Bash(git push:*)",
@@ -42,6 +44,12 @@
   },
   "hooks": {
     "PreToolUse": [
+      {
+        "matcher": "Bash|Agent",
+        "hooks": [
+          { "type": "command", "command": "input=$(cat); case \"$input\" in *planner*|*implementer*) printf '%s' \"$input\" | node \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent-guard.mjs\" ;; esac", "timeout": 30, "onFailure": "block", "statusMessage": "agent guard" }
+        ]
+      },
       {
         "matcher": "Bash",
         "hooks": [

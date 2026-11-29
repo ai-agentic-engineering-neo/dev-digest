@@ -48,7 +48,11 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
   const noReviewYet = !!reviews && !hasAnyReview(reviews);
   // `isLoading`, not `isPending`: with no prId the query is disabled and the
   // tab must show the flat list rather than wait on the placeholder.
-  const { data: smartDiff, isLoading: smartLoading, isError: smartError } = useSmartDiff(prId, headSha);
+  const { data: smartDiff, isLoading: smartLoading, isError: smartError } = useSmartDiff(
+    prId,
+    headSha,
+    React.useMemo(() => files.map((f) => f.path), [files]),
+  );
 
   const [order, setOrder] = React.useState<DiffOrder>("smart");
   // null = the user has not chosen: findings (and comments with them) show when the PR has findings.

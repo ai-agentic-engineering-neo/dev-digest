@@ -1,15 +1,15 @@
-/* ReadyBody — a ready intent record: change type, confidence, summary, scope,
-   sources (links only to github.com), stale notice and the cost footer. */
+/* ReadyBody — a ready intent record: quoted intent, scope columns, risk areas,
+   stale notice, collapsed sources (links only to github.com) and the cost footer. */
 "use client";
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Badge } from "@devdigest/ui";
+import { Icon } from "@devdigest/ui";
 import type { PrIntentRecord } from "@devdigest/shared";
 import { formatCost, relativeTime } from "../../../../../helpers";
-import { CONFIDENCE_STYLE } from "../../constants";
-import { changeTypeKey, confidenceKey, isSafeSourceUrl, showTotalCost, sourceKindKey, sourceStateKey } from "../../helpers";
+import { hasRiskAreas, hasScope, isSafeSourceUrl, showTotalCost, sourceKindKey, sourceStateKey } from "../../helpers";
 import { s } from "../../styles";
+import { RiskAreas } from "../RiskAreas";
 
 interface ReadyBodyProps {
   record: PrIntentRecord;
@@ -19,27 +19,35 @@ interface ReadyBodyProps {
 
 export function ReadyBody({ record, stale, action }: ReadyBodyProps) {
   const t = useTranslations("intent");
-  const style = CONFIDENCE_STYLE[record.confidence];
   return (
     <div style={s.card}>
-      <div style={s.headRow}>
-        <Badge>{t(changeTypeKey(record.change_type))}</Badge>
-        <Badge color={style.color} bg={style.bg}>
-          {t(confidenceKey(record.confidence))}
-        </Badge>
-      </div>
-      <p style={s.summary}>{record.intent}</p>
+      <p style={s.quote}>{t("card.quoted", { text: record.intent })}</p>
 
-      {(record.in_scope.length > 0 || record.out_of_scope.length > 0) && (
-        <div style={s.lists}>
-          {record.in_scope.length > 0 && <ScopeList title={t("card.inScope")} items={record.in_scope} />}
-          {record.out_of_scope.length > 0 && <ScopeList title={t("card.outOfScope")} items={record.out_of_scope} />}
+      {hasScope(record) && (
+        <div style={s.scopeGrid}>
+          <ScopeColumn kind="in" title={t("card.inScope")} items={record.in_scope} />
+          <ScopeColumn kind="out" title={t("card.outOfScope")} items={record.out_of_scope} />
+        </div>
+      )}
+
+      {hasRiskAreas(record) && (
+        <>
+          <hr style={s.divider} />
+          <RiskAreas items={record.risk_areas} />
+        </>
+      )}
+
+      <hr style={s.divider} />
+
+      {stale && (
+        <div role="status" style={s.notice}>
+          {t("card.stale")}
         </div>
       )}
 
       {record.sources.length > 0 && (
-        <div>
-          <div style={s.listTitle}>{t("card.sources")}</div>
+        <details style={s.details}>
+          <summary style={s.detailsSummary}>{t("card.sourcesCount", { count: record.sources.length })}</summary>
           <ul style={s.sources}>
             {record.sources.map((src, i) => (
               <li key={`${src.kind}-${src.label}-${i}`} style={s.source}>
@@ -60,13 +68,7 @@ export function ReadyBody({ record, stale, action }: ReadyBodyProps) {
               </li>
             ))}
           </ul>
-        </div>
-      )}
-
-      {stale && (
-        <div role="status" style={s.notice}>
-          {t("card.stale")}
-        </div>
+        </details>
       )}
 
       <div style={s.footer}>
@@ -84,15 +86,27 @@ export function ReadyBody({ record, stale, action }: ReadyBodyProps) {
   );
 }
 
-function ScopeList({ title, items }: { title: string; items: string[] }) {
+function ScopeColumn({ kind, title, items }: { kind: "in" | "out"; title: string; items: string[] }) {
+  const t = useTranslations("intent");
+  const HeadingIcon = kind === "in" ? Icon.Check : Icon.X;
   return (
-    <div style={s.listBox}>
-      <div style={s.listTitle}>{title}</div>
-      <ul style={s.list}>
-        {items.map((x, i) => (
-          <li key={i}>{x}</li>
-        ))}
-      </ul>
+    <div>
+      <h3 style={{ ...s.scopeHeading, ...(kind === "in" ? s.scopeHeadingIn : s.scopeHeadingOut) }}>
+        <HeadingIcon size={13} aria-hidden />
+        {title}
+      </h3>
+      {items.length === 0 ? (
+        <span style={s.muted}>{t("card.noneStated")}</span>
+      ) : (
+        <ul style={s.scopeList}>
+          {items.map((x, i) => (
+            <li key={i} style={s.scopeItem}>
+              <span style={s.bullet} aria-hidden />
+              <span>{x}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

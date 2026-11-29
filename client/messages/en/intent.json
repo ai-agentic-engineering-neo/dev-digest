@@ -15,11 +15,14 @@
     "stale": "The PR changed since this intent was derived. It will be refreshed before the next review.",
     "inScope": "In scope",
     "outOfScope": "Out of scope",
-    "sources": "Sources",
     "fetched": "fetched",
     "notFetched": "not fetched",
     "footer": "{model} · {when} · {cost}",
-    "totalCost": "{cost} in total"
+    "totalCost": "{cost} in total",
+    "quoted": "“{text}”",
+    "riskAreas": "Risk areas",
+    "noneStated": "None stated",
+    "sourcesCount": "Sources ({count})"
   },
   "confidence": {
     "explicit": "From linked docs/issues",
@@ -47,5 +50,14 @@
     "ticket": "Ticket",
     "doc": "Doc",
     "external_link": "Link"
+  },
+  "riskKind": {
+    "security": "Security",
+    "dependency": "Dependency",
+    "performance": "Performance",
+    "data": "Data / migration",
+    "api_contract": "API contract",
+    "config": "Config / infra",
+    "other": "Other"
   }
 }

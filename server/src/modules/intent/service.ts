@@ -81,6 +81,8 @@ interface Prepared {
   provider: Provider;
   model: string;
   items: GatheredSource[];
+  /** Every path the PR changes: what a risk area may cite. */
+  changedPaths: ReadonlySet<string>;
   messages: ReturnType<typeof renderClassificationMessages>;
   hash: string;
 }
@@ -189,7 +191,7 @@ export class IntentService {
       timeoutMs: CLASSIFY_TIMEOUT_MS,
       maxRetries: CLASSIFY_MAX_RETRIES,
     });
-    const out = clampClassification(res.data);
+    const out = clampClassification(res.data, p.changedPaths);
     const confidence = deriveConfidence(p.items, out.unclear);
     const record = await this.deps.store.save({
       prId: p.pull.id,
@@ -208,6 +210,7 @@ export class IntentService {
       tokensOut: res.tokensOut,
       costUsd: res.costUsd,
       error: null,
+      riskAreas: out.risk_areas,
     });
     log?.info(
       {
@@ -218,6 +221,7 @@ export class IntentService {
         tokensOut: res.tokensOut,
         costUsd: res.costUsd,
         confidence,
+        riskAreas: out.risk_areas.length,
         sources: sourceKinds(record.sources),
       },
       'intent: classified',
@@ -248,6 +252,7 @@ export class IntentService {
       tokensOut: 0,
       costUsd: null,
       error: message(err).slice(0, 500),
+      riskAreas: [],
     };
     try {
       return await this.deps.store.save(failed);
@@ -261,17 +266,21 @@ export class IntentService {
     const repo = await this.deps.repos.getById(workspaceId, pull.repoId);
     if (!repo) throw new NotFoundError('Repository not found');
     const choice = await this.deps.model(workspaceId);
-    const gathered = await this.gather(pull, repo, log);
+    const { items: gathered, changedPaths } = await this.gather(pull, repo, log);
     const items = fitToBudget(gathered, MAX_INPUT_CHARS);
     const messages = renderClassificationMessages(items);
     const user = messages[1]!.content;
     const hash = createHash('sha256')
       .update([PROMPT_VERSION, choice.provider, choice.model, user].join('|'))
       .digest('hex');
-    return { pull, provider: choice.provider, model: choice.model, items, messages, hash };
+    return { pull, provider: choice.provider, model: choice.model, items, changedPaths, messages, hash };
   }
 
-  private async gather(pull: IntentPull, repo: Repo, log?: Logger): Promise<GatheredSource[]> {
+  private async gather(
+    pull: IntentPull,
+    repo: Repo,
+    log?: Logger,
+  ): Promise<{ items: GatheredSource[]; changedPaths: ReadonlySet<string> }> {
     const { files, commits } = await this.deps.pulls.filesAndCommits(pull.id);
     const items = baseSources({
       title: pull.title,
@@ -333,7 +342,7 @@ export class IntentService {
     for (const url of external) {
       items.push(gatheredSource('external_link', url, '', { fetched: false, note: 'not fetched' }));
     }
-    return items;
+    return { items, changedPaths: new Set(files.map((f) => f.path)) };
   }
 
   private async gatherIssues(

@@ -1,6 +1,8 @@
 # M3 — Intent Layer (server)
 
-Status: built
+Status: built — base feature (PR #11) and follow-up "risk areas"
+(plan [`docs/plans/m3-intent-card-risks.md`](../../docs/plans/m3-intent-card-risks.md))
+built. Sections marked **(follow-up)** describe it.
 
 ## Problem
 
@@ -30,6 +32,14 @@ reads them.
   `weak`.
 - A failure anywhere in the intent step never blocks or fails the review; the
   review runs without an intent block, and the run log says why.
+- **(follow-up)** The same classification call also returns a short list of
+  **risk areas** (kind from a closed enum + a short label + the changed paths
+  it comes from). The server keeps only risk areas that cite at least one
+  path the PR actually changes, caps them, stores them on `pr_intent`, returns
+  them in `PrIntentRecord.risk_areas`, and passes `kind` + `label` to the
+  review prompt inside the existing `pr-intent` fence. A risk area is a hint
+  where to look, never a finding: it does not reach grounding, the score or
+  the findings table.
 
 ## Non-goals
 
@@ -44,6 +54,10 @@ reads them.
   (see Open questions).
 - A per-agent or global switch to turn the intent off.
 - Keeping a history of classifications: `pr_intent` holds the latest one.
+- **(follow-up)** Blast Radius, the PR Brief block (`PrBrief`, and the
+  `Risk`/`Risks` contracts in `brief.ts`, which stay unchanged and unused
+  here), Smart Diff, a risk severity, a second LLM call for risks, and any
+  risk-derived finding.
 
 ## Behaviour
 
@@ -78,6 +92,43 @@ docs; the title and the body head are kept.
 - `weak` — only indirect data.
 - The model may downgrade, never upgrade: its `unclear: true` output turns any
   level into `weak`.
+
+### Risk areas (follow-up)
+
+The classification output gets a `risk_areas` list. Each item is
+`{ kind, label, paths }`:
+
+| `kind` | Meaning (model guidance) | Example label |
+|---|---|---|
+| `security` | auth, permissions, secrets, crypto, input handling, sessions | Auth surface touched |
+| `dependency` | a package added, removed or upgraded (manifest or lockfile changed) | New dependency: ioredis |
+| `performance` | extra I/O, round-trips, loops over data, caching, hot paths | Adds Redis round-trip per request |
+| `data` | schema, migration, persistence format, data deletion | New migration on `users` |
+| `api_contract` | a public route, response shape, exported type or event changed | Response shape of /api/items changed |
+| `config` | env vars, CI, build, deployment, infrastructure files | CI workflow changed |
+| `other` | anything that deserves attention and fits none of the above | Feature flag default flipped |
+
+Rules, applied in `domain.ts` (`clampClassification`), never trusted from the
+model:
+
+1. The LLM schema stays bound-free (no `.min/.max`, see `../INSIGHTS.md`
+   2026-11-28); `kind` is a closed enum, which strict `json_schema` supports.
+2. Each label is trimmed and cut to `MAX_RISK_LABEL_CHARS` (80); an empty label
+   drops the item.
+3. Each cited path is cut to 300 chars first (model output is unbounded), a
+   trailing ` (+N/-M)` stat suffix copied from the prompt is stripped with an
+   anchored, bounded regex, and the path is kept only if it is exactly one of
+   the PR's stored changed paths. At most `MAX_RISK_PATHS` (3) per item.
+4. An item with no surviving path is dropped (grounding in the inputs). A PR
+   with no stored file list therefore gets no risk areas.
+5. Duplicates (same `kind` and case-insensitive label) are merged; at most
+   `MAX_RISK_AREAS` (5) are kept, in the model's order.
+6. A `failed` record stores `risk_areas: []`.
+
+`PROMPT_VERSION` becomes `intent-v2`. It is part of the input hash, so every
+cached intent is reclassified once, before the next review or on Recompute.
+Until then `GET /pulls/:id/intent` returns the old record with
+`risk_areas: []` (column default) and `stale` unchanged.
 
 ### Call sequence
 
@@ -169,6 +220,11 @@ record and `stale: true` when the PR head SHA differs from the record's
   | `total_cost_usd` | double precision, default 0 | sum over every call for the PR, because the PK overwrites the last call |
   | `error` | text, nullable | why the last call failed |
   | `created_at` | timestamptz default now() | when the stored record was produced; `stale` check |
+  | `risk_areas` **(follow-up)** | jsonb `IntentRiskArea[]`, not null, default `[]` | clamped, path-grounded risk areas of the last classification; shown as chips and passed to the prompt |
+
+  **(follow-up)** The `risk_areas` column comes from a second add-only
+  migration (`pnpm db:generate`, `0019_*`): no drop, no rename, so no
+  interactive prompt (`../INSIGHTS.md` 2026-11-28).
 
   Enums are `text(..., { enum })` like `conventions.status`, not `pgEnum`. No
   index beyond the PK (reads are by `pr_id`).
@@ -186,6 +242,16 @@ record and `stale: true` when the PR head SHA differs from the record's
     `IntentClassification` (LLM output, bound-free: `intent` string,
     `in_scope` string[], `out_of_scope` string[], `change_type`, `unclear`
     boolean).
+  - **(follow-up)** `review-api.ts`: `IntentRiskKind = z.enum(['security',
+    'dependency', 'performance', 'data', 'api_contract', 'config', 'other'])`;
+    `IntentRiskArea = z.object({ kind: IntentRiskKind, label: z.string(),
+    paths: z.array(z.string()) })` (bound-free; used both as the LLM output
+    item and as the stored item, one schema); `IntentClassification.risk_areas:
+    z.array(IntentRiskArea)` (required: strict structured output needs every
+    property); `PrIntentRecord.risk_areas: z.array(IntentRiskArea)`. The PR
+    Brief `Risk`/`Risks` contracts in `brief.ts` are not reused: their `kind`
+    is free text, they carry a `severity` (which would read as a finding) and
+    `PrBrief` composes them for a later milestone.
   - `trace.ts`: `PromptAssembly.intent` (string, nullish); `RunTrace.intent`
     (`RunIntentTrace`, nullish: `status` `used`/`absent`/`failed`,
     `confidence`, `change_type`, `cached`, `input_hash`, `provider`, `model`,
@@ -216,6 +282,15 @@ sources do not state a motivation; do not judge code quality; return JSON. No
 tools. User message: one `wrapUntrusted(<kind>, …)` block per source, in the
 order docs, issues, body, title, branch, commits, paths/stats, ticket keys,
 each headed by a trusted line naming its kind.
+
+**(follow-up)** `PROMPT_VERSION = 'intent-v2'`. The system prompt gains: list
+in `risk_areas` at most 5 areas of the change that deserve reviewer attention;
+`kind` from the allowed values; `label` a short noun phrase (under 8 words,
+e.g. "New dependency: ioredis"); `paths` the changed paths it comes from,
+copied exactly from the changed-paths block without the `(+N/-M)` counts;
+list only what the changed paths, stats or sources show, and leave the list
+empty when nothing stands out; a risk area is where to look, not a defect —
+do not judge code quality. The user message is unchanged (same fences).
 
 ### Logging and cost
 
@@ -257,6 +332,17 @@ each headed by a trusted line naming its kind.
 - [ ] The `review_intent` model selected in Settings is the one called.
 - [ ] Findings are still grounded on diff lines only; the intent changes no
       grounding rule.
+- [ ] **(follow-up)** A classification answer with risk areas is stored with
+      at most 5 items, labels ≤ 80 chars, ≤ 3 paths each, every path one of
+      the PR's changed paths; an item citing only unknown paths is dropped.
+- [ ] **(follow-up)** `GET /pulls/:id/intent` returns `risk_areas` on the
+      record; a failed record has `risk_areas: []`.
+- [ ] **(follow-up)** The review prompt of a PR with stored risk areas lists
+      them (kind and label, no paths) inside the single `pr-intent` fence; the
+      grounding gate, the score and the findings are unchanged by them.
+- [ ] **(follow-up)** After deploying `intent-v2`, the first review of a PR
+      with a cached `intent-v1` record makes exactly one new classification
+      call.
 
 ## Tests
 
@@ -281,6 +367,15 @@ each headed by a trusted line naming its kind.
   round-trip of every column; `total_cost_usd` accumulates.
 - `test/routes-smoke.test.ts` (extend): both routes answer with the contract
   shape; 404 for an unknown PR.
+- **(follow-up)** `test/intent-domain.test.ts`: `clampClassification` keeps a
+  risk area citing a changed path (stat suffix stripped), drops one citing
+  only unknown paths, caps count/label/paths, merges duplicates; with an
+  empty changed-path set every risk area is dropped.
+  `test/intent-service.test.ts`: the stored record carries the clamped
+  `risk_areas`; a failed record stores `[]`; a record stored with the old
+  prompt version is reclassified (hash differs). `test/reviews-intent.test.ts`:
+  `toIntentPrompt` passes `kind` + `label` only. `test/intent.it.test.ts`:
+  `risk_areas` round-trips and defaults to `[]`.
 
 ## Related specs
 
@@ -320,3 +415,8 @@ issue context in LLM code review (https://arxiv.org/abs/2511.07017).
 - `listClosingIssues` needs the token to read issues via GraphQL; the exact
   fine-grained PAT permission is unconfirmed. The fallback keeps the feature
   working without it.
+- **(follow-up)** Drop a risk area with no changed-path citation (proposed),
+  or keep body/doc-only risks? Proposed: drop; a risk area must point at the
+  change, and the path check is the one deterministic ground we have.
+- **(follow-up)** Show which records predate `intent-v2` (no risk areas yet)?
+  Proposed: no; the next review or Recompute refreshes them.

@@ -27,6 +27,10 @@ const RECORD: PrIntentRecord = {
   cost_usd: 0.0004,
   total_cost_usd: 0.0004,
   error: null,
+  risk_areas: [
+    { kind: "security", label: "Auth surface touched", paths: ["src/auth.ts"] },
+    { kind: "dependency", label: "New dependency: ioredis", paths: ["package.json"] },
+  ],
   created_at: new Date().toISOString(),
 };
 
@@ -42,7 +46,14 @@ describe("IntentCard", () => {
     expect(screen.getByText("From linked docs/issues")).toBeInTheDocument();
     expect(screen.getByText("Feature")).toBeInTheDocument();
     expect(screen.getByText("limiter middleware")).toBeInTheDocument();
-    expect(screen.queryByText("Out of scope")).not.toBeInTheDocument();
+    expect(screen.getByText("Out of scope")).toBeInTheDocument();
+    expect(screen.getByText("None stated")).toBeInTheDocument();
+    expect(screen.getByText("Auth surface touched")).toBeInTheDocument();
+    expect(screen.getByText("New dependency: ioredis")).toBeInTheDocument();
+    const chip = screen.getByText("Auth surface touched").closest("li");
+    expect(chip).toHaveAttribute("title", expect.stringContaining("Security"));
+    expect(chip).toHaveAttribute("title", expect.stringContaining("src/auth.ts"));
+    fireEvent.click(screen.getByText("Sources (2)"));
     expect(screen.getByRole("link", { name: "docs/plans/x.md" })).toHaveAttribute(
       "href",
       "https://github.com/acme/api/blob/main/docs/plans/x.md",
@@ -55,6 +66,13 @@ describe("IntentCard", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/Could not derive the intent/);
     expect(alert).toHaveTextContent(/model down/);
+  });
+
+  it("shows no risk-areas heading when there are none", async () => {
+    mockApi(() => ({ intent: { ...RECORD, risk_areas: [] }, stale: false }));
+    renderWithProviders(<IntentCard prId="pr1" />);
+    expect(await screen.findByText(/Rate limit the public API/)).toBeInTheDocument();
+    expect(screen.queryByText("Risk areas")).not.toBeInTheDocument();
   });
 
   it("empty state: Derive now posts the recompute once and shows the result", async () => {

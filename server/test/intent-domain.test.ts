@@ -170,12 +170,57 @@ describe('clampClassification', () => {
       out_of_scope: ['b'.repeat(500)],
       change_type: 'feature',
       unclear: false,
+      risk_areas: [],
     };
-    const c = clampClassification(out);
+    const c = clampClassification(out, new Set());
     expect(c.intent).toHaveLength(600);
     expect(c.in_scope).toHaveLength(8);
     expect(c.in_scope[0]).toBe('item 0');
     expect(c.out_of_scope[0]).toHaveLength(200);
+  });
+
+  describe('risk areas', () => {
+    const base: IntentClassification = {
+      intent: 'x',
+      in_scope: [],
+      out_of_scope: [],
+      change_type: 'feature',
+      unclear: false,
+      risk_areas: [],
+    };
+    const changed = new Set(['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts', 'src/e.ts']);
+    const run = (risk_areas: IntentClassification['risk_areas'], paths: ReadonlySet<string> = changed) =>
+      clampClassification({ ...base, risk_areas }, paths).risk_areas;
+
+    it('keeps a grounded risk and strips the stat suffix from its path', () => {
+      expect(run([{ kind: 'security', label: ' Auth surface ', paths: ['src/a.ts (+3/-1)'] }])).toEqual([
+        { kind: 'security', label: 'Auth surface', paths: ['src/a.ts'] },
+      ]);
+    });
+    it('drops a risk that cites only unknown paths', () => {
+      expect(run([{ kind: 'data', label: 'Migration', paths: ['src/unknown.ts'] }])).toEqual([]);
+    });
+    it('drops every risk when no path is known', () => {
+      expect(run([{ kind: 'data', label: 'Migration', paths: ['src/a.ts'] }], new Set())).toEqual([]);
+    });
+    it('caps items, label length and paths', () => {
+      const many = Array.from({ length: 7 }, (_, i) => ({
+        kind: 'other' as const,
+        label: `label ${i}`,
+        paths: ['src/a.ts'],
+      }));
+      expect(run(many)).toHaveLength(5);
+      const [long] = run([{ kind: 'config', label: 'l'.repeat(200), paths: [...changed] }]);
+      expect(long!.label).toHaveLength(80);
+      expect(long!.paths).toHaveLength(3);
+    });
+    it('merges duplicates of kind and label, first wins', () => {
+      const out = run([
+        { kind: 'api_contract', label: 'Public API', paths: ['src/a.ts'] },
+        { kind: 'api_contract', label: 'public api', paths: ['src/b.ts'] },
+      ]);
+      expect(out).toEqual([{ kind: 'api_contract', label: 'Public API', paths: ['src/a.ts'] }]);
+    });
   });
 });
 

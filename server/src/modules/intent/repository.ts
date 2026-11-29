@@ -25,6 +25,7 @@ function toRecord(row: IntentRow): PrIntentRecord {
     cost_usd: row.costUsd,
     total_cost_usd: row.totalCostUsd,
     error: row.error,
+    risk_areas: row.riskAreas,
     created_at: row.createdAt.toISOString(),
   };
 }
@@ -56,6 +57,7 @@ export class IntentRepository implements IntentStore {
       tokensOut: r.tokensOut,
       costUsd: r.costUsd,
       error: r.error,
+      riskAreas: r.riskAreas,
     };
     const { prId: _pk, ...overwrite } = values;
     const [row] = await this.db

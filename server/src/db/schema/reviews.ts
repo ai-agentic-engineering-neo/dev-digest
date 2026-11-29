@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { pgTable, uuid, text, integer, jsonb, timestamp, doublePrecision, index } from 'drizzle-orm/pg-core';
-import type { IntentSource } from '@devdigest/shared';
+import type { IntentRiskArea, IntentSource } from '@devdigest/shared';
 import { now } from './_shared';
 import { workspaces } from './core';
 import { pullRequests } from './pulls';
@@ -91,6 +91,7 @@ export const prIntent = pgTable('pr_intent', {
   costUsd: doublePrecision('cost_usd'),
   totalCostUsd: doublePrecision('total_cost_usd').notNull().default(0),
   error: text('error'),
+  riskAreas: jsonb('risk_areas').$type<IntentRiskArea[]>().notNull().default(sql`'[]'::jsonb`),
   createdAt: now(),
 });
 

@@ -1,6 +1,10 @@
 # M3 — Intent Layer (client)
 
-Status: built
+Status: built — base feature (PR #11) and follow-up "card matches the
+design + risk-area chips" (plan
+[`docs/plans/m3-intent-card-risks.md`](../../docs/plans/m3-intent-card-risks.md))
+built. Items marked **(follow-up)** describe it and replace the
+earlier layout where they differ.
 
 ## Problem
 
@@ -57,6 +61,65 @@ run trace cannot show the intent block either.
 3. When a review run settles (`useRefreshPrRuns` / `invalidatePrRuns`), the
    intent query is invalidated too, so a card that was empty shows the intent
    the review produced.
+### Card layout (follow-up)
+
+The card follows the PR-page design (Intent card next to Blast Radius; Blast
+Radius itself is out of scope, so the card keeps the full Overview width).
+Order, top to bottom — the design's parts first, the extra M3 parts compact
+below them:
+
+```
+┌ Card ───────────────────────────────────────────────────────┐
+│ ◎ INTENT                       [Feature] [From linked docs]  │ header: SectionLabel inside the card,
+│                                                              │   meta badges in its `right` slot
+│ “Add rate limiting to public API endpoints to prevent        │ quoted italic intent
+│  abuse from unauthenticated clients.”                        │
+│ ✓ IN SCOPE                     ✕ OUT OF SCOPE                │ two columns (wrap to one when narrow)
+│ · Add middleware for limiting  · Authentication changes      │
+│ · Apply to /api/public/*       · Adding new endpoints        │
+│ ──────────────────────────────────────────────────────────── │ divider
+│ ⚠ RISK AREAS                                                 │
+│ [🛡 Auth surface touched] [📦 New dependency: ioredis]         │ chips, icon by kind
+│ [⚡ Adds Redis round-trip per request]                         │
+│ ──────────────────────────────────────────────────────────── │ divider
+│ ⓘ The PR changed since this intent was derived. …            │ stale notice (only when stale)
+│ ▸ Sources (5)                                                │ <details>, closed by default
+│ gpt-4.1-mini · 3 h ago · $0.0004            [↻ Recompute]    │ footer
+└──────────────────────────────────────────────────────────────┘
+```
+
+- Header: `SectionLabel icon="Target"` rendered **inside** the `Card` in every
+  state (loading, error, empty, failed, ready). In the ready state its `right`
+  slot holds the change-type `Badge` and the confidence `Badge` (unchanged
+  colours and texts).
+- Intent: one paragraph, italic, wrapped in typographic quotes through the
+  message `intent.card.quoted` (`“{text}”`), not literal quotes in JSX.
+- Scope: a two-column grid (`repeat(auto-fit, minmax(220px, 1fr))`). Each
+  column has an uppercase heading with an icon — In scope: `Check` in
+  `var(--ok)` with the heading text in `var(--ok)`; Out of scope: `X` in
+  `var(--text-muted)`. Items are a list with a small dot bullet (a styled
+  `span`, no glyph text). When one list is empty its column shows a muted
+  "None stated"; when both are empty the scope block is hidden.
+- Divider, then **Risk areas** when `risk_areas` is non-empty: a heading with
+  `AlertTriangle` and one chip per item, as a `<ul>` of `<li>` chips
+  (non-interactive, so not the `Chip` button). Chip = coloured icon by kind +
+  label in `var(--text-secondary)`, `1px solid var(--border)`, radius 6,
+  transparent background; `title` = the kind name and the cited paths. The icon
+  is `aria-hidden`; the chip's text is the label. Kind → icon / colour:
+  `security` Shield / `var(--crit)`, `dependency` Boxes / `var(--warn)`,
+  `performance` Zap / `var(--info)`, `data` Database / `var(--warn)`,
+  `api_contract` Globe / `var(--accent-text)`, `config` Wrench / `var(--info)`,
+  `other` AlertTriangle / `var(--text-muted)`. When `risk_areas` is empty the
+  heading, chips and their divider are hidden (old `intent-v1` records have
+  none until reclassified).
+- Below a divider, the extras: the stale notice (unchanged text), the sources
+  list inside a native `<details>` whose `<summary>` reads "Sources (N)"
+  (closed by default; content and the github-only link rule unchanged), and
+  the footer (model · relative time · cost · total, unchanged) with Recompute
+  on the right.
+- Failed / empty / error / loading states keep their content; only the header
+  moves inside the card.
+
 4. Trace drawer: when `trace.prompt_assembly.intent` is not null, a
    `PromptBlock` "Intent" with its own colour, placed after "Skills". When
    `trace.intent` is present, a Configuration row "Intent" shows e.g.
@@ -83,6 +146,17 @@ run trace cannot show the intent block either.
   - No `@devdigest/ui` change: uses `Badge`/`Chip`, `SectionLabel`, `Button`,
     `Skeleton`, `ErrorState`, `EmptyState` from the barrel (verify names in
     `src/vendor/ui/README.md`).
+- **(follow-up)** `_components/IntentCard/`: `IntentCard.tsx` (header inside
+  the card), `_components/ReadyBody/ReadyBody.tsx` (new order, scope columns,
+  `<details>` sources), new `_components/RiskAreas/` (`RiskAreas.tsx`,
+  `index.ts`), `constants.ts` (`RISK_KIND_STYLE: Record<IntentRiskKind, {
+  icon: IconName; color: string }>`), `helpers.ts` (`riskKindKey`,
+  `riskTitlePaths`, `hasScope`), `styles.ts` (quote, scope grid, column
+  heading, bullet, divider, chip, chip list, details/summary). No
+  `@devdigest/ui` change: `Card`, `SectionLabel`, `Badge`, `Button`, `Icon`,
+  `EmptyState`, `ErrorState`, `Skeleton` from the barrel. Strings:
+  `intent.card.quoted`, `intent.card.riskAreas`, `intent.card.noneStated`,
+  `intent.card.sourcesCount`, `intent.riskKind.*`.
 - Hooks: `src/lib/hooks/intent.ts` (new) — `usePrIntent(prId)`,
   `useRecomputeIntent(prId)`; `queryKeys.prIntent(prId)` in
   `src/lib/hooks/query-keys.ts`; `invalidatePrRuns` also invalidates it.
@@ -92,7 +166,8 @@ run trace cannot show the intent block either.
 - Contracts: `PrIntentResponse`, `PrIntentRecord`, `IntentSource`,
   `IntentConfidence`, `IntentChangeType`, `RunIntentTrace`,
   `PromptAssembly.intent` from `@devdigest/shared` (client copy identical to
-  the server copy).
+  the server copy). **(follow-up)** plus `IntentRiskKind`, `IntentRiskArea`
+  and `PrIntentRecord.risk_areas` (see the server spec).
 
 ## Acceptance criteria
 
@@ -108,6 +183,18 @@ run trace cannot show the intent block either.
 - [ ] A run trace with an intent shows the Intent prompt block and the
       Configuration row; an older trace renders unchanged.
 - [ ] No hardcoded user-facing English in the new or edited components.
+- [ ] **(follow-up)** A ready record renders, in this order: the "Intent"
+      header with the change-type and confidence badges, the quoted intent,
+      In scope / Out of scope side by side, the risk-area chips (one per
+      `risk_areas` item, label visible, kind and paths in the `title`), then
+      stale notice, collapsed "Sources (N)" and the footer with Recompute.
+- [ ] **(follow-up)** A record with `risk_areas: []` shows no Risk areas
+      heading; a record with one empty scope list shows "None stated" in that
+      column.
+- [ ] **(follow-up)** Opening "Sources (N)" shows the same sources and
+      github-only links as before.
+- [ ] **(follow-up)** Colours come from CSS variables only; no
+      `src/vendor/ui` file changes.
 
 ## Tests
 
@@ -117,6 +204,12 @@ run trace cannot show the intent block either.
 - `IntentCard/IntentCard.test.tsx` (`renderWithProviders` + `mockApi`):
   ready record renders; empty state + Derive now posts once; failed record;
   recompute error inline.
+- **(follow-up)** `IntentCard/helpers.test.ts`: `riskKindKey`,
+  `riskTitlePaths`, `hasScope`. `IntentCard/IntentCard.test.tsx`: the ready
+  test asserts the risk chips and "None stated", opens "Sources" before
+  asserting the links; a record with `risk_areas: []` has no Risk areas
+  heading. The trace drawer needs no change (the prompt block shows whatever
+  section the server rendered).
 - `RunTraceDrawer/RunTraceDrawer.test.tsx` (extend): intent block and row
   shown; absent for an old trace. `RunTraceDrawer/helpers.test.ts` (new or
   extended) for `intentTraceSummary`.

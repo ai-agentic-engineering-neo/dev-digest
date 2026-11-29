@@ -157,7 +157,7 @@ Zod schemas in `src/vendor/shared/contracts/review-api.ts` (`PrIntentResponse`,
 
 | Route | What it does |
 |-------|--------------|
-| `GET /pulls/:id/intent` | Returns `{ intent, stale }`: the stored record (or `null`) and whether the PR head or update time moved past it. Makes no LLM or GitHub call. |
+| `GET /pulls/:id/intent` | Returns `{ intent, stale }`: the stored record (or `null`) and whether the PR head or update time moved past it. Makes no LLM or GitHub call. The record includes `risk_areas`: up to 5 items of `{ kind, label, paths }` (`kind` is one of `security`, `dependency`, `performance`, `data`, `api_contract`, `config`, `other`; every path is a file the PR changes). It is `[]` for a `failed` record, and for a record made before `intent-v2` until it is recomputed. |
 | `POST /pulls/:id/intent/recompute` | No body. Classifies now with one LLM call, ignoring the cache and the failure backoff, and returns the new `{ intent, stale }`. Rate limit 6 per minute. |
 
 | Status | Code | When |

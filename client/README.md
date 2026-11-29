@@ -39,8 +39,13 @@ flowchart TD
 ```
 
 The PR detail Overview tab shows the `IntentCard` (`_components/IntentCard/`,
-data from `src/lib/hooks/intent.ts`): the derived intent, confidence, sources and
-Recompute. The run trace drawer shows the intent step of each run.
+data from `src/lib/hooks/intent.ts`). A ready record renders top to bottom: the
+header with change-type and confidence badges, the intent as an italic quote,
+the In scope and Out of scope columns (an empty column says "None stated"; both
+hide only when both lists are empty), risk-area chips from `_components/RiskAreas`
+(label visible, kind and paths in the `title`; no heading when `risk_areas` is
+empty), the stale notice, a collapsed "Sources (N)" list, and the footer with
+Recompute. Risk areas are hints, never findings. The run trace drawer shows the intent step of each run.
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated

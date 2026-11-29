@@ -47,6 +47,11 @@ export function hasScope(record: Pick<PrIntentRecord, "in_scope" | "out_of_scope
   return record.in_scope.length > 0 || record.out_of_scope.length > 0;
 }
 
+/** Whether a scope column has nothing to list; it then shows the "none stated" text. */
+export function isEmptyScope(items: readonly string[]): boolean {
+  return items.length === 0;
+}
+
 /** Whether the record has risk areas; none hides the whole Risk areas block. */
 export function hasRiskAreas(record: Pick<PrIntentRecord, "risk_areas">): boolean {
   return record.risk_areas.length > 0;

@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import type { ScopeKind } from "./constants";
 
 /** Uppercase section heading shared by the scope columns and the risk-areas block. */
 export const sectionHeading = {
@@ -16,8 +17,8 @@ export const s = {
   card: { display: "flex", flexDirection: "column", gap: 12 } satisfies CSSProperties,
   headBadges: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } satisfies CSSProperties,
   quote: { margin: 0, fontSize: 15, lineHeight: 1.55, fontStyle: "italic", color: "var(--text-primary)" } satisfies CSSProperties,
-  scopeGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 24 } satisfies CSSProperties,
-  scopeHeading: (kind: "in" | "out"): CSSProperties => ({
+  scopeGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "calc(var(--gap) * 3)" } satisfies CSSProperties,
+  scopeHeading: (kind: ScopeKind): CSSProperties => ({
     ...sectionHeading,
     marginBottom: 8,
     color: kind === "in" ? "var(--ok)" : "var(--text-muted)",

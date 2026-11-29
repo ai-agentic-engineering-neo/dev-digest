@@ -105,7 +105,7 @@ describe("Run Trace drawer — intent (M3)", () => {
       },
     };
     renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
-    expect(screen.getByText("explicit · cached")).toBeInTheDocument();
+    expect(screen.getByText("linked docs · cached")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Prompt assembly"));
     expect(screen.getByText("PR intent (dynamic)")).toBeInTheDocument();
   });

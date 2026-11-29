@@ -105,6 +105,7 @@ also uses.
 - 2026-11-29 — M3 intent: a missing LLM key (`NotConfiguredError`) or a failure in `prepare` stores no `failed` `pr_intent` record — a stored failure starts the 10-minute backoff (`FAILURE_BACKOFF_MS`), which would keep blocking classification after the user adds the key. Only a failed classification call is recorded. Keep this when touching `forReview`; `recompute` rethrows `NotConfiguredError` as the 409. Evidence: server/src/modules/intent/service.ts:131
 
 - 2026-11-29 — Bumping the intent `PROMPT_VERSION` changes every input hash, so each cached `pr_intent` record is reclassified once on its next review (one cheap-model call per PR). Bump it only when the classification output or prompt meaning changes, and expect that cost across all open PRs. Evidence: server/src/modules/intent/constants.ts:69
+- 2026-11-29 — A `:batch` model id is now refused at the edge and ignored at resolve time: `SettingsService.update` throws 400 `batch_model_not_supported` for a `feature_models` entry ending in `:batch`, and `getFeatureModelOverride` returns `undefined` for a stored one, so existing bad values fall back to the registry default with no data migration. Settings pickers hide batch models; the client also strips stale batch entries from the map it saves, otherwise the whole PUT would 400. Evidence: server/src/modules/settings/domain.ts:1
 
 ## Recurring Errors & Fixes
 
@@ -143,6 +144,7 @@ also uses.
 - 2026-11-28 — M2 Conventions Extractor built (`modules/conventions`, migration 0016); second dev stack run from a worktree on API_PORT=3101 / WEB_PORT=3100 with `.env` symlinked.
 - 2026-11-29 — M3 intent layer implemented (modules/intent, migration 0018, reviews executor step); route 200/404 tests live in intent.it.test.ts because routes-smoke has no DB and getContext needs one.
 - 2026-11-29 — M3 risk areas (migration 0019, `intent-v2`): `IntentRiskArea` is both the LLM item and the stored item; `clampClassification(out, changedPaths)` keeps only risks citing a changed path, so a PR with no stored file list gets none; only `kind: label` reaches the review prompt.
+- 2026-11-29 — intent cleanup: batch-model guard (settings domain.ts, service.ts, feature-models.ts).
 
 ## Open Questions
 

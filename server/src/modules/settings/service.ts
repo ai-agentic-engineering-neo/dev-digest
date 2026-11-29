@@ -5,7 +5,9 @@ import type {
   Settings,
   SettingsUpdate,
 } from '@devdigest/shared';
+import { BadRequestError } from '../../platform/errors.js';
 import { GITHUB_PROVIDER, SECRET_KEY_BY_PROVIDER } from './constants.js';
+import { findBatchFeatureModel } from './domain.js';
 import type { ProviderClients, SecretVault, SettingsStore } from './ports.js';
 
 /**
@@ -31,6 +33,14 @@ export class SettingsService {
   }
 
   async update(workspaceId: string, userId: string, values: SettingsUpdate): Promise<Settings> {
+    const batch = findBatchFeatureModel(values.feature_models);
+    if (batch) {
+      throw new BadRequestError(
+        'batch_model_not_supported',
+        `Feature "${batch.feature}" cannot use the batch model "${batch.model}": batch models do not support chat/completions.`,
+        { feature: batch.feature, model: batch.model },
+      );
+    }
     await this.deps.settings.put(workspaceId, userId, values);
     return this.deps.settings.get(workspaceId);
   }

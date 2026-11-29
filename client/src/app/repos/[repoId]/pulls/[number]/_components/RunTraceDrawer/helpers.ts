@@ -1,5 +1,5 @@
 import type { LogLine } from "@devdigest/ui";
-import type { RunIntentTrace, RunTrace } from "@devdigest/shared";
+import type { IntentConfidence, RunIntentTrace, RunTrace } from "@devdigest/shared";
 import { formatCost, formatTokenPair } from "../../../helpers";
 
 interface RawEvent {
@@ -28,16 +28,38 @@ export function formatTokens(tokensIn: number, tokensOut: number): string {
   return `${(tokensIn / 1000).toFixed(0)}k→${(tokensOut / 1000).toFixed(1)}k`;
 }
 
-/** The Configuration row for the intent step: a message key (under `trace.intent`) and its values. */
-export function intentTraceSummary(intent: RunIntentTrace): { key: string; values: Record<string, string> } {
-  const confidence = intent.confidence ?? "weak";
+/** Message key under `trace.intent` for the Configuration row of the intent step. */
+export type IntentTraceKey =
+  | "cached"
+  | "cachedNoConfidence"
+  | "classified"
+  | "classifiedNoConfidence"
+  | "absent"
+  | "absentNoNote"
+  | "failed"
+  | "failedNoNote";
+
+/**
+ * The Configuration row for the intent step: a message key, the confidence to
+ * translate (null when the trace has none; never invented), and plain values.
+ */
+export function intentTraceSummary(intent: RunIntentTrace): {
+  key: IntentTraceKey;
+  confidence: IntentConfidence | null;
+  values: Record<string, string>;
+} {
+  const confidence = intent.confidence ?? null;
   if (intent.status === "used") {
-    if (intent.cached) return { key: "cached", values: { confidence } };
+    const suffix = confidence ? "" : "NoConfidence";
+    if (intent.cached) return { key: `cached${suffix}`, confidence, values: {} };
     return {
-      key: "classified",
-      values: { confidence, tokens: formatTokenPair(intent.tokens_in, intent.tokens_out), cost: formatCost(intent.cost_usd) },
+      key: `classified${suffix}`,
+      confidence,
+      values: { tokens: formatTokenPair(intent.tokens_in, intent.tokens_out), cost: formatCost(intent.cost_usd) },
     };
   }
   const base = intent.status === "failed" ? "failed" : "absent";
-  return intent.note ? { key: base, values: { note: intent.note } } : { key: `${base}NoNote`, values: {} };
+  return intent.note
+    ? { key: base, confidence: null, values: { note: intent.note } }
+    : { key: `${base}NoNote`, confidence: null, values: {} };
 }

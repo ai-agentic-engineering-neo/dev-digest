@@ -143,9 +143,10 @@ function SkillsMeta({ assembly }: { assembly: PromptAssembly }) {
   );
 }
 
-/** "explicit · cached", "inferred · 1.2K→180 tokens · $0.0004", or "absent/failed — note". */
+/** "linked docs · cached", "from description · 1.2K→180 tokens · $0.0004", or "absent/failed — note". */
 function IntentRowValue({ intent }: { intent: RunIntentTrace }) {
   const t = useTranslations("runs");
-  const { key, values } = intentTraceSummary(intent);
-  return <span>{t(`trace.intent.${key}`, values)}</span>;
+  const { key, confidence, values } = intentTraceSummary(intent);
+  const all = confidence ? { ...values, confidence: t(`trace.intent.confidence.${confidence}`) } : values;
+  return <span>{t(`trace.intent.${key}`, all)}</span>;
 }

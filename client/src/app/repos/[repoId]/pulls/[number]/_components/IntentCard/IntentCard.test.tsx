@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { cleanup, screen, fireEvent } from "@testing-library/react";
+import { cleanup, screen, fireEvent, within } from "@testing-library/react";
 import type { PrIntentRecord } from "@devdigest/shared";
 import { renderWithProviders, mockApi, ApiErrorReply } from "@/test/render";
 import { IntentCard } from "./IntentCard";
@@ -50,8 +50,10 @@ describe("IntentCard", () => {
     expect(screen.getByText("None stated")).toBeInTheDocument();
     expect(screen.getByText("Auth surface touched")).toBeInTheDocument();
     expect(screen.getByText("New dependency: ioredis")).toBeInTheDocument();
-    const chip = screen.getByText("Auth surface touched").closest("li");
-    expect(chip).toHaveAttribute("title", expect.stringContaining("Security"));
+    const risks = screen.getByRole("list", { name: "Risk areas" });
+    expect(within(risks).getAllByRole("listitem")).toHaveLength(2);
+    const chip = within(risks).getByTitle(/Security/);
+    expect(chip).toHaveTextContent("Auth surface touched");
     expect(chip).toHaveAttribute("title", expect.stringContaining("src/auth.ts"));
     fireEvent.click(screen.getByText("Sources (2)"));
     expect(screen.getByRole("link", { name: "docs/plans/x.md" })).toHaveAttribute(

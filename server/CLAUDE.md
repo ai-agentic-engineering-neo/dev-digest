@@ -4,7 +4,7 @@ Fastify 5 · Drizzle ORM 0.45 · postgres.js 3 · OpenAI SDK 4 · Anthropic SDK 
 Architecture and API map: [README.md](README.md) · root rules: [../CLAUDE.md](../CLAUDE.md)
 
 ## Commands
-- `pnpm dev` (tsx watch, :3001) · `pnpm typecheck` · `pnpm test`
+- `pnpm dev` (tsx watch, :3001) · `pnpm typecheck` · `pnpm test` · `pnpm lint:arch` (layer import rules)
 - Unit only: `pnpm exec vitest run --exclude '**/*.it.test.ts'`
 - Integration (needs Docker, testcontainers): `pnpm exec vitest run .it.test`
 - DB: `pnpm db:generate` → `pnpm db:migrate` → `pnpm db:seed`
@@ -17,6 +17,8 @@ Architecture and API map: [README.md](README.md) · root rules: [../CLAUDE.md](.
 ## Conventions
 - `*.it.test.ts` = DB-backed. Every other test must stay hermetic (no DB, no network).
 - Review logic belongs in reviewer-core, not here: server only wires and persists it.
+- Layering follows Onion Architecture: read the [onion-architecture skill](../.claude/skills/onion-architecture/SKILL.md)
+  before adding or moving code in `src/`. `pnpm lint:arch` enforces the import rules.
 
 ## Do not touch
 - `src/db/migrations/` is generated. Edit the schema, run `pnpm db:generate`; never hand-edit SQL.

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: review-layering-diff
+expected_outcome: |
+  The review flags the service importing drizzle and src/db, the AgentRow leaking into the return type, the Container dependency and the missing response schema, cites the onion rules and lint:arch rule names, and proposes the port + repository + module.ts fix.

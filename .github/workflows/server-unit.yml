@@ -65,6 +65,10 @@ jobs:
 
       - run: pnpm typecheck
 
+      # Onion Architecture import rules (.dependency-cruiser.cjs). Known old violations are
+      # baselined in .dependency-cruiser-known-violations.json; only new ones fail.
+      - run: pnpm exec depcruise src --config .dependency-cruiser.cjs --ignore-known --output-type err
+
   unit:
     name: tests
     runs-on: ubuntu-latest

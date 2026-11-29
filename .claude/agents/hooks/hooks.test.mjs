@@ -12,6 +12,9 @@ import { parsePorcelain, packagesToCheck, preloadedSkills, loadedSkills, missing
 import { checkReviewerCommand, profileFromArgv } from './reviewer-readonly-bash.mjs';
 import { checkArchReport, checkVerifierReport, stepIds, tableRows, section } from './reviewer-stop-check.mjs';
 import { toolUses, firstUserText, finalReport } from './lib/transcript.mjs';
+import { checkTestWriterBash, checkTestWriterFile } from './test-writer-guard.mjs';
+import { PROFILES, testFilesByPackage, agentFromArgv } from './implementer-stop-check.mjs';
+import { takeSnapshot, restoreSnapshots, clearSnapshots, snapshotDir } from './lib/snapshots.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..', '..');
@@ -373,6 +376,7 @@ test('agent contract: no nesting, read-only tool sets, hook paths exist, preload
   const EXPECTED_SKILLS = {
     'architecture-reviewer': ['onion-architecture', 'frontend-ui-architecture'],
     'plan-verifier': [],
+    'test-writer': [],
     planner: ['onion-architecture', 'frontend-ui-architecture', 'zod', 'postgresql-table-design'],
     implementer: ['onion-architecture', 'frontend-ui-architecture', 'zod'],
   };
@@ -388,5 +392,136 @@ test('agent contract: no nesting, read-only tool sets, hook paths exist, preload
     for (const s of fm.skills) assert.ok(existsSync(join(ROOT, '.claude/skills', s, 'SKILL.md')), `${file}: skill ${s} exists`);
     for (const p of fm.hookPaths) assert.ok(existsSync(join(ROOT, p)), `${file}: hook ${p} exists`);
   }
-  for (const name of ['architecture-reviewer', 'plan-verifier']) assert.ok(agents.includes(`${name}.md`), `${name}.md present`);
+  for (const name of ['architecture-reviewer', 'plan-verifier', 'test-writer']) assert.ok(agents.includes(`${name}.md`), `${name}.md present`);
+});
+
+// ── S6: test-writer guard ───────────────────────────────────────────────────
+test('test-writer guard: writes only to test paths', () => {
+  const ok = [
+    'client/src/app/agents/[id]/_components/StatsTab/StatsTab.test.tsx',
+    'client/src/lib/format.test.ts',
+    'client/src/test/render-helpers.tsx',
+    'server/test/agent-stats.test.ts',
+    'server/test/agent-stats.it.test.ts',
+    'server/test/helpers/fake.ts',
+    'server/src/modules/x/domain.test.ts',
+    'reviewer-core/test/run.test.ts',
+    'reviewer-core/src/select.test.ts',
+  ];
+  for (const f of ok) assert.deepEqual(checkTestWriterFile('Write', `${P}/${f}`, P, 'a1'), { block: null }, f);
+  const blocked = [
+    ['Write', 'client/src/app/x/_components/Y/Y.tsx'],
+    ['Write', 'server/src/modules/x/service.ts'],
+    ['Edit', 'client/package.json'],
+    ['Edit', 'client/vitest.config.ts'],
+    ['Write', 'e2e/specs/10-x.flow.json'],
+    ['Write', '.claude/x.md'],
+    ['Edit', 'server/src/db/migrations/0001_x.sql'],
+    ['NotebookEdit', 'server/src/modules/x/service.ts'],
+  ];
+  for (const [tool, f] of blocked) assert.notEqual(checkTestWriterFile(tool, `${P}/${f}`, P, 'a1').block, null, `${tool} ${f}`);
+});
+
+test('test-writer guard: Edit on production source plants a mutant only with an agent_id', () => {
+  assert.deepEqual(checkTestWriterFile('Edit', `${P}/server/src/modules/x/service.ts`, P, 'a1'), { block: null, snapshot: 'server/src/modules/x/service.ts' });
+  assert.deepEqual(checkTestWriterFile('MultiEdit', `${P}/client/src/lib/x.ts`, P, 'a1'), { block: null, snapshot: 'client/src/lib/x.ts' });
+  assert.match(checkTestWriterFile('Edit', `${P}/server/src/modules/x/service.ts`, P, undefined).block, /agent_id/);
+  assert.deepEqual(checkTestWriterFile('Read', `${P}/server/src/app.ts`, P, undefined), { block: null });
+  assert.notEqual(checkTestWriterFile('Read', `${P}/server/.env`, P, 'a1').block, null);
+});
+
+test('test-writer guard: Bash', () => {
+  const ctx = { cwd: P, projectDir: P };
+  for (const cmd of [
+    'cd client && pnpm exec vitest run src/lib/format.test.ts',
+    'cd server && pnpm typecheck',
+    'cd reviewer-core && npx --no-install vitest run test/run.test.ts',
+    'git diff -- server/src',
+    'cd client && pnpm test 2>&1 | tail -20',
+  ]) assert.equal(checkTestWriterBash(cmd, ctx), null, cmd);
+  for (const cmd of [
+    'cd client && pnpm add -D @testing-library/user-event',
+    'pnpm install',
+    'sed -i s/a/b/ client/src/lib/x.ts',
+    'echo x > server/src/a.ts',
+    'cat > client/src/x.test.ts <<EOF',
+    'cd client && pnpm exec vitest run -u',
+    'cd client && pnpm exec vitest run --update src/x.test.tsx',
+    'git stash',
+    'git checkout -- server/src/a.ts',
+    'cd e2e && npm run e2e:hermetic',
+    'cd e2e && npm test',
+  ]) assert.notEqual(checkTestWriterBash(cmd, ctx), null, cmd);
+});
+
+// ── S6: stop-check profiles ─────────────────────────────────────────────────
+test('stop-check: test-writer profile routes only test files, with its own exemptions and extras', () => {
+  const tw = PROFILES['test-writer'];
+  const none = new Set();
+  const read = () => '';
+  const m = missingSkills(
+    ['client/src/app/agents/[id]/_components/StatsTab/StatsTab.test.tsx', 'server/test/a.test.ts', 'server/src/modules/x/routes.ts', 'docs/x.md'],
+    routing, none, read, tw,
+  );
+  assert.deepEqual(m['client/src/app/agents/[id]/_components/StatsTab/StatsTab.test.tsx'].sort(), ['frontend-ui-architecture', 'react-testing-library']);
+  assert.deepEqual(m['server/test/a.test.ts'], ['onion-architecture']);
+  assert.equal(m['server/src/modules/x/routes.ts'], undefined, 'production paths are not the test-writer\'s');
+  const have = new Set(['frontend-ui-architecture', 'react-testing-library', 'onion-architecture']);
+  assert.deepEqual(missingSkills(['client/src/lib/a.test.ts', 'server/test/a.test.ts'], routing, have, read, tw), {});
+  // default profile unchanged
+  assert.deepEqual(missingSkills(['server/src/modules/x/routes.ts'], routing, new Set(['onion-architecture', 'zod']), read), { 'server/src/modules/x/routes.ts': ['fastify-best-practices'] });
+});
+
+test('stop-check: unit test files grouped per package, integration tests dropped', () => {
+  assert.deepEqual(testFilesByPackage([
+    'client/src/lib/a.test.ts', 'client/src/app/x/X.test.tsx', 'server/test/b.test.ts', 'server/test/c.it.test.ts',
+    'server/test/helpers/fake.ts', 'reviewer-core/test/d.test.ts', 'server/src/modules/x/service.ts',
+  ]), { client: ['src/lib/a.test.ts', 'src/app/x/X.test.tsx'], server: ['test/b.test.ts'], 'reviewer-core': ['test/d.test.ts'] });
+  assert.equal(agentFromArgv(['node', 'x']), 'implementer');
+  assert.equal(agentFromArgv(['node', 'x', '--agent', 'test-writer']), 'test-writer');
+});
+
+test('snapshots: first snapshot wins, restore puts the original back, clear removes them', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'snap-repo-'));
+  const base = mkdtempSync(join(tmpdir(), 'snap-base-'));
+  const rel = 'server/src/modules/x/service.ts';
+  spawnSync('mkdir', ['-p', join(repo, 'server/src/modules/x')]);
+  writeFileSync(join(repo, rel), 'original');
+  assert.equal(takeSnapshot(repo, rel, 'agent-1', base), true);
+  writeFileSync(join(repo, rel), 'mutant 1');
+  assert.equal(takeSnapshot(repo, rel, 'agent-1', base), false, 'second edit keeps the original snapshot');
+  writeFileSync(join(repo, rel), 'mutant 2');
+  assert.deepEqual(restoreSnapshots(repo, 'agent-1', base), [rel]);
+  assert.equal(readFileSync(join(repo, rel), 'utf8'), 'original');
+  assert.deepEqual(restoreSnapshots(repo, 'agent-1', base), [], 'nothing to restore when identical');
+  assert.deepEqual(restoreSnapshots(repo, 'other-agent', base), [], 'snapshots are per agent');
+  writeFileSync(join(snapshotDir('agent-1', base), encodeURIComponent('../escape.ts')), 'x');
+  restoreSnapshots(repo, 'agent-1', base);
+  assert.ok(!existsSync(join(repo, '..', 'escape.ts')), 'never writes outside the repo');
+  clearSnapshots('agent-1', base);
+  assert.ok(!existsSync(snapshotDir('agent-1', base)));
+});
+
+test('test-writer hooks over stdin: guard snapshots a mutant, stop check restores it and tells the agent once', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'tw-repo-'));
+  const rel = 'client/src/lib/format.ts';
+  spawnSync('mkdir', ['-p', join(repo, 'client/src/lib')]);
+  writeFileSync(join(repo, rel), 'export const f = (n) => n + 1;\n');
+  spawnSync('git', ['init', '-q'], { cwd: repo });
+  const agentId = `tw-${process.pid}-${Date.now()}`;
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: repo };
+  const guard = (tool, file, id = agentId) => spawnSync('node', [join(HERE, 'test-writer-guard.mjs')], { input: JSON.stringify({ tool_name: tool, tool_input: { file_path: join(repo, file) }, agent_id: id }), encoding: 'utf8', env });
+  assert.equal(guard('Edit', rel).status, 0);
+  assert.ok(existsSync(join(snapshotDir(agentId), encodeURIComponent(rel))), 'snapshot taken before the mutant edit');
+  assert.equal(guard('Write', rel).status, 2, 'Write on production code is never allowed');
+  assert.equal(guard('Edit', rel, null).status, 2, 'no agent_id → no mutant');
+  writeFileSync(join(repo, rel), 'export const f = (n) => n - 1;\n'); // the mutant the agent forgot to revert
+  const stop = (active) => spawnSync('node', [join(HERE, 'implementer-stop-check.mjs'), '--agent', 'test-writer'], { input: JSON.stringify({ agent_id: agentId, stop_hook_active: active }), encoding: 'utf8', env });
+  const first = stop(false);
+  assert.equal(first.status, 2);
+  assert.match(first.stderr, /restored from snapshots/);
+  assert.match(first.stderr, /client\/src\/lib\/format\.ts/);
+  assert.equal(readFileSync(join(repo, rel), 'utf8'), 'export const f = (n) => n + 1;\n');
+  assert.equal(stop(true).status, 0, 'clean after the restore');
+  assert.ok(!existsSync(snapshotDir(agentId)), 'snapshots cleared on a clean stop');
 });

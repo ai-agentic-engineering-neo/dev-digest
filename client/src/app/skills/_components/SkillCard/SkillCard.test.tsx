@@ -72,18 +72,27 @@ describe("SkillCard", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("delete asks for confirmation (with the agent count) and only then deletes", () => {
+  it("shows the version badge", () => {
+    renderCard();
+    expect(screen.getByText("v5")).toBeInTheDocument();
+    expect(screen.getByLabelText("Version 5")).toBeInTheDocument();
+  });
+
+  it("delete opens a dialog with the agent count; Cancel keeps, Confirm deletes", () => {
     const onClick = vi.fn();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderCard({ onClick });
     fireEvent.click(screen.getByLabelText("Delete skill"));
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(String(confirm.mock.calls[0]![0])).toContain("3 agents");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("3 agents");
     expect(deleteMutate).not.toHaveBeenCalled();
-    expect(onClick).not.toHaveBeenCalled();
 
-    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(deleteMutate).not.toHaveBeenCalled();
+
     fireEvent.click(screen.getByLabelText("Delete skill"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(deleteMutate).toHaveBeenCalledWith("s1", expect.anything());
+    expect(onClick).not.toHaveBeenCalled();
   });
 });

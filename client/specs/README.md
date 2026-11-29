@@ -39,3 +39,4 @@ Component / hook tests (RTL + jsdom) and e2e flows: what is covered, and what is
 
 - [2026-11-28 — Skills UI: section, editor, import, agent Skills tab](2026-11-28-skills-ui.md) — `implemented` (contracts and behaviour: [server spec](../../server/specs/2026-11-28-skills.md))
 - [2026-11-28 — Conventions UI: review candidates, create skill from accepted set](2026-11-28-conventions-ui.md) — `implemented` (contracts and behaviour: [server spec](../../server/specs/2026-11-28-conventions-extractor.md))
+- [2026-11-29 — Skill card: version badge and confirm modal](2026-11-29-skill-card-version-and-confirm-modal.md) — `implemented` (client-only, no contract change)

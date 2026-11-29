@@ -27,6 +27,11 @@
     "pull": "{pct}% pull",
     "accept": "{pct}% accept",
     "delete": "Delete skill",
+    "version": "v{version}",
+    "versionLabel": "Version {version}",
+    "deleteTitle": "Delete skill",
+    "deleteAction": "Delete",
+    "cancel": "Cancel",
     "deleteConfirm": "Delete skill \"{name}\"?\n\n{count, plural, =0 {No agent uses it.} one {It is used by 1 agent, which will be unlinked.} other {It is used by # agents, which will be unlinked.}}\nThis cannot be undone."
   },
   "type": {

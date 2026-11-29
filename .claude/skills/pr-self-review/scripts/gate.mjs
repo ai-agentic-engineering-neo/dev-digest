@@ -235,7 +235,7 @@ export function decide(command, { cwd = process.cwd(), gh = defaultGh } = {}) {
       const cur = gitTry(["rev-parse", "--abbrev-ref", "HEAD"], { cwd: root });
       const want = parsed.head.replace(/^[^:]*:/, "");
       if (cur === null || want !== cur) {
-        return { code: 2, message: `pr-self-review gate: --head '${parsed.head}' is not the current branch (${cur || "unknown"}); the gate only verifies the checked-out HEAD. Check out '${want}', run /pr-self-review, then retry without --head.` };
+        return { code: 2, message: `pr-self-review gate: --head '${parsed.head}' is not the current branch (${cur || "unknown"}); the gate only verifies the checked-out HEAD. Check out '${want}', ask the user to run /pr-self-review (manual-only; do not invoke the skill yourself), then retry without --head.` };
       }
     }
     tree = git(["rev-parse", `${head}^{tree}`], { cwd: root });
@@ -244,11 +244,11 @@ export function decide(command, { cwd = process.cwd(), gh = defaultGh } = {}) {
     const key = verdictKey(mergeBase(base, root, head), tree);
     const v = readVerdict(key, { cwd: root });
     if (!v) {
-      return { code: 2, message: `pr-self-review gate: no self-review verdict for this code (${key}). Run /pr-self-review --quick first.${parsed.kind === "create" ? dirtyHint(root) : ""}` };
+      return { code: 2, message: `pr-self-review gate: no self-review verdict for this code (${key}). Ask the user to run /pr-self-review --quick (the skill is manual-only: do not invoke it yourself), then retry.${parsed.kind === "create" ? dirtyHint(root) : ""}` };
     }
     if (v.status === "pass") return { code: 0 };
     const crit = (v.criticals ?? []).map((c) => `- ${typeof c === "string" ? c : [`${c.file ?? c.path ?? ""}${(c.file ?? c.path) && c.line != null ? `:${c.line}` : ""}`, c.rule ?? c.title ?? c.message].filter(Boolean).join(": ")}`);
-    return { code: 2, message: `pr-self-review gate: verdict is "${v.status}". Fix the critical findings (or waive them) and re-run /pr-self-review.${crit.length ? "\n" + crit.join("\n") : ""}` };
+    return { code: 2, message: `pr-self-review gate: verdict is "${v.status}". Fix the critical findings (or waive them), then ask the user to re-run /pr-self-review (manual-only; do not invoke the skill yourself).${crit.length ? "\n" + crit.join("\n") : ""}` };
   } catch (e) {
     return { code: 2, message: `pr-self-review gate: internal error, blocking gh pr ${parsed.kind}: ${e.message}` };
   }

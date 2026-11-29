@@ -39,6 +39,7 @@ test("create without verdict blocks", () => {
   const o = run(r, "gh pr create --title x");
   assert.equal(o.code, 2);
   assert.match(o.stderr, /pr-self-review --quick/);
+  assert.match(o.stderr, /ask the user/i);
 });
 
 test("dirty working copy adds a commit hint", () => {

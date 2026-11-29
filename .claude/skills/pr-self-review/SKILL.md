@@ -1,6 +1,7 @@
 ---
 name: pr-self-review
-description: Use before opening or merging a pull request — "before opening a PR", "gh pr create", "self-review", "review my changes", "перевір зміни перед PR" — to review the branch diff against the repo's skills (onion-architecture, security, react, zod, ...), run typecheck/tests for touched packages, and record a verdict that the PreToolUse gate hook requires before `gh pr create` or `gh pr merge`.
+disable-model-invocation: true
+description: Manual-only (user runs /pr-self-review) before opening or merging a pull request — "before opening a PR", "gh pr create", "self-review", "review my changes", "перевір зміни перед PR" — to review the branch diff against the repo's skills (onion-architecture, security, react, zod, ...), run typecheck/tests for touched packages, and record a verdict that the PreToolUse gate hook requires before `gh pr create` or `gh pr merge`.
 ---
 
 # PR Self-Review

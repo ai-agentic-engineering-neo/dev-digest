@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IntentChangeType, IntentConfidence } from './review-api.js';
+import { IntentChangeType, IntentConfidence, IntentSourceKind } from './review-api.js';
 
 /**
  * Run trace. The ENTIRE trace of one run is persisted as a SINGLE
@@ -92,7 +92,7 @@ export const RunIntentTrace = z.object({
   tokens_out: z.number().int(),
   cost_usd: z.number().nullish(),
   /** Kinds of the sources that were actually fetched/used. */
-  sources_used: z.array(z.string()),
+  sources_used: z.array(IntentSourceKind),
   note: z.string().nullish(),
 });
 export type RunIntentTrace = z.infer<typeof RunIntentTrace>;

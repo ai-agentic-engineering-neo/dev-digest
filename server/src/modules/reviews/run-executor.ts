@@ -159,7 +159,7 @@ export class ReviewRunExecutor {
           kind: 'tool',
         });
       } catch (err) {
-        intent = { record: null, cached: false, note: (err as Error).message };
+        intent = { record: null, cached: false, note: err instanceof Error ? err.message : String(err) };
       }
       runLog.info(intentLogLine(intent));
     }

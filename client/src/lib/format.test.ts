@@ -9,6 +9,7 @@ import {
   formatDay,
   formatTime,
   EMPTY,
+  relativeTime,
 } from "./format";
 
 describe("formatUsd", () => {
@@ -69,5 +70,17 @@ describe("formatPercent", () => {
     expect(formatPercent(0.425)).toBe("43%");
     expect(formatPercent(0)).toBe("0%");
     expect(formatPercent(null)).toBe("—");
+  });
+});
+
+describe("relativeTime", () => {
+  it("rounds to minutes, hours and days", () => {
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    expect(relativeTime(ago(0))).toBe("now");
+    expect(relativeTime(ago(19))).toBe("19m");
+    expect(relativeTime(ago(180))).toBe("3h");
+    expect(relativeTime(ago(2880))).toBe("2d");
+    expect(relativeTime(null)).toBe("—");
+    expect(relativeTime("nonsense")).toBe("—");
   });
 });

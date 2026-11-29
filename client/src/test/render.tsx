@@ -10,12 +10,13 @@ import { vi } from "vitest";
 import { ToastProvider } from "@/lib/toast";
 import agents from "../../messages/en/agents.json";
 import skills from "../../messages/en/skills.json";
+import conventions from "../../messages/en/conventions.json";
 
 export function renderWithProviders(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
     <QueryClientProvider client={client}>
-      <NextIntlClientProvider locale="en" messages={{ agents, skills }}>
+      <NextIntlClientProvider locale="en" messages={{ agents, skills, conventions }}>
         <ToastProvider>{ui}</ToastProvider>
       </NextIntlClientProvider>
     </QueryClientProvider>,

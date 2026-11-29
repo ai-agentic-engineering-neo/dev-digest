@@ -1,0 +1,71 @@
+import type { CSSProperties } from "react";
+import type { ConventionStatus } from "@devdigest/shared";
+
+export const s = {
+  /** Accepted: green border. Rejected: dimmed. Longhand border properties only (insights). */
+  card: (status: ConventionStatus): CSSProperties => ({
+    padding: 16,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: status === "accepted" ? "var(--ok)" : "var(--border)",
+    background: "var(--bg-elevated)",
+    opacity: status === "rejected" ? 0.55 : 1,
+  }),
+  head: { display: "flex", alignItems: "flex-start", gap: 16 } satisfies CSSProperties,
+  main: { flex: 1, minWidth: 0 } satisfies CSSProperties,
+  ruleRow: { display: "flex", alignItems: "flex-start", gap: 6 } satisfies CSSProperties,
+  rule: { fontSize: 14, fontWeight: 600, lineHeight: 1.45, overflowWrap: "anywhere" } satisfies CSSProperties,
+  tags: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 } satisfies CSSProperties,
+  actions: { display: "flex", gap: 8 } satisfies CSSProperties,
+  evidence: {
+    marginTop: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: "var(--border)",
+    background: "var(--bg-surface)",
+    overflow: "hidden",
+  } satisfies CSSProperties,
+  evidenceHead: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    padding: "4px 8px 4px 12px",
+    borderBottom: "1px solid var(--border)",
+  } satisfies CSSProperties,
+  path: {
+    minWidth: 0,
+    fontSize: 12,
+    color: "var(--text-muted)",
+    overflowWrap: "anywhere",
+  } satisfies CSSProperties,
+  snippet: {
+    margin: 0,
+    padding: "10px 12px",
+    fontSize: 12.5,
+    lineHeight: 1.55,
+    overflowX: "auto",
+    color: "var(--text-primary)",
+  } satisfies CSSProperties,
+  confidence: {
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 14,
+    fontSize: 12,
+    color: "var(--text-muted)",
+  } satisfies CSSProperties,
+  bar: { width: 160 } satisfies CSSProperties,
+  editor: { display: "flex", flexDirection: "column", gap: 8 } satisfies CSSProperties,
+  editorLabel: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 6,
+    fontSize: 12,
+    color: "var(--text-muted)",
+  } satisfies CSSProperties,
+  editorError: { fontSize: 12, color: "var(--crit)" } satisfies CSSProperties,
+  editorActions: { display: "flex", gap: 8 } satisfies CSSProperties,
+} as const;

@@ -7,8 +7,8 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
 import type { PrIntentRecord } from "@devdigest/shared";
 import { formatCost, relativeTime } from "../../../../../helpers";
-import { SCOPE_ICON } from "../../constants";
-import { hasRiskAreas, hasScope, isSafeSourceUrl, showTotalCost, sourceKindKey, sourceStateKey } from "../../helpers";
+import { SCOPE_ICON, type ScopeKind } from "../../constants";
+import { hasRiskAreas, hasScope, isEmptyScope, isSafeSourceUrl, showTotalCost, sourceKindKey, sourceStateKey } from "../../helpers";
 import { s } from "../../styles";
 import { RiskAreas } from "../RiskAreas";
 
@@ -87,7 +87,7 @@ export function ReadyBody({ record, stale, action }: ReadyBodyProps) {
   );
 }
 
-function ScopeColumn({ kind, title, items }: { kind: "in" | "out"; title: string; items: string[] }) {
+function ScopeColumn({ kind, title, items }: { kind: ScopeKind; title: string; items: string[] }) {
   const t = useTranslations("intent");
   const HeadingIcon = Icon[SCOPE_ICON[kind]];
   return (
@@ -96,7 +96,7 @@ function ScopeColumn({ kind, title, items }: { kind: "in" | "out"; title: string
         <HeadingIcon size={13} aria-hidden />
         {title}
       </h3>
-      {items.length === 0 ? (
+      {isEmptyScope(items) ? (
         <span style={s.muted}>{t("card.noneStated")}</span>
       ) : (
         <ul style={s.scopeList}>

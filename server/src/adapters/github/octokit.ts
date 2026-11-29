@@ -419,25 +419,20 @@ export class OctokitGitHubClient implements GitHubClient {
     ref: string,
     maxBytes: number,
   ): Promise<string | null> {
-    let data: unknown;
     try {
-      const res = await withRetry(() =>
+      const { data } = await withRetry(() =>
         withTimeout(
           this.octokit.rest.repos.getContent({ owner: repo.owner, repo: repo.name, path, ref }),
           TIMEOUT,
         ),
       );
-      data = res.data;
+      if (Array.isArray(data) || data.type !== 'file' || !('content' in data)) return null;
+      if (data.size > maxBytes || data.content === '') return null;
+      return Buffer.from(data.content, 'base64').toString('utf8');
     } catch (err) {
       if (typeof err === 'object' && err !== null && 'status' in err && err.status === 404) return null;
       throw err;
     }
-    if (Array.isArray(data) || !data || typeof data !== 'object') return null;
-    const file = data as { type?: string; size?: number; content?: string };
-    if (file.type !== 'file') return null;
-    if (typeof file.size !== 'number' || file.size > maxBytes) return null;
-    if (typeof file.content !== 'string' || file.content === '') return null;
-    return Buffer.from(file.content, 'base64').toString('utf8');
   }
 
   async currentLogin(): Promise<string> {

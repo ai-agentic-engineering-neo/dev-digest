@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
     isError: boolean;
   },
   mutate: vi.fn(),
+  models: [] as { id: string }[],
 }));
 
 vi.mock("../../../../../../../lib/hooks", () => ({
@@ -18,7 +19,7 @@ vi.mock("../../../../../../../lib/hooks", () => ({
   useUpdateSettings: () => ({ mutate: state.mutate }),
 }));
 vi.mock("../../../../../../../lib/hooks/agents", () => ({
-  useProviderModels: () => ({ data: [] }),
+  useProviderModels: () => ({ data: state.models }),
 }));
 
 import { SettingsModels } from "./SettingsModels";
@@ -26,6 +27,7 @@ import { SettingsModels } from "./SettingsModels";
 afterEach(() => {
   cleanup();
   state.mutate.mockReset();
+  state.models = [];
 });
 
 function renderModels() {
@@ -69,5 +71,23 @@ describe("SettingsModels", () => {
     const arg = state.mutate.mock.calls[0]![0] as { feature_models: Record<string, { model: string }> };
     expect(arg.feature_models[second!.id]!.model).toBe("kept/model");
     expect(arg.feature_models[first!.id]!.model).toBe(first!.defaultModel);
+  });
+
+  it("does not offer batch models, and drops a stale batch choice from what it saves", () => {
+    const [first, second] = FEATURE_MODELS;
+    state.models = [{ id: "ok/model" }, { id: "slow/model:batch" }];
+    state.settings = {
+      data: { feature_models: { [second!.id]: { provider: "openrouter", model: "old/model:batch" } } },
+      isLoading: false,
+      isError: false,
+    };
+    renderModels();
+    fireEvent.click(screen.getAllByText(first!.defaultModel)[0]!);
+    expect(screen.getByText("ok/model")).toBeInTheDocument();
+    expect(screen.queryByText("slow/model:batch")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByPlaceholderText("Search models…"), { key: "Enter" });
+    const arg = state.mutate.mock.calls[0]![0] as { feature_models: Record<string, unknown> };
+    expect(Object.keys(arg.feature_models)).toEqual([first!.id]);
   });
 });

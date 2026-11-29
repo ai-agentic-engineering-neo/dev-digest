@@ -1,7 +1,7 @@
 import type {
   ChatMessage,
   IntentChangeType,
-  IntentRiskKind,
+  IntentRiskArea,
   IntentConfidence,
   PromptAssembly,
 } from '@devdigest/shared';
@@ -71,7 +71,7 @@ export interface IntentPromptInput {
   changeType: IntentChangeType;
   confidence: IntentConfidence;
   /** Where to look, as `kind: label`. Optional; absent or empty leaves no trace in the output. */
-  riskAreas?: { kind: IntentRiskKind; label: string }[];
+  riskAreas?: Pick<IntentRiskArea, 'kind' | 'label'>[];
 }
 
 /**
@@ -81,8 +81,8 @@ export interface IntentPromptInput {
  */
 export function formatIntent(intent: IntentPromptInput): string {
   const lines = [`Type: ${intent.changeType}`, `Intent: ${intent.summary}`];
-  const hasRisks = (intent.riskAreas?.length ?? 0) > 0;
-  if (hasRisks) lines.push('Risk areas:', ...intent.riskAreas!.map((r) => `- ${r.kind}: ${r.label}`));
+  const risks = intent.riskAreas ?? [];
+  if (risks.length > 0) lines.push('Risk areas:', ...risks.map((r) => `- ${r.kind}: ${r.label}`));
   if (intent.inScope.length > 0) lines.push('In scope:', ...intent.inScope.map((x) => `- ${x}`));
   if (intent.outOfScope.length > 0) lines.push('Out of scope:', ...intent.outOfScope.map((x) => `- ${x}`));
   const framing = [
@@ -94,7 +94,7 @@ export function formatIntent(intent: IntentPromptInput): string {
   if (intent.confidence === 'weak') {
     framing.push('The intent was inferred from indirect signals only; give it little weight.');
   }
-  if (hasRisks) {
+  if (risks.length > 0) {
     framing.push(
       'Risk areas are hints about where to look, not findings: report a problem there only when a changed line in the diff shows it.',
     );

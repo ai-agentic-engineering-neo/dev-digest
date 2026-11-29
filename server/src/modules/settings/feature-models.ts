@@ -3,6 +3,7 @@ import {
   FeatureModelChoice,
   type FeatureModelId,
 } from '@devdigest/shared';
+import { isBatchModelId } from './domain.js';
 import type { SettingsStore } from './ports.js';
 
 /**
@@ -28,7 +29,7 @@ export function defaultFeatureModel(id: FeatureModelId): FeatureModelChoice {
 }
 
 /**
- * The workspace's override for `id`, or `undefined` when unset/invalid. Callers
+ * The workspace's override for `id`, or `undefined` when unset, invalid or a batch model. Callers
  * that keep their own dynamic default (e.g. conventions) use this directly so
  * that default is preserved; callers with a static default use
  * `resolveFeatureModel` instead.
@@ -41,7 +42,8 @@ export async function getFeatureModelOverride(
   const stored = await settings.get(workspaceId);
   const fm = (stored as { feature_models?: Record<string, unknown> }).feature_models;
   const parsed = FeatureModelChoice.safeParse(fm?.[id]);
-  return parsed.success ? parsed.data : undefined;
+  // A batch model cannot serve a synchronous feature: treat it as unset.
+  return parsed.success && !isBatchModelId(parsed.data.model) ? parsed.data : undefined;
 }
 
 /** Resolve `id` to a concrete provider+model: workspace override, else registry default. */

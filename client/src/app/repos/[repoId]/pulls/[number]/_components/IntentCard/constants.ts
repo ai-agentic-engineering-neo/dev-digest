@@ -11,5 +11,8 @@ export const CONFIDENCE_STYLE: Record<IntentConfidence, { color: string; bg: str
   weak: { color: "var(--warn)", bg: "var(--warn-bg)" },
 };
 
+/** Which scope column: in scope or out of scope. */
+export type ScopeKind = "in" | "out";
+
 /** Scope column → heading icon. */
-export const SCOPE_ICON: Record<"in" | "out", IconName> = { in: "Check", out: "X" };
+export const SCOPE_ICON: Record<ScopeKind, IconName> = { in: "Check", out: "X" };

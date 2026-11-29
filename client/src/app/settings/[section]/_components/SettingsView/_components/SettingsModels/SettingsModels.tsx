@@ -9,6 +9,7 @@ import { toModelOptions } from "../../../../../../../lib/model-label";
 import { FEATURE_MODELS } from "@devdigest/shared";
 import type { FeatureModelChoice, FeatureModelId } from "../../../../../../../lib/types";
 import { SectionTitle } from "../SectionTitle";
+import { withoutBatchChoices, withoutBatchModels } from "./helpers";
 import { s } from "./styles";
 
 /**
@@ -23,8 +24,9 @@ export function SettingsModels() {
   const update = useUpdateSettings();
   const { data: models } = useProviderModels("openrouter");
 
-  const chosen = (settings?.feature_models ?? {}) as Partial<Record<FeatureModelId, FeatureModelChoice>>;
-  const baseOptions = toModelOptions(models);
+  // A saved batch model is ignored by the server, so it counts as "not chosen" here.
+  const chosen = withoutBatchChoices((settings?.feature_models ?? {}) as Partial<Record<FeatureModelId, FeatureModelChoice>>);
+  const baseOptions = withoutBatchModels(toModelOptions(models));
   const noModels = models !== undefined && models.length === 0;
 
   const setModel = (id: FeatureModelId, model: string) =>

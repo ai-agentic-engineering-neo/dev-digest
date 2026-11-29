@@ -1,7 +1,7 @@
 import type { IntentRiskKind } from "@devdigest/shared";
 
 /** Message key (under `intent`) of a risk-area kind. */
-export function riskKindKey(kind: IntentRiskKind): string {
+export function riskKindKey(kind: IntentRiskKind): `riskKind.${IntentRiskKind}` {
   return `riskKind.${kind}`;
 }
 

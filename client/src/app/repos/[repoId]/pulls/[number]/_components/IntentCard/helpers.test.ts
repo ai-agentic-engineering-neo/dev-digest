@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { IntentSource } from "@devdigest/shared";
-import { changeTypeKey, confidenceKey, hasRiskAreas, hasScope, isFailedIntent, isSafeSourceUrl, showTotalCost, sourceKindKey, sourceStateKey } from "./helpers";
+import { changeTypeKey, confidenceKey, hasRiskAreas, hasScope, isEmptyScope, isFailedIntent, isSafeSourceUrl, showTotalCost, sourceKindKey, sourceStateKey } from "./helpers";
 
 const source = (over: Partial<IntentSource> = {}): IntentSource => ({
   kind: "doc",
@@ -73,5 +73,12 @@ describe("hasScope", () => {
     expect(hasScope({ in_scope: ["a"], out_of_scope: [] })).toBe(true);
     expect(hasScope({ in_scope: [], out_of_scope: ["b"] })).toBe(true);
     expect(hasScope({ in_scope: [], out_of_scope: [] })).toBe(false);
+  });
+});
+
+describe("isEmptyScope", () => {
+  it("is true only for an empty list", () => {
+    expect(isEmptyScope([])).toBe(true);
+    expect(isEmptyScope(["a"])).toBe(false);
   });
 });

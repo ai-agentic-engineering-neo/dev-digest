@@ -3,6 +3,7 @@ import type { FindingRecord, PrFile, ReviewRecord, SmartDiff, SmartDiffRole } fr
 import {
   bucketByRole,
   defaultShown,
+  diffBodyMode,
   filesWithFindingsCount,
   findingsInFiles,
   hasAnyReview,
@@ -124,11 +125,30 @@ describe("defaultShown", () => {
 });
 
 describe("hasAnyReview", () => {
-  const rv = (kind: ReviewRecord["kind"]) => ({ kind }) as ReviewRecord;
+  const rv = (kind: ReviewRecord["kind"]) => ({ kind });
 
   it("is true only for a review of kind review", () => {
     expect(hasAnyReview([rv("summary"), rv("review")])).toBe(true);
     expect(hasAnyReview([rv("summary")])).toBe(false);
     expect(hasAnyReview([])).toBe(false);
+  });
+});
+
+describe("diffBodyMode", () => {
+  const ok = { loading: false, error: false, hasRoles: true };
+
+  it("groups in smart order once the roles are there", () => {
+    expect(diffBodyMode("smart", ok)).toBe("grouped");
+  });
+
+  it("shows the placeholder only while loading in smart order", () => {
+    expect(diffBodyMode("smart", { ...ok, loading: true, hasRoles: false })).toBe("placeholder");
+    expect(diffBodyMode("original", { ...ok, loading: true, hasRoles: false })).toBe("flat");
+  });
+
+  it("is flat in original order, on error and without roles", () => {
+    expect(diffBodyMode("original", ok)).toBe("flat");
+    expect(diffBodyMode("smart", { ...ok, error: true })).toBe("flat");
+    expect(diffBodyMode("smart", { ...ok, hasRoles: false })).toBe("flat");
   });
 });

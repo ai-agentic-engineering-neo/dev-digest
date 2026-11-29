@@ -73,7 +73,7 @@ const SMART_DIFF: SmartDiff = {
   split_suggestion: { too_big: false, total_lines: 5, proposed_splits: [] },
 };
 
-function setup(smartDiff: unknown = SMART_DIFF, reviews: ReviewRecord[] = [REVIEW], files: PrFile[] = FILES) {
+function setup(smartDiff: unknown = SMART_DIFF, reviews: unknown = [REVIEW], files: PrFile[] = FILES) {
   const calls = mockApi((method, path) => {
     if (method === "GET" && path === "/pulls/p1/comments") return [];
     if (method === "GET" && path === "/pulls/p1/reviews") return reviews;
@@ -129,7 +129,7 @@ describe("DiffTab", () => {
 
   it("sends Accept for the card's finding", async () => {
     const calls = setup();
-    const card = (await screen.findByText("Hardcoded secret")).closest("[data-finding-id]") as HTMLElement;
+    const card = await screen.findByRole("article", { name: "Hardcoded secret" });
 
     fireEvent.click(within(card).getByRole("button", { name: "Accept" }));
 
@@ -169,8 +169,8 @@ describe("DiffTab", () => {
     setup(SMART_DIFF, [review], files);
 
     const heading = await screen.findByText("1 finding outside the diff");
-    const fileCard = screen.getByText("src/a.ts").closest("button")!.parentElement as HTMLElement;
-    expect(fileCard).toContainElement(heading);
+    const fileCard = screen.getByRole("group", { name: "src/a.ts" });
+    expect(within(fileCard).getByText("1 finding outside the diff")).toBe(heading);
     expect(within(fileCard).getByText("Hardcoded secret")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Hide findings (1)" }));
@@ -190,12 +190,33 @@ describe("DiffTab", () => {
     setup(SMART_DIFF, reviews);
 
     const first = await screen.findByText("Hardcoded secret");
-    const second = screen.getByText("Unused value");
-    const cards = [first, second].map((e) => e.closest("[data-finding-id]") as HTMLElement);
-    expect(cards.map((c) => c.getAttribute("data-finding-id"))).toEqual(["c1", "w1"]);
-    expect(cards[0]).not.toBe(cards[1]);
-    expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const cards = screen.getAllByRole("article");
+    expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["Hardcoded secret", "Unused value"]);
     expect(screen.getAllByText("blocker")).toHaveLength(1);
     expect(screen.getByText("added a").compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("opens a collapsed group and closes an open one from its header", async () => {
+    setup();
+    await screen.findByText("Hardcoded secret");
+    expect(screen.queryByText("README.md")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Docs/ }));
+    expect(await screen.findByText("README.md")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Core/ }));
+    expect(screen.queryByText("src/a.ts")).not.toBeInTheDocument();
+    expect(screen.getByText("README.md")).toBeInTheDocument();
+  });
+
+  it("tells that findings failed to load, keeps the files, and retries", async () => {
+    const calls = setup(SMART_DIFF, new ApiErrorReply(500, { error: "boom" }));
+
+    expect(await screen.findByText("Couldn’t load findings")).toBeInTheDocument();
+    expect(screen.getByText("src/a.ts")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    await waitFor(() => expect(calls.filter((c) => c.path === "/pulls/p1/reviews").length).toBeGreaterThan(1));
   });
 });

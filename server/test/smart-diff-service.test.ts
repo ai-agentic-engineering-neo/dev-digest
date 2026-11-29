@@ -4,8 +4,24 @@ import { SmartDiffService } from '../src/modules/smart-diff/service.js';
 import type { SmartDiffPullSource, SmartDiffReviewSource } from '../src/modules/smart-diff/ports.js';
 import { NotFoundError } from '../src/platform/errors.js';
 
-const finding = (file: string, start_line: number): FindingRecord =>
-  ({ id: `${file}:${start_line}`, file, start_line, review_id: 'r' }) as unknown as FindingRecord;
+const finding = (file: string, start_line: number): FindingRecord => ({
+  id: `${file}:${start_line}`,
+  severity: 'WARNING',
+  category: 'bug',
+  title: 'A finding',
+  file,
+  start_line,
+  end_line: start_line,
+  rationale: 'Because.',
+  suggestion: null,
+  confidence: 0.9,
+  kind: 'finding',
+  trifecta_components: null,
+  evidence: null,
+  review_id: 'r',
+  accepted_at: null,
+  dismissed_at: null,
+});
 
 const review = (id: string, agent: string, findings: FindingRecord[]): ReviewRecord => ({
   id,

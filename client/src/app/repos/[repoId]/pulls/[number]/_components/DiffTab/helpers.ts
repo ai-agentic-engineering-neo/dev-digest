@@ -1,4 +1,5 @@
 import type { FindingRecord, PrFile, ReviewRecord, Severity, SmartDiff, SmartDiffRole } from "@devdigest/shared";
+import type { DiffOrder } from "../DiffOrderToggle";
 import { DEFAULT_OPEN_ROLES, FALLBACK_ROLE } from "./constants";
 
 /** Keep the findings whose file is one of the PR's files, in their order. */
@@ -73,6 +74,20 @@ export function defaultShown(userChoice: boolean | null, findingCount: number): 
 }
 
 /** Whether any review of kind `review` exists (a summary does not count). */
-export function hasAnyReview(reviews: ReviewRecord[]): boolean {
+export function hasAnyReview(reviews: Pick<ReviewRecord, "kind">[]): boolean {
   return reviews.some((rv) => rv.kind === "review");
+}
+
+/**
+ * What the body of the tab shows: a placeholder while the roles load in smart
+ * order, the flat GitHub-order list in original order or without roles (failed
+ * or absent), else the groups.
+ */
+export function diffBodyMode(
+  order: DiffOrder,
+  state: { loading: boolean; error: boolean; hasRoles: boolean },
+): "placeholder" | "flat" | "grouped" {
+  if (state.loading && order === "smart") return "placeholder";
+  if (order === "original" || state.error || !state.hasRoles) return "flat";
+  return "grouped";
 }

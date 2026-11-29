@@ -2,7 +2,7 @@
    needs to show review findings next to the code they cite. Types only; the
    owner passes every string already translated, so the viewer knows no
    message namespace and no severity ranking. */
-import type { ReactNode } from "react";
+import type { ComponentType } from "react";
 import type { FindingRecord, Severity } from "@devdigest/shared";
 
 /**
@@ -15,7 +15,8 @@ import type { FindingRecord, Severity } from "@devdigest/shared";
 export interface DiffFindingsApi {
   findings: FindingRecord[];
   show: boolean;
-  renderCard: (finding: FindingRecord) => ReactNode;
+  /** Renders one finding. Must be a stable component (not created per render). */
+  Card: ComponentType<{ finding: FindingRecord }>;
   labels: {
     severity: Record<Severity, string>;
     fileDot: string;

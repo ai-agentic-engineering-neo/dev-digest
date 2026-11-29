@@ -8,18 +8,23 @@ import { Icon, SEV } from "@devdigest/ui";
 import type { FindingRecord } from "@devdigest/shared";
 import type { PrFile } from "@/lib/types";
 import { AUTO_EXPAND_MAX_LINES } from "../constants";
-import { findingAnchorKey, findingsForFile, parsePatch, partitionByKey } from "../helpers";
+import {
+  findingAnchorKey,
+  findingsForFile,
+  itemsForLine,
+  parsePatch,
+  partitionByKey,
+  renderedLineKeys,
+} from "../helpers";
 import {
   buildThreads,
-  itemsForLine,
-  keysForLine,
   partitionThreads,
   type CommentThread,
   type DiffCommentApi,
   cs,
 } from "../comments";
 import type { DiffFindingsApi } from "../findings";
-import { s, chevronFor, findingDotFor } from "../styles";
+import { s, chevronFor, filePathFor, fileStatFor, findingDotFor } from "../styles";
 import { CodeLine } from "../CodeLine";
 import { OutdatedComments } from "../OutdatedComments";
 
@@ -39,11 +44,7 @@ export function FileCard({
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
 
   // Keys of the lines this file renders: what a thread or a finding can anchor to.
-  const renderedKeys = React.useMemo(() => {
-    const keys = new Set<string>();
-    for (const ln of lines) for (const k of keysForLine(ln)) keys.add(k);
-    return keys;
-  }, [lines]);
+  const renderedKeys = React.useMemo(() => renderedLineKeys(lines), [lines]);
 
   // Group this file's comments into threads, then split into ones we can anchor
   // to a rendered line vs. "outdated" (GitHub dropped the line / it's not here).
@@ -72,17 +73,17 @@ export function FileCard({
     : 0;
 
   return (
-    <div style={s.fileCard}>
+    <div role="group" aria-label={file.path} style={s.fileCard}>
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <Icon.FileText size={14} style={s.fileIcon} />
-        <span className="mono" style={findings ? { ...s.filePath, ...s.filePathFit } : s.filePath}>
+        <span className="mono" style={filePathFor(!!findings)}>
           {file.path}
         </span>
         {findings && firstFinding && (
           <span role="img" aria-label={findings.labels.fileDot} style={findingDotFor(SEV[firstFinding.severity].c)} />
         )}
-        <span className="mono tnum" style={findings ? { ...s.fileStat, ...s.fileStatEnd } : s.fileStat}>
+        <span className="mono tnum" style={fileStatFor(!!findings)}>
           <span style={s.addText}>+{file.additions}</span>{" "}
           <span style={s.delText}>−{file.deletions}</span>
         </span>
@@ -117,7 +118,7 @@ export function FileCard({
             <div style={cs.outdatedWrap}>
               <span style={cs.outdatedTitle}>{findings.labels.unplacedTitle(unplaced.length)}</span>
               {unplaced.map((f) => (
-                <React.Fragment key={f.id}>{findings.renderCard(f)}</React.Fragment>
+                <findings.Card key={f.id} finding={f} />
               ))}
             </div>
           )}

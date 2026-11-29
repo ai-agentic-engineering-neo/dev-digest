@@ -54,20 +54,6 @@ export function buildThreads(comments: PrReviewComment[]): CommentThread[] {
   return threads;
 }
 
-/** Keys a parsed line can host a thread on (RIGHT=new line, LEFT=old line). */
-export function keysForLine(ln: Line): string[] {
-  const keys: string[] = [];
-  if (ln.kind === "add" || ln.kind === "ctx") {
-    const k = lineKey("RIGHT", ln.newNo);
-    if (k) keys.push(k);
-  }
-  if (ln.kind === "del" || ln.kind === "ctx") {
-    const k = lineKey("LEFT", ln.oldNo);
-    if (k) keys.push(k);
-  }
-  return keys;
-}
-
 /** The (line, side) a "+" on this row should comment on, or null if none. */
 export function commentTargetFor(ln: Line): { line: number; side: "LEFT" | "RIGHT" } | null {
   if ((ln.kind === "add" || ln.kind === "ctx") && ln.newNo != null)
@@ -87,17 +73,6 @@ export function partitionThreads(
 ): { matched: Map<string, CommentThread[]>; outdated: CommentThread[] } {
   const { matched, unplaced } = partitionByKey(threads, (th) => lineKey(th.side, th.line), renderedKeys);
   return { matched, outdated: unplaced };
-}
-
-/** Items (threads, findings) anchored to a given parsed line (RIGHT=new, LEFT=old). */
-export function itemsForLine<T>(ln: Line, matched: Map<string, T[]>): T[] {
-  if (matched.size === 0) return [];
-  const out: T[] = [];
-  for (const key of keysForLine(ln)) {
-    const list = matched.get(key);
-    if (list) out.push(...list);
-  }
-  return out;
 }
 
 // ---- styles (layout only; cards/inputs/buttons reuse @devdigest/ui) ----

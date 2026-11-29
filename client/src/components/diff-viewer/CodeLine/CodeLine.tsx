@@ -8,7 +8,7 @@ import type { FindingRecord } from "@devdigest/shared";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
 import { type Line } from "../helpers";
 import type { DiffFindingsApi } from "../findings";
-import { s, lineRowFor, lineSignFor, findingBarFor, findingColorFor } from "../styles";
+import { s, lineRowFor, lineSignFor, findingLabelFor } from "../styles";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
 
@@ -56,7 +56,7 @@ export function CodeLine({
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
     >
-      <div style={first ? { ...lineRowFor(ln.kind), ...findingBarFor(SEV[first.severity].c) } : lineRowFor(ln.kind)}>
+      <div style={lineRowFor(ln.kind, first && SEV[first.severity].c)}>
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button
@@ -78,7 +78,7 @@ export function CodeLine({
           {ln.text || " "}
         </span>
         {first && findings && SevIcon && (
-          <span style={{ ...s.findingLabel, ...findingColorFor(SEV[first.severity].c) }}>
+          <span style={findingLabelFor(SEV[first.severity].c)}>
             <SevIcon size={12} />
             {findings.labels.severity[first.severity]}
           </span>
@@ -88,7 +88,7 @@ export function CodeLine({
       {findings && findings.show && lineFindings && lineFindings.length > 0 && (
         <div style={s.findingCards}>
           {lineFindings.map((f) => (
-            <React.Fragment key={f.id}>{findings.renderCard(f)}</React.Fragment>
+            <findings.Card key={f.id} finding={f} />
           ))}
         </div>
       )}

@@ -4,9 +4,8 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
+import { DIFF_ORDERS, type DiffOrder } from "./constants";
 import { s } from "./styles";
-
-export type DiffOrder = "smart" | "original";
 
 export interface DiffOrderToggleProps {
   order: DiffOrder;
@@ -19,7 +18,7 @@ export function DiffOrderToggle({ order, onChange, disabled = false }: DiffOrder
   const t = useTranslations("prReview");
   return (
     <div role="group" aria-label={t("smartDiff.order.label")} style={s.row}>
-      {(["smart", "original"] as const).map((value) => (
+      {DIFF_ORDERS.map((value) => (
         <button
           key={value}
           type="button"

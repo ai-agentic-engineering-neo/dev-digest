@@ -1,6 +1,6 @@
 /**
- * M3 Smart Diff route against the seeded PR #482 on a real Postgres. The LLM
- * mock records every call: the route must make none.
+ * M3 Smart Diff route against the seeded PR #482 on a real Postgres. The LLM and
+ * GitHub mocks record every call: the route must make none.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';
@@ -9,7 +9,7 @@ import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
-import { MockGitHubClient, MockLLMProvider } from '../src/adapters/mocks.js';
+import { MockGitClient, MockGitHubClient, MockLLMProvider } from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 
 const hasDocker = await dockerAvailable();
@@ -20,6 +20,7 @@ d('smart-diff route (Testcontainers pg)', () => {
   let app: Awaited<ReturnType<typeof buildApp>>;
   let prId: string;
   const llm = new MockLLMProvider('openai');
+  const github = new MockGitHubClient();
 
   beforeAll(async () => {
     pg = await startPg();
@@ -28,7 +29,11 @@ d('smart-diff route (Testcontainers pg)', () => {
     app = await buildApp({
       config,
       db: pg.handle.db,
-      overrides: { github: new MockGitHubClient(), llm: { openrouter: llm, openai: llm, anthropic: llm } },
+      overrides: {
+        git: new MockGitClient(),
+        github,
+        llm: { openrouter: llm, openai: llm, anthropic: llm },
+      },
     });
     const [pr] = await pg.handle.db.select().from(t.pullRequests).where(eq(t.pullRequests.number, 482));
     prId = pr!.id;
@@ -53,7 +58,8 @@ d('smart-diff route (Testcontainers pg)', () => {
     expect((await app.inject({ method: 'GET', url: '/pulls/not-a-uuid/smart-diff' })).statusCode).toBe(422);
   });
 
-  it('made no model call', () => {
+  it('made no model call and no GitHub call', () => {
     expect(llm.calls).toHaveLength(0);
+    expect(github.calls).toHaveLength(0);
   });
 });

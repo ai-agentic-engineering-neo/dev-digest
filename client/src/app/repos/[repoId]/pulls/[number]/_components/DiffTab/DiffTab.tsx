@@ -4,17 +4,18 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { SectionLabel, Button, Skeleton } from "@devdigest/ui";
 import { DiffViewer, type DiffCommentApi, type DiffFindingsApi } from "@/components/diff-viewer";
-import { usePrComments, useCreatePrComment, usePrReviews, useFindingAction } from "@/lib/hooks/reviews";
+import { usePrComments, useCreatePrComment, usePrReviews } from "@/lib/hooks/reviews";
 import { useSmartDiff } from "@/lib/hooks/smart-diff";
-import type { PrFile, SmartDiffRole } from "@devdigest/shared";
+import type { FindingRecord, PrFile, SmartDiff, SmartDiffRole } from "@devdigest/shared";
 import { latestFindingsPerAgent } from "../../../helpers";
-import { FindingCard } from "../FindingCard";
+import { DiffFindingCard, DiffFindingProvider } from "../DiffFindingCard";
 import { SmartDiffGroup } from "../SmartDiffGroup";
-import { DiffOrderToggle } from "../DiffOrderToggle";
+import { DiffOrderToggle, type DiffOrder } from "../DiffOrderToggle";
 import { SEVERITY_WORD_KEY } from "./constants";
 import {
   bucketByRole,
   defaultShown,
+  diffBodyMode,
   filesWithFindingsCount,
   findingsInFiles,
   firstSeverityIn,
@@ -43,14 +44,13 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
     refetch: refetchComments,
   } = usePrComments(prId);
   const create = useCreatePrComment(prId);
-  const { data: reviews } = usePrReviews(prId);
+  const { data: reviews, isError: reviewsError, refetch: refetchReviews } = usePrReviews(prId);
   const noReviewYet = !!reviews && !hasAnyReview(reviews);
   // `isLoading`, not `isPending`: with no prId the query is disabled and the
   // tab must show the flat list rather than wait on the placeholder.
   const { data: smartDiff, isLoading: smartLoading, isError: smartError } = useSmartDiff(prId, headSha);
-  const action = useFindingAction();
 
-  const [order, setOrder] = React.useState<"smart" | "original">("smart");
+  const [order, setOrder] = React.useState<DiffOrder>("smart");
   // null = the user has not chosen: findings (and comments with them) show when the PR has findings.
   const [userShown, setUserShown] = React.useState<boolean | null>(null);
   const [groupOpen, setGroupOpen] = React.useState<Partial<Record<SmartDiffRole, boolean>>>({});
@@ -80,18 +80,7 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
   const findingsApi: DiffFindingsApi = {
     findings,
     show: shown,
-    renderCard: (f) => (
-      <FindingCard
-        f={f}
-        defaultExpanded
-        pending={action.isPending}
-        repoFullName={repoFullName}
-        headSha={headSha}
-        onAction={(kind) => {
-          if (prId) action.mutate({ findingId: f.id, action: kind, prId });
-        }}
-      />
-    ),
+    Card: DiffFindingCard,
     labels: {
       severity: {
         CRITICAL: t(`smartDiff.severity.${SEVERITY_WORD_KEY.CRITICAL}`),
@@ -103,7 +92,7 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
     },
   };
 
-  const flat = order === "original" || smartError || !smartDiff;
+  const mode = diffBodyMode(order, { loading: smartLoading, error: smartError, hasRoles: !!smartDiff });
 
   return (
     <section>
@@ -111,6 +100,14 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
         icon="Code"
         right={
           <span style={s.headerRight}>
+            {reviewsError && !reviews && (
+              <span style={s.errorRow}>
+                <span style={s.muted}>{t("smartDiff.findingsError")}</span>
+                <Button kind="ghost" size="sm" icon="RefreshCw" onClick={() => refetchReviews()}>
+                  {t("smartDiff.findingsRetry")}
+                </Button>
+              </span>
+            )}
             {commentsLoading ? (
               <span style={s.muted}>{t("diffTab.commentsLoading")}</span>
             ) : commentsError && !comments ? (
@@ -137,32 +134,64 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
         {t("smartDiff.filesChangedTitle", { count: filesCount })}
       </SectionLabel>
       {noReviewYet && <p style={s.hint}>{t("smartDiff.noReviewYet")}</p>}
-      {smartLoading && order === "smart" ? (
-        <div style={s.placeholder} aria-label={t("smartDiff.loading")}>
-          <Skeleton height={40} />
-          <Skeleton height={40} />
-        </div>
-      ) : flat ? (
-        <DiffViewer files={files} commenting={commenting} findings={findingsApi} />
-      ) : (
-        <div style={s.groups} role="region" aria-label={t("smartDiff.groupedByRole")}>
-          {bucketByRole(files, smartDiff).map((g) => {
-            const findingFiles = filesWithFindingsCount(g.files, findings);
-            return (
-              <SmartDiffGroup
-                key={g.role}
-                role={g.role}
-                files={g.files}
-                findingFiles={findingFiles}
-                topSeverity={firstSeverityIn(g.files, findings)}
-                open={groupOpen[g.role] ?? isGroupOpenByDefault(g.role, findingFiles > 0)}
-                onToggle={(open) => setGroupOpen((prev) => ({ ...prev, [g.role]: open }))}
-                viewer={{ commenting, findings: findingsApi }}
-              />
-            );
-          })}
-        </div>
-      )}
+      <DiffFindingProvider prId={prId} repoFullName={repoFullName} headSha={headSha}>
+        <DiffBody
+          mode={mode}
+          files={files}
+          smartDiff={smartDiff}
+          findings={findings}
+          commenting={commenting}
+          findingsApi={findingsApi}
+          groupOpen={groupOpen}
+          onToggleGroup={(role, open) => setGroupOpen((prev) => ({ ...prev, [role]: open }))}
+        />
+      </DiffFindingProvider>
     </section>
+  );
+}
+
+interface DiffBodyProps {
+  mode: ReturnType<typeof diffBodyMode>;
+  files: PrFile[];
+  smartDiff: SmartDiff | undefined;
+  findings: FindingRecord[];
+  commenting: DiffCommentApi;
+  findingsApi: DiffFindingsApi;
+  groupOpen: Partial<Record<SmartDiffRole, boolean>>;
+  onToggleGroup: (role: SmartDiffRole, open: boolean) => void;
+}
+
+function DiffBody({ mode, files, smartDiff, findings, commenting, findingsApi, groupOpen, onToggleGroup }: DiffBodyProps) {
+  const t = useTranslations("prReview");
+  if (mode === "placeholder") {
+    return (
+      <div style={s.placeholder} role="status" aria-label={t("smartDiff.loading")}>
+        <Skeleton height={40} />
+        <Skeleton height={40} />
+      </div>
+    );
+  }
+  // "grouped" implies the roles are there; the check narrows the type.
+  if (mode === "flat" || !smartDiff) {
+    return <DiffViewer files={files} commenting={commenting} findings={findingsApi} />;
+  }
+  return (
+    <div style={s.groups} role="region" aria-label={t("smartDiff.groupedByRole")}>
+      {bucketByRole(files, smartDiff).map((g) => {
+        const findingFiles = filesWithFindingsCount(g.files, findings);
+        return (
+          <SmartDiffGroup
+            key={g.role}
+            role={g.role}
+            files={g.files}
+            findingFiles={findingFiles}
+            topSeverity={firstSeverityIn(g.files, findings)}
+            open={groupOpen[g.role] ?? isGroupOpenByDefault(g.role, findingFiles > 0)}
+            onToggle={(open) => onToggleGroup(g.role, open)}
+            viewer={{ commenting, findings: findingsApi }}
+          />
+        );
+      })}
+    </div>
   );
 }

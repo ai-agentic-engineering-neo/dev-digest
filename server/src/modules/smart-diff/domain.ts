@@ -1,4 +1,4 @@
-import type { ReviewRecord, SmartDiff, SmartDiffRole } from '@devdigest/shared';
+import type { ReviewRecord, SmartDiff, SmartDiffFile, SmartDiffRole } from '@devdigest/shared';
 import { FALLBACK_ROLE, ROLE_DISPLAY_ORDER, ROLE_RULES } from './constants.js';
 
 /**
@@ -87,13 +87,17 @@ export function buildSmartDiff(
     set.add(f.start_line);
     linesByFile.set(f.file, set);
   }
-  const byRole = new Map<SmartDiffRole, SmartDiff['groups'][number]['files']>(
-    ROLE_DISPLAY_ORDER.map((role) => [role, []]),
-  );
+  const byRole: Record<SmartDiffRole, SmartDiffFile[]> = {
+    core: [],
+    tests: [],
+    wiring: [],
+    docs: [],
+    boilerplate: [],
+  };
   let totalLines = 0;
   for (const f of files) {
     totalLines += f.additions + f.deletions;
-    byRole.get(classifyFile(f.path))!.push({
+    byRole[classifyFile(f.path)].push({
       path: f.path,
       additions: f.additions,
       deletions: f.deletions,
@@ -103,7 +107,7 @@ export function buildSmartDiff(
   return {
     groups: ROLE_DISPLAY_ORDER.map((role) => ({
       role,
-      files: byRole.get(role)!.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
+      files: byRole[role].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     })),
     split_suggestion: { too_big: false, total_lines: totalLines, proposed_splits: [] },
   };

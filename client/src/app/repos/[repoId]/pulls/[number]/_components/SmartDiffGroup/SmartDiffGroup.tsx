@@ -35,7 +35,7 @@ export function SmartDiffGroup({ role, files, findingFiles, topSeverity, open, o
         disabled={empty}
         title={t("smartDiff.groupToggle", { role: label })}
         onClick={() => onToggle(!open)}
-        style={{ ...s.header, ...s.headerFor(empty) }}
+        style={s.header(empty)}
       >
         <Icon.ChevronRight size={13} style={s.chevron(open && !empty)} />
         <span style={s.label}>{label}</span>

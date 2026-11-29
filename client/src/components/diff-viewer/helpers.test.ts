@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { findingAnchorKey, findingsForFile, parsePatch, partitionByKey } from "./helpers";
+import {
+  findingAnchorKey,
+  findingsForFile,
+  itemsForLine,
+  keysForLine,
+  lineKey,
+  parsePatch,
+  partitionByKey,
+  renderedLineKeys,
+} from "./helpers";
 
 describe("parsePatch", () => {
   it("numbers a normal hunk", () => {
@@ -49,7 +58,7 @@ describe("findingAnchorKey", () => {
 
   it("returns null when nothing in the range is rendered, and without a patch", () => {
     expect(findingAnchorKey({ start_line: 20, end_line: 30 }, rendered)).toBeNull();
-    expect(findingAnchorKey({ start_line: 13, end_line: null }, rendered)).toBeNull();
+    expect(findingAnchorKey({ start_line: 13, end_line: 13 }, rendered)).toBeNull();
     expect(findingAnchorKey({ start_line: 10, end_line: 12 }, new Set())).toBeNull();
   });
 });
@@ -63,5 +72,43 @@ describe("findingsForFile", () => {
     ];
     expect(findingsForFile(list, "a.ts").map((f) => f.id)).toEqual([1, 3]);
     expect(findingsForFile(undefined, "a.ts")).toEqual([]);
+  });
+});
+
+describe("lineKey", () => {
+  it("joins side and line, and is null without a line", () => {
+    expect(lineKey("RIGHT", 4)).toBe("RIGHT:4");
+    expect(lineKey("LEFT", 0)).toBe("LEFT:0");
+    expect(lineKey("RIGHT", null)).toBeNull();
+    expect(lineKey("LEFT", undefined)).toBeNull();
+  });
+});
+
+describe("keysForLine", () => {
+  it("gives the side(s) each kind of line can host", () => {
+    expect(keysForLine({ kind: "add", text: "", newNo: 3 })).toEqual(["RIGHT:3"]);
+    expect(keysForLine({ kind: "del", text: "", oldNo: 2 })).toEqual(["LEFT:2"]);
+    expect(keysForLine({ kind: "ctx", text: "", oldNo: 1, newNo: 5 })).toEqual(["RIGHT:5", "LEFT:1"]);
+    expect(keysForLine({ kind: "hunk", text: "@@" })).toEqual([]);
+  });
+});
+
+describe("itemsForLine", () => {
+  it("collects the items of every key of the line, in key order", () => {
+    const matched = new Map([
+      ["RIGHT:5", ["r"]],
+      ["LEFT:1", ["l"]],
+    ]);
+    expect(itemsForLine({ kind: "ctx", text: "", oldNo: 1, newNo: 5 }, matched)).toEqual(["r", "l"]);
+    expect(itemsForLine({ kind: "add", text: "", newNo: 9 }, matched)).toEqual([]);
+    expect(itemsForLine({ kind: "add", text: "", newNo: 5 }, new Map())).toEqual([]);
+  });
+});
+
+describe("renderedLineKeys", () => {
+  it("collects the keys of every parsed line", () => {
+    const keys = renderedLineKeys(parsePatch("@@ -1,2 +1,2 @@\n keep\n-old\n+new"));
+    expect([...keys].sort()).toEqual(["LEFT:1", "LEFT:2", "RIGHT:1", "RIGHT:2"]);
+    expect(renderedLineKeys([]).size).toBe(0);
   });
 });

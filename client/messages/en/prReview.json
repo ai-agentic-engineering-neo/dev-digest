@@ -94,6 +94,8 @@
       "showBoth": "Show comments and findings ({comments} · {findings})",
       "hideBoth": "Hide comments and findings ({comments} · {findings})"
     },
+    "findingsError": "Couldn’t load findings",
+    "findingsRetry": "Retry",
     "noReviewYet": "No review has been run yet — run one to see findings in the diff."
   },
   "list": {

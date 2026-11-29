@@ -8,7 +8,8 @@ export const s = {
     background: "var(--bg-elevated)",
     overflow: "hidden",
   } satisfies CSSProperties,
-  header: {
+  /** Header button: inert (default cursor) when the group has no files. */
+  header: (empty: boolean): CSSProperties => ({
     display: "flex",
     alignItems: "center",
     gap: 10,
@@ -19,18 +20,18 @@ export const s = {
     font: "inherit",
     color: "inherit",
     textAlign: "left",
-  } satisfies CSSProperties,
+    cursor: empty ? "default" : "pointer",
+    opacity: empty ? 0.6 : 1,
+  }),
   label: { fontSize: 13, fontWeight: 600, flex: 1 } satisfies CSSProperties,
   count: { fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
-  body: { padding: 10, borderTop: "1px solid var(--border)" } satisfies CSSProperties,
+  body: { padding: "var(--card-pad)", borderTop: "1px solid var(--border)" } satisfies CSSProperties,
   /** Chevron rotates 90deg when the group is open. */
   chevron: (open: boolean): CSSProperties => ({
     color: "var(--text-muted)",
     transform: open ? "rotate(90deg)" : "none",
     transition: "transform .12s",
   }),
-  /** Header button: inert (default cursor) when the group has no files. */
-  headerFor: (empty: boolean): CSSProperties => ({ cursor: empty ? "default" : "pointer", opacity: empty ? 0.6 : 1 }),
   /** Dot carrying the number of files with findings, coloured by the top severity. */
   findingDot: (color: string): CSSProperties => ({
     display: "inline-flex",

@@ -21,7 +21,7 @@ Only Postgres runs in Docker; API and web run on the host.
 - Whole stack from zero: `./scripts/dev.sh` (`--no-seed`, `--no-client`, `--db-only`)
 - Isolated e2e stack (own ports, own DB): `./scripts/e2e.sh`
 - Tests and builds: per package, see that package's `CLAUDE.md`
-- Before `git push` / `gh pr create|ready|merge`: run the `pr-self-review` skill. A hook blocks those
+- Before `git push` / `gh pr create|ready|merge`: ask the user to run `/pr-self-review`. A hook blocks those
   commands until a passing review of HEAD exists; never edit the gate or its `config.json` mode to get past it.
 
 ## Cross-package gotchas

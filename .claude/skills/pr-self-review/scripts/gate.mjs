@@ -40,7 +40,7 @@ try {
   const d = gateDecision(state, current, action);
   if (d.allow) process.exit(0);
 
-  const msg = `pr-self-review gate: \`${command.trim().slice(0, 80)}\` — ${d.reason}`;
+  const msg = `pr-self-review gate: \`${command.trim().slice(0, 80)}\` — ${d.reason}\nAsk the user to run /pr-self-review (the skill is user-invoked only).`;
   if (config.mode === 'shadow') {
     console.log(JSON.stringify({ systemMessage: `${msg}\n(shadow mode: not blocked)` }));
     process.exit(0);

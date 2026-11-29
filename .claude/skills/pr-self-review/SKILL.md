@@ -1,5 +1,6 @@
 ---
 name: pr-self-review
+disable-model-invocation: true
 description: Pre-PR self-review gate for the DevDigest repo. Reviews ALL local changes of the branch (commits since origin/main + staged + unstaged + untracked), routes each changed file to the repo skills that own it (UI files → frontend-architecture, react-best-practices, next-best-practices; backend files → onion-architecture, fastify-best-practices, drizzle-orm-patterns; plus security, zod, typescript-expert), runs them as parallel reviewers next to deterministic checks, and blocks opening or merging the PR while any critical finding remains. Use it before every `gh pr create`, before /ship, when the pr-self-review hook blocks a push or PR, and whenever the user asks to self-review, pre-review, check or "look over" their changes/diff/branch before a PR, asks "is this ready for a PR / ready to merge", or types /pr-self-review. Not for reviewing someone else's PR on GitHub by number (use /code-review) and not for a single-skill question like "where should this file go".
 compatibility: Node >= 22, git, Agent tool for parallel reviewers; gh CLI (authenticated) only for the GitHub commit status.
 metadata:

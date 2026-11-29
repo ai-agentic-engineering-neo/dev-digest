@@ -69,6 +69,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** the clone path is `<cloneDir>/<owner>/<name>` with no workspace segment, while `repos` is unique only per `(workspace_id, full_name)`.
 **Do instead:** before removing or rewriting a clone, check that no other `repos` row (any workspace) still has that `owner/name`.
 
+### 2026-11-29 — a review of a PR whose base is not in the clone has an empty diff until the PR page was opened
+**Where:** `server/src/modules/reviews/diff-loader.ts:12` (`loadDiff`), `server/src/modules/pulls/routes.ts:233` (`/pulls/:id`)
+**Symptom:** a listed PR with a base such as `v5` has 0 rows in `pr_files`, so a run started before its page was opened would review nothing (read from the code and the dev DB, not reproduced).
+**Cause:** clones are shallow, `git diff base...head` fails or is empty, and the fallback rebuilds the diff from `pr_files`, which only `GET /pulls/:id` fills.
+**Do instead:** open the PR page (or call `GET /pulls/:id`) and check the file list before running a review on such a PR.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 

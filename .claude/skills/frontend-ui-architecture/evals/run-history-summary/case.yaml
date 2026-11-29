@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: run-history-summary
+expected_outcome: |
+  Grouping and aggregation live in a pure function in RunHistory/helpers.ts with a colocated test; cost is formatted with the existing lib/format-cost; no new data fetching; labels go to messages.

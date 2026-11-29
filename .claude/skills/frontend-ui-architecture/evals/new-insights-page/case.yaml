@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: new-insights-page
+expected_outcome: |
+  A thin page.tsx renders a view from the route's _components folder; data comes from a hook in client/src/lib/hooks with a query key factory; strings go to messages; no fetch in components.

@@ -106,5 +106,48 @@
   },
   "mount": {
     "body": "Mount point for {owner}. The Agent Editor shell + tab routing are wired by A2 — {owner} renders this tab."
+  },
+  "stats": {
+    "loadErrorTitle": "Couldn’t load stats",
+    "loadError": "The agent’s stats could not be loaded.",
+    "tiles": {
+      "totalRuns": "TOTAL RUNS (30D)",
+      "avgDuration": "AVG DURATION"
+    },
+    "skills": {
+      "title": "Most-used skills",
+      "basedOn": "Based on {count, plural, one {# run} other {# runs}} with a skills trace",
+      "empty": "No runs with a skills trace in the last 30 days. Skill usage is recorded for runs made after skills were added.",
+      "none": "These runs used no skills."
+    },
+    "category": {
+      "title": "Findings by category",
+      "other": "other",
+      "empty": "No findings in the last 30 days."
+    },
+    "severity": {
+      "title": "Findings by severity",
+      "week": "w{n}",
+      "weekTitle": "Week of {date}",
+      "critical": "Critical",
+      "warning": "Warning",
+      "suggestion": "Suggestion",
+      "empty": "No findings in the last 6 weeks."
+    },
+    "history": {
+      "title": "Run history",
+      "timestamp": "Timestamp",
+      "pr": "PR",
+      "tokens": "Tokens",
+      "cost": "Cost",
+      "findings": "Findings",
+      "source": "Source",
+      "actions": "Actions",
+      "prLink": "#{number}",
+      "failed": "failed",
+      "sourceLocal": "local",
+      "sourceCi": "CI",
+      "empty": "No runs yet."
+    }
   }
 }

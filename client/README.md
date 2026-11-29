@@ -27,14 +27,14 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
+  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · stats)"]
   SKILLS["/skills<br/>Skills Lab"]
   CONV["/repos/:repoId/conventions<br/>Conventions Extractor"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
-  AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
+  AGENTS -->|"/agents · /agents/:id · /agents/:id/skills · /agents/:id/stats"| API
   SKILLS -->|"/skills · /skills/:id/versions · /skills/import/preview"| API
   CONV -->|"/repos/:id/conventions(/extract · /skill-draft · /skill) · PATCH /conventions/:id"| API
   SETTINGS -->|"/settings · /providers"| API

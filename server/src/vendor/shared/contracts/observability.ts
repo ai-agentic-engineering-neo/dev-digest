@@ -9,7 +9,7 @@ import { Severity } from './findings.js';
  *   - MultiAgentRun        the response of POST /pulls/:id/multi-agent-run
  *   - AgentColumn          one agent's column in the multi-agent view
  *   - Conflict / ConflictTake  where agents disagree on the same file:line
- *   - AgentStats           per-agent quality aggregates (GET /agents/:id/stats)
+ *   - AgentStats           per-agent Stats tab data (GET /agents/:id/stats)
  *   - CuratorResult        the cross-session memory curator outcome
  *
  * The single-document run trace itself stays in `contracts/trace.ts` (RunTrace).
@@ -93,28 +93,62 @@ export type MultiAgentRun = z.infer<typeof MultiAgentRun>;
 export const StatPoint = z.object({ label: z.string(), value: z.number() });
 export type StatPoint = z.infer<typeof StatPoint>;
 
+/** One week of the "findings by severity" chart (ISO week, Monday start, UTC). */
+export const SeverityWeek = z.object({
+  week_start: z.string(),
+  critical: z.number().int(),
+  warning: z.number().int(),
+  suggestion: z.number().int(),
+});
+export type SeverityWeek = z.infer<typeof SeverityWeek>;
+
+/** A run in the agent's run history (Stats tab). */
+export const AgentRunSummary = z.object({
+  run_id: z.string(),
+  ran_at: z.string(),
+  status: z.string().nullable(),
+  source: z.enum(['local', 'ci']),
+  pr_number: z.number().int().nullable(),
+  repo_id: z.string().nullable(),
+  /** tokens in + out; null when the run recorded none. */
+  tokens: z.number().int().nullable(),
+  cost_usd: z.number().nullable(),
+  findings: z.number().int().nullable(),
+});
+export type AgentRunSummary = z.infer<typeof AgentRunSummary>;
+
+/**
+ * GET /agents/:id/stats — everything the agent editor's Stats tab shows, for a
+ * rolling window of `window_days` (UTC). Run history is the newest runs
+ * regardless of the window.
+ */
 export const AgentStats = z.object({
   agent_id: z.string(),
-  agent_name: z.string(),
-  runs: z.number().int(),
-  findings_total: z.number().int(),
-  /** accept-rate is the headline quality signal. 0..1 over acted findings. */
+  window_days: z.number().int(),
+  runs_30d: z.number().int(),
+  /** One point per UTC day, oldest first, zero-filled; label = YYYY-MM-DD. */
+  runs_by_day: z.array(StatPoint),
+  /** Over `done` runs with a cost. */
+  avg_cost_usd: z.number().nullable(),
+  /** avg_cost_usd minus the previous window's; null when that window has no costed run. */
+  avg_cost_delta_usd: z.number().nullable(),
+  avg_duration_ms: z.number().nullable(),
   accepted: z.number().int(),
   dismissed: z.number().int(),
-  pending: z.number().int(),
-  accept_rate: z.number().nullable(),
-  dismiss_rate: z.number().nullable(),
-  avg_findings_per_run: z.number().nullable(),
-  total_cost_usd: z.number().nullable(),
-  avg_cost_usd: z.number().nullable(),
-  avg_latency_ms: z.number().nullable(),
-  findings_by_severity: z.object({
-    CRITICAL: z.number().int(),
-    WARNING: z.number().int(),
-    SUGGESTION: z.number().int(),
+  /** accepted / (accepted + dismissed); null when nothing is decided. */
+  accept_rate: z.number().min(0).max(1).nullable(),
+  /** The last 6 ISO weeks, current week last, zero-filled. */
+  severity_by_week: z.array(SeverityWeek),
+  /** Top categories by count, the rest summed as `other`. */
+  findings_by_category: z.array(z.object({ category: z.string(), count: z.number().int() })),
+  /** Share of the window's traced runs (traces with `skills_used`) that used each skill. */
+  skills: z.object({
+    traced_runs: z.number().int(),
+    items: z.array(
+      z.object({ skill_id: z.string(), name: z.string(), runs: z.number().int(), share: z.number() }),
+    ),
   }),
-  /** recent runs for a small trend chart (oldest→newest). */
-  trend: z.array(StatPoint),
+  recent_runs: z.array(AgentRunSummary),
 });
 export type AgentStats = z.infer<typeof AgentStats>;
 

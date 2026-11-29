@@ -1,0 +1,14 @@
+{
+  "name": "Agent editor Stats tab renders for a seeded agent",
+  "description": "Opens the seeded Test Quality Reviewer, switches to the Stats tab and confirms the tab is deep-linked (?tab=stats) and renders its empty state: the hermetic seed has no agent runs. Exercises the editor's tab wiring and GET /agents/:id/stats end to end. Widgets with data are covered by the client StatsTab tests and the server integration test. Read-only, no model call. Assumes a freshly-seeded DB (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/agents"], "label": "load the agents page" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "agents fetch settles" },
+    { "cmd": ["wait", "--text", "Test Quality Reviewer"], "label": "seeded agent is listed" },
+    { "cmd": ["find", "text", "Test Quality Reviewer", "click"], "label": "open the Test Quality Reviewer agent" },
+    { "cmd": ["wait", "--url", "tab=config"], "label": "agent editor route reached" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Stats"], "label": "switch to the Stats tab" },
+    { "cmd": ["wait", "--url", "tab=stats"], "label": "stats tab is active in the URL" },
+    { "cmd": ["wait", "--text", "No runs yet"], "label": "stats empty state renders" }
+  ]
+}

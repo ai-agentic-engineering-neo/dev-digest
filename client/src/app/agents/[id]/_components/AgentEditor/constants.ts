@@ -7,10 +7,11 @@ export interface EditorTab {
   icon: IconName;
 }
 
-/** Editor tabs. Evals / Stats / CI come in later milestones. */
+/** Editor tabs. Evals / CI come in later milestones. */
 export const TABS: readonly EditorTab[] = [
   { key: "config", labelKey: "editor.tabs.config", icon: "Settings" },
   { key: "skills", labelKey: "editor.tabs.skills", icon: "Sparkles" },
+  { key: "stats", labelKey: "editor.tabs.stats", icon: "Activity" },
 ];
 
 /** Tab keys accepted in `?tab=`; anything else falls back to the first tab. */

@@ -1,7 +1,7 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
-import type { Db } from '../../db/client.js';
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import type { DbOrTx } from '../../db/client.js';
 import * as t from '../../db/schema.js';
-import type { CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
+import type { AgentSkill, CiFailOn, Provider, ReviewStrategy, SkillType } from '@devdigest/shared';
 import { DEFAULT_AGENT_DESCRIPTION, INITIAL_AGENT_VERSION } from './constants.js';
 import { isConfigChange } from './helpers.js';
 
@@ -48,8 +48,46 @@ export interface LinkedSkillRow {
   order: number;
 }
 
+/** A linked skill with what a review prompt needs (no row types leave this file). */
+export interface PromptSkillLink {
+  id: string;
+  name: string;
+  description: string;
+  body: string;
+  enabled: boolean;
+  version: number;
+  order: number;
+}
+
 export class AgentsRepository {
-  constructor(private db: Db) {}
+  constructor(private db: DbOrTx) {}
+
+  /** Runs `fn` atomically with a repository bound to the transaction. */
+  transaction<T>(fn: (repo: AgentsRepository) => Promise<T>): Promise<T> {
+    return this.db.transaction((tx) => fn(new AgentsRepository(tx)));
+  }
+
+  /** Linked-skill count per agent in the workspace (agents list `skill_count`). */
+  async skillCounts(workspaceId: string): Promise<Map<string, number>> {
+    const rows = await this.db
+      .select({ agentId: t.agentSkills.agentId, n: count() })
+      .from(t.agentSkills)
+      .innerJoin(t.agents, eq(t.agentSkills.agentId, t.agents.id))
+      .where(eq(t.agents.workspaceId, workspaceId))
+      .groupBy(t.agentSkills.agentId);
+    return new Map(rows.map((r) => [r.agentId, r.n]));
+  }
+
+  /** Bump the config version by one and snapshot it (skill links changed). */
+  async bumpVersion(workspaceId: string, id: string): Promise<AgentRow | undefined> {
+    const [row] = await this.db
+      .update(t.agents)
+      .set({ version: sql`${t.agents.version} + 1` })
+      .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.id, id)))
+      .returning();
+    if (row) await this.snapshotVersion(row, row.version);
+    return row;
+  }
 
   async list(workspaceId: string): Promise<AgentRow[]> {
     return this.db.select().from(t.agents).where(eq(t.agents.workspaceId, workspaceId));
@@ -197,6 +235,45 @@ export class AgentsRepository {
       .where(eq(t.agentSkills.agentId, agentId))
       .orderBy(asc(t.agentSkills.order));
     return rows.map((r) => ({ skill: r.skill, order: r.order }));
+  }
+
+  /** Linked skills in order, as the agent editor's Skills tab shows them. */
+  async agentSkills(agentId: string): Promise<AgentSkill[]> {
+    const links = await this.linkedSkills(agentId);
+    return links.map(({ skill, order }) => ({
+      agent_id: agentId,
+      skill_id: skill.id,
+      order,
+      name: skill.name,
+      description: skill.description,
+      type: skill.type as SkillType,
+      enabled: skill.enabled,
+      version: skill.version,
+    }));
+  }
+
+  /** Linked skills in order, with bodies, for a review run's prompt. */
+  async promptSkills(agentId: string): Promise<PromptSkillLink[]> {
+    const links = await this.linkedSkills(agentId);
+    return links.map(({ skill, order }) => ({
+      id: skill.id,
+      name: skill.name,
+      description: skill.description,
+      body: skill.body,
+      enabled: skill.enabled,
+      version: skill.version,
+      order,
+    }));
+  }
+
+  /** The subset of `skillIds` that belong to the workspace. */
+  async skillIdsInWorkspace(workspaceId: string, skillIds: string[]): Promise<string[]> {
+    if (skillIds.length === 0) return [];
+    const rows = await this.db
+      .select({ id: t.skills.id })
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), inArray(t.skills.id, skillIds)));
+    return rows.map((r) => r.id);
   }
 
   async skillIdsForAgent(agentId: string): Promise<string[]> {

@@ -1,0 +1,18 @@
+{
+  "name": "Conventions page lists the seeded candidates with their evidence",
+  "description": "From the seeded repo's PR list, opens Conventions from the Skills Lab sidebar and confirms the three seeded pending candidates of acme/payments-api render with their evidence paths and the '0 of 3 accepted' counter. Exercises the repo-scoped nav item, GET /repos/:id/conventions and the ConventionCard/EvidenceBlock rendering. Read-only: nothing is accepted, rejected or re-scanned, so no model call is made (the seeded repo has no repo-intel index; extraction there returns 422 by design). The never-scanned empty state is covered by a client unit test. Assumes a freshly-seeded DB (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["wait", "--text", "Add rate limiting to public API endpoints"], "label": "seeded repo is active" },
+    { "cmd": ["find", "role", "link", "click", "--name", "Conventions"], "label": "open Conventions from the sidebar" },
+    { "cmd": ["wait", "--url", "/conventions"], "label": "conventions route reached" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "conventions fetch settles" },
+    { "cmd": ["wait", "--text", "Wrap every public route handler in the rateLimit middleware"], "label": "first seeded candidate renders" },
+    { "cmd": ["wait", "--text", "src/api/public/index.ts:23"], "label": "its evidence path and line render" },
+    { "cmd": ["wait", "--text", "Read configuration from src/config.ts, never from process.env directly"], "label": "second seeded candidate renders" },
+    { "cmd": ["wait", "--text", "src/config.ts:8-9"], "label": "a multi-line evidence range renders" },
+    { "cmd": ["wait", "--text", "Name middleware files after the function they export"], "label": "third seeded candidate renders" },
+    { "cmd": ["wait", "--text", "0 of 3 accepted"], "label": "accepted counter renders" }
+  ]
+}

@@ -8,6 +8,7 @@ import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './reposit
 import { REVIEW_STRATEGY } from './constants.js';
 import { taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
+import { preparePromptSkills, skillsLogLine, type PromptSkills } from '../skills/index.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -183,6 +184,11 @@ export class ReviewRunExecutor {
 
       const task = taskLine(pull) + rankNote;
 
+      // M3 — skills: linked AND globally enabled, in link order, one block each.
+      // They go into the system message (reviewer-core), between the agent
+      // prompt and the injection guard.
+      const skills = await this.loadPromptSkills(agent, runLog);
+
       // ---- Engine: assemble → single-pass → grounding -----------------------
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
@@ -200,6 +206,7 @@ export class ReviewRunExecutor {
         ...(callersDigest ? { callers: callersDigest } : {}),
         // T3 — repo skeleton, same omit-when-empty contract.
         ...(repoMap ? { repoMap } : {}),
+        ...(skills.blocks.length > 0 ? { skills: skills.blocks } : {}),
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
@@ -239,20 +246,9 @@ export class ReviewRunExecutor {
       // the timeline colors on, NOT the model's self-reported verdict.
       const blockers = countBlockers(keptFindings, agent.ciFailOn);
 
-      // ---- Observability: agent_runs + ONE run_traces document --------------
-      await this.repo.completeAgentRun(runId, {
-        status: 'done',
-        durationMs,
-        tokensIn,
-        tokensOut,
-        costUsd,
-        findingsCount: findingRows.length,
-        grounding,
-        score: outcome.review.score,
-        blockers,
-        error: null,
-      });
-
+      // ---- Observability: ONE run_traces document, then agent_runs ----------
+      // The trace is written before the run turns `done`: a reader that sees a
+      // terminal status (UI drawer, tests polling agent_runs) must find its trace.
       const trace: RunTrace = {
         config: {
           agent: agent.name,
@@ -270,7 +266,15 @@ export class ReviewRunExecutor {
           findings: findingRows.length,
           grounding,
         },
-        prompt_assembly: outcome.assembly,
+        prompt_assembly: {
+          ...outcome.assembly,
+          ...(outcome.assembly.skills
+            ? {
+                skills_tokens: this.container.tokenizer.count(outcome.assembly.skills),
+                skills_used: skills.used,
+              }
+            : {}),
+        },
         tool_calls: outcome.chunks.map((c) => ({
           tool: 'review_file',
           args: c.label,
@@ -286,6 +290,18 @@ export class ReviewRunExecutor {
       };
       runLog.info('Run complete; trace persisted');
       await this.repo.saveRunTrace(runId, trace);
+      await this.repo.completeAgentRun(runId, {
+        status: 'done',
+        durationMs,
+        tokensIn,
+        tokensOut,
+        costUsd,
+        findingsCount: findingRows.length,
+        grounding,
+        score: outcome.review.score,
+        blockers,
+        error: null,
+      });
       this.container.runBus.complete(runId);
 
       return { review, findings: findingRows, grounding, raw: outcome.review };
@@ -296,6 +312,10 @@ export class ReviewRunExecutor {
       const status = cancelled ? 'cancelled' : 'failed';
       const msg = cancelled ? 'Cancelled by user' : (err as Error).message;
       runLog.error(cancelled ? 'Run cancelled by user' : `Run failed: ${msg}`);
+      // Trace first, then the terminal status (same reason as the success path).
+      await this.repo
+        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start))
+        .catch(() => undefined);
       await this.repo
         .completeAgentRun(runId, {
           status,
@@ -307,12 +327,23 @@ export class ReviewRunExecutor {
           error: msg,
         })
         .catch(() => undefined);
-      await this.repo
-        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start))
-        .catch(() => undefined);
       this.container.runBus.complete(runId);
       throw err;
     }
+  }
+
+  /**
+   * Load the agent's linked skills and keep the enabled ones, in order. Logs
+   * `Skills: N linked, M enabled → T tokens [names]` plus one line per skill
+   * skipped because it is disabled globally.
+   */
+  private async loadPromptSkills(agent: AgentRow, runLog: RunLogger): Promise<PromptSkills> {
+    const count = (text: string) => this.container.tokenizer.count(text);
+    const skills = preparePromptSkills(await this.agents.promptSkills(agent.id), count);
+    if (skills.linked === 0) return skills;
+    runLog.info(skillsLogLine(skills, count(skills.blocks.join('\n\n'))));
+    for (const s of skills.skipped) runLog.info(`Skill "${s.name}" skipped: disabled globally`);
+    return skills;
   }
 
   /**

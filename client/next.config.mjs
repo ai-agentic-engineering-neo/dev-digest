@@ -4,6 +4,12 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:3001";
 const isDev = process.env.NODE_ENV !== "production";
+/**
+ * Build output folder. `scripts/e2e.sh` sets `.next-e2e` so the hermetic
+ * `next dev` (API :3101) never overwrites the dev server's compiled pages in
+ * `.next` (API :3001): Next inlines NEXT_PUBLIC_API_BASE into those files.
+ */
+const DIST_DIR = process.env.NEXT_DIST_DIR || ".next";
 
 /**
  * S4 (security hardening) — the page renders untrusted markdown
@@ -32,6 +38,7 @@ const csp = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  distDir: DIST_DIR,
   env: {
     NEXT_PUBLIC_API_BASE: API_BASE,
   },

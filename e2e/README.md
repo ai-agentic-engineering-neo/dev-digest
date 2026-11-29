@@ -68,6 +68,10 @@ The isolated Postgres is ephemeral (no persistent volume), so it's empty every
 run and the seeded demo repo `acme/payments-api` is the only one — which is
 exactly what flows 02/04/05 need.
 
+The hermetic web builds into `client/.next-e2e` (git-ignored), not `client/.next`.
+Next inlines `NEXT_PUBLIC_API_BASE` into compiled pages, so a shared folder would
+leave your dev web on :3000 calling the hermetic API on :3101 after the run.
+
 ### Against your own running stack
 
 Only safe if your dev DB contains *only* the seeded repo (see precondition
@@ -84,7 +88,7 @@ Env knobs:
   `E2E_STEP_TIMEOUT` (ms, default 60000).
 - Hermetic stack (`scripts/e2e.sh`): `E2E_PG_PORT` (5433), `E2E_API_PORT` (3101),
   `E2E_WEB_PORT` (3100), `E2E_PG_CONTAINER` (`devdigest-e2e-postgres`),
-  `E2E_PG_IMAGE` (`pgvector/pgvector:pg16`).
+  `E2E_PG_IMAGE` (`pgvector/pgvector:pg16`), `E2E_NEXT_DIST_DIR` (`.next-e2e`).
 
 Failure screenshots are written to `e2e/test-results/` (git-ignored; uploaded as
 a CI artifact by `.github/workflows/e2e-web.yml`).
@@ -100,3 +104,4 @@ a CI artifact by `.github/workflows/e2e-web.yml`).
 | `05-pr-diff` | PR #482 → Files changed tab → seeded file renders in the diff viewer |
 | `06-onboarding` | `/onboarding` → add-repository form renders (no submit) |
 | `07-settings` | `/settings/api-keys` + `/settings/models` → section titles render |
+| `08-skills` | `/skills` → seeded skill card → preview drawer; Test Quality Reviewer → Skills tab lists its linked skills |

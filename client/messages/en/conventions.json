@@ -15,12 +15,47 @@
       "body": "Scan the repo to surface house-rules — naming, error handling, structure — each backed by evidence you can turn into a Skill.",
       "cta": "Run extraction"
     },
-    "candidateCount": "{count, plural, one {# candidate} other {# candidates}} · grounded against sampled files"
+    "candidateCount": "{count, plural, one {# candidate} other {# candidates}} · grounded against sampled files",
+    "summary": "{count, plural, one {# candidate} other {# candidates}} · last scan {when}",
+    "createSkill": "Create skill",
+    "acceptedCount": "{accepted} of {total} accepted",
+    "createSkillHint": "Accept at least one convention to create a skill.",
+    "noCandidates": {
+      "title": "No conventions found in the last scan",
+      "body": "The model proposed nothing that could be grounded in the sampled files. Try Re-scan, or pick another model in Settings → Feature Models."
+    }
   },
   "card": {
     "confidence": "Confidence",
+    "confidenceValue": "{pct}%",
     "accepted": "Accepted",
     "accepting": "Accepting…",
-    "acceptAsSkill": "Accept as Skill"
+    "acceptAsSkill": "Accept as Skill",
+    "accept": "Accept",
+    "reject": "Reject",
+    "rejected": "Rejected",
+    "edit": "Edit",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "ruleLabel": "Convention rule",
+    "required": "The rule can't be empty.",
+    "tooLong": "{count} characters; the limit is {max}.",
+    "evidence": "Evidence",
+    "openOnGitHub": "Open on GitHub (new tab)"
+  },
+  "modal": {
+    "title": "Create skill from conventions",
+    "subtitle": "Built from the accepted conventions only. Review the text before saving: it comes from repository code through a model.",
+    "loading": "Building the draft…",
+    "loadFailed": "Could not build the skill draft.",
+    "bodyHint": "Markdown. Review agents get this text in their prompt.",
+    "enabled": "Enabled",
+    "enabledHint": "Off by default: linked agents use the skill only after you turn it on.",
+    "cancel": "Cancel",
+    "create": "Create skill",
+    "creating": "Creating…",
+    "created": "Skill {name} created.",
+    "openSkills": "Open Skills"
   }
 }

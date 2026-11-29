@@ -69,6 +69,27 @@ describe('reviewPullRequest (engine)', () => {
     expect(events.some((m) => m.includes('Citation grounding'))).toBe(true);
   });
 
+  it('passes linked skills to the model inside the system message', async () => {
+    const clean = { verdict: 'approve', summary: 'ok', score: 100, findings: [] };
+    const llm = new MockLLMProvider('openai', { structured: clean });
+    const diff = await new MockGitClient().diff();
+
+    const outcome = await reviewPullRequest({
+      systemPrompt: 'test quality reviewer',
+      model: 'gpt-4.1',
+      diff,
+      llm,
+      skills: ['### test-branch-coverage\n\nFlag untested branches.'],
+    });
+
+    const call = llm.calls.find((c) => c.method === 'completeStructured');
+    const messages = (call!.req as { messages: { role: string; content: string }[] }).messages;
+    expect(messages[0]!.role).toBe('system');
+    expect(messages[0]!.content).toContain('### test-branch-coverage');
+    expect(messages[1]!.content).not.toContain('test-branch-coverage');
+    expect(outcome.assembly.skills).toContain('Flag untested branches.');
+  });
+
   it('score is deterministic from findings: a clean approve scores 100', async () => {
     // Model "approves" but reports a nonsense low score (the cheap-model bug).
     // The engine must ignore that and score the zero findings as a perfect 100.

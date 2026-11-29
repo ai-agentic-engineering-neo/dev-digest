@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: reuse-severity-filter
+expected_outcome: |
+  SeverityFilter moves to client/src/components/<kebab-name>/ with its test and styles; route-specific knowledge becomes props; existing imports switch to @/components/...; no route imports another route's _components.

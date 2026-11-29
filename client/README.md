@@ -27,6 +27,8 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
+  PULLS ~~~ CONV["/repos/:repoId/conventions<br/>extract · decide · create skill"]
+
   AGENTS["/agents<br/>list · editor of the first agent"] --> AGENT["/agents/:id<br/>list · editor (config · skills)"]
   SKILLS["/skills<br/>list · create · import"] --> SKILL["/skills/:id<br/>config · preview · evals · stats · versions"]
   SETTINGS["/settings/:section<br/>API keys · models"]
@@ -36,6 +38,7 @@ flowchart TD
   AGENTS -->|"/agents · /agents/:id (+ /skills) · /providers/:id/models · /skills · /skills/count-tokens"| API
   SKILLS -->|"/skills · /skills/:id (versions · stats) · /skills/import · /skills/count-tokens"| API
   SETTINGS -->|"/settings · /providers"| API
+  CONV -->|"/repos · /repos/:id/conventions (extract · :conventionId · skill-preview · skill) · /skills/count-tokens"| API
 ```
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,

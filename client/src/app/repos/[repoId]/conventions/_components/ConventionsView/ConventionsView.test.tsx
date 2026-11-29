@@ -5,6 +5,7 @@ import type { ConventionCandidate, ConventionList } from "@devdigest/shared";
 import { mockApi, renderWithProviders, type ApiReply } from "@/test/render";
 import { ConventionsView } from "./ConventionsView";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
@@ -79,12 +80,14 @@ describe("ConventionsView", () => {
     fireEvent.click(button("Accept"));
 
     expect(await screen.findByText("1 of 1 accepted")).toBeInTheDocument();
-    expect(button("Create skill")).toBeEnabled();
-    await waitFor(() =>
-      expect(http.sent("PATCH", "/repos/r1/conventions/c1")[0]?.body).toEqual({
-        status: "accepted",
-      }),
-    );
+    await waitFor(() => expect(button("Create skill")).toBeEnabled());
+    expect(http.sent("PATCH", "/repos/r1/conventions/c1")[0]?.body).toEqual({
+      status: "accepted",
+    });
+
+    fireEvent.click(button("Create skill"));
+    const dialog = screen.getByRole("dialog", { name: "Create skill from conventions" });
+    expect(dialog).toBeInTheDocument();
   });
 
   it("rolls a failed decision back", async () => {

@@ -44,8 +44,10 @@
     "description": "Description",
     "enabled": "Enabled",
     "enabledHint": "Off by default — review the merged body before it reaches an agent's prompt.",
+    "body": "Skill body (Markdown)",
     "cancel": "Cancel",
     "submit": "Create skill",
+    "saving": "Creating…",
     "created": "Skill “{name}” created"
   },
   "errors": {

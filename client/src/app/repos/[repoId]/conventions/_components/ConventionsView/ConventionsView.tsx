@@ -1,5 +1,6 @@
 "use client";
 
+import React from "react";
 import { useTranslations } from "next-intl";
 import { Button, EmptyState, ErrorState, Skeleton } from "@devdigest/ui";
 import { AppShell } from "@/components/app-shell";
@@ -9,6 +10,7 @@ import { useConventions, useExtractConventions, useUpdateConvention } from "@/li
 import { useActiveRepo, useRepoNotFound } from "@/lib/repo-context";
 import { acceptedCount, errorKey } from "../../helpers";
 import { ConventionCard } from "../ConventionCard";
+import { CreateSkillModal } from "../CreateSkillModal";
 import { SKELETON_CARDS } from "./constants";
 import { s } from "./styles";
 
@@ -18,7 +20,8 @@ export function ConventionsView({ repoId }: { repoId: string }) {
   const repoNotFound = useRepoNotFound(repoId);
   const { data, isLoading, refetch } = useConventions(repoId);
   const { extract, isScanning, error } = useExtractConventions(repoId);
-  const { mutate: update } = useUpdateConvention(repoId);
+  const { mutate: update, isPending: isSaving } = useUpdateConvention(repoId);
+  const [creating, setCreating] = React.useState(false);
 
   const repo = repos.find((r) => r.id === repoId);
   const items = data?.items ?? [];
@@ -61,8 +64,13 @@ export function ConventionsView({ repoId }: { repoId: string }) {
               <Button kind="secondary" icon="RefreshCw" loading={isScanning} onClick={extract}>
                 {isScanning ? t("page.scanning") : t("page.rescan")}
               </Button>
-              {/* The "create skill" dialog is opened from here. */}
-              <Button kind="primary" icon="Sparkles" disabled={accepted === 0}>
+              {/* Waits for pending decisions: the server builds the draft from what it has saved. */}
+              <Button
+                kind="primary"
+                icon="Sparkles"
+                disabled={accepted === 0 || isSaving}
+                onClick={() => setCreating(true)}
+              >
                 {t("page.createSkill")}
               </Button>
             </div>
@@ -107,6 +115,13 @@ export function ConventionsView({ repoId }: { repoId: string }) {
           </div>
         )}
       </div>
+      {creating && (
+        <CreateSkillModal
+          repoId={repoId}
+          repoName={repo?.full_name ?? t("page.repoFallback")}
+          onClose={() => setCreating(false)}
+        />
+      )}
     </AppShell>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { IntentSource } from "@devdigest/shared";
-import { changeTypeKey, confidenceKey, isSafeSourceUrl, showTotalCost, sourceKindKey, sourceStateKey } from "./helpers";
+import { changeTypeKey, confidenceKey, isFailedIntent, isSafeSourceUrl, showTotalCost, sourceKindKey, sourceStateKey } from "./helpers";
 
 const source = (over: Partial<IntentSource> = {}): IntentSource => ({
   kind: "doc",
@@ -43,6 +43,13 @@ describe("sourceStateKey", () => {
   it("names the fetch state", () => {
     expect(sourceStateKey(source())).toBe("fetched");
     expect(sourceStateKey(source({ fetched: false }))).toBe("notFetched");
+  });
+});
+
+describe("isFailedIntent", () => {
+  it("is true only for a failed classification record", () => {
+    expect(isFailedIntent({ status: "failed" })).toBe(true);
+    expect(isFailedIntent({ status: "ready" })).toBe(false);
   });
 });
 

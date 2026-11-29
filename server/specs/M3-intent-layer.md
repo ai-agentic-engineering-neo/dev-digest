@@ -308,7 +308,10 @@ issue context in LLM code review (https://arxiv.org/abs/2511.07017).
   see `../INSIGHTS.md` 2026-11-28). Alternatives: keep `openai/gpt-4.1`, or
   `deepseek/deepseek-v4-flash` (cheaper, but self-selected reasoning once ran
   20 minutes — `../../reviewer-core/INSIGHTS.md`).
-- Cross-repo issue refs: fetch only same-owner repos (proposed), or none?
+- Cross-repo issue refs — resolved 2026-11-29: only the PR's own repository is
+  fetched; any other repository (same owner included) is recorded with
+  `fetched: false`, note `other repository` (PR self-review finding
+  `security/cross-repo-issue-fetch`).
 - Should the classification cost be added to the PR list's
   `total_cost_usd`? Proposed: not in this milestone.
 - Plan/spec files that the PR itself adds or changes (e.g. `docs/plans/*.md`

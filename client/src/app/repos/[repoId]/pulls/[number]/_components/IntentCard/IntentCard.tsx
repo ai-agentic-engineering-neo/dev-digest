@@ -13,6 +13,7 @@ import { CONFIDENCE_STYLE } from "./constants";
 import {
   changeTypeKey,
   confidenceKey,
+  isFailedIntent,
   isSafeSourceUrl,
   showTotalCost,
   sourceKindKey,
@@ -31,12 +32,6 @@ export function IntentCard({ prId }: IntentCardProps) {
   const run = () => recompute.mutate();
   const record = data?.intent ?? null;
 
-  const recomputeButton = (label: string) => (
-    <Button size="sm" icon="RefreshCw" loading={recompute.isPending} disabled={recompute.isPending} onClick={run}>
-      {label}
-    </Button>
-  );
-
   let body: React.ReactNode;
   if (isLoading) body = <Skeleton height={96} />;
   else if (isError) body = <ErrorState title={t("card.loadError")} onRetry={() => refetch()} />;
@@ -51,7 +46,7 @@ export function IntentCard({ prId }: IntentCardProps) {
         ctaLoading={recompute.isPending}
       />
     );
-  } else if (record.status === "failed") {
+  } else if (isFailedIntent(record)) {
     body = (
       <div style={s.card}>
         <div role="status" style={s.notice}>
@@ -59,7 +54,7 @@ export function IntentCard({ prId }: IntentCardProps) {
         </div>
         <div style={s.footer}>
           <span />
-          {recomputeButton(recompute.isPending ? t("card.recomputing") : t("card.recompute"))}
+          <RecomputeButton pending={recompute.isPending} onClick={run} />
         </div>
       </div>
     );
@@ -68,7 +63,7 @@ export function IntentCard({ prId }: IntentCardProps) {
       <ReadyBody
         record={record}
         stale={data?.stale ?? false}
-        action={recomputeButton(recompute.isPending ? t("card.recomputing") : t("card.recompute"))}
+        action={<RecomputeButton pending={recompute.isPending} onClick={run} />}
       />
     );
   }
@@ -87,6 +82,15 @@ export function IntentCard({ prId }: IntentCardProps) {
         </div>
       </Card>
     </section>
+  );
+}
+
+function RecomputeButton({ pending, onClick }: { pending: boolean; onClick: () => void }) {
+  const t = useTranslations("intent");
+  return (
+    <Button size="sm" icon="RefreshCw" loading={pending} disabled={pending} onClick={onClick}>
+      {pending ? t("card.recomputing") : t("card.recompute")}
+    </Button>
   );
 }
 

@@ -1,4 +1,9 @@
-import type { ChatMessage, PromptAssembly } from '@devdigest/shared';
+import type {
+  ChatMessage,
+  IntentChangeType,
+  IntentConfidence,
+  PromptAssembly,
+} from '@devdigest/shared';
 
 /**
  * Prompt assembly + prompt-injection hardening.
@@ -62,8 +67,8 @@ export interface IntentPromptInput {
   summary: string;
   inScope: string[];
   outOfScope: string[];
-  changeType: string;
-  confidence: 'explicit' | 'inferred' | 'weak';
+  changeType: IntentChangeType;
+  confidence: IntentConfidence;
 }
 
 /**

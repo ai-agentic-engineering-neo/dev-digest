@@ -4,7 +4,7 @@
  * truncation, and ordering (before the diff).
  */
 import { describe, it, expect } from 'vitest';
-import { assemblePrompt, formatSkills, MAX_INTENT_CHARS } from '../src/prompt.js';
+import { assemblePrompt, formatSkills, MAX_INTENT_CHARS, type IntentPromptInput } from '../src/prompt.js';
 
 function userOf(parts: Parameters<typeof assemblePrompt>[0]): string {
   const { messages } = assemblePrompt(parts);
@@ -92,12 +92,12 @@ describe('assemblePrompt — PR title/author fence', () => {
 });
 
 describe('assemblePrompt — ## PR intent', () => {
-  const intent = {
+  const intent: IntentPromptInput = {
     summary: 'Rate limit the public API.',
     inScope: ['limiter'],
     outOfScope: ['auth'],
     changeType: 'feature',
-    confidence: 'explicit' as const,
+    confidence: 'explicit',
   };
   const base = {
     system: 'sys',

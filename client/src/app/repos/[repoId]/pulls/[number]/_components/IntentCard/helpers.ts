@@ -12,6 +12,11 @@ export function isSafeSourceUrl(url: string | null | undefined): url is string {
   }
 }
 
+/** A stored record of a classification that failed (it carries no intent text). */
+export function isFailedIntent(record: Pick<PrIntentRecord, "status">): boolean {
+  return record.status === "failed";
+}
+
 /** Message key (under `intent`) of the confidence badge. */
 export function confidenceKey(confidence: IntentConfidence): string {
   return `confidence.${confidence}`;

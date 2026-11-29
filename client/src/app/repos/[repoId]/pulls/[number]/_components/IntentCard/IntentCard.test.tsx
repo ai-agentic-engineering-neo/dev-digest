@@ -16,7 +16,7 @@ const RECORD: PrIntentRecord = {
   confidence: "explicit",
   sources: [
     { kind: "doc", label: "docs/plans/x.md", url: "https://github.com/acme/api/blob/main/docs/plans/x.md", ref: "abc", fetched: true, chars: 100, note: null },
-    { kind: "issue", label: "#4", url: "javascript:alert(1)", ref: null, fetched: false, chars: 0, note: "other owner" },
+    { kind: "issue", label: "#4", url: "javascript:alert(1)", ref: null, fetched: false, chars: 0, note: "other repository" },
   ],
   input_hash: "h",
   head_sha: "abc",
@@ -46,7 +46,7 @@ describe("IntentCard", () => {
       "https://github.com/acme/api/blob/main/docs/plans/x.md",
     );
     expect(screen.queryByRole("link", { name: "#4" })).not.toBeInTheDocument();
-    expect(screen.getByText(/not fetched — other owner/)).toBeInTheDocument();
+    expect(screen.getByText(/not fetched — other repository/)).toBeInTheDocument();
   });
 
   it("shows the stale notice", async () => {

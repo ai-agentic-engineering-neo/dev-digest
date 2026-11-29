@@ -90,7 +90,8 @@ const ISSUE_REF_RE =
 /**
  * Issue references in a body: `#N` (with or without a closing keyword),
  * `owner/repo#N` and `https://github.com/o/r/issues/N`. Deduplicated, in order
- * of appearance. The same-owner policy is the caller's: this only parses.
+ * of appearance. Which refs are fetched (the PR's own repository only) is the
+ * caller's policy: this only parses.
  */
 export function parseIssueRefs(body: string, repo: RepoName): IssueRef[] {
   const seen = new Set<string>();

@@ -356,14 +356,17 @@ export class IntentService {
     const refs = mergeIssueRefs(closing, parseIssueRefs(body, repo)).slice(0, MAX_ISSUES);
     const out: GatheredSource[] = [];
     for (const ref of refs) {
-      const same = ref.owner.toLowerCase() === repo.owner.toLowerCase();
-      const label = same && ref.name.toLowerCase() === repo.name.toLowerCase()
-        ? `#${ref.number}`
-        : `${ref.owner}/${ref.name}#${ref.number}`;
+      // Only the PR's own repository is read: the body is author-controlled, so a
+      // ref to another repo (even one of the same owner, possibly private) must not
+      // pull that repo's issue text into the prompt with the user's token.
+      const sameRepo =
+        ref.owner.toLowerCase() === repo.owner.toLowerCase() &&
+        ref.name.toLowerCase() === repo.name.toLowerCase();
+      const label = sameRepo ? `#${ref.number}` : `${ref.owner}/${ref.name}#${ref.number}`;
       const url = `https://github.com/${ref.owner}/${ref.name}/issues/${ref.number}`;
       const base = { url };
-      if (!same) {
-        out.push(gatheredSource('issue', label, '', { ...base, fetched: false, note: 'other owner' }));
+      if (!sameRepo) {
+        out.push(gatheredSource('issue', label, '', { ...base, fetched: false, note: 'other repository' }));
         continue;
       }
       if (!github) {

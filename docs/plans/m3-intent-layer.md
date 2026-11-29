@@ -5,7 +5,10 @@
 - Status: approved 2026-11-29
 - Decisions on the open questions (user, 2026-11-29 — "as recommended"):
   1. `review_intent` default model: `openrouter/openai/gpt-4.1-mini` (non-reasoning).
-  2. Cross-repo issues: same owner only.
+  2. Cross-repo issues: ~~same owner only~~ — changed 2026-11-29 after PR
+     self-review (`security/cross-repo-issue-fetch`): only the PR's own
+     repository is fetched; a same-owner ref may point at a private repo, so it
+     is recorded `fetched: false`, note `other repository`.
   3. Classification cost is **not** added to the PR list `total_cost_usd` in this milestone.
   4. Plan/spec files changed in the PR but not linked in the body are ignored (they are in the diff).
   5. The Intent card lives on the Overview tab.

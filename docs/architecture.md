@@ -93,9 +93,10 @@ sequenceDiagram
 ```
 
 - **Sources.** Title, body, branch name, commit messages and changed paths;
-  issues GitHub links as closed by the PR plus `#N` references; same-repo
-  `.md`, `.mdx` and `.txt` files linked from the body. Other links are recorded
-  and never fetched ([ADR 0002](decisions/0002-intent-docs-fetched-from-same-repo-only.md)).
+  issues GitHub links as closed by the PR plus `#N` references, read from the
+  PR's own repository only; same-repo `.md`, `.mdx` and `.txt` files linked
+  from the body. Other links and issues in other repositories are recorded and
+  never fetched ([ADR 0002](decisions/0002-intent-docs-fetched-from-same-repo-only.md)).
 - **Classification.** One call to the `review_intent` feature model per input
   hash. Confidence is derived from the sources, not reported by the model
   ([ADR 0001](decisions/0001-intent-confidence-derived-from-sources.md)).

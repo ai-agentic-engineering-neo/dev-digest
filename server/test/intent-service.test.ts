@@ -159,14 +159,15 @@ describe('IntentService.forReview', () => {
   });
 
   it('reclassifies exactly once when a linked doc changes, and once when the commit list changes', async () => {
-    const github = new MockGitHubClient({ files: { 'sha1:docs/plans/x.md': '# The plan' } });
+    // the mock keeps the object it is given, so editing `files` changes what it serves
+    const files: Record<string, string> = { 'sha1:docs/plans/x.md': '# The plan' };
+    const github = new MockGitHubClient({ files });
     const t = setup({ pull: makePull({ body: 'Plan: [x](docs/plans/x.md)' }), github });
     await t.service.forReview('ws', 'pr1');
     await t.service.forReview('ws', 'pr1');
     expect(t.llmCalls()).toBe(1);
 
-    (github as unknown as { opts: { files: Record<string, string> } }).opts.files['sha1:docs/plans/x.md'] =
-      '# The plan, revised';
+    files['sha1:docs/plans/x.md'] = '# The plan, revised';
     await t.service.forReview('ws', 'pr1');
     expect(t.llmCalls()).toBe(2);
     await t.service.forReview('ws', 'pr1');
@@ -196,14 +197,16 @@ describe('IntentService.forReview', () => {
 
   it('records other hosts and repositories without ever requesting them', async () => {
     const github = new MockGitHubClient();
-    const body = '[n](https://notion.so/p) https://github.com/other/repo/blob/main/docs/x.md and other/repo#5';
+    // acme/private#3 has the PR's owner but another (possibly private) repository
+    const body = '[n](https://notion.so/p) https://github.com/other/repo/blob/main/docs/x.md, other/repo#5 and acme/private#3';
     const t = setup({ pull: makePull({ body }), github });
     const { record } = await t.service.forReview('ws', 'pr1');
     const external = record!.sources.filter((s) => s.kind === 'external_link');
     expect(external).toHaveLength(2);
     expect(external.every((s) => !s.fetched && s.url === null)).toBe(true);
-    const crossIssue = record!.sources.find((s) => s.kind === 'issue')!;
-    expect(crossIssue).toMatchObject({ fetched: false, note: 'other owner' });
+    const crossIssues = record!.sources.filter((s) => s.kind === 'issue');
+    expect(crossIssues.map((s) => s.label)).toEqual(['other/repo#5', 'acme/private#3']);
+    expect(crossIssues.every((s) => !s.fetched && s.note === 'other repository')).toBe(true);
     expect(github.calls.filter((c) => c.method === 'getFileContent' || c.method === 'getIssue')).toEqual([]);
     const sent = (t.llm.calls[0]!.req as { messages: { content: string }[] }).messages[1]!.content;
     // only the author's own text carries the URL; no extra block hints at it
@@ -263,10 +266,12 @@ describe('IntentService.forReview', () => {
   });
 
   it('does not let a failure keep an earlier intent', async () => {
-    const t = setup();
+    // the mock keeps the object it is given, so swapping the fixture makes the next call fail
+    const fixtures: Record<string, unknown> = { IntentClassification: CLASSIFICATION };
+    const t = setup({ llm: new MockLLMProvider('openai', { structuredBySchema: fixtures }) });
     await t.service.forReview('ws', 'pr1');
     t.setPull(makePull({ title: 'changed' }));
-    (t.llm as unknown as { opts: { structuredBySchema: Record<string, unknown> } }).opts.structuredBySchema.IntentClassification = {};
+    fixtures.IntentClassification = {};
     const r = await t.service.forReview('ws', 'pr1');
     expect(r.record).toMatchObject({ status: 'failed', intent: '' });
   });

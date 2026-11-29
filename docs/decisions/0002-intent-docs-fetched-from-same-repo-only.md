@@ -31,7 +31,9 @@ The intent step never passes a URL from a PR to an HTTP client.
   `readContainedFile` (default branch, not the PR head).
 - Every other link (Notion, Google Docs, other repositories) is recorded as an
   `external_link` source with `fetched: false` and is never sent to the model.
-  Issues from another owner are recorded the same way.
+  Issue references to any other repository, including another repository of
+  the same owner (which may be private), are recorded the same way: the
+  author controls the PR body, so only the PR's own repository is read.
 
 ## Consequences
 

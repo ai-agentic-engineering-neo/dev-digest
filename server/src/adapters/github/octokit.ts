@@ -429,7 +429,7 @@ export class OctokitGitHubClient implements GitHubClient {
       );
       data = res.data;
     } catch (err) {
-      if ((err as { status?: number }).status === 404) return null;
+      if (typeof err === 'object' && err !== null && 'status' in err && err.status === 404) return null;
       throw err;
     }
     if (Array.isArray(data) || !data || typeof data !== 'object') return null;

@@ -97,6 +97,11 @@ export class JobRunner {
       }
     }) as Promise<void>;
 
+    // Most callers fire and forget. Without a handler, a failed job becomes an
+    // unhandled rejection and Node exits the API process. The failure is already
+    // persisted in the `jobs` row; callers that await `done` still see the rejection.
+    done.catch(() => {});
+
     return { id: jobId, done };
   }
 

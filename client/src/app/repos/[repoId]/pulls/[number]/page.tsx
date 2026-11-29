@@ -17,7 +17,7 @@ import { DiffTab } from "./_components/DiffTab";
 import { RunTraceDrawer } from "./_components/RunTraceDrawer";
 import { usePullDetail, usePulls } from "@/lib/hooks";
 import { useQueryClient } from "@tanstack/react-query";
-import { usePrReviews, useCancelRun, usePrActiveRuns, usePrRuns, useDeleteRun } from "@/lib/hooks/reviews";
+import { usePrReviews, useCancelRun, usePrActiveRuns, usePrRuns, useDeleteRun, useOnRunSettled } from "@/lib/hooks/reviews";
 import { intentKeys, useIntentState } from "@/lib/hooks/intent";
 import { useActiveRepo, useRepoNotFound } from "@/lib/repo-context";
 import { ApiError } from "@/lib/api";
@@ -67,6 +67,19 @@ export default function PRDetailPage() {
   const invalidateRunHistory = () => {
     if (prId) qc.invalidateQueries({ queryKey: ["pr-runs", prId] });
   };
+
+  const refreshAfterRun = () => {
+    invalidateActiveRuns();
+    invalidateRunHistory();
+    refetchReviews();
+    if (prId) {
+      qc.invalidateQueries({ queryKey: ["smart-diff", prId] });
+      // A run computes or refreshes the intent.
+      qc.invalidateQueries({ queryKey: intentKeys.detail(prId) });
+    }
+  };
+  // RunStatus lives only on the findings tab; this covers a run ending elsewhere.
+  useOnRunSettled(liveRunIds, refreshAfterRun);
 
   const tab = search.get("tab") ?? "overview";
   const traceRunId = search.get("trace");
@@ -164,13 +177,7 @@ export default function PRDetailPage() {
               if (window.confirm("Delete this run from history? (its logs are removed too)"))
                 deleteRun.mutate(id);
             }}
-            onRunDone={() => {
-              invalidateActiveRuns();
-              invalidateRunHistory();
-              refetchReviews();
-              // A run computes or refreshes the intent.
-              if (prId) qc.invalidateQueries({ queryKey: intentKeys.detail(prId) });
-            }}
+            onRunDone={refreshAfterRun}
           />
         )}
 

@@ -1,8 +1,9 @@
 /**
  * Ports the (not yet migrated) reviews module needs from other modules.
  * `src/composition.ts` passes the agents, repo-intel and intent facades in; all
- * satisfy these shapes structurally, so this file imports nothing.
+ * satisfy these shapes structurally, so this file imports only domain types.
  */
+import type { ChangedFile, ReviewFindings } from '../domain/smart-diff.js';
 
 /**
  * Agent lookup. Generic over the agent shape until migration step 4 gives
@@ -52,6 +53,13 @@ export interface ReviewRepoIntel {
   ): Promise<{ file: string; symbol: string; signature: string }[]>;
   getRepoMap(repoId: string): Promise<{ text: string; tokens: number; cached: boolean; degraded?: boolean }>;
   getFileRank(repoId: string, paths: string[]): Promise<{ path: string; percentile: number }[]>;
+}
+
+export interface SmartDiffReader {
+  pullExists(workspaceId: string, prId: string): Promise<boolean>;
+  listFiles(workspaceId: string, prId: string): Promise<ChangedFile[]>;
+  /** Newest review first. */
+  listReviewFindings(workspaceId: string, prId: string): Promise<ReviewFindings[]>;
 }
 
 /** A file of the run's diff, with its hunks as patch text. */

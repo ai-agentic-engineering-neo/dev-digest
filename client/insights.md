@@ -89,6 +89,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** the hook handles any keydown the child did not `preventDefault()`, and the menu item that opened the dialog is already unmounted.
 **Do instead:** call `preventDefault()` in a child that uses Escape. Focus restore for menu-opened dialogs has to be solved in `Dropdown` (not done).
 
+### 2026-11-29 — `RunStatus.onDone` fires only while the Findings tab is mounted
+**Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsTab/FindingsTab.tsx:99` (`RunStatus`), `client/src/lib/hooks/reviews.ts:70` (`useOnRunSettled`)
+**Symptom:** a run that ended while another PR tab was open left findings stale until a reload.
+**Cause:** tabs are unmounted when hidden, so the SSE-based `onDone` never ran.
+**Do instead:** put run-completion invalidation in `refreshAfterRun` (PR `page.tsx`); `useOnRunSettled` triggers it from the page-level active-runs poll. Add new run-dependent query keys there.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 

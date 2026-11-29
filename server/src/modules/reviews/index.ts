@@ -9,6 +9,9 @@ import type {
   ReviewRepoIntel,
   TokenCounter,
 } from './application/ports.js';
+import { GetSmartDiff } from './application/get-smart-diff.js';
+import { DrizzleSmartDiffReader } from './infrastructure/drizzle-smart-diff.reader.js';
+import smartDiffRoutes from './http/smart-diff.routes.js';
 import { RunSkills } from './application/run-skills.js';
 import { DrizzleRunSkillsRepository } from './infrastructure/drizzle-run-skills.repository.js';
 
@@ -43,8 +46,14 @@ export function createReviewsModule(deps: {
     runSkills,
     ...(deps.intent ? { intent: deps.intent } : {}),
   });
+  const getSmartDiff = new GetSmartDiff({
+    reader: new DrizzleSmartDiffReader(deps.runtime.db),
+  });
   return {
-    routes: async (app: FastifyInstance) => routes(app, service),
+    routes: async (app: FastifyInstance) => {
+      await routes(app, service);
+      smartDiffRoutes(app, getSmartDiff);
+    },
     facade: { reapStaleRuns: () => service.reapStaleRuns() },
   };
 }

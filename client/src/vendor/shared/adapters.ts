@@ -151,6 +151,13 @@ export interface CommitFilesPayload {
   files: CommitFile[];
 }
 
+/** A reference to an issue, possibly in another repository. */
+export interface IssueRef {
+  owner: string;
+  name: string;
+  number: number;
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
   getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
@@ -173,6 +180,13 @@ export interface GitHubClient {
   /** The open PR whose head is `branch`, if any (so re-publish reuses it). */
   findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null>;
   getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
+  /** Issues GitHub itself links as closed by PR `n` (GraphQL closingIssuesReferences). */
+  listClosingIssues(repo: RepoRef, n: number): Promise<IssueRef[]>;
+  /**
+   * Text of one file at `ref` through the contents API. `null` when missing, a
+   * directory/symlink/submodule, or larger than `maxBytes` (refused before decoding).
+   */
+  getFileContent(repo: RepoRef, path: string, ref: string, maxBytes: number): Promise<string | null>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }

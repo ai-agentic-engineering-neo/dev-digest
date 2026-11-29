@@ -41,6 +41,9 @@ pnpm db:migrate && pnpm db:seed
   `platform/container.ts`. `pnpm deps:validate` enforces it and fails CI.
 - Throw `AppError` (`platform/errors.ts`); the shared handler builds the envelope.
 - A milestone feature is a new `modules/<name>/`; it should not edit other modules.
+  If it must enter another module's flow (as intent does in reviews), do it
+  through a port declared in that module and wired in `routes.ts` or the
+  container. See `../docs/decisions/`.
 
 ## Gotchas
 

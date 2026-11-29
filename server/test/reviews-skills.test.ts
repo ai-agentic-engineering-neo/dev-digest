@@ -74,6 +74,7 @@ function setup(skills: EffectiveSkill[]) {
     number: 483,
     title: 'Add refunds endpoint',
     author: 'dev',
+    branch: 'feat/x',
     base: 'main',
     headSha: 'abc',
     body: null,

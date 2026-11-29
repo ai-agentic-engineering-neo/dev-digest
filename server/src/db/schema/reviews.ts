@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { pgTable, uuid, text, integer, jsonb, timestamp, doublePrecision, index } from 'drizzle-orm/pg-core';
+import type { IntentSource } from '@devdigest/shared';
 import { now } from './_shared';
 import { workspaces } from './core';
 import { pullRequests } from './pulls';
@@ -61,6 +62,11 @@ export const findings = pgTable(
   }),
 );
 
+/**
+ * Latest derived intent of a PR. Owned by `modules/intent` (the only writer);
+ * one row per PR, overwritten on every classification. `total_cost_usd` keeps
+ * the running sum because the PK overwrites the last call's cost.
+ */
 export const prIntent = pgTable('pr_intent', {
   prId: uuid('pr_id')
     .primaryKey()
@@ -68,6 +74,24 @@ export const prIntent = pgTable('pr_intent', {
   intent: text('intent').notNull(),
   inScope: jsonb('in_scope').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   outOfScope: jsonb('out_of_scope').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  status: text('status', { enum: ['ready', 'failed'] }).notNull().default('ready'),
+  changeType: text('change_type', {
+    enum: ['feature', 'bugfix', 'refactor', 'chore', 'docs', 'test', 'perf', 'security', 'unknown'],
+  })
+    .notNull()
+    .default('unknown'),
+  confidence: text('confidence', { enum: ['explicit', 'inferred', 'weak'] }).notNull().default('weak'),
+  sources: jsonb('sources').$type<IntentSource[]>().notNull().default(sql`'[]'::jsonb`),
+  inputHash: text('input_hash').notNull().default(''),
+  headSha: text('head_sha'),
+  provider: text('provider'),
+  model: text('model'),
+  tokensIn: integer('tokens_in').notNull().default(0),
+  tokensOut: integer('tokens_out').notNull().default(0),
+  costUsd: doublePrecision('cost_usd'),
+  totalCostUsd: doublePrecision('total_cost_usd').notNull().default(0),
+  error: text('error'),
+  createdAt: now(),
 });
 
 export const prBrief = pgTable('pr_brief', {

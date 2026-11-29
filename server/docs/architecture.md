@@ -69,6 +69,63 @@ What to know when changing this flow:
 - Runs left in `running` by a crash are reaped on boot, before the server
   starts listening (`src/app.ts`).
 
+## PR intent (M3)
+
+`src/modules/intent/` owns the `pr_intent` table. The cross-package flow is in
+the [repo architecture](../../docs/architecture.md#pr-intent-in-a-review); this
+section covers the module.
+
+```mermaid
+flowchart LR
+  EX["reviews/run-executor.ts"] -->|"IntentSource port"| SVC["intent/service.ts<br/>IntentService"]
+  ROUTES["intent/routes.ts"] --> SVC
+  SVC --> DOM["intent/domain.ts<br/>parse, fit, hash input,<br/>deriveConfidence"]
+  SVC -->|"IntentStore"| REPO["intent/repository.ts"]
+  SVC -->|"IntentPullSource, IntentRepoLookup"| STORES["container.pullStore, repoStore"]
+  SVC -->|"GitHubResolver"| GH["adapters/github/octokit.ts<br/>getIssue, listClosingIssues, getFileContent"]
+  SVC -->|"CloneFileReader"| CR["platform/contained-read.ts"]
+  SVC -->|"LlmResolver, FeatureModelResolver"| LLM["container.llm, settings feature-models"]
+  REPO --> TBL[("pr_intent")]
+```
+
+- **Wiring.** `Container.intentService` in `src/platform/container.ts` builds
+  one shared `IntentService`; the routes and the run executor use the same
+  instance. The reviews module does not import from `intent/`: it declares an
+  `IntentSource` port in `reviews/ports.ts`, typed with shared contracts only,
+  and the top of `reviews/routes.ts` connects it to
+  `container.intentService.forReview`. The dead `pr_intent` code
+  that lived in the reviews repository was removed.
+- **Two entry points.** `forReview` is the review step and never throws.
+  `recompute` (the route) always classifies, skipping the cache and the backoff.
+  `get` reads the stored record and `stale` only; it makes no LLM or GitHub
+  call.
+- **Cache by input hash.** The hash covers the prompt version, provider, model
+  and the rendered user message, so a change to the title, body, a linked doc,
+  commits, paths or the chosen model gives a new hash. A stored `ready` record
+  with the same hash is reused with no LLM call.
+- **Single-flight.** In-flight classifications are keyed by `prId:hash` in
+  memory, so concurrent reviews of one PR share one call.
+- **Failure backoff.** A failed classification is stored as `status: failed`
+  with an error and no intent text. The same hash is not retried for
+  `FAILURE_BACKOFF_MS` (10 minutes); a new hash or Recompute retries at once.
+- **No record in two cases.** A missing LLM key (`NotConfiguredError`) and a
+  failure before the classification attempt (for example a DB read) store no
+  record, so no backoff starts and the intent is derived as soon as the cause is
+  fixed. The run log says why.
+- **Graceful degradation.** GitHub failures give fewer sources, each marked
+  `fetched: false` with a note. With no token, docs come from the clone.
+- **Caps.** Every author-controlled source is capped in `constants.ts`; the
+  whole classification input is cut to `MAX_INPUT_CHARS`, indirect data first.
+- **Cost.** Each call adds to `total_cost_usd` in the upsert statement. The
+  classification cost is not added to the PR list `total_cost_usd`.
+- **Schema.** Migration `0018` adds columns to `pr_intent` only. `sources` is
+  `jsonb`.
+
+The executor runs the step as "Deriving PR intent" before the agent loop
+(`run-executor.ts`), passes a `ready` record to each agent as the `intent`
+slot, and stores the step in `RunTrace.intent`. A `failed` or missing record
+means no prompt section.
+
 ## Adding a milestone module
 
 Create `src/modules/<name>/` as a Fastify plugin, register it in

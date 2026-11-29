@@ -5,9 +5,9 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@devdigest/ui";
-import type { RunTrace, FindingRecord, PromptAssembly } from "@devdigest/shared";
+import type { RunTrace, FindingRecord, PromptAssembly, RunIntentTrace } from "@devdigest/shared";
 import { PROMPT_COLORS } from "../../constants";
-import { formatSeconds, formatTokens } from "../../helpers";
+import { formatSeconds, formatTokens, intentTraceSummary } from "../../helpers";
 import { formatCost } from "../../../../../helpers";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
@@ -36,6 +36,11 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
           <Row label={t("trace.config.memoryPulled")}>
             <span>{t("trace.config.items", { count: trace.memory_pulled.length })}</span>
           </Row>
+          {trace.intent && (
+            <Row label={t("trace.config.intent")}>
+              <IntentRowValue intent={trace.intent} />
+            </Row>
+          )}
           <Row label={t("trace.config.specsRead")}>
             <div style={s.specsWrap}>
               {trace.specs_read.length === 0 ? (
@@ -80,6 +85,9 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
             color={PROMPT_COLORS.skills}
             meta={<SkillsMeta assembly={trace.prompt_assembly} />}
           />
+        )}
+        {trace.prompt_assembly.intent != null && (
+          <PromptBlock label={t("trace.prompt.intent")} text={trace.prompt_assembly.intent} color={PROMPT_COLORS.intent} />
         )}
         {trace.prompt_assembly.memory != null && (
           <PromptBlock label={t("trace.prompt.memory")} text={trace.prompt_assembly.memory} color={PROMPT_COLORS.memory} />
@@ -133,4 +141,11 @@ function SkillsMeta({ assembly }: { assembly: PromptAssembly }) {
       ))}
     </span>
   );
+}
+
+/** "explicit · cached", "inferred · 1.2K→180 tokens · $0.0004", or "absent/failed — note". */
+function IntentRowValue({ intent }: { intent: RunIntentTrace }) {
+  const t = useTranslations("runs");
+  const { key, values } = intentTraceSummary(intent);
+  return <span>{t(`trace.intent.${key}`, values)}</span>;
 }

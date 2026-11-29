@@ -45,6 +45,7 @@ also uses.
 
 - 2026-11-27 — Do not clear a run's cancellation flag in `RunBus.complete()`: `cancelRun` calls `complete()` right after `cancel()` (to end SSE for orphaned runs), so clearing there made cancel a no-op for a live run — it finished, saved findings and flipped back to `done`. The flag is now cleared by the run executor in `runOneAgent`'s `finally` (and in `failAll`), and by `cancelRun` only when the row was no longer running. A new path that ends a run must call `clearCancelled`. Evidence: server/src/modules/reviews/run-executor.ts:332
 - 2026-11-28 — `pnpm db:generate` asks an interactive rename question when one change drops a column and adds another, and fails in a non-TTY shell (agents, CI). Add columns without dropping (the M2 conventions migration kept `accepted` and mirrors `status`), or drop in a separate migration. Evidence: server/src/db/schema/knowledge.ts:49
+- 2026-11-29 — Do not run a regex over raw PR text before capping it: the body is author-controlled (up to 65,536 chars) and `/\s*\n\s*/g` or `/\[[^\]]*\]\(/` are quadratic on a run of `\r` or `[` (measured 2.3 s and 1.7 s for 64 KB, blocking the event loop on every review). Cut author text to a fixed length first, bound regex quantifiers (`{0,300}`), and prefer `split`/`indexOf` for whitespace and comment stripping. Evidence: server/src/modules/intent/domain.ts:81
 
 ## Codebase Patterns
 
@@ -77,6 +78,7 @@ also uses.
 - 2026-11-28 — `fflate.unzipSync` with a `filter` that returns false walks the zip's central directory and inflates nothing; the skill import lists entries this way and inflates only the core `.md` with a second filtered call. `originalSize` is what the archive declares, so the 256 KB limit is checked again on the inflated bytes. Evidence: server/src/adapters/skill-import/index.ts:22
 - 2026-11-28 — OpenRouter strict `json_schema` with a reasoning model (`openai/gpt-5-nano`) failed `ConventionExtraction` validation every attempt while the schema had `.min()/.max()` bounds and `maxTokens` was 4000 (reasoning tokens count against it). Keep LLM output schemas bound-free, clamp/cap in the server, and give reasoning models ≥16k output tokens. Evidence: server/src/vendor/shared/contracts/knowledge.ts:258, server/src/modules/conventions/constants.ts:35
 - 2026-11-28 — A `:batch` model id (e.g. `x-ai/grok-4.3:batch`) saved in Settings → feature models cannot be called through chat/completions: OpenRouter answers 404 and the API returns `internal_error`. Pick a non-batch model for synchronous features such as `conventions`. Evidence: server/src/platform/container.ts:180
+- 2026-11-29 — `new URL(raw)` resolves `..` and `%2e%2e` in the path, so validating `u.pathname` of a link from PR text misses traversal. Test the raw string (`/%2e|%2f|%5c|\.\./i`) before parsing, and rebuild any displayed URL from validated parts. Evidence: server/src/modules/intent/domain.ts:213
 
 ## Decisions
 
@@ -99,6 +101,8 @@ also uses.
 - 2026-11-28 — Corrects the M2 agent-links entry above: the seed links an agent only while it has no links AND no `agent_versions` row whose `config_json` has a `skill_links` array. Every M2 link change (and every post-M2 version bump) writes that snapshot, so a user who detached every skill keeps that after `pnpm db:seed`, while pre-M2 seeded agents still get links. Caveat: a post-M2 config edit of a seeded agent before it had links also writes `skill_links: []` and blocks seeding. "Created in this seed run" was tried and dropped: it left pre-M2 dev DBs with unlinked agents. Evidence: server/src/db/seed.ts (seedSkills)
 
 - 2026-11-28 — M2 cross-module reads go through ports, not joins: the agents repo returns link columns only and `AgentsService` adds name/type/flag via `SkillLookup.summaries`; `agent_count` comes from `AgentLinks.enabledLinkCounts` (agents repo) in `SkillsService`; the run's effective skills are `SkillsService.effectiveSkills` (agents port's ordered enabled ids + `SkillStore.enabledByIds`, re-ordered by link), shared via `container.skillsService`. Do not add a join across `skills` and `agent_skills` back into either repository. Evidence: server/src/modules/skills/service.ts (effectiveSkills)
+
+- 2026-11-29 — M3 intent: a missing LLM key (`NotConfiguredError`) or a failure in `prepare` stores no `failed` `pr_intent` record — a stored failure starts the 10-minute backoff (`FAILURE_BACKOFF_MS`), which would keep blocking classification after the user adds the key. Only a failed classification call is recorded. Keep this when touching `forReview`; `recompute` rethrows `NotConfiguredError` as the 409. Evidence: server/src/modules/intent/service.ts:131
 
 ## Recurring Errors & Fixes
 
@@ -135,6 +139,7 @@ also uses.
 
 - 2026-11-28 — M2 review fixes: `updateLinks` dispatch in `AgentsService`, cross-module table reads moved behind ports, `agent_skills_skill_id_idx` + `skill_versions` backfill/drop-defaults in migration 0015, enum casts removed, seed links only for newly created agents.
 - 2026-11-28 — M2 Conventions Extractor built (`modules/conventions`, migration 0016); second dev stack run from a worktree on API_PORT=3101 / WEB_PORT=3100 with `.env` symlinked.
+- 2026-11-29 — M3 intent layer implemented (modules/intent, migration 0018, reviews executor step); route 200/404 tests live in intent.it.test.ts because routes-smoke has no DB and getContext needs one.
 
 ## Open Questions
 

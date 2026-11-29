@@ -20,6 +20,7 @@ const pull: ReviewPull = {
   number: 7,
   title: 't',
   author: 'octocat',
+  branch: 'feat/x',
   base: 'main',
   headSha: 'abc123',
   body: null,

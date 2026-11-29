@@ -30,6 +30,7 @@ describe("useRunReview", () => {
         queryKeys.prActiveRuns("pr1"),
         queryKeys.prRuns("pr1"),
         queryKeys.reviews("pr1"),
+        queryKeys.prIntent("pr1"),
       ]),
     );
   });

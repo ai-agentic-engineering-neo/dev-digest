@@ -34,7 +34,8 @@
       "memoryPulled": "Memory pulled",
       "specsRead": "Specs read",
       "items": "{count, plural, one {# item} other {# items}}",
-      "none": "none"
+      "none": "none",
+      "intent": "Intent"
     },
     "stat": {
       "duration": "DURATION",
@@ -55,12 +56,21 @@
       "search": "Search in this block…",
       "noMatches": "No matches for “{q}”.",
       "skillsTokens": "+{count} tokens",
-      "skillChip": "{name} v{version}"
+      "skillChip": "{name} v{version}",
+      "intent": "PR intent (dynamic)"
     },
     "tools": {
       "args": "args",
       "result": "result",
       "previewTruncated": "(preview truncated)"
+    },
+    "intent": {
+      "cached": "{confidence} · cached",
+      "classified": "{confidence} · {tokens} tokens · {cost}",
+      "absent": "absent — {note}",
+      "absentNoNote": "absent",
+      "failed": "failed — {note}",
+      "failedNoNote": "failed"
     }
   },
   "drawer": {

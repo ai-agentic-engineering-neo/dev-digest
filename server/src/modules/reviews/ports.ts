@@ -14,6 +14,7 @@ import type {
 import type { RepoIntel } from '../repo-intel/index.js';
 import type { EffectiveSkill } from '../skills/index.js';
 import type { RunEventBus } from '../../platform/run-logger.js';
+import type { IntentStepResult } from './domain.js';
 
 /**
  * A2 — what the review use cases need from the outside world. `routes.ts`
@@ -28,6 +29,7 @@ export interface ReviewPull {
   number: number;
   title: string;
   author: string;
+  branch: string;
   base: string;
   headSha: string;
   body: string | null;
@@ -177,6 +179,13 @@ export interface RunEvents extends RunEventBus {
   /** Whether the bus still holds the run's events (live, or recently completed). */
   has(runId: string): boolean;
 }
+
+/**
+ * The intent step before a review's first agent (M3). Wired in `routes.ts` to
+ * the intent module's service; typed with contracts only, so reviews does not
+ * import the module. Ordinary failures come back as a result without a record.
+ */
+export type IntentSource = (workspaceId: string, prId: string, log?: Logger) => Promise<IntentStepResult>;
 
 /** Minimal structured logger (pino-compatible: (obj, msg)) for runtime logs. */
 export type Logger = {

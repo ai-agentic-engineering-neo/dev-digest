@@ -37,8 +37,16 @@ function repeatsInBatch(a: DedupeKey, b: DedupeKey): boolean {
 
 function repeatsDecided(proposal: DedupeKey, decided: DedupeKey): boolean {
   return (
+    sameLines(proposal, decided) ||
     sameEvidenceAndWords(proposal, decided) ||
     jaccard(proposal.rule, decided.rule) >= DEDUPE_THRESHOLDS.anywhere
+  );
+}
+
+/** Exactly the lines a decided rule quotes: the same rule however it is worded now. */
+function sameLines(a: DedupeKey, b: DedupeKey): boolean {
+  return (
+    a.evidencePath === b.evidencePath && a.startLine === b.startLine && a.endLine === b.endLine
   );
 }
 

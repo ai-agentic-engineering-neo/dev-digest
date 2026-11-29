@@ -11,6 +11,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 ## What Works
 <!-- Approaches and solutions that proved effective here. -->
 
+### 2026-11-29 — test a lock race deterministically by queueing both requests behind the lock
+**Where:** `server/test/conventions.it.test.ts:236` (`waitForLockQueue`)
+**Symptom:** firing PATCH and re-scan with `Promise.all` against real Postgres may not overlap, and one valid order answers `convention_not_found`.
+**Cause:** the order of two independent requests is not controlled.
+**Do instead:** hold the advisory lock in a test transaction, start request A, wait until `pg_locks` shows one ungranted `advisory` lock, start B, wait for two, then commit. `startPg` has a pool of 5 connections.
+
 ## What Doesn't Work
 <!-- Dead ends, rejected approaches, antipatterns: what was tried, why it failed, what to do instead. Most valuable section. -->
 
@@ -131,6 +137,18 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** after adding `schema.response`, a field disappears from the JSON, or the route answers 500.
 **Cause:** `fastify-type-provider-zod` `createSerializerCompiler` `safeParse`s the raw handler result.
 **Do instead:** make the schema cover every field the client reads, use `z.date()` for a `Date` value, and assert the fields in an integration test.
+
+### 2026-11-29 — the openai SDK `timeout` stops counting once response headers arrive
+**Where:** `reviewer-core/src/llm/openrouter.ts:78` (`OpenRouterProvider` constructor, `timeout`)
+**Symptom:** the 90 s limit does not bound a response whose headers came early and whose body is slow.
+**Cause:** openai 4.104.0 `fetchWithTimeout` (`core.js`) clears the timer as soon as `fetch` resolves. This narrows the reviewer-core insight "`OpenRouterProvider` ignores the per-request `timeoutMs`", which says a long generation is cut at 90 s.
+**Do instead:** do not rely on it as a total deadline; bound the answer with `maxTokens`, or pass an abort signal if a hard limit is needed.
+
+### 2026-11-29 — type-checking `server/test` shows errors that predate your change
+**Where:** `server/test/prompt-callers.test.ts:29`, `server/test/settings-test-connection.test.ts:4`, `server/test/repo-intel-facade-degraded.test.ts:112`
+**Symptom:** with `"include": ["src", "test"]`, `tsc` fails in five files (also `adapters.test.ts`, `agents-versions.it.test.ts`).
+**Cause:** tests are never type-checked (see "`pnpm typecheck` does not type-check `server/test/**`").
+**Do instead:** read the output for the files you touched; zero errors overall is not the baseline.
 
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->

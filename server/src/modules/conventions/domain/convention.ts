@@ -6,7 +6,7 @@
 export const CONVENTION_STATUSES = ['pending', 'accepted', 'rejected'] as const;
 export type ConventionStatus = (typeof CONVENTION_STATUSES)[number];
 
-export const CONVENTION_LIMITS = { ruleChars: 500 } as const;
+export const CONVENTION_LIMITS = { ruleChars: 500, categoryChars: 40 } as const;
 export const DEFAULT_CATEGORY = 'general';
 
 export interface Convention {

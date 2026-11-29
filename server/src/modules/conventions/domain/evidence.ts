@@ -54,13 +54,18 @@ export function verifyProposal(
 
   return {
     rule,
-    category: collapse(proposal.category).toLowerCase() || DEFAULT_CATEGORY,
+    category: normaliseCategory(proposal.category),
     evidencePath: file.path,
     evidenceSnippet: lines.slice(range.startLine - 1, range.endLine).join('\n'),
     startLine: range.startLine,
     endLine: range.endLine,
     confidence: clampConfidence(proposal.confidence),
   };
+}
+
+function normaliseCategory(category: string): string {
+  const text = collapse(category).toLowerCase().slice(0, CONVENTION_LIMITS.categoryChars).trim();
+  return text || DEFAULT_CATEGORY;
 }
 
 function clampConfidence(value: number): number {

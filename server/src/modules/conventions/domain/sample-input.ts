@@ -18,6 +18,12 @@ export const CONFIG_FILES: readonly string[] = [
   ...['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'].map((ext) => `prettier.config.${ext}`),
 ];
 
+/**
+ * Quotes, angle brackets, control characters and line breaks. A path is written into the prompt
+ * label and the skill body, so a file with such a name is not sent.
+ */
+const UNSAFE_PATH = /["'`<>\p{Cc}\p{Zl}\p{Zp}]/u;
+
 export type InputKind = 'sample' | 'config';
 
 export interface InputCandidate {
@@ -49,6 +55,7 @@ export interface SampleInput {
 export function inputCandidates(rankedSamples: readonly string[]): InputCandidate[] {
   const configs = new Set(CONFIG_FILES);
   const samples = [...new Set(rankedSamples)]
+    .filter((path) => !UNSAFE_PATH.test(path))
     .slice(0, SAMPLE_INPUT_LIMITS.samples)
     .filter((path) => !configs.has(path));
   return [

@@ -117,6 +117,53 @@ describe('dedupe', () => {
   });
 });
 
+describe('dedupe against decided lines', () => {
+  const item = (rule: string, startLine: number, endLine: number, evidencePath = 'a.ts') => ({
+    rule,
+    evidencePath,
+    startLine,
+    endLine,
+    confidence: 0.5,
+  });
+  const decided = [item('Always use named exports', 3, 6)];
+
+  it('drops a reworded proposal on exactly the lines of a decided rule', () => {
+    expect(dedupeProposals([item('Экспортируй только по имени', 3, 6)], decided)).toEqual([]);
+  });
+
+  it('keeps a different rule on overlapping, unequal lines or on another path', () => {
+    const batch = [
+      item('Экспортируй только по имени', 3, 5),
+      item('Документируй публичные функции', 4, 6),
+      item('Проверяй входные данные', 3, 6, 'b.ts'),
+    ];
+    expect(dedupeProposals(batch, decided)).toHaveLength(batch.length);
+  });
+
+  it('keeps two different rules of one batch on the same lines', () => {
+    const batch = [item('Strict mode is enabled', 1, 2), item('Modules resolve like a bundler', 1, 2)];
+    expect(dedupeProposals(batch, [])).toHaveLength(2);
+  });
+});
+
+describe('untrusted names', () => {
+  it('does not send a file whose path has quotes, angle brackets or control characters', () => {
+    const bad = ['a"b', "a'b", 'a`b', 'a<b', 'a>b', 'a\nb', 'a\rb', 'a\tb', 'a\u0085b', 'a\u2028b'];
+    const good = ['app/[id]/page.tsx', 'app/(group)/@slot/a b.ts', 'src/файл.ts'];
+    const samples = inputCandidates([...bad.map((name) => `src/${name}.ts`), ...good])
+      .filter((c) => c.kind === 'sample')
+      .map((c) => c.path);
+    expect(samples).toEqual(good);
+  });
+
+  it('cuts the category to 40 characters', () => {
+    expect(verifyProposal(proposal({ category: `${'a'.repeat(39)} bcd` }), files)?.category).toBe(
+      'a'.repeat(39),
+    );
+    expect(verifyProposal(proposal({ category: 'x'.repeat(200) }), files)?.category).toHaveLength(40);
+  });
+});
+
 describe('sample input', () => {
   const read = (path: string, content: string | null, kind: ReadCandidate['kind'] = 'sample') => ({
     path,

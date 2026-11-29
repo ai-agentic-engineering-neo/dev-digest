@@ -35,6 +35,36 @@ Return at most 10 conventions, the strongest first. For each:
 
 Skip generic advice and anything you cannot back with a snippet.`;
 
+const DIAGNOSTIC_FIELDS = [
+  'finishReason',
+  'parseError',
+  'rawLength',
+  'tokensIn',
+  'tokensOut',
+  'costUsd',
+] as const;
+
+/**
+ * The `diagnostics` a provider may attach to its error (OpenRouter does on a bad answer), read by
+ * shape. Only the known fields are logged.
+ */
+function failureDiagnostics(err: unknown): Record<string, unknown> | undefined {
+  if (typeof err !== 'object' || err === null || !('diagnostics' in err)) return undefined;
+  const { diagnostics } = err;
+  if (typeof diagnostics !== 'object' || diagnostics === null) return undefined;
+  const source = diagnostics as Record<string, unknown>;
+  return Object.fromEntries(DIAGNOSTIC_FIELDS.map((field) => [field, source[field]]));
+}
+
+/**
+ * Breaks every spelling of the closing `untrusted` tag (any case, with spaces), which
+ * `wrapUntrusted` only does for the exact one. Applied to the prompt copy: evidence is still
+ * verified against the unchanged file.
+ */
+function neutraliseDelimiter(content: string): string {
+  return content.replace(/<(?=\s*\/\s*untrusted)/gi, '<\\');
+}
+
 export class LlmConventionExtractor implements ConventionExtractor {
   constructor(
     private readonly deps: {
@@ -55,7 +85,9 @@ export class LlmConventionExtractor implements ConventionExtractor {
           { role: 'system', content: SYSTEM_PROMPT },
           {
             role: 'user',
-            content: input.files.map((f) => wrapUntrusted(f.path, f.content)).join('\n\n'),
+            content: input.files
+              .map((f) => wrapUntrusted(f.path, neutraliseDelimiter(f.content)))
+              .join('\n\n'),
           },
         ],
         // One paid call per scan: no reprompt on a bad answer.
@@ -77,8 +109,14 @@ export class LlmConventionExtractor implements ConventionExtractor {
       }));
     } catch (err) {
       if (err instanceof ConfigError) throw err;
+      const diagnostics = failureDiagnostics(err);
       this.deps.logger.error(
-        { provider, model, err: err instanceof Error ? err.message : String(err) },
+        {
+          provider,
+          model,
+          err: err instanceof Error ? err.message : String(err),
+          ...(diagnostics ? { diagnostics } : {}),
+        },
         'conventions: extraction failed',
       );
       throw extractionFailed();

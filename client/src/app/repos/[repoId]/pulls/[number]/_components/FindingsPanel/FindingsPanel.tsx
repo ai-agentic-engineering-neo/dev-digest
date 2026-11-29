@@ -10,7 +10,8 @@ import { countBySeverity } from "@/lib/severity";
 import { FindingCard } from "../FindingCard";
 import { SeverityFilter } from "../SeverityFilter";
 import { useFindingAction } from "../../../../../../../lib/hooks/reviews";
-import { KEY_TO_ACTION } from "./constants";
+import { PANEL_ATTR } from "./constants";
+import { useFindingShortcuts } from "./hooks/useFindingShortcuts";
 import { filterByConfidence, visibleFindings } from "./helpers";
 import { s } from "./styles";
 
@@ -54,22 +55,17 @@ export function FindingsPanel({
   };
 
   // j/k navigation + a/d shortcuts on the focused finding (keyboard).
-  React.useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
-      if (e.key === "j") setFocusIdx((i) => Math.min(i + 1, shown.length - 1));
-      else if (e.key === "k") setFocusIdx((i) => Math.max(i - 1, 0));
-      else if (KEY_TO_ACTION[e.key] && shown[focusIdx]) {
-        action.mutate({ findingId: shown[focusIdx]!.id, action: KEY_TO_ACTION[e.key]!, prId });
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [shown, focusIdx, action, prId]);
+  const rootRef = useFindingShortcuts({
+    count: shown.length,
+    setFocusIdx,
+    onAction: (act) => {
+      const focused = shown[focusIdx];
+      if (focused) action.mutate({ findingId: focused.id, action: act, prId });
+    },
+  });
 
   return (
-    <div>
+    <div ref={rootRef} {...{ [PANEL_ATTR]: "" }}>
       <div style={s.toolbar}>
         <SeverityFilter counts={counts} active={severity} onChange={changeSeverity} />
         <div style={s.toggleGroup}>

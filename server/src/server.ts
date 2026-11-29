@@ -6,6 +6,12 @@ async function main() {
   const config = loadConfig();
   const app = await buildApp({ config });
 
+  // A stray rejected promise (e.g. a background job nobody awaits) must not take
+  // the whole API down; log it so it can be fixed at the source.
+  process.on('unhandledRejection', (reason) => {
+    app.log.error({ err: reason }, 'unhandled promise rejection');
+  });
+
   // Graceful shutdown: on SIGTERM/SIGINT close the server, which runs the
   // onClose hooks (drains in-flight requests/SSE, closes the postgres pool).
   // Guarded so a second signal during shutdown doesn't double-close.

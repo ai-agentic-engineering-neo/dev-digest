@@ -12,5 +12,7 @@ repeatedly to "Gotchas" in the relevant CLAUDE.md.
     `contracts/platform.ts`; `platform.ts` is byte-identical today and `trace.ts` differs only in comments.
   - 2026-11-22 confirmed: the severity-counters change needed identical edits in `contracts/findings.ts`
     (`SeverityCounts`) and `contracts/platform.ts` (`PrMeta.finding_counts`); both byte-identical afterwards.
+  - 2026-11-29 confirmed: client copy still lacks `openrouter` in provider enums and `AgentManifest`/`AgentVersion`
+    (`adapters.ts`, `eval-ci.ts`, `knowledge.ts`, `productionize.ts`); sync plan in docs/improvement-plan-2026-11.md (2.10).
 - **`docker compose down -v` wipes the dev DB.** The `devdigest_pgdata` volume holds every
   imported repo and review. → Use `docker compose down` (no `-v`).

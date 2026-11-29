@@ -16,3 +16,6 @@ export const KEY_TO_ACTION: Record<string, FindingActionKind> = {
   a: "accept",
   d: "dismiss",
 };
+
+/** Marks a FindingsPanel root, so a key press is handled by the panel it happened in. */
+export const PANEL_ATTR = "data-findings-panel";

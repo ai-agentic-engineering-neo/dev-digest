@@ -20,7 +20,14 @@ export {
 } from './prompt.js';
 
 // Citation grounding — the mandatory mechanical gate for diff findings.
-export { groundFindings, groundingSummary, type GroundingResult } from './grounding.js';
+export {
+  groundFindings,
+  groundingSummary,
+  TRUSTED_FULL_FILE_KINDS,
+  MAX_FINDING_SPAN,
+  type GroundingResult,
+  type GroundingOptions,
+} from './grounding.js';
 
 // Structured-output helpers (Zod → JSON Schema + parse-with-repair).
 export {

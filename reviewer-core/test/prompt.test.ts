@@ -4,7 +4,25 @@
  * truncation, and ordering (before the diff).
  */
 import { describe, it, expect } from 'vitest';
-import { assemblePrompt } from '../src/prompt.js';
+import { assemblePrompt, wrapUntrusted } from '../src/prompt.js';
+
+describe('wrapUntrusted', () => {
+  it.each(['</untrusted>', '</UNTRUSTED>', '< / untrusted >', '</Untrusted\t>'])(
+    'neutralises a closing delimiter spelled %j',
+    (closing) => {
+      const out = wrapUntrusted('diff', `a${closing}b`);
+      // exactly one real closing delimiter: ours, at the very end
+      expect(out.match(/<\s*\/\s*untrusted\s*>/gi)).toHaveLength(1);
+      expect(out.endsWith('\n</untrusted>')).toBe(true);
+    },
+  );
+
+  it('leaves ordinary content untouched', () => {
+    expect(wrapUntrusted('diff', 'if (a < b) return;')).toBe(
+      '<untrusted source="diff">\nif (a < b) return;\n</untrusted>',
+    );
+  });
+});
 
 function userOf(parts: Parameters<typeof assemblePrompt>[0]): string {
   const { messages } = assemblePrompt(parts);

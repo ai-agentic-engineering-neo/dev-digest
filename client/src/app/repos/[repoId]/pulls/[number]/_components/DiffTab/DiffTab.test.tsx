@@ -88,6 +88,23 @@ function setup(smartDiff: unknown = SMART_DIFF, reviews: unknown = [REVIEW], fil
 }
 
 describe("DiffTab", () => {
+  it("asks for the roles again while the server has not stored the PR's files", async () => {
+    let answers = 0;
+    const empty = { ...SMART_DIFF, groups: SMART_DIFF.groups.map((g) => ({ ...g, files: [] })) };
+    mockApi((method, path) => {
+      if (path === "/pulls/p1/comments" || path === "/pulls/p1/reviews") return [];
+      if (path === "/pulls/p1/smart-diff") return answers++ === 0 ? empty : SMART_DIFF;
+      return undefined;
+    });
+    renderWithProviders(<DiffTab prId="p1" filesCount={FILES.length} files={FILES} headSha="h1" />);
+
+    expect(await screen.findByRole("button", { name: /^Boilerplate.*0 files$/ })).toBeDisabled();
+    expect(
+      await screen.findByRole("button", { name: /^Boilerplate.*1 file$/ }, { timeout: 4000 }),
+    ).toBeEnabled();
+    expect(answers).toBe(2);
+  });
+
   it("groups files by role and shows each finding under its line", async () => {
     setup();
     await screen.findByText("Hardcoded secret");

@@ -157,8 +157,11 @@ Postgres); everything else is hermetic. The browser e2e flows live in
   host port in `docker-compose.yml`.
 - **`vector` type errors** — the pgvector extension is enabled by migration `0000`;
   make sure migrations ran against the Dockerized DB, not a different one.
-- **Reset everything** — `docker compose down -v` drops the volume, then re-run
-  `./scripts/dev.sh`.
+- **Start from an empty DB** — never `docker compose down -v`: it deletes the
+  `devdigest_pgdata` volume with every imported repo and review. `docker compose down`
+  only stops Postgres and keeps the data. To wipe the database on purpose, recreate it
+  inside the container, then re-run `./scripts/dev.sh` (it migrates and seeds):
+  `docker exec devdigest-postgres psql -U devdigest -d postgres -c 'DROP DATABASE devdigest WITH (FORCE)' -c 'CREATE DATABASE devdigest'`.
 
 ## License
 

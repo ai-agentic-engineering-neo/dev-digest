@@ -65,6 +65,16 @@ describe("ConventionCard", () => {
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
 
+  it("stays quiet when the browser refuses to copy", async () => {
+    const writeText = vi.fn(() => Promise.reject(new Error("denied")));
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    setup();
+    fireEvent.click(button("Copy path"));
+    // An unhandled rejection surfaces after a macrotask and fails the run.
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(button("Copy path")).toBeInTheDocument();
+  });
+
   it("accepts and rejects a pending convention", () => {
     const onUpdate = setup();
     fireEvent.click(button("Accept"));

@@ -200,7 +200,10 @@ function CopyButton({ text }: { text: string }) {
       label={copied ? t("card.copied") : t("card.copyPath")}
       size={26}
       onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => setCopied(true));
+        void navigator.clipboard?.writeText(text).then(
+          () => setCopied(true),
+          () => {}, // Refused by the browser: the button stays «Copy path».
+        );
       }}
     />
   );

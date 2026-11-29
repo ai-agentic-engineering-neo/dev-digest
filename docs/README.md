@@ -12,6 +12,8 @@ quick start are in the [main README](../README.md).
 | [agent-prompts/](agent-prompts/README.md) | editing reviewer system prompts or choosing a model |
 | [../TESTING.md](../TESTING.md) | writing tests or touching CI |
 | [improvement-plan.md](improvement-plan.md) | picking what to fix next: the 2026-11-27 audit of every package against the project skills |
+| [plans/](plans/README.md) | building a feature from a Development Plan written by the `planner` agent |
+| [decisions/](decisions/README.md) | asking why the code is built a certain way, or recording a significant decision (ADRs) |
 
 ## Per package
 
@@ -27,6 +29,10 @@ quick start are in the [main README](../README.md).
 - About one package → that package's `docs/`.
 - About a feature to build → the `specs/` of each package it touches.
 - About how packages interact → here.
+- A significant decision and why it was made (structure, dependencies,
+  interfaces, with real alternatives) → an ADR in
+  [`decisions/`](decisions/README.md) as `NNNN-<slug>.md`; the docs describing
+  current behaviour link to it.
 - A lesson learned while working → that package's `INSIGHTS.md`, through the
   `engineering-insights` skill.
 - A lasting fact about a package that the code does not show → the Key Facts

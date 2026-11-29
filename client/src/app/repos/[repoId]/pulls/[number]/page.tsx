@@ -16,6 +16,7 @@ import { PrDetailHeader } from "./_components/PrDetailHeader";
 import { OverviewTab } from "./_components/OverviewTab";
 import { FindingsTab } from "./_components/FindingsTab";
 import { DiffTab } from "./_components/DiffTab";
+import { useRefreshOnRunsSettle } from "./useRefreshOnRunsSettle";
 import RunTraceDrawer from "./_components/RunTraceDrawer";
 import { usePullDetail, usePulls } from "../../../../../lib/hooks";
 import { useQueryClient } from "@tanstack/react-query";
@@ -68,6 +69,8 @@ export default function PRDetailPage() {
   // When a run settles (done OR failed) refresh the live list, the run history
   // and the reviews, so a just-failed run shows up immediately — no reload.
   const refreshRuns = useRefreshPrRuns(prId);
+  // The Files changed tab reads the same reviews; refresh them when the runs end.
+  useRefreshOnRunsSettle(reviewRunning, refreshRuns);
 
   const tab = search.get("tab") ?? "overview";
   const traceRunId = search.get("trace");
@@ -187,6 +190,8 @@ export default function PRDetailPage() {
             filesCount={pr.files_count}
             files={pr.files}
             canComment={pr.status === "open"}
+            repoFullName={repoFullName}
+            headSha={pr.head_sha}
           />
         )}
       </div>

@@ -1,4 +1,5 @@
 /** Pure helpers for the DiffViewer. */
+import type { FindingRecord } from "@devdigest/shared";
 import { HUNK_HEADER_RE } from "./constants";
 
 export interface Line {
@@ -40,4 +41,66 @@ export function parsePatch(patch: string | null | undefined): Line[] {
     }
   }
   return out;
+}
+
+/** `${side}:${line}` — the key a thread/line is matched on. */
+export function lineKey(side: "LEFT" | "RIGHT", line: number | null | undefined): string | null {
+  return line == null ? null : `${side}:${line}`;
+}
+
+/**
+ * Split items into those whose key is among the rendered keys (grouped by key)
+ * and the rest. An item with a null key is unplaced. Input order is kept
+ * inside every bucket.
+ */
+export function partitionByKey<T>(
+  items: T[],
+  keyOf: (item: T) => string | null,
+  renderedKeys: Set<string>,
+): { matched: Map<string, T[]>; unplaced: T[] } {
+  const matched = new Map<string, T[]>();
+  const unplaced: T[] = [];
+  for (const item of items) {
+    const key = keyOf(item);
+    if (key !== null && renderedKeys.has(key)) {
+      const list = matched.get(key) ?? [];
+      list.push(item);
+      matched.set(key, list);
+    } else {
+      unplaced.push(item);
+    }
+  }
+  return { matched, unplaced };
+}
+
+const RIGHT_PREFIX = "RIGHT:";
+
+/**
+ * The rendered new-side line a finding is shown on: its start line when that
+ * line is rendered, else the first rendered line after it up to the end of its
+ * range, else null. Bounded by the number of rendered lines, never by
+ * `end_line` (a model can report a huge range).
+ */
+export function findingAnchorKey(
+  f: { start_line: number; end_line?: number | null },
+  renderedKeys: Set<string>,
+): string | null {
+  const startKey = lineKey("RIGHT", f.start_line);
+  if (startKey && renderedKeys.has(startKey)) return startKey;
+  const last = Math.max(f.start_line, f.end_line ?? f.start_line);
+  let best: number | null = null;
+  for (const key of renderedKeys) {
+    if (!key.startsWith(RIGHT_PREFIX)) continue;
+    const n = Number(key.slice(RIGHT_PREFIX.length));
+    if (n > f.start_line && n <= last && (best === null || n < best)) best = n;
+  }
+  return best === null ? null : `${RIGHT_PREFIX}${best}`;
+}
+
+/** The findings that belong to one file; an absent list gives none. */
+export function findingsForFile<T extends Pick<FindingRecord, "file">>(
+  findings: T[] | undefined,
+  path: string,
+): T[] {
+  return findings?.filter((f) => f.file === path) ?? [];
 }

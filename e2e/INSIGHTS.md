@@ -34,6 +34,8 @@ edit it.
 
 - 2026-11-21 — The runner loads only files ending in `.flow.json` from `specs/`, so markdown specs can live in the same folder; a flow saved under any other extension is silently never run. Evidence: e2e/run.ts:55
 
+- 2026-11-29 — Flow 05 now waits for the seeded finding title on the Files changed tab. The card is there only because, on a freshly seeded database, the seeded reviews are each agent's latest review on PR #482 (Smart Diff shows nothing else) and the stored files have no `patch`, so the finding lands in the file's "outside the diff" block. A new seeded review dated after the Security Reviewer one must keep that finding, or flows 04 and 05 both fail. Evidence: e2e/specs/05-pr-diff.flow.json:15
+
 ## Tool & Library Notes
 
 <!-- Quirks of dependencies and tooling. -->
@@ -57,6 +59,8 @@ edit it.
 - 2026-11-22 — Added a `1 CRITICAL` counter assertion to 04-pr-findings.flow.json (M1 severity filter); not executed locally because agent-browser is not installed.
 
 - 2026-11-23 — Changed the COST assertion in 02-repo-pulls-detail.flow.json from `$0.014` to `$0.024`: PR #482 now has two seeded runs (M1 findings column). No step was added for the FINDINGS preview, which opens on hover. Not executed locally because agent-browser is not installed. Merged `LEARNINGS.md` into this file.
+
+- 2026-11-29 — Added two waits to 05-pr-diff.flow.json (M3 Smart Diff: the "Smart order" toggle and the seeded finding title). Not executed locally: agent-browser is installed, but the dev web server was running and `scripts/e2e.sh` shares `client/.next` with it.
 
 ## Open Questions
 

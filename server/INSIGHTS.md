@@ -106,6 +106,7 @@ also uses.
 
 - 2026-11-29 — Bumping the intent `PROMPT_VERSION` changes every input hash, so each cached `pr_intent` record is reclassified once on its next review (one cheap-model call per PR). Bump it only when the classification output or prompt meaning changes, and expect that cost across all open PRs. Evidence: server/src/modules/intent/constants.ts:69
 - 2026-11-29 — A `:batch` model id is now refused at the edge and ignored at resolve time: `SettingsService.update` throws 400 `batch_model_not_supported` for a `feature_models` entry ending in `:batch`, and `getFeatureModelOverride` returns `undefined` for a stored one, so existing bad values fall back to the registry default with no data migration. Settings pickers hide batch models; the client also strips stale batch entries from the map it saves, otherwise the whole PUT would 400. Evidence: server/src/modules/settings/domain.ts:1
+- 2026-11-29 — M3 Smart Diff counts each agent's latest `review`-kind review (no launch entity: one Run review = N `agent_runs` + N `reviews`; `multi_agent_runs` never written). The rule now lives in three places — `pulls/domain.ts` `pickLatestReviewPerAgent`, `smart-diff/domain.ts` `latestReviewPerAgent` (own copy: `domain-is-pure` forbids importing another module), client `latestFindingsPerAgent`; change them together. Evidence: server/src/modules/smart-diff/domain.ts
 
 ## Recurring Errors & Fixes
 
@@ -145,6 +146,7 @@ also uses.
 - 2026-11-29 — M3 intent layer implemented (modules/intent, migration 0018, reviews executor step); route 200/404 tests live in intent.it.test.ts because routes-smoke has no DB and getContext needs one.
 - 2026-11-29 — M3 risk areas (migration 0019, `intent-v2`): `IntentRiskArea` is both the LLM item and the stored item; `clampClassification(out, changedPaths)` keeps only risks citing a changed path, so a PR with no stored file list gets none; only `kind: label` reaches the review prompt.
 - 2026-11-29 — intent cleanup: batch-model guard (settings domain.ts, service.ts, feature-models.ts).
+- 2026-11-29 — M3 Smart Diff built (modules/smart-diff, no repository: `container.pullStore` and `container.reviewRepo` satisfy its two read ports; route 200/404/422 and the zero-LLM-call assertion live in smart-diff.it.test.ts). `classifyFile` matches globs with `startsWith`/`endsWith`/`indexOf` on the `*`-split parts, no regex; `**/dir/**` checks directory segments except the basename, `dir/**` is root-anchored.
 
 ## Open Questions
 

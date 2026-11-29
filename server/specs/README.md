@@ -24,4 +24,5 @@ Add a row when a spec is created.
 | [M2-skills.md](M2-skills.md) | M2 | draft |
 | [M2-conventions.md](M2-conventions.md) | M2 | built |
 | [M3-intent-layer.md](M3-intent-layer.md) | M3 | built (incl. follow-up: risk areas) |
+| [M3-smart-diff.md](M3-smart-diff.md) | M3 | built |
 | [M6-eval-dashboard.md](M6-eval-dashboard.md) | M6 | draft (not scheduled) |

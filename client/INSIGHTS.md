@@ -56,6 +56,10 @@ disable the control that clears the active filter.
 
 - 2026-11-22 — Do not set `borderColor` next to `borderLeftColor` in an inline style: `borderColor` is itself a shorthand, so React warns ("Updating a style property during rerender (borderColor) when a conflicting property is set") and can drop the left colour whenever the value changes, e.g. when the focused finding card moves. Use the four per-side longhands for both colour and width. Evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/styles.ts:11
 
+- 2026-11-29 — A position requirement ("the dot sits next to the file path") is not proven by the jsdom suite: an agent added the flex styles but left the dot element after the `+N −M` stat, every test passed, and only a measurement in the browser (path ends at x=689, dot at x=1323) showed it. jsdom has no layout, so for "next to / before / after" check the rendered page, and where order matters assert DOM order in the component test. Evidence: client/src/components/diff-viewer/FileCard/FileCard.tsx:83
+
+- 2026-11-29 — Do not use seeded PR #482 on a long-lived dev database to check findings on Files changed: once the agents have been re-run on it and found nothing, each agent's latest review is empty, so the tab (like the list's FINDINGS column) shows no dots and no cards. Use a PR that has findings in its latest reviews, or a fresh database (the hermetic e2e one), where only the seeded reviews exist. Evidence: client/src/app/repos/[repoId]/pulls/helpers.ts:15
+
 ## Codebase Patterns
 
 <!-- Conventions and structure that are not obvious from one file. -->
@@ -73,6 +77,7 @@ disable the control that clears the active filter.
 - 2026-11-28 — Component tests that need data go through `renderWithProviders` + `mockApi` (`src/test/render.tsx`), never `vi.mock` of `@/lib/hooks/*`. `renderWithProviders` passes the providers as RTL's `wrapper`, so `view.rerender(<X … />)` keeps them and the query cache; `mockApi` answers an error status when `respond` returns `new ApiErrorReply(status, body)`; `vitest.config.ts` sets `unstubGlobals: true`, so no test file calls `vi.unstubAllGlobals()`. Evidence: client/src/test/render.tsx:18
 - 2026-11-28 — A helper needed by two component folders of one route (the evidence `path:start-end` label used by ConventionCard and CreateConventionSkillModal) goes to the route's own `helpers.ts`; importing it from the other folder's `helpers.ts` is the fe-arch import-direction critical. Evidence: client/src/app/repos/[repoId]/conventions/helpers.ts:22
 - 2026-11-29 — `renderWithProviders` only provides the namespaces listed in `MESSAGES` (src/test/render.tsx); a new `messages/en/<ns>.json` or a component newly using another namespace fails with missing-message errors until the import is added there. Evidence: client/src/test/render.tsx:14
+- 2026-11-29 — The shared `diff-viewer` knows no `prReview` namespace and no severity rank: a route that wants to show findings passes `findings: DiffFindingsApi` (cards through `renderCard`, every string already translated, findings most severe first). With no `findings` prop the viewer renders as before, which keeps `VersionDiffModal` and `smoke.test.tsx` (only `shell` messages) green. Evidence: client/src/components/diff-viewer/findings.ts:1
 
 ## Tool & Library Notes
 
@@ -83,6 +88,9 @@ disable the control that clears the active filter.
 - 2026-11-28 — React Query keys live only in `src/lib/hooks/query-keys.ts`, and a mutation that renders its own error must set `meta: { errorUi: "inline" }` (typed via the `Register` augmentation in `src/lib/error-policy.ts`), or the global MutationCache toasts it a second time. Prefer `mutate(vars, { onSuccess })` over `mutateAsync` in a component: an un-caught `mutateAsync` rejection is an unhandled promise on top of the toast. Evidence: client/src/lib/error-policy.ts:36
 
 - 2026-11-22 — A vitest path filter that contains the route folders `[repoId]` / `[number]` matches nothing ("No test files found"), with or without escaping the brackets. Filter by a plain name fragment instead: `pnpm exec vitest run FindingsPanel SeverityFilter`. Evidence: client/vitest.config.ts:18
+- 2026-11-29 — `pnpm typecheck` can fail with `.next/types/validator.ts ... 'LayoutProps'` / `routes.d.ts is not a module` while the dev server on :3000 regenerates `client/.next`; it is not a code error. Wait a few seconds and rerun before touching anything. Evidence: client/tsconfig.json:1
+
+- 2026-11-29 — `@testing-library/user-event` is not a dependency of `client/`; component tests click with `fireEvent` from `@testing-library/react` (do not add the package for one test). Evidence: client/src/app/settings/[section]/_components/SettingsView/_components/SettingsApiKeys/SettingsApiKeys.test.tsx:1
 
 ## Decisions
 
@@ -97,6 +105,8 @@ disable the control that clears the active filter.
 - 2026-11-26 — Where code goes in `client/src` is decided by its kind, not its size or reuse: every constant leaves the `.tsx` for `constants.ts` and every pure rule for `helpers.ts`, however small. Several published sources would keep small single-use code inline, and others reject the names `helpers.ts` and a per-component `index.ts`; the repo keeps all three because the convention already covered most folders and a rule without a judgement call can be checked with a grep. Do not relax it to "extract when reused" or rename the files without reading the trade-off first. Evidence: .claude/skills/frontend-architecture/references.md:28
 
 - 2026-11-28 — An unsaved-edits guard for in-app navigation needs no router hook: `SkillDetail/useUnsavedGuard.ts` adds a capture-phase `click` listener on `document` while dirty, which runs before React's root listener, so `preventDefault()` + `stopPropagation()` stops a `next/link` before it navigates (sidebar, breadcrumb, cards). For a whole-card click, forward it to the card's own `<Link>` (`linkRef.current.click()`) instead of calling `router.push`, so it passes through the same guard. `router.push` calls and `g`-key shortcuts are not guarded. Evidence: client/src/app/skills/_components/SkillDetail/useUnsavedGuard.ts:22
+
+- 2026-11-29 — A finding in the diff is anchored to `RIGHT:start_line` when that line is rendered, otherwise to the first rendered new-side line inside `start_line..end_line`, otherwise it goes to the file's end block. Grounding keeps a finding whose range only intersects a hunk (`reviewer-core/src/grounding.ts`, `rangeIntersects`), so `start_line` alone would push grounded findings out of the code. The search walks the rendered keys, never the range (a model can report a 1–10 000 range). The route's `finding_lines` are still plain `start_line`s; the client does not read them. Evidence: client/src/components/diff-viewer/helpers.ts:84
 
 ## Recurring Errors & Fixes
 
@@ -121,6 +131,8 @@ disable the control that clears the active filter.
 - 2026-11-28 — M2 Skills review fixes (client): rules moved to helpers (SkillsTab, SkillDetail, PreviewTab, SkillsLayout, `parseAgentTab`), agent `TABS` moved to the route folder, import step held as one union in `useImportFlow`, `formatBytes`/read error translated, CreateSkillModal tests, e2e 08 made read-only. Not checked live.
 - 2026-11-28 — Conventions page (`/repos/:repoId/conventions`); `SkillBodyEditor` moved to `src/components/skill-body-editor` to be shared by Skills and Conventions.
 - 2026-11-29 — M3 Intent card (Overview tab), trace drawer intent block/row, hooks/intent.ts added.
+- 2026-11-29 — M3 Smart Diff (client): Files changed groups files by role (`SmartDiffGroup`, `DiffOrderToggle`, `useSmartDiff`) and shows each agent's latest findings in the diff (bar, label, dot, `FindingCard`, end-of-file block); sticky group header (S19) skipped: `PrDetailHeader` is sticky with a wrapping height, so a correct `top` needs measuring. Not checked live; `pnpm build` and e2e were not run (shared `client/.next`).
+- 2026-11-29 — Corrects the M3 Smart Diff note above ("Not checked live"): the main session checked it on the dev stack on four real PRs (DanZhul/dev-digest #7 and #1, upstream #273 and #13) — five groups, docs and boilerplate collapsed, lock files in Boilerplate, dot next to the path, bar and label, one card per finding (three on one line), the hide toggle, Original order with no request. Accept / Dismiss were not clicked on real findings (the action cannot be undone in the UI); `pnpm build` and e2e are still not run locally.
 
 ## Open Questions
 

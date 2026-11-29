@@ -3,7 +3,7 @@
    DiffComments.tsx. Comments are GitHub PR review comments, proxied live. */
 import type { CSSProperties } from "react";
 import type { PrReviewComment } from "../../lib/types";
-import type { Line } from "./helpers";
+import { lineKey, partitionByKey, type Line } from "./helpers";
 
 /** What the viewer needs to read + write inline comments. */
 export interface DiffCommentApi {
@@ -28,11 +28,6 @@ export interface CommentThread {
   line: number | null;
   side: "LEFT" | "RIGHT";
   isOutdated: boolean;
-}
-
-/** `${side}:${line}` — the key a thread/line is matched on. */
-export function lineKey(side: "LEFT" | "RIGHT", line: number | null | undefined): string | null {
-  return line == null ? null : `${side}:${line}`;
 }
 
 /** Group flat comments into threads (root + replies), ordered oldest-first. */
@@ -90,19 +85,19 @@ export function partitionThreads(
   threads: CommentThread[],
   renderedKeys: Set<string>,
 ): { matched: Map<string, CommentThread[]>; outdated: CommentThread[] } {
-  const matched = new Map<string, CommentThread[]>();
-  const outdated: CommentThread[] = [];
-  for (const th of threads) {
-    const key = th.line != null ? `${th.side}:${th.line}` : null;
-    if (key && renderedKeys.has(key)) {
-      const list = matched.get(key) ?? [];
-      list.push(th);
-      matched.set(key, list);
-    } else {
-      outdated.push(th);
-    }
+  const { matched, unplaced } = partitionByKey(threads, (th) => lineKey(th.side, th.line), renderedKeys);
+  return { matched, outdated: unplaced };
+}
+
+/** Items (threads, findings) anchored to a given parsed line (RIGHT=new, LEFT=old). */
+export function itemsForLine<T>(ln: Line, matched: Map<string, T[]>): T[] {
+  if (matched.size === 0) return [];
+  const out: T[] = [];
+  for (const key of keysForLine(ln)) {
+    const list = matched.get(key);
+    if (list) out.push(...list);
   }
-  return { matched, outdated };
+  return out;
 }
 
 // ---- styles (layout only; cards/inputs/buttons reuse @devdigest/ui) ----

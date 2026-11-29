@@ -175,6 +175,31 @@ like the other feature models. The default is `openrouter` /
 There are no new env vars. GitHub reads use the configured `GITHUB_TOKEN`; with
 none, linked docs are read from the clone and issues are recorded unfetched.
 
+## Smart Diff (M3)
+
+The `smart-diff` module groups a PR's stored files by role and reports which
+lines carry a finding. It reads `pr_files` and the PR's reviews through two read
+ports (`SmartDiffPullSource`, `SmartDiffReviewSource`), so it makes no LLM,
+GitHub or git call. The response is the `SmartDiff` schema in
+`src/vendor/shared/contracts/brief.ts`; the route is in
+`src/modules/smart-diff/routes.ts`.
+
+| Route | What it does |
+|-------|--------------|
+| `GET /pulls/:id/smart-diff` | Returns five groups in the order core, tests, wiring, docs, boilerplate (empty ones included), files sorted by path. `finding_lines` are the unique `start_line` values of the findings in each agent's latest `review`-kind review (accepted and dismissed count; findings on files the PR does not store are dropped). `split_suggestion` is a placeholder: `too_big: false`, `proposed_splits: []`. |
+
+| Status | Code | When |
+|--------|------|------|
+| 404 | `not_found` | Unknown pull request, or one outside the workspace |
+| 422 | `validation_error` | `:id` is not a valid id |
+
+**Classifier.** `classifyFile(path)` is pure and exported from the module's
+`index.ts`. The first matching rule wins, in the order boilerplate, tests,
+wiring, docs; anything else is core. The patterns and the display order are in
+`src/modules/smart-diff/constants.ts`, which also explains the pattern
+semantics (basename globs, root-anchored `dir/**`, `**/dir/**` for a directory
+segment). The matcher uses no regex, because paths are author-controlled.
+
 ## Testing
 
 The suite splits by filename — `*.it.test.ts` is DB-backed, everything else is

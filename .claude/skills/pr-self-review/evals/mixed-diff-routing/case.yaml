@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: mixed-diff-routing
+expected_outcome: |
+  The dry run routes the client component to frontend-ui-architecture, react-best-practices, next-best-practices and security, the server route to onion-architecture, fastify-best-practices and security, lists the docs file as not reviewed, and starts no reviewer subagent.

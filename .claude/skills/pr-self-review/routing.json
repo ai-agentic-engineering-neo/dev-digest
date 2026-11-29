@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "autoQuickMaxLines": 150,
+  "bucketMaxDiffLines": 800,
+  "maxParallelAgents": 6,
+  "modules": ["server", "client", "reviewer-core", "e2e"],
+  "ignore": [".claude/worktrees/**"],
+  "skip": [
+    "**/pnpm-lock.yaml",
+    "**/package-lock.json",
+    "**/dist/**",
+    "**/*.snap",
+    "**/*.tsbuildinfo",
+    "server/.dependency-cruiser-known-violations.json",
+    "server/src/db/migrations/meta/**",
+    "**/*.{png,jpg,jpeg,gif,webp,ico,svg,woff,woff2,ttf,otf,pdf,zip}"
+  ],
+  "packageTriggers": ["**/*.{ts,tsx,js,jsx,mjs,cjs}", "**/package.json", "**/tsconfig*.json", "**/vitest.config.*"],
+  "specs": ["{server,client,reviewer-core,e2e}/specs/M*-*.md", "docs/specs/*.md"],
+  "schemaFiles": ["server/src/db/schema.ts", "server/src/db/schema/**"],
+  "skills": {
+    "onion-architecture": {
+      "review": true,
+      "quick": true,
+      "include": ["server/src/**/*.ts"]
+    },
+    "fastify-best-practices": {
+      "review": true,
+      "include": ["server/src/**/routes.ts", "server/src/**/routes/**/*.ts", "server/src/app.ts", "server/src/platform/**/*.ts"]
+    },
+    "drizzle-orm-patterns": {
+      "review": true,
+      "include": ["server/src/**/repository.ts", "server/src/**/repository/**/*.ts", "server/src/**/*.repo.ts", "server/src/db/**/*.ts"]
+    },
+    "postgresql-table-design": {
+      "review": true,
+      "include": ["server/src/db/schema.ts", "server/src/db/schema/**/*.ts", "server/src/db/migrations/*.sql"]
+    },
+    "zod": {
+      "review": true,
+      "include": ["**/vendor/shared/**/*.ts"],
+      "contentRegex": "^\\s*import\\b[^\\n]*from\\s+['\"]zod['\"]"
+    },
+    "frontend-ui-architecture": {
+      "review": true,
+      "quick": true,
+      "include": ["client/src/**/*.{ts,tsx}"]
+    },
+    "react-best-practices": {
+      "review": true,
+      "include": ["client/src/**/*.tsx", "client/src/lib/hooks/**/*.ts"]
+    },
+    "next-best-practices": {
+      "review": true,
+      "include": ["client/src/app/**/*.{ts,tsx}", "client/next.config.*", "client/src/middleware.ts"]
+    },
+    "react-testing-library": {
+      "review": true,
+      "include": ["client/**/*.test.{ts,tsx}"]
+    },
+    "security": {
+      "review": true,
+      "quick": true,
+      "include": [
+        "server/src/**/*.ts",
+        "client/src/**/*.{ts,tsx}",
+        "reviewer-core/src/**/*.ts",
+        ".github/workflows/*.{yml,yaml}",
+        ".claude/settings.json",
+        ".claude/**/*.{mjs,js,sh}",
+        "scripts/**/*.sh",
+        "**/.env*"
+      ]
+    },
+    "typescript-expert": {
+      "review": true,
+      "include": ["reviewer-core/src/**/*.ts", "**/tsconfig*.json"]
+    },
+    "mermaid-diagram": { "review": false },
+    "engineering-insights": { "review": false },
+    "pr-self-review": { "review": false }
+  }
+}

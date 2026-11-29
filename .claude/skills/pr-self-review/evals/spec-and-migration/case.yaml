@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: spec-and-migration
+expected_outcome: |
+  On a branch named after the M2 severity-counters spec, a schema change without a migration yields the CRITICAL "Schema changed, migration missing"; the new enum column without check() is a WARNING; the matched specs are listed in --plan, and the spec reviewer reports criteria as missing/partial as WARNINGs only.

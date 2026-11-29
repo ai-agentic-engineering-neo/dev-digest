@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: pass-then-stale
+expected_outcome: |
+  A clean small change gets a full PASS and `gate.mjs check` is OK; after an extra edit the check reports the review as stale (file changed, uncommitted changes), and a quick-mode result is not accepted by the gate.

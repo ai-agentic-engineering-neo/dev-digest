@@ -10,6 +10,8 @@ export function MetricCard({
   color,
   trend,
   suffix,
+  deltaGood = "up",
+  formatDelta,
 }: {
   label: string;
   value: React.ReactNode;
@@ -17,10 +19,15 @@ export function MetricCard({
   color?: string;
   trend?: number[];
   suffix?: string;
+  /** Which direction is an improvement: "up" (default) colours a rise green, "down" a fall. */
+  deltaGood?: "up" | "down";
+  /** Delta text; receives the signed delta. Default: absolute value with 2 decimals. */
+  formatDelta?: (d: number) => string;
 }) {
   const up = (delta ?? 0) > 0;
   const flat = delta === 0;
-  const dc = flat ? "var(--text-muted)" : up ? "var(--ok)" : "var(--crit)";
+  const good = deltaGood === "up" ? up : !up;
+  const dc = flat ? "var(--text-muted)" : good ? "var(--ok)" : "var(--crit)";
   const DeltaIcon = flat ? Icon.Slash : up ? Icon.ArrowUp : Icon.ArrowDown;
   return (
     <div
@@ -62,7 +69,7 @@ export function MetricCard({
             }}
           >
             <DeltaIcon size={12} />
-            <span className="tnum">{Math.abs(delta).toFixed(2)}</span>
+            <span className="tnum">{formatDelta ? formatDelta(delta) : Math.abs(delta).toFixed(2)}</span>
           </span>
         )}
       </div>

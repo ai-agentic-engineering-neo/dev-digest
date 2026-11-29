@@ -3,7 +3,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { Agent, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
+import type { Agent, AgentStats, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
 
 export function useAgents() {
   return useQuery({
@@ -17,6 +17,16 @@ export function useAgent(id: string | null | undefined) {
     queryKey: ["agent", id],
     queryFn: () => api.get<Agent>(`/agents/${id}`),
     enabled: !!id,
+  });
+}
+
+/** Stats tab data (GET /agents/:id/stats). Refetches whenever the tab mounts. */
+export function useAgentStats(id: string | null | undefined) {
+  return useQuery({
+    queryKey: ["agent", id, "stats"],
+    queryFn: () => api.get<AgentStats>(`/agents/${id}/stats`),
+    enabled: !!id,
+    refetchOnMount: "always",
   });
 }
 

@@ -15,6 +15,8 @@ import { toolUses, firstUserText, finalReport } from './lib/transcript.mjs';
 import { checkTestWriterBash, checkTestWriterFile } from './test-writer-guard.mjs';
 import { PROFILES, testFilesByPackage, agentFromArgv } from './implementer-stop-check.mjs';
 import { takeSnapshot, restoreSnapshots, clearSnapshots, snapshotDir } from './lib/snapshots.mjs';
+import { isDocPath, checkDocWriterFile } from './doc-writer-guard.mjs';
+import { classifySpan, extractClaims, addedLines, unresolved, pathResolves } from './doc-writer-stop-check.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..', '..');
@@ -377,6 +379,7 @@ test('agent contract: no nesting, read-only tool sets, hook paths exist, preload
     'architecture-reviewer': ['onion-architecture', 'frontend-ui-architecture'],
     'plan-verifier': [],
     'test-writer': [],
+    'doc-writer': ['mermaid-diagram'],
     planner: ['onion-architecture', 'frontend-ui-architecture', 'zod', 'postgresql-table-design'],
     implementer: ['onion-architecture', 'frontend-ui-architecture', 'zod'],
   };
@@ -392,7 +395,7 @@ test('agent contract: no nesting, read-only tool sets, hook paths exist, preload
     for (const s of fm.skills) assert.ok(existsSync(join(ROOT, '.claude/skills', s, 'SKILL.md')), `${file}: skill ${s} exists`);
     for (const p of fm.hookPaths) assert.ok(existsSync(join(ROOT, p)), `${file}: hook ${p} exists`);
   }
-  for (const name of ['architecture-reviewer', 'plan-verifier', 'test-writer']) assert.ok(agents.includes(`${name}.md`), `${name}.md present`);
+  for (const name of ['architecture-reviewer', 'plan-verifier', 'test-writer', 'doc-writer']) assert.ok(agents.includes(`${name}.md`), `${name}.md present`);
 });
 
 // ── S6: test-writer guard ───────────────────────────────────────────────────
@@ -524,4 +527,95 @@ test('test-writer hooks over stdin: guard snapshots a mutant, stop check restore
   assert.equal(readFileSync(join(repo, rel), 'utf8'), 'export const f = (n) => n + 1;\n');
   assert.equal(stop(true).status, 0, 'clean after the restore');
   assert.ok(!existsSync(snapshotDir(agentId)), 'snapshots cleared on a clean stop');
+});
+
+// ── S8: doc-writer guard ────────────────────────────────────────────────────
+test('doc-writer guard: Markdown only where docs live', () => {
+  for (const f of [
+    'server/docs/agent-stats.md', 'client/docs/adr/0001-x.md', 'docs/agent-stats.md', 'docs/README.md', 'docs/adr/0001-x.md',
+    'client/README.md', 'README.md', 'server/src/modules/repo-intel/README.md', 'client/src/vendor/ui/README.md',
+    'docs/agent-prompts/README.md',
+  ]) {
+    assert.equal(isDocPath(f), true, f);
+    assert.equal(checkDocWriterFile('Write', `${P}/${f}`, P), null, f);
+  }
+  for (const f of [
+    'docs/specs/M3-x.md', 'server/specs/M1-run-cost.md', 'client/specs/README.md', 'docs/agent-prompts/general-reviewer.md',
+    'docs/agent-prompts/choosing-a-model.md', 'CLAUDE.md', 'server/CLAUDE.md', 'server/INSIGHTS.md', 'server/src/app.ts',
+    '.claude/agents/README.md', 'server/clones/acme/repo/README.md', 'server/fixtures/skills/README.md',
+    'e2e/design-specs/README.md', 'server/docs/diagram.svg', 'client/node_modules/x/README.md',
+  ]) assert.notEqual(checkDocWriterFile('Edit', `${P}/${f}`, P), null, f);
+  assert.notEqual(checkDocWriterFile('Read', `${P}/server/.env`, P), null);
+  assert.equal(checkDocWriterFile('Read', `${P}/server/src/app.ts`, P), null);
+});
+
+// ── S8: doc-writer claim grounding ──────────────────────────────────────────
+test('doc-writer claims: span classification', () => {
+  const cases = {
+    'server/src/app.ts': 'path', 'server/src/app.ts:42': 'path', 'src/lib/api.ts': 'path', 'routing.json': 'path',
+    '/agents/:id/stats': 'route', '@devdigest/shared': 'alias',
+    assemblePrompt: 'identifier', 'useAgentStats()': 'identifier', NEXT_PUBLIC_API_BASE: 'identifier', 'PROFILES.implementer': 'identifier',
+  };
+  for (const [span, kind] of Object.entries(cases)) assert.equal(classifySpan(span)?.kind, kind, span);
+  for (const span of ['<module>/docs', 'pnpm test', 'Met', 'pnpm', 'client/src/**/*.test.ts', 'https://x.dev/a', '--ignore-known', 'KEY=value', '…', 'PASS']) {
+    assert.equal(classifySpan(span), null, span);
+  }
+  assert.equal(classifySpan('server/src/app.ts:10-20').value, 'server/src/app.ts');
+});
+
+test('doc-writer claims: fenced blocks skipped, only added lines checked', () => {
+  const md = ['# T', 'Uses `assemblePrompt` and `server/src/app.ts`.', '```mermaid', 'flowchart LR', '  A[`fooBarQux`]', '```', 'Old `oldThing()` line'].join('\n');
+  assert.deepEqual(extractClaims(md).map((c) => c.span), ['assemblePrompt', 'server/src/app.ts', 'oldThing()']);
+  assert.deepEqual(extractClaims(md, new Set([2])).map((c) => c.span), ['assemblePrompt', 'server/src/app.ts']);
+  assert.deepEqual([...addedLines('@@ -3,0 +4,2 @@\n+a\n+b\n@@ -10 +12 @@\n-x\n+y\n')].sort((a, b) => a - b), [4, 5, 12]);
+  const fake = { pathExists: (v) => v === 'server/src/app.ts', codeHas: (t) => ['assemblePrompt', 'PROFILES', 'implementer', '/agents/:id'].includes(t) };
+  const claims = extractClaims('`assemblePrompt` `fooBarBaz` `server/src/app.ts` `server/src/nope.ts` `PROFILES.implementer` `/agents/:id` `/nope/route`');
+  assert.deepEqual(unresolved(claims, 'docs/x.md', fake).map((c) => c.span), ['fooBarBaz', 'server/src/nope.ts', '/nope/route']);
+});
+
+test('doc-writer stop check over stdin in a temp git repo', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'dw-repo-'));
+  const git = (...a) => spawnSync('git', a, { cwd: repo, encoding: 'utf8' });
+  spawnSync('mkdir', ['-p', join(repo, 'src'), join(repo, 'docs')]);
+  writeFileSync(join(repo, 'src/app.ts'), "export function assemblePrompt() {}\napp.get('/agents/:id', h);\n");
+  writeFileSync(join(repo, 'README.md'), '# R\nLegacy `legacyMissingThing()` claim.\n');
+  git('init', '-q');
+  git('-c', 'user.email=t@t', '-c', 'user.name=t', 'add', '.');
+  git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init');
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: repo };
+  const agentId = `dw-${process.pid}-${Date.now()}`;
+  const stop = () => spawnSync('node', [join(HERE, 'doc-writer-stop-check.mjs')], { input: JSON.stringify({ agent_id: agentId }), encoding: 'utf8', env });
+
+  writeFileSync(join(repo, 'README.md'), '# R\nLegacy `legacyMissingThing()` claim.\nSee `assemblePrompt` in `src/app.ts`.\n');
+  assert.equal(stop().status, 0, 'old lines in a tracked file are not re-checked');
+
+  writeFileSync(join(repo, 'docs/feature.md'), [
+    '# Feature', '`assemblePrompt` builds it (`src/app.ts:1`), served at `/agents/:id`.', 'Also `fooBarBaz` in `src/nope.ts`.',
+    'Placeholders like `<module>/docs` and commands like `pnpm test` are skipped.', '```mermaid', 'flowchart LR', '  A[fooBarQux]', '```',
+  ].join('\n'));
+  const r = stop();
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /docs\/feature\.md/);
+  assert.match(r.stderr, /fooBarBaz/);
+  assert.match(r.stderr, /src\/nope\.ts/);
+  assert.doesNotMatch(r.stderr, /fooBarQux|assemblePrompt|legacyMissingThing/);
+  writeFileSync(join(repo, 'docs/feature.md'), '# Feature\n`assemblePrompt` builds it (`src/app.ts:1`), served at `/agents/:id`.\n');
+  assert.equal(stop().status, 0, 'passes once the claims are fixed');
+});
+
+test('doc-writer claims: calibration rules from real docs (skips and shorthand paths)', () => {
+  for (const span of ['~/.devdigest/secrets.json', 'pgvector/pgvector:pg16', 'pipeline/{full,incremental}.ts', 'CRITICAL/WARNING/SUGGESTION']) {
+    assert.equal(classifySpan(span), null, span);
+  }
+  const files = () => ['client/src/vendor/ui/index.ts', 'server/src/modules/reviews/run-executor.ts', 'server/test/a.it.test.ts', 'reviewer-core/src/prompt.ts'];
+  const existing = new Set(['client/src/lib/api.ts', 'server/src/app.ts']);
+  const ctx = { exists: (rel) => existing.has(rel), files };
+  assert.equal(pathResolves('src/lib/api.ts', 'client/README.md', ctx), true, 'module-relative');
+  assert.equal(pathResolves('server/src/app.ts:12', 'docs/x.md', ctx), false, 'line suffix is stripped by classifySpan, not here');
+  assert.equal(pathResolves('server/src/app.ts', 'docs/x.md', ctx), true);
+  assert.equal(pathResolves('modules/reviews/run-executor.ts', 'server/README.md', ctx), true, 'shorthand suffix');
+  assert.equal(pathResolves('.it.test.ts', 'TESTING.md', ctx), true, 'extension pattern');
+  assert.equal(pathResolves('../reviewer-core/src', 'server/README.md', ctx), true, 'relative folder');
+  assert.equal(pathResolves('src/vendor/ui', 'client/src/vendor/ui/README.md', ctx), true, 'folder');
+  assert.equal(pathResolves('reviewer-core/prompt.ts', 'server/README.md', ctx), false, 'imprecise path stays flagged');
 });

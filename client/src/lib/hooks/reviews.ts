@@ -54,9 +54,10 @@ export function usePrReviews(prId: string | null | undefined) {
 }
 
 /** Refetch everything a PR's run lifecycle touches: the in-flight list, the
-   run history and the persisted reviews. Called when a run starts, is
-   cancelled or settles. */
+   run history, the persisted reviews and the PR's intent (a review derives
+   it). Called when a run starts, is cancelled or settles. */
 function invalidatePrRuns(qc: QueryClient, prId: string) {
+  qc.invalidateQueries({ queryKey: queryKeys.prIntent(prId) });
   qc.invalidateQueries({ queryKey: queryKeys.prActiveRuns(prId) });
   qc.invalidateQueries({ queryKey: queryKeys.prRuns(prId) });
   qc.invalidateQueries({ queryKey: queryKeys.reviews(prId) });

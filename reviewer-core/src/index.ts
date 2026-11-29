@@ -15,7 +15,9 @@
 export {
   assemblePrompt,
   formatSkills,
+  formatIntent,
   wrapUntrusted,
+  type IntentPromptInput,
   type PromptParts,
   type SkillPromptInput,
   type AssembledPrompt,

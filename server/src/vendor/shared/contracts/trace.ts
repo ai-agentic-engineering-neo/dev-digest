@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { IntentChangeType, IntentConfidence } from './review-api.js';
 
 /**
  * Run trace. The ENTIRE trace of one run is persisted as a SINGLE
@@ -48,6 +49,8 @@ export const PromptAssembly = z.object({
   repo_map: z.string().nullish(),
   /** PR author's description/body (truncated); null when absent. */
   pr_description: z.string().nullish(),
+  /** Rendered derived-intent section (M3); null when no intent was passed. */
+  intent: z.string().nullish(),
   /** Tokens of the skills block (one copy); null when no skills were used. */
   skills_tokens: z.number().int().nullish(),
   /** Effective skills injected into this run, in link order. */
@@ -75,6 +78,25 @@ export const RunStats = z.object({
 });
 export type RunStats = z.infer<typeof RunStats>;
 
+/** What the intent step contributed to one run (M3). */
+export const RunIntentTrace = z.object({
+  status: z.enum(['used', 'absent', 'failed']),
+  confidence: IntentConfidence.nullish(),
+  change_type: IntentChangeType.nullish(),
+  /** True when the run reused a stored classification (no LLM call for it). */
+  cached: z.boolean(),
+  input_hash: z.string().nullish(),
+  provider: z.string().nullish(),
+  model: z.string().nullish(),
+  tokens_in: z.number().int(),
+  tokens_out: z.number().int(),
+  cost_usd: z.number().nullish(),
+  /** Kinds of the sources that were actually fetched/used. */
+  sources_used: z.array(z.string()),
+  note: z.string().nullish(),
+});
+export type RunIntentTrace = z.infer<typeof RunIntentTrace>;
+
 /** The single-document trace stored in `run_traces.trace`. */
 export const RunTrace = z.object({
   config: z.object({
@@ -91,6 +113,8 @@ export const RunTrace = z.object({
   raw_output: z.string(),
   memory_pulled: z.array(MemoryPulled),
   specs_read: z.array(z.string()),
+  /** Intent step outcome (M3); absent on traces stored before M3. */
+  intent: RunIntentTrace.nullish(),
   log: z.array(RunLogLine),
 });
 export type RunTrace = z.infer<typeof RunTrace>;

@@ -32,6 +32,9 @@ import { SkillsRepository } from '../modules/skills/repository.js';
 import { SkillsService } from '../modules/skills/service.js';
 import { ConventionsRepository, InMemoryScanLog } from '../modules/conventions/repository.js';
 import { ConventionsService } from '../modules/conventions/service.js';
+import { IntentRepository } from '../modules/intent/repository.js';
+import { IntentService } from '../modules/intent/service.js';
+import { MAX_DOC_BYTES } from '../modules/intent/constants.js';
 import { SettingsRepository } from '../modules/settings/repository.js';
 import { resolveFeatureModel } from '../modules/settings/feature-models.js';
 import { FflateArchiveReader, YamlFrontmatterParser } from '../adapters/skill-import/index.js';
@@ -98,6 +101,7 @@ export class Container {
   private _skillsRepo?: SkillsRepository;
   private _skillsService?: SkillsService;
   private _conventionsService?: ConventionsService;
+  private _intentService?: IntentService;
   private _repoIntelService?: RepoIntelService;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -181,6 +185,24 @@ export class Container {
       writeSkill: (workspaceId, input, evidence) =>
         this.skillsService.create(workspaceId, input, 'extracted', evidence),
       scans: new InMemoryScanLog(),
+    }));
+  }
+
+  /**
+   * PR intent (M3). Shared: the intent routes serve it, and the review run calls
+   * `forReview` before its first agent. Gathers sources from the stored PR and
+   * GitHub, classifies with the `review_intent` feature model.
+   */
+  get intentService(): IntentService {
+    return (this._intentService ??= new IntentService({
+      store: new IntentRepository(this.db),
+      pulls: this.pullStore,
+      repos: this.repoStore,
+      github: () => this.github(),
+      readClone: (root, rel) => readContainedFile(root, rel, { maxBytes: MAX_DOC_BYTES }),
+      llm: (provider) => this.llm(provider),
+      model: (workspaceId) =>
+        resolveFeatureModel(new SettingsRepository(this.db), workspaceId, 'review_intent'),
     }));
   }
 

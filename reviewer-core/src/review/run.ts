@@ -8,7 +8,7 @@ import type {
 } from '@devdigest/shared';
 import { Review as ReviewSchema } from '@devdigest/shared';
 import { StructuredOutputError } from '../llm/structured.js';
-import { assemblePrompt } from '../prompt.js';
+import { assemblePrompt, type IntentPromptInput } from '../prompt.js';
 import { groundFindings, groundingSummary } from '../grounding.js';
 import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
 
@@ -74,6 +74,8 @@ export interface ReviewInput {
   prDescription?: string;
   /** PR title + author (untrusted; fenced as `pr-meta` in the prompt). */
   prMeta?: { title: string; author: string };
+  /** The PR's derived motivation (M3); fenced and capped in the prompt. Omitted → no section. */
+  intent?: IntentPromptInput;
   /** Task framing line, e.g. "Review PR #482 …". */
   task?: string;
   /** Override the structured-output retry budget. */
@@ -146,6 +148,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     repoMap: input.repoMap,
     prDescription: input.prDescription,
     prMeta: input.prMeta,
+    intent: input.intent,
     task: input.task,
   };
 

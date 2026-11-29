@@ -72,6 +72,7 @@ disable the control that clears the active filter.
 
 - 2026-11-28 — Component tests that need data go through `renderWithProviders` + `mockApi` (`src/test/render.tsx`), never `vi.mock` of `@/lib/hooks/*`. `renderWithProviders` passes the providers as RTL's `wrapper`, so `view.rerender(<X … />)` keeps them and the query cache; `mockApi` answers an error status when `respond` returns `new ApiErrorReply(status, body)`; `vitest.config.ts` sets `unstubGlobals: true`, so no test file calls `vi.unstubAllGlobals()`. Evidence: client/src/test/render.tsx:18
 - 2026-11-28 — A helper needed by two component folders of one route (the evidence `path:start-end` label used by ConventionCard and CreateConventionSkillModal) goes to the route's own `helpers.ts`; importing it from the other folder's `helpers.ts` is the fe-arch import-direction critical. Evidence: client/src/app/repos/[repoId]/conventions/helpers.ts:22
+- 2026-11-29 — `renderWithProviders` only provides the namespaces listed in `MESSAGES` (src/test/render.tsx); a new `messages/en/<ns>.json` or a component newly using another namespace fails with missing-message errors until the import is added there. Evidence: client/src/test/render.tsx:14
 
 ## Tool & Library Notes
 
@@ -119,6 +120,7 @@ disable the control that clears the active filter.
 
 - 2026-11-28 — M2 Skills review fixes (client): rules moved to helpers (SkillsTab, SkillDetail, PreviewTab, SkillsLayout, `parseAgentTab`), agent `TABS` moved to the route folder, import step held as one union in `useImportFlow`, `formatBytes`/read error translated, CreateSkillModal tests, e2e 08 made read-only. Not checked live.
 - 2026-11-28 — Conventions page (`/repos/:repoId/conventions`); `SkillBodyEditor` moved to `src/components/skill-body-editor` to be shared by Skills and Conventions.
+- 2026-11-29 — M3 Intent card (Overview tab), trace drawer intent block/row, hooks/intent.ts added.
 
 ## Open Questions
 

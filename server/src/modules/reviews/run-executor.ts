@@ -1,4 +1,4 @@
-import type { Agent, LlmUsage, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
+import type { Agent, LlmUsage, Review, RunIntentTrace, RunTrace, UnifiedDiff } from '@devdigest/shared';
 import {
   reviewPullRequest,
   countBlockers,
@@ -7,12 +7,22 @@ import {
 } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import { MAX_DIFF_CHARS, REVIEW_MAX_OUTPUT_TOKENS, REVIEW_STRATEGY } from './constants.js';
-import { RunCancelledError, capDiff, skillsLogLine, taskLine } from './domain.js';
+import {
+  RunCancelledError,
+  capDiff,
+  intentLogLine,
+  intentTrace,
+  skillsLogLine,
+  taskLine,
+  toIntentPrompt,
+  type IntentStepResult,
+} from './domain.js';
 import { loadDiff } from './diff-loader.js';
 import type {
   AgentSkills,
   DiffParser,
   DiffSource,
+  IntentSource,
   LlmResolver,
   Logger,
   PullAccess,
@@ -45,6 +55,8 @@ export interface RunExecutorDeps {
   skills: AgentSkills;
   /** Counts the skills block's tokens for the trace. */
   tokens: TokenCounter;
+  /** The PR intent step (M3). Absent → the run has no intent step. */
+  intent?: IntentSource;
 }
 
 /**
@@ -137,6 +149,21 @@ export class ReviewRunExecutor {
     }
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
+    // M3 — the PR's intent, derived once for every queued run. Never blocks the
+    // review: a throw or an empty result simply means "no intent block".
+    let intent: IntentStepResult | null = null;
+    if (this.deps.intent) {
+      const derive = this.deps.intent;
+      try {
+        intent = await runLog.step('Deriving PR intent', () => derive(workspaceId, pull.id, logger), {
+          kind: 'tool',
+        });
+      } catch (err) {
+        intent = { record: null, cached: false, note: (err as Error).message };
+      }
+      runLog.info(intentLogLine(intent));
+    }
+
     for (const { agent, runId } of jobs) {
       const agentStart = Date.now();
       logger?.info(
@@ -153,6 +180,7 @@ export class ReviewRunExecutor {
           runId,
           runLog,
           capped.truncated || skippedFiles > 0,
+          intent,
         );
         logger?.info(
           {
@@ -186,8 +214,11 @@ export class ReviewRunExecutor {
     runId: string,
     parentLog: RunLogger,
     partial: boolean,
+    intent: IntentStepResult | null,
   ): Promise<RunOutcome> {
     const start = Date.now();
+    const intentPrompt = toIntentPrompt(intent?.record);
+    const traceIntent = intentTrace(intent);
     // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
     // events are already in this run's buffer, so the persisted trace below
     // (built from the buffer) includes them too.
@@ -259,6 +290,9 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        // M3 — derived intent; fenced and capped by assemblePrompt. Omitted
+        // unless a `ready` record exists.
+        ...(intentPrompt ? { intent: intentPrompt } : {}),
         prMeta: { title: pull.title, author: pull.author },
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
@@ -315,6 +349,7 @@ export class ReviewRunExecutor {
         raw_output: outcome.raw,
         memory_pulled: [],
         specs_read: [],
+        intent: traceIntent,
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),
@@ -395,7 +430,7 @@ export class ReviewRunExecutor {
       await this.deps.store
         .saveRunTrace(
           runId,
-          this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, usage, failed?.raw),
+          this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, usage, failed?.raw, traceIntent),
         )
         .catch(() => undefined);
       this.deps.events.complete(runId);
@@ -506,6 +541,7 @@ export class ReviewRunExecutor {
     durationMs = 0,
     usage: LlmUsage = { tokensIn: 0, tokensOut: 0, costUsd: null },
     rawOutput = '',
+    intent: RunIntentTrace | null = null,
   ): RunTrace {
     return {
       config: {
@@ -531,12 +567,14 @@ export class ReviewRunExecutor {
         skills_used: null,
         memory: null,
         specs: null,
+        intent: null,
         user: '',
       },
       tool_calls: [],
       raw_output: rawOutput,
       memory_pulled: [],
       specs_read: [],
+      intent,
       log: this.deps.events.buffer(runId).map((e) => ({ t: e.t, kind: e.kind, msg: e.msg })),
     };
   }

@@ -64,4 +64,17 @@ describe('routes (no DB)', () => {
     expect(res.json().error.code).toBe('validation_error');
     await app.close();
   });
+
+  it('intent routes validate the pull id before touching anything', async () => {
+    const app = await buildApp({ config });
+    for (const [method, url] of [
+      ['GET', '/pulls/not-a-uuid/intent'],
+      ['POST', '/pulls/not-a-uuid/intent/recompute'],
+    ] as const) {
+      const res = await app.inject({ method, url });
+      expect(res.statusCode).toBe(422);
+      expect(res.json().error.code).toBe('validation_error');
+    }
+    await app.close();
+  });
 });

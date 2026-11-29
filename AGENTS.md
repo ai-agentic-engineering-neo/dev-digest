@@ -80,6 +80,8 @@ Per-package build/test commands live in each package's `AGENTS.md`.
 - Changing a package's internals or its boundary → read
   `<package>/docs/architecture.md`.
 - Looking for a doc, or deciding where a new one goes → read `docs/README.md`.
+- Recording or looking up why a significant design choice was made → read
+  `docs/decisions/README.md`.
 - Adding or changing an API route, env var, or adapter → read `server/README.md`.
 - Changing prompt assembly, structured output, or grounding → read
   `reviewer-core/README.md`.

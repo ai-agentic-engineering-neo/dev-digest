@@ -59,6 +59,57 @@ client triggers the run and renders its events. The step-by-step sequence,
 failure handling and run reaping are in
 [`server/docs/architecture.md`](../server/docs/architecture.md#one-review-run).
 
+## PR intent in a review
+
+Before the first agent of a review runs, the server derives why the PR exists
+and gives it to every agent. The step never blocks the review: if it fails, the
+agents run without an intent section.
+
+```mermaid
+sequenceDiagram
+  participant EX as server run-executor.ts
+  participant IN as server modules/intent
+  participant GH as GitHub (same repo)
+  participant LLM as review_intent model
+  participant CORE as reviewer-core prompt.ts
+  participant DB as Postgres pr_intent
+
+  EX->>IN: forReview(prId) as step "Deriving PR intent"
+  IN->>GH: closing issues, linked issues, linked docs at head SHA
+  IN->>IN: fence sources, hash the input
+  alt same hash already stored as ready
+    IN->>DB: read stored record (no LLM call)
+  else new input
+    IN->>LLM: classify (one structured call)
+    IN->>IN: derive confidence from the sources found
+    IN->>DB: upsert record
+  end
+  IN-->>EX: record, cached flag, note
+  loop each agent
+    EX->>CORE: reviewPullRequest(intent slot)
+    CORE->>CORE: formatIntent: framing + fenced pr-intent section
+  end
+  EX->>DB: trace with prompt_assembly.intent and intent step outcome
+```
+
+- **Sources.** Title, body, branch name, commit messages and changed paths;
+  issues GitHub links as closed by the PR plus `#N` references; same-repo
+  `.md`, `.mdx` and `.txt` files linked from the body. Other links are recorded
+  and never fetched ([ADR 0002](decisions/0002-intent-docs-fetched-from-same-repo-only.md)).
+- **Classification.** One call to the `review_intent` feature model per input
+  hash. Confidence is derived from the sources, not reported by the model
+  ([ADR 0001](decisions/0001-intent-confidence-derived-from-sources.md)).
+- **Prompt.** `reviewer-core` renders the intent as a fenced, capped section
+  that is marked derived and unverified. It is not evidence: findings still need
+  a diff line (grounding).
+- **Trace and UI.** Each run's trace records the step (`used`, `absent` or
+  `failed`, tokens, cost); the PR Overview tab shows the stored intent in an
+  Intent card with sources, confidence and a Recompute button.
+
+Module internals are in
+[`server/docs/architecture.md`](../server/docs/architecture.md#pr-intent-m3);
+the routes are in the [server README](../server/README.md#pr-intent-m3).
+
 ## Where each concern is owned
 
 | Concern | Owner | Details |
@@ -94,6 +145,7 @@ dev-digest/
 ├── docs/
 │   ├── README.md        index of every doc in the repo
 │   ├── architecture.md  this file: what spans packages
+│   ├── decisions/       architecture decision records (ADRs)
 │   └── agent-prompts/   reviewer system prompts
 └── <package>/           server, client, reviewer-core, e2e
     ├── AGENTS.md        package rules, loaded when work happens there

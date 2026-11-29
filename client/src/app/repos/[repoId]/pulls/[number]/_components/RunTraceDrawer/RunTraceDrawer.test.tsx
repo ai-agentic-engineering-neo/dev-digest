@@ -88,3 +88,32 @@ describe("Run Trace drawer — skills (M2)", () => {
     expect(screen.queryByText(/tokens$/)).not.toBeInTheDocument();
   });
 });
+
+describe("Run Trace drawer — intent (M3)", () => {
+  it("shows the Intent prompt block and the Configuration row", () => {
+    traceRef.current = {
+      ...TRACE,
+      prompt_assembly: { ...TRACE.prompt_assembly, intent: "## PR intent (derived, unverified)\nType: feature" },
+      intent: {
+        status: "used",
+        confidence: "explicit",
+        change_type: "feature",
+        cached: true,
+        tokens_in: 1200,
+        tokens_out: 180,
+        sources_used: ["doc"],
+      },
+    };
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    expect(screen.getByText("explicit · cached")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(screen.getByText("PR intent (dynamic)")).toBeInTheDocument();
+  });
+
+  it("renders a trace stored before M3 without an intent row or block", () => {
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(screen.queryByText("PR intent (dynamic)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Intent")).not.toBeInTheDocument();
+  });
+});

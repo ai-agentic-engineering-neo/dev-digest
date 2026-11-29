@@ -10,6 +10,7 @@ import {
 import { assemblePrompt } from '../src/platform/prompt.js';
 import { groundFindings } from '../src/platform/grounding.js';
 import { estimateCost } from '../src/adapters/llm/pricing.js';
+import { OctokitGitHubClient } from '../src/adapters/github/octokit.js';
 
 describe('mock adapters (no network)', () => {
   it('MockGitClient.diff parses into hunks with new line numbers', async () => {
@@ -103,5 +104,48 @@ describe('pricing / cost discipline', () => {
   it('estimates cost for known models and returns null for unknown', () => {
     expect(estimateCost('gpt-4o-mini', 1_000_000, 0)).toBeCloseTo(0.15, 5);
     expect(estimateCost('some-future-model', 1000, 1000)).toBeNull();
+  });
+});
+
+describe('OctokitGitHubClient (stubbed Octokit)', () => {
+  const repo = { owner: 'o', name: 'r' };
+  function clientWith(octokit: unknown): OctokitGitHubClient {
+    const c = new OctokitGitHubClient('token');
+    (c as unknown as { octokit: unknown }).octokit = octokit;
+    return c;
+  }
+  const contents = (data: unknown) => ({ rest: { repos: { getContent: async () => ({ data }) } } });
+
+  it('getFileContent decodes a small file', async () => {
+    const c = clientWith(
+      contents({ type: 'file', size: 5, content: Buffer.from('hello').toString('base64') }),
+    );
+    expect(await c.getFileContent(repo, 'docs/x.md', 'abc', 100)).toBe('hello');
+  });
+
+  it('getFileContent refuses a directory, an oversize file and a symlink', async () => {
+    expect(await clientWith(contents([{ type: 'file' }])).getFileContent(repo, 'docs', 'abc', 100)).toBeNull();
+    expect(
+      await clientWith(contents({ type: 'file', size: 101, content: 'AAAA' })).getFileContent(repo, 'x.md', 'abc', 100),
+    ).toBeNull();
+    expect(
+      await clientWith(contents({ type: 'symlink', size: 1, content: 'AAAA' })).getFileContent(repo, 'x.md', 'abc', 100),
+    ).toBeNull();
+  });
+
+  it('getFileContent returns null on 404', async () => {
+    const c = clientWith({
+      rest: { repos: { getContent: async () => { throw Object.assign(new Error('nf'), { status: 404 }); } } },
+    });
+    expect(await c.getFileContent(repo, 'x.md', 'abc', 100)).toBeNull();
+  });
+
+  it('getIssue flags a pull request', async () => {
+    const issue = (extra: object) =>
+      clientWith({
+        rest: { issues: { get: async () => ({ data: { number: 1, title: 't', body: null, state: 'open', ...extra } }) } },
+      });
+    expect((await issue({ pull_request: { url: 'u' } }).getIssue(repo, 1)).is_pull_request).toBe(true);
+    expect((await issue({}).getIssue(repo, 1)).is_pull_request).toBe(false);
   });
 });

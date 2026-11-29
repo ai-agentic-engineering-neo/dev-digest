@@ -2,7 +2,73 @@
  * Review domain: the shapes the service returns and the rules that need no
  * I/O. Side-effect free — no DB, no network, no clock.
  */
-import type { RunEvent, RunLogLine, UnifiedDiff } from '@devdigest/shared';
+import type { IntentPromptInput } from '@devdigest/reviewer-core';
+import type { PrIntentRecord, RunEvent, RunIntentTrace, RunLogLine, UnifiedDiff } from '@devdigest/shared';
+
+/**
+ * What the intent step handed the run: whatever record is stored after the step
+ * (`ready` is used, `failed` is reported, null is nothing), whether it was
+ * reused, and a note for a skipped or failed step.
+ */
+export interface IntentStepResult {
+  record: PrIntentRecord | null;
+  cached: boolean;
+  note: string;
+}
+
+function money(usd: number | null): string {
+  return usd === null ? 'cost unknown' : `$${usd.toFixed(4)}`;
+}
+
+/** The run log's one line about the intent step. */
+export function intentLogLine(result: IntentStepResult | null): string {
+  const r = result?.record;
+  if (result && r && r.status === 'ready') {
+    if (result.cached) return `intent: cached (${r.confidence}, ${r.change_type})`;
+    return (
+      `intent: classified with ${r.provider}/${r.model} — ${r.tokens_in}→${r.tokens_out} tokens, ` +
+      `${money(r.cost_usd)} (${r.confidence})`
+    );
+  }
+  const reason = r?.error || result?.note || 'no intent available';
+  return `intent: skipped — ${reason}; reviewing without intent`;
+}
+
+/** The record as the prompt slot of reviewer-core; only a `ready` record becomes one. */
+export function toIntentPrompt(record: PrIntentRecord | null | undefined): IntentPromptInput | undefined {
+  if (!record || record.status !== 'ready') return undefined;
+  return {
+    summary: record.intent,
+    inScope: record.in_scope,
+    outOfScope: record.out_of_scope,
+    changeType: record.change_type,
+    confidence: record.confidence,
+  };
+}
+
+/** The trace entry of the intent step; null when the step did not exist for this run. */
+export function intentTrace(result: IntentStepResult | null): RunIntentTrace | null {
+  if (!result) return null;
+  const r = result.record;
+  if (!r) {
+    return { status: 'absent', cached: false, tokens_in: 0, tokens_out: 0, sources_used: [], note: result.note || null };
+  }
+  const used = [...new Set(r.sources.filter((s) => s.fetched).map((s) => s.kind))];
+  return {
+    status: r.status === 'ready' ? 'used' : 'failed',
+    confidence: r.confidence,
+    change_type: r.change_type,
+    cached: result.cached,
+    input_hash: r.input_hash,
+    provider: r.provider,
+    model: r.model,
+    tokens_in: r.tokens_in,
+    tokens_out: r.tokens_out,
+    cost_usd: r.cost_usd,
+    sources_used: used,
+    note: (r.status === 'failed' ? r.error : result.note) || null,
+  };
+}
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {

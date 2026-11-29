@@ -17,6 +17,7 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  IssueRef,
   GitClient,
   CloneOptions,
   UnifiedDiff,
@@ -125,6 +126,12 @@ export interface MockGitHubOptions {
   login?: string;
   /** Existing inline review comments returned by listReviewComments. */
   comments?: PrReviewComment[];
+  /** Issues returned by listClosingIssues; `'throw'` makes it fail (GraphQL scope/rate limit). */
+  closingIssues?: IssueRef[] | 'throw';
+  /** File contents keyed `ref:path` for getFileContent (missing key → null). */
+  files?: Record<string, string>;
+  /** Issues returned by getIssue, keyed by number (missing → a generic issue). */
+  issues?: Record<number, IssueMeta>;
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -132,6 +139,8 @@ export class MockGitHubClient implements GitHubClient {
   public openedPrs: OpenPrPayload[] = [];
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
+  /** Every getIssue / listClosingIssues / getFileContent call, so tests can assert "never requested". */
+  public calls: { method: string; args: unknown[] }[] = [];
 
   constructor(private opts: MockGitHubOptions = {}) {}
 
@@ -230,8 +239,25 @@ export class MockGitHubClient implements GitHubClient {
     return pr ? { url: 'https://github.com/mock/mock/pull/1' } : null;
   }
 
-  async getIssue(_repo: RepoRef, n: number): Promise<IssueMeta> {
-    return { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
+  async getIssue(repo: RepoRef, n: number): Promise<IssueMeta> {
+    this.calls.push({ method: 'getIssue', args: [repo, n] });
+    return this.opts.issues?.[n] ?? { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
+  }
+
+  async listClosingIssues(repo: RepoRef, n: number): Promise<IssueRef[]> {
+    this.calls.push({ method: 'listClosingIssues', args: [repo, n] });
+    if (this.opts.closingIssues === 'throw') throw new Error('graphql unavailable');
+    return this.opts.closingIssues ?? [];
+  }
+
+  async getFileContent(
+    repo: RepoRef,
+    path: string,
+    ref: string,
+    maxBytes: number,
+  ): Promise<string | null> {
+    this.calls.push({ method: 'getFileContent', args: [repo, path, ref, maxBytes] });
+    return this.opts.files?.[`${ref}:${path}`] ?? null;
   }
 
   async currentLogin(): Promise<string> {

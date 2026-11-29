@@ -143,5 +143,8 @@
     "confirm": "Delete this \"{agent}\" review run and its findings?",
     "fallbackAgent": "agent",
     "confirmLabel": "Delete"
+  },
+  "overview": {
+    "description": "Description"
   }
 }

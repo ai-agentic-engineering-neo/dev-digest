@@ -1,23 +1,22 @@
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
-import type { ActiveRun, FindingRecord, Intent, ReviewRecord, RunSummary, RunTrace } from '@devdigest/shared';
+import type { ActiveRun, FindingRecord, ReviewRecord, RunSummary, RunTrace } from '@devdigest/shared';
 
 /**
  * A2 — review data-access. The ONLY layer touching the DB for the review
- * domain. Owns `reviews`, `findings`, `pr_intent`, and persists the
+ * domain. Owns `reviews`, `findings`, and persists the
  * observability rows `agent_runs` + `run_traces` (one trace doc per run).
  * Pull requests belong to the pulls module (see ports.ts `PullAccess`).
  *
  * Rows stop here: every method returns a contract or a domain.ts type.
  *
  * The query implementations are colocated, split by aggregate, under
- * `./repository/` (review+findings, agent runs, pull/intent). This class
+ * `./repository/` (review+findings, agent runs). This class
  * composes them so its public API stays identical.
  */
 
 import * as reviewRepo from './repository/review.repo.js';
 import * as runRepo from './repository/run.repo.js';
-import * as pullRepo from './repository/pull.repo.js';
 import type { ReviewOutcome, ReviewStore, RunCompletion } from './ports.js';
 
 export class ReviewRepository implements ReviewStore {
@@ -117,16 +116,6 @@ export class ReviewRepository implements ReviewStore {
 
   setFindingDismissed(findingId: string, at: Date | null): Promise<FindingRecord | undefined> {
     return reviewRepo.setFindingDismissed(this.db, findingId, at);
-  }
-
-  // ---- intent -------------------------------------------------------------
-
-  upsertIntent(prId: string, intent: Intent): Promise<void> {
-    return pullRepo.upsertIntent(this.db, prId, intent);
-  }
-
-  getIntent(prId: string): Promise<Intent | undefined> {
-    return pullRepo.getIntent(this.db, prId);
   }
 
   // ---- observability: agent_runs + run_traces ----------------------------

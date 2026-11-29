@@ -1,0 +1,55 @@
+import { describe, it, expect } from "vitest";
+import type { IntentSource } from "@devdigest/shared";
+import { changeTypeKey, confidenceKey, isSafeSourceUrl, showTotalCost, sourceKindKey, sourceStateKey } from "./helpers";
+
+const source = (over: Partial<IntentSource> = {}): IntentSource => ({
+  kind: "doc",
+  label: "docs/x.md",
+  url: null,
+  ref: null,
+  fetched: true,
+  chars: 3,
+  note: null,
+  ...over,
+});
+
+describe("isSafeSourceUrl", () => {
+  it("accepts an https github.com URL", () => {
+    expect(isSafeSourceUrl("https://github.com/acme/api/issues/3")).toBe(true);
+  });
+  it.each([
+    "javascript:alert(1)",
+    "http://github.com/acme/api",
+    "https://evil.example/github.com",
+    "https://github.com.evil.example/x",
+    "not a url",
+    "",
+    null,
+    undefined,
+  ])("refuses %j", (url) => {
+    expect(isSafeSourceUrl(url)).toBe(false);
+  });
+});
+
+describe("message keys", () => {
+  it("builds keys from the contract values", () => {
+    expect(confidenceKey("weak")).toBe("confidence.weak");
+    expect(changeTypeKey("bugfix")).toBe("changeType.bugfix");
+    expect(sourceKindKey(source({ kind: "external_link" }))).toBe("sourceKind.external_link");
+  });
+});
+
+describe("sourceStateKey", () => {
+  it("names the fetch state", () => {
+    expect(sourceStateKey(source())).toBe("fetched");
+    expect(sourceStateKey(source({ fetched: false }))).toBe("notFetched");
+  });
+});
+
+describe("showTotalCost", () => {
+  it("shows the total only when it exceeds the last call", () => {
+    expect(showTotalCost({ cost_usd: 0.001, total_cost_usd: 0.003 })).toBe(true);
+    expect(showTotalCost({ cost_usd: 0.001, total_cost_usd: 0.001 })).toBe(false);
+    expect(showTotalCost({ cost_usd: null, total_cost_usd: 0.003 })).toBe(false);
+  });
+});

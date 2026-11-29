@@ -1,0 +1,51 @@
+{
+  "card": {
+    "title": "Intent",
+    "loadError": "Could not load the intent.",
+    "empty": {
+      "title": "No intent derived yet",
+      "body": "It is derived automatically before the first review.",
+      "cta": "Derive now"
+    },
+    "recompute": "Recompute",
+    "recomputing": "Recomputing…",
+    "recomputeFailed": "Could not derive the intent: {message}",
+    "failed": "The last attempt to derive the intent failed: {error}",
+    "unknownError": "unknown error",
+    "stale": "The PR changed since this intent was derived. It will be refreshed before the next review.",
+    "inScope": "In scope",
+    "outOfScope": "Out of scope",
+    "sources": "Sources",
+    "fetched": "fetched",
+    "notFetched": "not fetched",
+    "footer": "{model} · {when} · {cost}",
+    "totalCost": "{cost} in total"
+  },
+  "confidence": {
+    "explicit": "From linked docs/issues",
+    "inferred": "From the description",
+    "weak": "Inferred from indirect signals"
+  },
+  "changeType": {
+    "feature": "Feature",
+    "bugfix": "Bug fix",
+    "refactor": "Refactor",
+    "chore": "Chore",
+    "docs": "Docs",
+    "test": "Test",
+    "perf": "Performance",
+    "security": "Security",
+    "unknown": "Unknown"
+  },
+  "sourceKind": {
+    "pr_title": "Title",
+    "pr_body": "Description",
+    "branch": "Branch",
+    "commits": "Commits",
+    "paths": "Paths",
+    "issue": "Issue",
+    "ticket": "Ticket",
+    "doc": "Doc",
+    "external_link": "Link"
+  }
+}

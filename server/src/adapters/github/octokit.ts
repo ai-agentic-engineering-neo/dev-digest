@@ -11,6 +11,7 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  IssueRef,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
 
@@ -367,7 +368,76 @@ export class OctokitGitHubClient implements GitHubClient {
       title: res.data.title,
       body: res.data.body,
       state: res.data.state,
+      is_pull_request: Boolean(res.data.pull_request),
     };
+  }
+
+  /** Issues GitHub links as closed by the PR (GraphQL). Throws on error; the caller falls back. */
+  async listClosingIssues(repo: RepoRef, n: number): Promise<IssueRef[]> {
+    const res = await withRetry(() =>
+      withTimeout(
+        this.octokit.graphql<{
+          repository: {
+            pullRequest: {
+              closingIssuesReferences: {
+                nodes: { number: number; repository: { name: string; owner: { login: string } } }[];
+              };
+            } | null;
+          } | null;
+        }>(
+          `query($owner: String!, $name: String!, $number: Int!) {
+            repository(owner: $owner, name: $name) {
+              pullRequest(number: $number) {
+                closingIssuesReferences(first: 10) {
+                  nodes { number repository { name owner { login } } }
+                }
+              }
+            }
+          }`,
+          { owner: repo.owner, name: repo.name, number: n },
+        ),
+        TIMEOUT,
+      ),
+    );
+    const nodes = res.repository?.pullRequest?.closingIssuesReferences.nodes ?? [];
+    return nodes.map((x) => ({
+      owner: x.repository.owner.login,
+      name: x.repository.name,
+      number: x.number,
+    }));
+  }
+
+  /**
+   * Text of one file via the contents API. Path and ref travel as Octokit
+   * parameters (encoded by Octokit), never concatenated into a URL. Returns
+   * null for 404, directories, symlinks/submodules, oversize files (refused on
+   * the reported size before decoding) and missing content.
+   */
+  async getFileContent(
+    repo: RepoRef,
+    path: string,
+    ref: string,
+    maxBytes: number,
+  ): Promise<string | null> {
+    let data: unknown;
+    try {
+      const res = await withRetry(() =>
+        withTimeout(
+          this.octokit.rest.repos.getContent({ owner: repo.owner, repo: repo.name, path, ref }),
+          TIMEOUT,
+        ),
+      );
+      data = res.data;
+    } catch (err) {
+      if ((err as { status?: number }).status === 404) return null;
+      throw err;
+    }
+    if (Array.isArray(data) || !data || typeof data !== 'object') return null;
+    const file = data as { type?: string; size?: number; content?: string };
+    if (file.type !== 'file') return null;
+    if (typeof file.size !== 'number' || file.size > maxBytes) return null;
+    if (typeof file.content !== 'string' || file.content === '') return null;
+    return Buffer.from(file.content, 'base64').toString('utf8');
   }
 
   async currentLogin(): Promise<string> {

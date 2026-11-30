@@ -58,4 +58,6 @@ Per-package build/test commands → module CLAUDE.md.
 - You work inside a module → its `CLAUDE.md` loads automatically; then its `README.md`.
 - You start a new feature → write the spec in `<module>/specs/` first.
 - You get a request that touches a module → first, before any other action, read that module's `<module>/INSIGHTS.md` and treat it as high-confidence guidance unless told otherwise.
+- You are about to open or update a PR, or the gate says the self-review is missing or stale → commit,
+  then run the `pr-self-review` skill yourself; don't ask the user to run it.
 - You finish the work → run `/engineering-insights`: record only substantial non-obvious findings not already in the file; if there are none, write nothing. Don't skip this step.

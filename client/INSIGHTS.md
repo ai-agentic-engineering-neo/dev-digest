@@ -91,6 +91,11 @@ actionable cold.
 **Rule:** ALWAYS model a new list page on `AgentsListView` (header + search + Add menu + `repeat(auto-fill, minmax(280px, 1fr))` grid, click → `/<thing>/:id`) unless the user asks for a side list — because the user corrected the layout once already; `ListDetail` stays only for the Agent Editor.
 **Evidence:** `client/src/app/skills/_components/SkillsView/SkillsView.tsx`, `SkillDetailView/SkillDetailView.tsx`, `VersionsTab/_components/VersionRow/VersionRow.tsx`; spec `docs/specs/m2-skills/SPEC.md` §3.5, §5.6
 
+### 2026-11-30 — Whole-list PUT editors need a ref guard, not `isPending`
+**Insight:** `SettingsIntentSources` PUTs the full allowlist built from the rendered `hosts`; `isPending` only updates on the next render, so a second Enter (or Remove) in the same tick used the stale list and last-write-wins dropped an entry.
+**Rule:** ALWAYS serialise read-modify-write mutations with a `useRef` in-flight flag set before `mutateAsync` (released in `finally`) — because `disabled={isPending}` cannot stop two calls inside one render; clear the draft only after success.
+**Evidence:** `client/src/app/settings/[section]/_components/SettingsView/_components/SettingsIntentSources/SettingsIntentSources.tsx` → `commit`; sibling `.test.tsx`
+
 ## Tool & Library Notes
 
 ### 2026-11-22 — @testing-library/user-event is not installed in client

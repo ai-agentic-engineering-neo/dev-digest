@@ -23,19 +23,41 @@ export function SettingsIntentSources() {
   // Stored rows may predate the field — the server does not apply defaults.
   const hosts: string[] = settings?.intent_url_allowlist ?? [];
 
-  const handleAdd = () => {
+  // Each change PUTs the whole list, so edits must run one at a time: the ref blocks a
+  // second call before the next render, the state mirrors it into `disabled`.
+  const inFlight = React.useRef(false);
+  const [busy, setBusy] = React.useState(false);
+
+  /** Sends the next list; resolves true once the server confirmed it (cache is then fresh). */
+  const commit = async (next: string[]): Promise<boolean> => {
+    if (inFlight.current) return false;
+    inFlight.current = true;
+    setBusy(true);
+    try {
+      await update.mutateAsync({ intent_url_allowlist: next });
+      return true;
+    } catch {
+      return false; // the global MutationCache toast reports it
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+
+  const handleAdd = async () => {
+    if (inFlight.current) return;
     const result = normalizeHostPattern(draft, hosts);
     if (!result.ok) {
       setError(result.error);
       return;
     }
     setError(null);
-    setDraft("");
-    update.mutate({ intent_url_allowlist: [...hosts, result.value] });
+    if (await commit([...hosts, result.value])) setDraft("");
   };
 
-  const handleRemove = (host: string) =>
-    update.mutate({ intent_url_allowlist: hosts.filter((h) => h !== host) });
+  const handleRemove = (host: string) => {
+    void commit(hosts.filter((h) => h !== host));
+  };
 
   return (
     <div style={s.wrap}>
@@ -59,12 +81,13 @@ export function SettingsIntentSources() {
               mono
               placeholder={t("intentSources.placeholder")}
               aria-label={t("intentSources.addLabel")}
+              disabled={busy}
               onKeyDown={(e) => {
-                if (e.key === "Enter") handleAdd();
+                if (e.key === "Enter") void handleAdd();
               }}
             />
           </div>
-          <Button kind="secondary" size="md" onClick={handleAdd} disabled={update.isPending}>
+          <Button kind="secondary" size="md" onClick={() => void handleAdd()} disabled={busy}>
             {t("intentSources.add")}
           </Button>
         </div>
@@ -90,7 +113,7 @@ export function SettingsIntentSources() {
                 kind="ghost"
                 size="sm"
                 onClick={() => handleRemove(host)}
-                disabled={update.isPending}
+                disabled={busy}
                 aria-label={t("intentSources.remove", { host })}
               >
                 <Icon.Trash size={13} />

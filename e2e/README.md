@@ -29,17 +29,21 @@ A spec lives in `specs/NN-name.flow.json`:
   (they time out and exit non-zero if the condition never holds).
 - Optional `"assert": { "stdoutIncludes": "…" }` adds a substring check on the
   command's stdout.
-- Locators are deterministic only (`--url`, `--text`, `find role|text|label`).
+- Locators are deterministic only (`--url`, `--text`, `find role|text|label`, and
+  `wait --fn <expression>` for page state that text alone cannot express).
   We never use the AI `chat` command, so runs are stable and key-free.
 
 Flows target **read-only seeded data** (the demo repo `acme/payments-api`, PR
-#482, the seeded agents), so nothing triggers a model call.
+#482, the seeded agents) and click nothing that starts a review. Opening PR #482
+still asks the API to compute its intent, because the seed stores none: with a
+model key available to the API that is a paid model call, without one it fails
+and the flows go on.
 
 > **Precondition: a freshly-seeded DB.** Flow `02` follows the home redirect to
 > the *first* repo, so it assumes the seeded demo repo is the only one. CI
 > guarantees this — `e2e-web.yml` brings up an empty Postgres and seeds it.
 > Your local dev DB usually has other imported repos, so running `npm test`
-> straight against it makes flows 02/04/05 land on the wrong repo and fail.
+> straight against it makes flows 02/04/05/08 land on the wrong repo and fail.
 > **Use the hermetic runner below** — it spins up its own isolated, freshly-seeded
 > stack and leaves your dev DB untouched.
 >
@@ -66,7 +70,7 @@ npm i -g agent-browser && agent-browser install
 
 The isolated Postgres is ephemeral (no persistent volume), so it's empty every
 run and the seeded demo repo `acme/payments-api` is the only one — which is
-exactly what flows 02/04/05 need.
+exactly what flows 02/04/05/08 need.
 
 ### Against your own running stack
 
@@ -100,3 +104,4 @@ a CI artifact by `.github/workflows/e2e-web.yml`).
 | `05-pr-diff` | PR #482 → Files changed tab → seeded file renders in the diff viewer |
 | `06-onboarding` | `/onboarding` → add-repository form renders (no submit) |
 | `07-settings` | `/settings/api-keys` + `/settings/models` → section titles render |
+| `08-smart-diff` | PR #482 → Files changed → seeded files grouped in Core; findings of the seeded review in the diff; hide them; Original order and back to Smart order |

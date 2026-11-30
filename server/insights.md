@@ -99,6 +99,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** `runOneAgent` marks the run `done` first and writes the trace afterwards.
 **Do instead:** wait for the `run_traces` row itself, not only for the run status.
 
+### 2026-11-30 — a review without an agent disappears from "per agent" aggregates
+**Where:** `server/src/db/schema/reviews.ts:19` (`reviews.agentId`), `server/src/db/seed.ts:137` (seed review), `server/src/modules/reviews/domain/latest-reviews.ts:7` (`pickLatestReviews`)
+**Symptom:** the seeded PR showed no findings in Smart Diff, although its Findings tab did.
+**Cause:** the seed review has no `agent_id`, and code that grouped by agent skipped it. `reviews.agent_id` has no foreign key, so a deleted agent's review keeps its id (unlike `agent_runs.agent_id`; read from the schema).
+**Do instead:** group agent-less reviews explicitly (or reuse `pickLatestReviews`) and test with the seed shape.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 

@@ -24,11 +24,21 @@ flowchart LR
   layout passes all messages to the client provider:
   `client/src/app/layout.tsx:16` (`getMessages`).
 - A namespace can be nested: `useTranslations("prReview.list.findings")` scopes `t` to that subtree:
-  `client/src/app/repos/[repoId]/pulls/_components/FindingsCell/FindingsCell.tsx:17` (`useTranslations`).
+  `client/src/app/repos/[repoId]/pulls/_components/FindingsCell/FindingsCell.tsx:18` (`useTranslations`).
 
-Namespaces with a `useTranslations` caller today: `agents`, `common`, `prReview`, `runs`, `settings`,
-`shell`. The other files in `messages/en/` (`blast`, `brief`, `ci`, `eval`, `memory`, …) are
-vendored ahead of their milestones.
+Namespaces with a `useTranslations` caller today: `agents`, `brief`, `common`, `conventions`,
+`prReview`, `runs`, `settings`, `shell`, `skills`. The other files in `messages/en/` (`blast`, `ci`,
+`eval`, `memory`, …) are vendored ahead of their milestones.
+
+One screen can draw on two files. On Files changed, the tab's own strings (group names and
+explanations, order switch, visibility button, empty and error states) are in `prReview.json` under
+`smartDiff`:
+`client/src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/DiffTab.tsx:33`
+(`useTranslations`). Group keys are looked up by name from `ROLE_META`
+(`client/src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/constants.ts:4`), so a grep for
+the full key finds no caller. The diff viewer's strings, including the severity labels on marked
+lines, are in `shell.json` under `diffViewer`:
+`client/src/components/diff-viewer/CodeLine/CodeLine.tsx:31` (`useTranslations`).
 
 ### In tests
 
@@ -59,9 +69,12 @@ flowchart LR
   D["finding.severity (shared Severity)"] --> B["SeverityBadge compact: icon + colour + count, no text"]
   D --> T["t('panel.severity.{sev}') from prReview.json"]
   D --> S["SEV[sev].c for borders and active state"]
+  D --> L["t('diffViewer.severity.{sev}') from shell.json"]
   B --> UI["rendered counter / card header"]
   T --> UI
   S --> UI
+  L --> DL["marked diff line"]
+  S --> DL
 ```
 
 - `SeverityBadge` renders the icon, the optional count and, **unless `compact`**, the English
@@ -70,18 +83,25 @@ flowchart LR
 - So app code uses `compact` and puts the translated label next to it. `SeverityCounters` is the
   reference: badge, then ``t(`panel.severity.${sev}`)``, with `SEV[sev].c` for the active border:
   `client/src/app/repos/[repoId]/pulls/[number]/_components/SeverityCounters/SeverityCounters.tsx:49` (`SeverityBadge`).
-- The same pattern in the PR list: `client/src/app/repos/[repoId]/pulls/_components/FindingsCell/FindingsCell.tsx:61` (`SeverityBadge`).
+- The same pattern in the PR list: `client/src/app/repos/[repoId]/pulls/_components/FindingsCell/FindingsCell.tsx:64` (`SeverityBadge`).
 - `FindingCard` shows only the compact badge, no label:
   `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/FindingCard.tsx:58` (`SeverityBadge`).
+- A diff line with findings has no badge: it gets a left bar in `SEV[severity].c` and the words
+  "blocker", "warning" or "suggestion" in the same colour, for the most severe finding that is not
+  dismissed: `client/src/components/diff-viewer/CodeLine/CodeLine.tsx:55` (`boxShadow`),
+  `client/messages/en/shell.json:46` (`severity`).
 
 `CategoryTag` has the same issue with no `compact` escape: it always prints the English `CAT` label.
 
 ### Where the severity order lives
 
-- `SEVERITY_LEVELS` (the three levels in display order, with a compile-time check that every shared
-  `Severity` is listed): `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/helpers.ts:16` (`SEVERITY_LEVELS`).
+- `SEVERITY_LEVELS` (the three levels in display order, derived from `SEVERITY_RANK`, which has a
+  compile-time check that every shared `Severity` is listed):
+  `client/src/lib/severity.ts:12` (`SEVERITY_LEVELS`).
 - `SEVERITY_ORDER` (sort weights, includes `INFO: 3` for legacy rows):
   `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/constants.ts:4` (`SEVERITY_ORDER`).
+- The diff viewer's own `SEVERITY_ORDER` (most severe first, picks the marker of a line):
+  `client/src/components/diff-viewer/constants.ts:7` (`SEVERITY_ORDER`).
 
 They are plain literals because a value import from `@devdigest/shared` breaks the Next build
 (see `client/insights.md`, "Module not found").
@@ -101,12 +121,12 @@ They are plain literals because a value import from `@devdigest/shared` breaks t
 | `_components/` | private children | when the component has its own subtree |
 
 Real examples: `FindingsPanel/` has all of the above except `_components/`; `RunTraceDrawer/` adds
-`_components/`; `FindingsTab/` and `ReviewRunAccordion/` have no test, and `ReviewRunAccordion/` has
-no `styles.ts` (inline styles in the component).
+`_components/`; `FindingsTab/` and `ReviewRunAccordion/` have no component test, and
+`ReviewRunAccordion/` has no `styles.ts` (inline styles in the component).
 
 ## Pitfalls
 
 - Do not mix `border` shorthand and `borderColor` in one inline style object: React drops the
   longhand on re-render (details in `client/insights.md`).
-- `messages/en/prReview.json` holds labels for the three shared levels only. Rendering `INFO` with a
-  label would need a new key.
+- `messages/en/prReview.json` and `messages/en/shell.json` hold labels for the three shared levels
+  only. Rendering `INFO` with a label would need a new key.

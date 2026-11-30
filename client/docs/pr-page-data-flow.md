@@ -1,12 +1,14 @@
 # PR page data flow
 
-How `/repos/:repoId/pulls/:number` loads its data and the PR intent, tracks live runs, and renders
-the Agent runs tab down to each finding card. The route map is in [`../README.md`](../README.md). The server
-side of runs and events: [`../../server/docs/run-events-and-trace.md`](../../server/docs/run-events-and-trace.md).
-
-Paths below are shortened: `PR/` = `client/src/app/repos/[repoId]/pulls/[number]/`.
+How `/repos/:repoId/pulls/:number` loads its data and the PR intent, tracks live runs, renders
+the Agent runs tab down to each finding card, and renders the Files changed tab. The route map is in
+[`../README.md`](../README.md). The server side of runs and events:
+[`../../server/docs/run-events-and-trace.md`](../../server/docs/run-events-and-trace.md); of the file
+grouping: [`../../server/docs/smart-diff.md`](../../server/docs/smart-diff.md).
 
 ## Queries the page owns
+
+The Files changed tab adds two queries of its own, see [Files changed](#files-changed-smart-diff).
 
 ```mermaid
 flowchart TD
@@ -21,7 +23,8 @@ flowchart TD
   ACT -->|"liveRunIds"| RS["RunStatus → useRunEvents (SSE per run)"]
   REV --> FT["FindingsTab"]
   RUNS --> FT
-  RS -->|"stream closed → onRunDone"| INV["invalidate active + runs + intent, refetch reviews"]
+  RS -->|"stream closed → onRunDone"| INV["refreshAfterRun: invalidate active + runs + smart-diff + intent, refetch reviews"]
+  ACT -->|"a run left the list → useOnRunSettled"| INV
 ```
 
 - **The route is keyed by PR number, the API by uuid.** The page finds the uuid in the cached PR
@@ -29,13 +32,13 @@ flowchart TD
   Until the list loads, every PR hook is disabled (`enabled: !!prId`).
 - **Live runs come from the server, not from local state.** `usePrActiveRuns` asks for rows with
   `status='running'` and polls every 4 s only while the list is non-empty, so live tracking
-  survives reloads and navigation: `client/src/lib/hooks/reviews.ts:28` (`usePrActiveRuns`).
+  survives reloads and navigation: `client/src/lib/hooks/reviews.ts:29` (`usePrActiveRuns`).
 - `usePrRuns` is the full run history (done, failed, cancelled), polling only while one is
-  running: `client/src/lib/hooks/reviews.ts:40` (`usePrRuns`).
+  running: `client/src/lib/hooks/reviews.ts:41` (`usePrRuns`).
 - `usePrReviews` is the persisted reviews with their findings, newest first. It does **not** poll:
-  `client/src/lib/hooks/reviews.ts:51` (`usePrReviews`).
+  `client/src/lib/hooks/reviews.ts:52` (`usePrReviews`).
 - Tab and trace drawer state live in the URL: `?tab=overview|findings|diff` and `?trace=<runId>`,
-  written with `router.replace`: `client/src/app/repos/[repoId]/pulls/[number]/page.tsx:71` (`tab`).
+  written with `router.replace`: `client/src/app/repos/[repoId]/pulls/[number]/page.tsx:84` (`tab`).
 
 ## PR intent
 
@@ -78,29 +81,33 @@ are in [`../../server/specs/m3-intent.md`](../../server/specs/m3-intent.md).
 ## Live progress: SSE only where a log is shown
 
 `useRunEvents(runIds)` opens one `EventSource` per run, accumulates `RunEvent`s, and sets
-`running = false` when every stream has closed: `client/src/lib/hooks/reviews.ts:168` (`useRunEvents`).
+`running = false` when every stream has closed: `client/src/lib/hooks/reviews.ts:199` (`useRunEvents`).
 
 - It listens to both the default message and the named `info | tool | result | error` events.
 - An `error` event raises a toast, since agent failures never surface as a query error:
-  `client/src/lib/hooks/reviews.ts:189` (`notify.error`).
+  `client/src/lib/hooks/reviews.ts:220` (`notify.error`).
 - Only two components use it: `RunStatus` (Live review box) and `RunTraceDrawer`.
   `client/src/app/repos/[repoId]/pulls/[number]/_components/RunStatus/RunStatus.tsx:21` (`useRunEvents`).
 
 When the streams close, `RunStatus` calls `onDone` once
 (`client/src/app/repos/[repoId]/pulls/[number]/_components/RunStatus/RunStatus.tsx:22`, `wasRunning`).
-The page then invalidates active runs, run history and the stored intent (a run may have computed or
-refreshed it) and refetches reviews:
-`client/src/app/repos/[repoId]/pulls/[number]/page.tsx:167` (`onRunDone`). That refetch is what
-makes a new review accordion appear. `RunStatus` is rendered on the Agent runs tab, so `onRunDone`
-fires only while that tab is open.
+The page then runs `refreshAfterRun`: it invalidates active runs, run history, the file grouping and
+the stored intent (a run may have computed or refreshed it) and refetches reviews:
+`client/src/app/repos/[repoId]/pulls/[number]/page.tsx:71` (`refreshAfterRun`). That refetch is what
+makes a new review accordion appear.
+
+`RunStatus` is rendered on the Agent runs tab, so its `onDone` fires only while that tab is open.
+For the other tabs the page passes the same function to `useOnRunSettled`, which calls it when a run
+id leaves the polled active list: `client/src/lib/hooks/reviews.ts:76` (`useOnRunSettled`),
+`client/src/app/repos/[repoId]/pulls/[number]/page.tsx:82` (`useOnRunSettled`).
 
 ## Starting a run
 
 `useRunReview` posts `{ agentId }` or `{ all: true }`. On success it invalidates `reviews`
 immediately, before any run has finished, so this refetch usually returns nothing new:
-`client/src/lib/hooks/reviews.ts:124` (`useRunReview`). The header's `onRunsStarted` invalidates
+`client/src/lib/hooks/reviews.ts:153` (`useRunReview`). The header's `onRunsStarted` invalidates
 the active-runs query, which is what brings in the new `liveRunIds`:
-`client/src/app/repos/[repoId]/pulls/[number]/page.tsx:144` (`onRunsStarted`).
+`client/src/app/repos/[repoId]/pulls/[number]/page.tsx:157` (`onRunsStarted`).
 
 ## Component chain on the Agent runs tab
 
@@ -130,23 +137,121 @@ page.tsx
 `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx:29` (`hideLow`).
 
 1. `visibleFindings` drops confidence below `LOW_CONFIDENCE_THRESHOLD = 0.65` when `hideLow` is
-   on, then sorts by severity: `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/helpers.ts:7` (`visibleFindings`).
+   on, then sorts by severity: `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/helpers.ts:8` (`visibleFindings`).
 2. `countBySeverity` counts that list, so a counter equals the cards shown when it is clicked.
    Unknown levels such as a legacy `INFO` are ignored:
-   `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/helpers.ts:24` (`countBySeverity`).
+   `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/helpers.ts:17` (`countBySeverity`).
 3. `filterBySeverity` applies the active level; clicking the active counter clears it:
    `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx:39` (`toggleSeverity`).
 4. The list container is keyed by `` `${severity ?? "all"}:${hideLow}` ``, so cards remount and the first card
    opens again after any filter change: `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx:80` (`key`).
 
 Keyboard: `j`/`k` move focus, `a`/`d` accept or dismiss the focused card, ignored inside inputs:
-`client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx:55` (`handler`).
+`client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx:56` (`handler`).
+
+## Files changed (Smart Diff)
+
+Paths in this section are shortened: `DT/` =
+`client/src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/`, `DV/` =
+`client/src/components/diff-viewer/`. What the tab should look like and why:
+[`../specs/m3-smart-diff.md`](../specs/m3-smart-diff.md).
+
+### Data
+
+```mermaid
+flowchart TD
+  PAGE["page: tab=diff"] -->|"prId, pr.files"| DT["DiffTab"]
+  DT -->|"usePrComments"| COM["GET /pulls/:id/comments  ['pr-comments', prId]"]
+  DT -->|"usePrReviews"| REV["GET /pulls/:id/reviews  ['reviews', prId]"]
+  DT -->|"useSmartDiff(prId, filesKey)"| SD["GET /pulls/:id/smart-diff  ['smart-diff', prId, filesKey]"]
+  REV -->|"latestFindings, PR files only"| ITEMS["items"]
+  SD -->|"groupFiles"| GR["SmartGroup per role"]
+  ITEMS -->|"counter per group"| GR
+  GR -->|"files of the group"| DV["DiffViewer"]
+  DT -->|"Original order or grouping failed: all files"| DV
+  ITEMS -->|"cards, markers, dots"| DV
+  COM -->|"comment threads"| DV
+```
+
+- **Grouping query.** `filesKey` is the PR's file paths joined by newlines, so a new set of files
+  reads the grouping again. The same PR's previous groups stay as placeholder data meanwhile;
+  another PR's never do: `client/src/lib/hooks/reviews.ts:65` (`useSmartDiff`), `DT/DiffTab.tsx:36`
+  (`useSmartDiff`).
+- **Only group membership comes from it.** The files themselves (with patches) are `pr.files`;
+  inside a group they follow the response order, and a file the response does not list goes to
+  `core`: `DT/helpers.ts:29` (`groupFiles`). The client does not read `finding_lines`.
+- **Findings come from the reviews query.** `latestFindings` takes `kind: "review"` records, one
+  newest per `agent_id`, reviews without an agent forming one group: `DT/helpers.ts:9`
+  (`latestReviews`). It is the server's rule, tested against the same table
+  (`server/test/fixtures/latest-review-cases.ts`). Findings on files outside the PR are dropped:
+  `DT/DiffTab.tsx:43` (`items`).
+
+### What is on screen
+
+| Case | Result | Where |
+|---|---|---|
+| Smart order, no grouping data, query pending | skeleton, no file list | `DT/DiffTab.tsx:88` (`isGrouping`) |
+| Smart order, no grouping data, query not pending (it failed) | error note, Retry, flat list | `DT/DiffTab.tsx:89` (`groupingFailed`) |
+| Smart order with data | five `SmartGroup`s | `DT/DiffTab.tsx:87` (`groups`) |
+| Original order | flat list in `pr.files` order | `DT/DiffTab.tsx:167` (`DiffViewer`) |
+| Reviews loaded and none is a `review` | "No review has been run yet." | `DT/DiffTab.tsx:44` (`noReview`) |
+
+- A failed read with data already cached keeps the groups. After a change of the file set the new
+  key has no data of its own, so a failure there drops the previous groups.
+- Retry (`refetch`) puts a query without data back to pending. After a failed first read that shows
+  the skeleton; after a failed read for a changed file set the placeholder, that is the previous
+  groups, applies again.
+- The grouping query uses the default query options, so a network or 5xx failure also raises the
+  global toast: `client/src/lib/providers.tsx:34` (`queryCache`).
+- Roles `docs` and `boilerplate` start collapsed (`DT/constants.ts:12`, `COLLAPSED_ROLES`). Which
+  groups are open is state of `DiffTab`, so it survives an order switch: `DT/DiffTab.tsx:40`
+  (`openRoles`). Order, group state and visibility reset when the tab is left, since the page
+  renders `DiffTab` only for `tab=diff`.
+- A collapsed group does not render its files, and the two orders are different trees, so the open
+  state of file cards and a comment draft are lost on collapse or order switch:
+  `DT/_components/SmartGroup/SmartGroup.tsx:45` (`open`).
+- The header counter is the number of the group's files with a finding that is not dismissed:
+  `DT/helpers.ts:42` (`countFilesWithFindings`). Names, explanations and colours:
+  `DT/constants.ts:4` (`ROLE_META`).
+
+### Findings inside the diff
+
+`DiffViewer` takes findings through `DiffFindingsApi` (items, `showCards`, a `renderCard` slot,
+filled with `FindingCard`): `DV/findings.ts:9` (`DiffFindingsApi`), `DT/DiffTab.tsx:71`
+(`findings`).
+
+- A line shows the findings keyed `RIGHT:start_line`: `DV/findings.ts:17` (`findingsForLine`). The
+  left bar and the label take the most severe finding that is not dismissed
+  (`DV/findings.ts:30`, `topSeverity`; `DV/CodeLine/CodeLine.tsx:76`, `severity`).
+- Findings whose line is not in the patch, or whose file has none, are listed under "Findings
+  outside this diff" inside the open file card: `DV/FileCard/FileCard.tsx:115` (`outside`).
+- The red dot by a file path means a finding that is not dismissed:
+  `DV/FileCard/FileCard.tsx:62` (`hasFindings`).
+- A file with more than `AUTO_EXPAND_MAX_LINES` (200) changed lines starts collapsed, with its
+  cards: `DV/constants.ts:4` (`AUTO_EXPAND_MAX_LINES`).
+
+### One visibility button
+
+State `visibility` is `null` until the first click: cards shown, GitHub comments hidden. A click
+then shows or hides both. The label is "Show comments (N)" when something is hidden (before the
+first click: when the PR has GitHub comments), otherwise "Hide comments (N)":
+`DT/DiffTab.tsx:47` (`visibility`). N counts all GitHub comments plus `items`, dismissed findings
+included, and the button is absent when N is 0. Posting a comment sets everything visible.
+
+### Sticky group headers
+
+`PrDetailHeader` is itself sticky and its height varies, so it publishes its rendered height as the
+CSS variable `--pr-header-height` on its parent element and removes it on unmount:
+`client/src/app/repos/[repoId]/pulls/[number]/_components/PrDetailHeader/usePublishHeight.ts:10`
+(`usePublishHeight`). Group headers use it as their `top`, with a lower `zIndex` than the PR header:
+`DT/styles.ts:29` (`header`). jsdom has no layout, so check changes here in a browser.
 
 ## Mutations and what they refresh
 
 | Hook | Request | Invalidates |
 |---|---|---|
-| `useFindingAction` | `POST /findings/:id/accept` or `/dismiss` | `['reviews', prId]` |
+| `useFindingAction` | `POST /findings/:id/accept` or `/dismiss` | `['reviews', prId]`, `['smart-diff', prId]` (only when `prId` is passed) |
+| `useCreatePrComment` | `POST /pulls/:id/comments` | `['pr-comments', prId]` |
 | `useDeleteReview` | `DELETE /reviews/:id` | `['reviews', prId]` |
 | `useDeleteRun` | `DELETE /runs/:id` | `['pr-runs', prId]`, `['reviews', prId]` |
 | `useCancelRun` | `POST /runs/:id/cancel` | nothing; the closing stream triggers `onRunDone` |
@@ -155,8 +260,9 @@ Keyboard: `j`/`k` move focus, `a`/`d` accept or dismiss the focused card, ignore
 A failed mutation also raises the global toast (`client/src/lib/providers.tsx:42`, `onError`), so a
 failed recompute shows both the toast and the card's message.
 
-Source: `client/src/lib/hooks/reviews.ts:139` (`useFindingAction`),
-`client/src/lib/hooks/reviews.ts:60` (`useDeleteRun`).
+Source: `client/src/lib/hooks/reviews.ts:168` (`useFindingAction`),
+`client/src/lib/hooks/reviews.ts:89` (`useDeleteRun`),
+`client/src/lib/hooks/reviews.ts:137` (`useCreatePrComment`).
 
 ## Pitfalls
 

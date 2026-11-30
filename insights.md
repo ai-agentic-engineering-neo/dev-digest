@@ -105,6 +105,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** on this version the trust dialog gates the project allow list, not the project's settings hooks.
 **Do instead:** test hooks and agents in a disposable clone with `--agent`, passing the needed commands through `--allowedTools`; do not mark the clone as trusted just for that.
 
+### 2026-11-30 — agent-browser fails under a deep `HOME`
+**Where:** n/a — external CLI (agent-browser 0.45.0)
+**Symptom:** every flow fails at `agent-browser open`; the direct command says `Session name 'default' is too long. Socket path would be 133 bytes (max 103)`.
+**Cause:** the daemon socket lives under `HOME`, and a scratch `HOME` for a keyless `./scripts/e2e.sh` run is long.
+**Do instead:** also set `AGENT_BROWSER_SOCKET_DIR` to a short directory, such as one under `/run/user/<uid>/`.
+
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 

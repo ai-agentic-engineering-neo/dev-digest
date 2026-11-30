@@ -7,7 +7,7 @@ Adapters (LLM, GitHub, git, ast-grep, …) sit behind a DI container so they can
 swapped for mocks in tests.
 
 > This is the **starter** module set. Later milestones add their own modules
-> (smart-diff, blast, brief/context/onboarding, eval/ci/hooks,
+> (blast, brief/context/onboarding, eval/ci/hooks,
 > memory, plugins, …) — each is a self-contained `modules/<name>/` plugin plus,
 > usually, a slot it starts feeding the reviewer prompt. The DB schema already
 > contains **every** table; the unused ones simply sit empty until a milestone fills
@@ -62,7 +62,9 @@ flowchart LR
 
 ## API map (starter)
 
-Each module owns its routes (`modules/<name>/routes.ts`). Grouped by domain:
+Each module owns its routes (`modules/<name>/routes.ts`, or `http/` in a module with onion
+rings, such as Smart Diff in `modules/reviews/http/smart-diff.routes.ts`; see
+[`docs/smart-diff.md`](docs/smart-diff.md)). Grouped by domain:
 
 ```mermaid
 flowchart TB
@@ -73,7 +75,7 @@ flowchart TB
     conventions["conventions<br/>/repos/:id/conventions (extract · :conventionId)<br/>/repos/:id/conventions/skill-preview · /skill"]
   end
   subgraph Review["Review & runs"]
-    reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
+    reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)<br/>GET /pulls/:id/smart-diff"]
     intent["intent<br/>GET · POST /pulls/:id/intent<br/>POST /pulls/:id/intent/recompute"]
   end
   subgraph Agents["Agents"]

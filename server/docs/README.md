@@ -12,5 +12,6 @@ plans live in [`../specs/`](../specs/).
 | [llm-providers-and-cost.md](llm-providers-and-cost.md) | provider resolution, retry/repair, where `cost_usd` comes from | you add a provider or model, or a cost looks wrong or null |
 | [data-model.md](data-model.md) | review-path tables and links, nullable run columns, empty tables per roadmap row | you write a query or migration, or think a table is dead code |
 | [pr-list-aggregates.md](pr-list-aggregates.md) | the only place the score / cost / findings / status rules are written | you change the PR list columns or see them disagree |
+| [smart-diff.md](smart-diff.md) | `GET /pulls/:id/smart-diff`: path rules for file roles, the "latest review" rule, finding lines | you change how files are grouped on Files changed, or a file or finding lands in the wrong place |
 
 The indexer has its own README: [`../src/modules/repo-intel/README.md`](../src/modules/repo-intel/README.md).

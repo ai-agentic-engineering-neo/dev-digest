@@ -37,6 +37,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 
+### 2026-11-30 — `wait --text` sees CSS-transformed text
+**Where:** `client/src/components/diff-viewer/comments.ts:169` (`textTransform`), `e2e/specs/08-smart-diff.flow.json:20` (`wait --text`)
+**Symptom:** waiting for the heading as written in `messages/en` does not match.
+**Cause:** agent-browser 0.45.0 checks `document.body.innerText`, which applies `text-transform: uppercase` (checked on a static page).
+**Do instead:** assert such headings in upper case.
+
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 
@@ -50,6 +56,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** CI `browser flows` fails with `agent-browser wait --text request changes`; client unit tests and typecheck are green.
 **Cause:** moving the verdict to i18n changed the rendered text from `request changes` (`verdict.replace("_", " ")`) to `Request changes`; `wait --text` did not match the new casing.
 **Do instead:** when changing visible text or `client/messages/en/*.json`, grep `e2e/specs/` for the old string and update the flow and the table in `e2e/docs/how-e2e-works.md`.
+
+### 2026-11-30 — opening seeded PR #482 asks for a paid intent computation
+**Where:** `client/src/lib/hooks/intent.ts:66` (`useEnsureIntent`), `scripts/e2e.sh:40` (`DATABASE_URL` export)
+**Symptom:** a flow or a browser check on an isolated stack can spend money; without keys the API log shows `POST /pulls/:id/intent` answered 500.
+**Cause:** the isolated stack reads the developer's `~/.devdigest/secrets.json` and environment keys.
+**Do instead:** run the stack from a copy without `.env` under `env -i HOME=<empty dir>`.
 
 ## Session Notes
 <!-- Dated wrap-ups: what changed, what is left. 2–3 lines each. -->

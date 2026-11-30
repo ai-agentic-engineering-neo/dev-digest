@@ -69,19 +69,22 @@ Flows share the session, so a flow must start with its own `open`.
 
 ## The determinism contract
 
-Every assertion is a fixed string from `server/src/db/seed.ts`. Editing the seed means editing
-the flows.
+Assertions rest on fixed data from `server/src/db/seed.ts` and fixed UI strings. Editing either
+means editing the flows.
 
 | Flow | Asserts | Comes from |
 |---|---|---|
-| 01, 02, 04, 05 | `/` redirects to `/repos/<id>/pulls` of the **first** repo | the seed's only repo `acme/payments-api`: `server/src/db/seed.ts:85` (`fullName`) |
-| 02, 04, 05 | row "Add rate limiting to public API endpoints", URL `/pulls/482` | `server/src/db/seed.ts:105` (`number: 482`) |
+| 01, 02, 04, 05, 08 | `/` redirects to `/repos/<id>/pulls` of the **first** repo | the seed's only repo `acme/payments-api`: `server/src/db/seed.ts:85` (`fullName`) |
+| 02, 04, 05, 08 | row "Add rate limiting to public API endpoints", URL `/pulls/482` | `server/src/db/seed.ts:105` (`number: 482`) |
 | 03 | "Security Reviewer" | `server/src/db/seed.ts:194` (`name`) |
 | 04 | "Request changes" (label from `client/messages/en/prReview.json`, `verdict.requestChanges`) | `server/src/db/seed.ts:142` (`verdict`) |
 | 04 | "2 findings" | the two finding rows: `server/src/db/seed.ts:158` and `server/src/db/seed.ts:170` (`title`) |
 | 04 | "Hardcoded Stripe secret key in commit" visible without a click | `server/src/db/seed.ts:158` (`title`) plus the first accordion being open by default |
 | 05 | "src/config.ts" in Files changed | `server/src/db/seed.ts:123` (`path`) |
 | 06, 07 | page headings | client `messages/en/*.json` and components, not the seed |
+| 08 | "4 files" counted in "Core" | the four seeded `pr_files`, all classified `core`: `server/src/db/seed.ts:120` (`prFiles`) |
+| 08 | both finding titles, "Hide comments (2)" / "Show comments (2)" | the two findings of the seeded review: `server/src/db/seed.ts:150` (`findings`) |
+| 08 | "FINDINGS OUTSIDE THIS DIFF", the Core explanation | `client/messages/en/shell.json` (`diffViewer.findingsOutsideDiff`), `client/messages/en/prReview.json` (`smartDiff.coreHint`) |
 
 Two non-obvious facts behind flow 04:
 
@@ -90,6 +93,23 @@ Two non-obvious facts behind flow 04:
   what it checks. See [`../../client/docs/pr-page-data-flow.md`](../../client/docs/pr-page-data-flow.md).
 - "2 findings" counts **all** findings of that review, including any you accept or dismiss.
 
+What flow 08 additionally depends on (see
+[`../../server/docs/smart-diff.md`](../../server/docs/smart-diff.md)):
+
+- **The seeded `pr_files` have no `patch`** (`server/src/db/seed.ts:120`, `prFiles`), so both cards
+  appear under "Findings outside this diff". With a patch containing those lines they would sit
+  under the lines and that heading would be gone.
+- **The seeded review has no agent** (`server/src/db/seed.ts:136`, `review`). It is shown because
+  reviews without an agent form a group of their own in the "latest review" rule.
+- **No GitHub comments**, so the button counts the two findings only and starts as "Hide
+  comments". The flow is written for a run without a GitHub token, where the comments route
+  answers an empty list: `server/src/modules/pulls/routes.ts:357` (`serving no PR comments`).
+- **CSS upper case.** `wait --text` must use the text as rendered: the heading has
+  `textTransform: "uppercase"` (`client/src/components/diff-viewer/comments.ts:166`,
+  `outdatedTitle`), so the flow asserts it in capitals.
+- **`wait --fn`** is used where text is not enough: which group holds the count, that hidden cards
+  are gone, and `aria-pressed` on the order switch.
+
 PR detail and Files changed work offline because `GET /pulls/:id` falls back to the stored
 `pr_files` when GitHub fails: [`../../server/docs/repo-and-pr-ingestion.md`](../../server/docs/repo-and-pr-ingestion.md).
 
@@ -97,7 +117,8 @@ PR detail and Files changed work offline because `GET /pulls/:id` falls back to 
 
 1. Name it `specs/NN-<what>.flow.json` with the next number. Lexical order is run order.
 2. Start with `open {BASE}/…`. Never rely on the page a previous flow left behind.
-3. Assert only with `wait --url`, `wait --text`, `find role|text|label`. Never `chat`.
+3. Assert with `wait --url`, `wait --text`, `find role|text|label`; use `wait --fn` only for state
+   those cannot express (absence, attributes, text inside one element). Never `chat`.
 4. Use only strings that already exist in the seed or in `messages/en/*.json`. If you need new
    data, add it to `server/src/db/seed.ts` (idempotent) and add a row to the table above.
 5. Do not click anything that starts a review, posts a comment or saves a key: those call an LLM
@@ -110,4 +131,7 @@ PR detail and Files changed work offline because `GET /pulls/:id` falls back to 
 - The hermetic stack isolates the **database and ports, not secrets**. The API still reads
   `~/.devdigest/secrets.json`. With a real `GITHUB_TOKEN` there, PR list and detail calls try GitHub
   for `acme/payments-api`, fail, and fall back to the seed. Flows still pass, but more slowly.
+- A model key in that file (or in the environment) makes opening PR #482 a **paid** intent call.
+  To run without keys, as CI intends, use a `HOME` with no `.devdigest/secrets.json` and keep keys
+  out of the environment and `server/.env`.
 - `docker compose down -v` is never the way to get a clean DB for e2e; this script is.

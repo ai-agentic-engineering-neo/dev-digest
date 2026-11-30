@@ -95,6 +95,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** tabs are unmounted when hidden, so the SSE-based `onDone` never ran.
 **Do instead:** put run-completion invalidation in `refreshAfterRun` (PR `page.tsx`); `useOnRunSettled` triggers it from the page-level active-runs poll. Add new run-dependent query keys there.
 
+### 2026-11-30 — sticky content on the PR page must offset by the published header height
+**Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/PrDetailHeader/usePublishHeight.ts:17` (`usePublishHeight`), `client/src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/styles.ts:30` (`header`)
+**Symptom:** a second sticky element with `top: 0` slides under the sticky PR header, whose height changes with width and the merged/closed banner (about 144 to 411 px).
+**Cause:** both stick inside the same scroll container (`main`).
+**Do instead:** use `top: var(--pr-header-height, 0px)` with a `zIndex` below the header's 5; never hard-code the height.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 

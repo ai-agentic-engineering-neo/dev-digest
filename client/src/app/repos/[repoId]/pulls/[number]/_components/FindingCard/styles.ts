@@ -39,14 +39,6 @@ export const s = {
     textDecoration: dismissed ? "line-through" : "none",
   }),
   acceptedTag: { fontSize: 12, fontWeight: 600, color: "var(--ok)" } satisfies CSSProperties,
-  outOfScopeTag: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 4,
-    fontSize: 12,
-    fontWeight: 600,
-    color: "var(--text-muted)",
-  } satisfies CSSProperties,
   srOnly: {
     position: "absolute",
     width: 1,

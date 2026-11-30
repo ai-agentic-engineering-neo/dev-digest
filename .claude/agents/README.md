@@ -69,7 +69,7 @@ session's mode (see root [INSIGHTS.md](../../INSIGHTS.md)). The project-wide pr-
 
 | Hook | Wired on | Blocks |
 |---|---|---|
-| `planner-readonly-bash` | PreToolUse Bash (planner, doc-writer) | anything not on a read-only allowlist (git log/show/diff/grep/blame…, ls, cat, grep, jq, find without -exec/-delete, `gh pr/issue view/list`), `$(…)`, `$VAR`/`${…}` and brace expansion, unquoted `(`/`)` (subshells, zsh glob qualifiers, `=(…)`), output redirection to files (incl. `>&2x`, `sort -o` in any form and `uniq`'s output operand), `git grep -O`/`--open…`, background jobs |
+| `planner-readonly-bash` | PreToolUse Bash (planner, doc-writer) | anything not on a read-only allowlist (git log/show/diff/grep/blame…, ls, cat, grep, jq, find without -exec/-delete, `gh pr/issue view/list`), `$(…)`, `$VAR`/`${…}` and brace expansion, unquoted `(`/`)` (subshells, zsh glob qualifiers, `=(…)`), output redirection to files (incl. `>&2x` and `uniq`'s output operand), `git grep -O`/`--open…`, any `.env` argument, background jobs. `sort` and `uniq` take only allowlisted flags (`sort --compress-program` runs a program) |
 | `reviewer-readonly-bash` | PreToolUse Bash, `--profile arch\|verify` | the planner allowlist plus exact shapes: `arch` adds `pnpm lint:arch` and `depcruise` to stdout; `verify` adds typecheck, test and `vitest run` (no `-u`, `--outputFile`, `--coverage`, watch; a value flag such as `-t` never takes a following flag as its value) |
 | `implementer-guard` | PreToolUse Bash, Write, Edit, MultiEdit, NotebookEdit, Read, Grep | commit/push/PR and destructive git; `docker compose down` and volumes; `db:migrate`/`db:seed`/`drizzle-kit push`; recursive `rm`; installs from the repo root; edits to `server/src/db/migrations/`, `.claude/`, `.git/`, `.env*`, lockfiles, `CLAUDE.md`, `INSIGHTS.md`; Bash writes or `cd`/`pushd` that name `.claude` or `.git`; `git config` writes; reading or grepping `.env`. Paths are checked after resolving symlinks and match case-insensitively (macOS filesystem) |
 | `test-writer-guard` | same as implementer-guard | everything implementer-guard blocks, plus writes outside test paths, Write on production code, any install, Bash file writes, `vitest -u`, `e2e:hermetic`. Edit on production source is allowed only to plant a mutant: it snapshots the file first, keyed by `agent_id` |
@@ -110,6 +110,9 @@ remain by design:
   skipping hidden and git-ignored files.
 - **The implementer and test-writer keep general Bash.** Their guards block known dangerous shapes; they do not
   allowlist commands like the read-only agents do.
+- **Read-only agents trust the flags of simple commands** (`cat`, `grep`, `diff`, `jq`, …) that have no known
+  write or exec option. `sort` and `uniq` have flag allowlists, and `file` was removed, after reviews found write
+  and exec flags in them.
 
 A real boundary needs the OS sandbox or `permissions.deny` rules, not more patterns. That is a separate task:
 first check whether those settings also apply to subagents.

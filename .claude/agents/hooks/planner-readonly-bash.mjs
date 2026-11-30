@@ -10,8 +10,8 @@ import { pathToFileURL } from 'node:url';
 
 const SIMPLE_COMMANDS = new Set([
   'cd', 'pwd', 'ls', 'cat', 'head', 'tail', 'wc', 'grep', 'jq', 'sort', 'uniq', 'cut', 'tr', 'diff',
-  'echo', 'basename', 'dirname', 'realpath', 'file', 'stat', 'true',
-]);
+  'echo', 'basename', 'dirname', 'realpath', 'stat', 'true',
+]); // `file` is out: `file -C -m x` writes x.mgc. sort and uniq also pass FLAG_ALLOWLISTS below.
 
 const GIT_SUBCOMMANDS = new Set([
   'log', 'show', 'diff', 'grep', 'blame', 'rev-parse', 'status', 'ls-files', 'ls-tree', 'cat-file',
@@ -181,8 +181,55 @@ export function uniqOperands(args) {
   return out;
 }
 
+const ENV_FILE = /(^|[/:])\.env(?!\.example$)(\.[^/]*)?$/i; // also `git show HEAD:.env`
+
+/**
+ * Flag allowlists for allowlisted commands whose other flags write files or run programs. Deny-lists here kept
+ * failing review: `sort -o`, then `-oFILE`/`-uo`, then `sort --compress-program=sh` (runs any program).
+ * Each returns the first argument that is not allowed, or undefined. Abbreviated long options are refused.
+ * @returns {string|undefined}
+ */
+function flagAllowlist({ cluster, valueFlags = '', long = [], longWithValue = [] }) {
+  const clusterRe = new RegExp(`^-[${cluster}]*(?:[${valueFlags || '\\b'}].*)?$`);
+  const needsValue = valueFlags ? new RegExp(`^-[${cluster}]*[${valueFlags}]$`) : null;
+  const longRe = new RegExp(`^--(?:${long.join('|') || '(?!)'})$`);
+  const longValueRe = new RegExp(`^--(?:${longWithValue.join('|') || '(?!)'})=.+$`);
+  return (args) => {
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      if (a === '-' || a === '--' || !a.startsWith('-')) continue;
+      if (a.startsWith('--')) {
+        if (longRe.test(a) || longValueRe.test(a)) continue;
+        return a;
+      }
+      if (needsValue?.test(a)) { i++; continue; }
+      if (clusterRe.test(a)) continue;
+      return a;
+    }
+    return undefined;
+  };
+}
+
+const FLAG_ALLOWLISTS = {
+  sort: flagAllowlist({
+    cluster: 'bcdfghiMnRrsuVz',
+    valueFlags: 'kt',
+    long: ['numeric-sort', 'reverse', 'unique', 'ignore-case', 'human-numeric-sort', 'version-sort', 'stable',
+      'ignore-leading-blanks', 'general-numeric-sort', 'month-sort', 'check', 'zero-terminated', 'dictionary-order'],
+    longWithValue: ['key', 'field-separator'],
+  }),
+  uniq: flagAllowlist({
+    cluster: 'cdiuz',
+    valueFlags: 'fsw',
+    long: ['count', 'repeated', 'unique', 'ignore-case', 'zero-terminated'],
+    longWithValue: ['skip-fields', 'skip-chars', 'check-chars'],
+  }),
+};
+
 function checkSegment(words) {
   const [cmd, ...args] = words;
+  const envArg = args.find((a) => ENV_FILE.test(a));
+  if (envArg) return `${envArg}: .env files hold secrets; read .env.example for variable names`;
   if (cmd === 'git') return checkGit(args);
   if (cmd === 'find') {
     const bad = args.find((a) => FIND_FORBIDDEN.has(a));
@@ -192,8 +239,10 @@ function checkSegment(words) {
     const allowed = GH_READ[args[0]];
     return allowed && allowed.has(args[1]) ? null : `gh ${args.slice(0, 2).join(' ')} is not a read command`;
   }
-  // sort: -o in any short-flag cluster (-o FILE, -oFILE, -uo FILE) and --output or its abbreviations (--o, --out=).
-  if (cmd === 'sort' && args.some((a) => /^-[^-]*o/.test(a) || /^--o/.test(a))) return 'sort -o writes a file';
+  if (FLAG_ALLOWLISTS[cmd]) {
+    const bad = FLAG_ALLOWLISTS[cmd](args);
+    if (bad) return `${cmd} ${bad} is not on the read-only flag allowlist`;
+  }
   if (cmd === 'uniq' && uniqOperands(args).length > 1) return 'uniq writes to its second file operand';
   if (SIMPLE_COMMANDS.has(cmd)) return null;
   return `\`${cmd}\` is not on the planner's read-only allowlist`;

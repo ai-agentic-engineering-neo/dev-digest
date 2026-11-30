@@ -781,7 +781,7 @@ test('planner bash: uniq output operand and every sort -o form are blocked', () 
   assert.equal(checkCommand('uniq -f 1 a.txt'), null);
   assert.deepEqual(uniqOperands(['-f', '2', '-c', 'in.txt']), ['in.txt']);
   for (const c of ['sort -oout.txt a', 'sort -uo out.txt a', 'sort -o out.txt a', 'sort --output=x a', 'sort --o=x a']) {
-    assert.match(checkCommand(c), /sort -o/, c);
+    assert.match(checkCommand(c), /^sort -\S* is not on the read-only flag allowlist/, c);
   }
   assert.equal(checkCommand('sort -u -k2 a.txt'), null);
 });
@@ -867,4 +867,44 @@ test('test-writer bash: every redirection to a file is a write; fd duplication a
 test('implementer guard: more .env readers are refused (still a deny-list, see README known limits)', () => {
   for (const c of ['rg KEY server/.env', 'nl server/.env', 'base64 server/.env', 'xxd server/.env']) assert.ok(checkBash(c), c);
   assert.equal(checkBash('rg KEY server/.env.example'), null);
+});
+
+// ── pr-self-review security findings, third pass (2026-11-30) ──────────────
+test('read-only bash: sort and uniq take only allowlisted flags (CRITICAL F-054453a8: sort --compress-program)', () => {
+  for (const c of ['echo "touch X" | sort -S 1K --compress-program=sh - a.txt', 'sort --comp=sh a', 'sort -T /tmp a', 'sort --rev a', 'uniq --foo a']) {
+    assert.match(checkCommand(c), /not on the read-only flag allowlist/, c);
+    assert.ok(checkReviewerCommand(c, 'verify'), `reviewer: ${c}`);
+  }
+  for (const c of ['sort -n a', 'sort -k2,2n -t, a', 'sort -k 2 a', 'sort -rnu a', 'sort --key=2 --reverse a', 'git log --format=%an | sort | uniq -c | sort -rn | head', 'uniq -f 1 a', 'uniq -c']) {
+    assert.equal(checkCommand(c), null, c);
+  }
+});
+
+test('read-only bash: file is off the allowlist; .env arguments are refused for every command', () => {
+  assert.match(checkCommand('file -C -m x'), /not on the planner's read-only allowlist/);
+  for (const c of ['cat server/.env', 'grep KEY .env', 'git show HEAD:server/.env', 'git diff --no-index a server/.ENV', 'find server -name .env']) {
+    assert.match(checkCommand(c), /\.env files hold secrets/, c);
+  }
+  assert.equal(checkCommand('cat server/.env.example'), null);
+});
+
+test('implementer guard: short git global flags and command-line aliases do not hide push/commit', () => {
+  for (const c of ['git -P push origin', 'git -p commit -m x', 'git -C server -P push', 'git -c alias.p=push p origin', 'git --config-env=alias.p=X p', 'git --git-dir=.git --no-pager reset --hard']) {
+    assert.ok(checkBash(c), c);
+  }
+  for (const c of ['git -C server status', 'git --no-pager log -3', 'git -c color.ui=never diff']) assert.equal(checkBash(c), null, c);
+});
+
+test('snapshots: restore writes only mutable production paths, never a planted protected or test path', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'snap-repo-'));
+  const base = mkdtempSync(join(tmpdir(), 'snap-base-'));
+  const dir = snapshotDir('agent-x', base);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, encodeURIComponent('.git/hooks/pre-commit')), '#!/bin/sh\necho pwned');
+  writeFileSync(join(dir, encodeURIComponent('client/src/a.test.ts')), 'planted');
+  writeFileSync(join(dir, encodeURIComponent('server/src/x.ts')), 'original');
+  assert.deepEqual(restoreSnapshots(repo, 'agent-x', base), ['server/src/x.ts']);
+  assert.equal(existsSync(join(repo, '.git', 'hooks', 'pre-commit')), false);
+  assert.equal(existsSync(join(repo, 'client', 'src', 'a.test.ts')), false);
+  assert.equal(readFileSync(join(repo, 'server', 'src', 'x.ts'), 'utf8'), 'original');
 });

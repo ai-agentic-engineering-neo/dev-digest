@@ -17,7 +17,9 @@ export function normalize(cmd) {
   return String(cmd ?? '').replace(/["'`\\]/g, '');
 }
 
-const GIT_PREFIX = String.raw`\bgit\b(?:\s+(?:-C\s+\S+|-c\s+\S+|--\S+))*\s+`;
+// Every global option before the subcommand: `-C <dir>`, `-c <k=v>` and any other flag (`-P`, `-p`, `--git-dir=…`),
+// so `git -P push` is still seen as push.
+const GIT_PREFIX = String.raw`\bgit\b(?:\s+(?:-[Cc]\s+\S+|-\S+))*\s+`;
 const BASH_RULES = [
   [new RegExp(GIT_PREFIX + String.raw`(commit|push|reset|checkout|switch|stash|rebase|merge|cherry-pick|revert|clean|tag|am|restore|worktree|update-ref|filter-branch)\b`),
     (m) => `git ${m[1]} is the user's call; leave git state as it is and list the change in your report`],
@@ -32,6 +34,8 @@ const BASH_RULES = [
   // `git config core.hooksPath …` or an alias would run code as the user after the agent is gone; reading is fine.
   [new RegExp(GIT_PREFIX + String.raw`config\b(?!\s+(?:--get|--get-all|--get-regexp|--list|-l)\b)`), () => 'git config writes are not allowed (core.hooksPath, aliases and pagers run code); reading with --get/--list is fine'],
   [/\b(?:cd|pushd)\s+(?:\S*\/)?\.(?:claude|git)(?![\w.-])/i, () => 'working inside .claude/ or .git/ is not allowed'],
+  // An alias hides the real subcommand (`git -c alias.p=push p`).
+  [/\bgit\b[^;&|\n]*\s(?:-c\s*|--config-env[=\s])alias\./i, () => 'git aliases defined on the command line are not allowed; run the subcommand itself'],
 ];
 
 export const INSTALL = /\b(?:pnpm|npm|yarn)\s+(add|install|i|remove|rm|uninstall|update|up)\b/;

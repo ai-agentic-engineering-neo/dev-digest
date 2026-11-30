@@ -6,6 +6,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { isMutablePath } from './test-paths.mjs';
 
 export function snapshotDir(agentId, base = tmpdir()) {
   return join(base, 'devdigest-test-writer', String(agentId).replace(/[^\w-]/g, '_'));
@@ -30,7 +31,9 @@ export function restoreSnapshots(projectDir, agentId, base) {
   const restored = [];
   for (const name of readdirSync(dir)) {
     const rel = decodeURIComponent(name);
-    if (rel.startsWith('/') || rel.split('/').includes('..')) continue; // never write outside the repo
+    // Only paths the guard could have snapshotted: never outside the repo, never a protected or test path, even if a
+    // file was planted in the snapshot dir under an encoded name such as `%2Egit%2Fhooks%2Fpre-commit`.
+    if (rel.startsWith('/') || rel.split('/').includes('..') || !isMutablePath(rel)) continue;
     const snap = join(dir, name);
     const target = join(projectDir, rel);
     const same = existsSync(target) && readFileSync(target).equals(readFileSync(snap));

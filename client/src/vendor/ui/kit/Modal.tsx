@@ -1,6 +1,49 @@
 import React from "react";
 import { IconBtn } from "../primitives";
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Focus moves into the dialog, Tab stays in it, Escape closes it. */
+function useDialogKeyboard(onClose?: () => void) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  // Held in a ref: callers pass a new function each render, and re-running the
+  // effect would pull focus out of the field being typed in.
+  const onCloseRef = React.useRef(onClose);
+  onCloseRef.current = onClose;
+
+  React.useEffect(() => {
+    const dialog = ref.current!;
+    const opener = document.activeElement as HTMLElement | null;
+    dialog.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onCloseRef.current?.();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = dialog.querySelectorAll<HTMLElement>(FOCUSABLE);
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      // Outside includes the dialog itself and focus lost to <body>.
+      const outside = active === dialog || !dialog.contains(active);
+      if (outside || active === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+      }
+    };
+    // On document, so it still works after focus has left the dialog.
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      opener?.focus();
+    };
+  }, []);
+
+  return ref;
+}
+
 export function Modal({
   width = 720,
   title,
@@ -16,6 +59,7 @@ export function Modal({
   children?: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const dialogRef = useDialogKeyboard(onClose);
   return (
     <div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", zIndex: 50, padding: 28 }}>
       <div
@@ -23,10 +67,13 @@ export function Modal({
         style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", animation: "ddfadein .15s ease" }}
       />
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         style={{
           position: "relative",
+          outline: "none",
           width,
           maxWidth: "100%",
           maxHeight: "92%",

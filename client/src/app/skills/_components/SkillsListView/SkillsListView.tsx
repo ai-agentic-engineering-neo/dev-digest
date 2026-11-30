@@ -33,6 +33,8 @@ export function SkillsListView() {
     <AppShell crumb={[{ label: t("page.crumbLab") }, { label: t("page.crumbSkills") }]}>
       {(modal?.kind === "create" || modal?.kind === "edit") && (
         <SkillEditorModal
+          // The editor holds a draft: a different skill must get a fresh instance.
+          key={modal.kind === "edit" ? modal.skill.id : "create"}
           skill={modal.kind === "edit" ? modal.skill : undefined}
           onClose={close}
           onSaved={onSaved}

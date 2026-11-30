@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { Agent } from "@devdigest/shared";
 import messages from "../../../../../../messages/en/agents.json";
@@ -9,6 +9,12 @@ import { ToastProvider } from "../../../../../lib/toast";
 vi.mock("../../../../../lib/hooks/agents", () => ({
   useUpdateAgent: () => ({ mutate: vi.fn(), isPending: false, isSuccess: false, data: undefined }),
   useProviderModels: () => ({ data: [{ id: "gpt-4.1", provider: "openai" }] }),
+}));
+
+vi.mock("../../../../../lib/hooks/skills", () => ({
+  useSkills: () => ({ data: [], isError: false }),
+  useAgentSkills: () => ({ data: [], isError: false }),
+  useSetAgentSkills: () => ({ mutate: vi.fn() }),
 }));
 
 import { AgentEditor } from "./AgentEditor";
@@ -30,12 +36,14 @@ const AGENT: Agent = {
   version: 1,
 };
 
+const withProviders = (ui: React.ReactElement) => (
+  <NextIntlClientProvider locale="en" messages={{ agents: messages }}>
+    <ToastProvider>{ui}</ToastProvider>
+  </NextIntlClientProvider>
+);
+
 function renderWithIntl(ui: React.ReactElement) {
-  return render(
-    <NextIntlClientProvider locale="en" messages={{ agents: messages }}>
-      <ToastProvider>{ui}</ToastProvider>
-    </NextIntlClientProvider>,
-  );
+  return render(withProviders(ui));
 }
 
 describe("A2 Agent Editor (smoke)", () => {
@@ -44,5 +52,20 @@ describe("A2 Agent Editor (smoke)", () => {
     expect(screen.getByText("Config")).toBeInTheDocument();
     expect(screen.getByText("Configuration")).toBeInTheDocument();
     expect(screen.getByText("Save agent")).toBeInTheDocument();
+  });
+
+  it("keeps unsaved Config edits across a visit to the Skills tab", () => {
+    const editor = (tab: string) => <AgentEditor agent={AGENT} tab={tab} onTab={() => {}} />;
+    const { rerender } = renderWithIntl(editor("config"));
+    fireEvent.change(screen.getByDisplayValue(AGENT.system_prompt), {
+      target: { value: "Unsaved prompt." },
+    });
+
+    rerender(withProviders(editor("skills")));
+    expect(screen.getByText("No skills yet")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Unsaved prompt.")).not.toBeVisible();
+
+    rerender(withProviders(editor("config")));
+    expect(screen.getByDisplayValue("Unsaved prompt.")).toBeVisible();
   });
 });

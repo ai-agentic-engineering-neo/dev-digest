@@ -12,6 +12,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## What Doesn't Work
 
+- 2026-11-30 — Checking dialog focus from a CDP script with `element.click()` gives a false failure: a programmatic click doesn't focus the button, so focus "returns" to `<body>` after close; jsdom also doesn't move focus on Tab — `vendor/ui/kit/Modal.tsx` `useDialogKeyboard` — focus the opener and send a real Enter key; check Tab trapping with real key events in a browser.
+
 ## Codebase Patterns
 
 - 2026-11-26 — User decision: client/ structure now follows the sources, not the old house style — new code gets no `index.ts` in component folders, no new `helpers.ts` (`utils.ts` or `<domain>.ts`), queries as `xxxQueryOptions()` + key factory, `@/` instead of `../../../` — `.claude/skills/frontend-ui-architecture` (SKILL.md "Existing code that predates this skill") — don't mass-migrate legacy folders; `client/AGENTS.md` Conventions still describes the old anatomy until updated.

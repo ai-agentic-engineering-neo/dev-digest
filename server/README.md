@@ -75,6 +75,9 @@ flowchart TB
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
   end
+  subgraph SmartDiffG["Smart Diff"]
+    smartDiff["smart-diff<br/>/pulls/:id/smart-diff"]
+  end
   subgraph Agents["Agents & skills"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
     skills["skills<br/>/skills · /skills/:id · /skills/:id/versions<br/>/skills/import/preview"]
@@ -91,6 +94,61 @@ flowchart TB
 
 <!-- DRY-RUN: додано як тестовий прогін агента doc-writer (docs/plans/2026-11-29-review-test-doc-agents.md, крок 11.7), не як частина реальної документаційної роботи. -->
 **PR list cost.** In `GET /repos/:id/pulls`, each row's `costUsd` is the total of the known `cost_usd` of all agent runs on that PR (every review round, every agent), not the cost of the latest run. A PR whose runs have no known cost maps to `null` (the UI shows "—", not "$0.00"). The sum is `totalCostByPr` in `src/modules/pulls/helpers.ts`, called from `PullsService` in `src/modules/pulls/service.ts`.
+
+## Smart Diff
+
+`GET /pulls/:id/smart-diff` returns a PR's changed files grouped by role, plus
+the start lines of the findings in each file. It **never calls an LLM** (or
+GitHub): `SmartDiffService` (`src/modules/smart-diff/service.ts`) has only two
+dependencies, the persisted `pr_files` of the PR (via `container.pulls`) and
+finding locations (via `container.reviewRepo`), wired in `container.smartDiff`
+(`src/platform/container.ts`). It works before the first review. An unknown PR
+or one outside the workspace returns 404, and a non-UUID `:id` returns 422. The
+module owns no table.
+
+```mermaid
+flowchart LR
+  R["routes.ts<br/>GET /pulls/:id/smart-diff"] --> S["service.ts<br/>SmartDiffService.forPull"]
+  S -->|persistedDetail| P["pulls/service.ts<br/>PullsService"]
+  S -->|findingAnchorsForPull| F["reviews/repository.ts<br/>ReviewRepository"]
+  S --> H["helpers.ts<br/>buildSmartDiff · classifyFile"]
+  H --> C["constants.ts<br/>ROLE_ORDER · ROLE_RULES"]
+```
+
+**Response** (`SmartDiffResponse`, an alias of `SmartDiff` in `@devdigest/shared`):
+`groups` always has all five roles in the fixed order `core`, `tests`, `wiring`,
+`docs`, `boilerplate` (`ROLE_ORDER`), empty groups included. Files keep GitHub
+order inside a group. Each file has `additions`, `deletions` and `finding_lines`
+(sorted, unique). `split_suggestion` is a placeholder: `too_big: false`,
+`total_lines` is the sum of additions and deletions, `proposed_splits: []`.
+`pseudocode_summary` is not set.
+
+**Finding lines** come from every review of the PR, not only the latest.
+Dismissed findings are excluded; accepted ones count.
+
+**Classifier.** `classifyFile(path)` (`src/modules/smart-diff/helpers.ts`) is a
+pure function. The first role in `ROLE_RULES` with a matching pattern wins, and a
+file that no rule matches is `core`. The patterns live only in
+`src/modules/smart-diff/constants.ts`. The path is normalized first (`\` becomes
+`/`, a leading `./` or `/` is dropped), and matching is case-sensitive.
+
+| Order | Role | Matches |
+|---|---|---|
+| 1 | `boilerplate` | `*.lock`, `pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `dist/` and `build/` (repo root only), `__snapshots__/`, `*.snap`, `*.generated.*`, `*.min.js` |
+| 2 | `tests` | `*.test.ts(x)`, `*.spec.ts`, `test/`, `tests/` and `__tests__/` at any depth, `e2e/` at the repo root |
+| 3 | `wiring` | `index.ts` and `index.js`, `*.config.*`, `tsconfig*.json`, `.eslintrc*`, `.env*`, `docker-compose*.yml`, `.github/` and `.claude/` at the repo root |
+| 4 | `docs` | `*.md`, `docs/`, `README*`, `CHANGELOG*`, `LICENSE` |
+| 5 | `core` | everything else |
+
+Order decides the overlaps (covered by `test/smart-diff-helpers.test.ts`):
+
+- `src/__tests__/__snapshots__/x.snap` is `boilerplate`: snapshots before tests.
+- `.claude/skills/security/SKILL.md` is `wiring`: `.claude/` before docs.
+- `e2e/README.md` is `tests`: `e2e/` before docs.
+- `src/dist/a.ts` is `core`: `dist/` and `build/` match only at the repo root.
+- `Readme.txt` is `core`: patterns are case-sensitive.
+
+Why this order: [docs/adr/0002-smart-diff-classifier-rule-order.md](docs/adr/0002-smart-diff-classifier-rule-order.md).
 
 ## Environment
 

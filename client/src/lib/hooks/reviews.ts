@@ -6,6 +6,7 @@ import React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, API_BASE } from "../api";
 import { notify } from "../toast";
+import { smartDiffKeys } from "./smart-diff";
 import type {
   FindingActionKind,
   PrReviewComment,
@@ -14,6 +15,11 @@ import type {
   RunEvent,
   RunSummary,
 } from "@devdigest/shared";
+
+/** Key factory for new code; legacy hooks below still use inline keys. */
+export const reviewsKeys = {
+  pull: (prId: string) => ["reviews", prId] as const,
+};
 
 // ---- Active (in-flight) runs — server-side source of truth ----
 export interface ActiveRun {
@@ -66,6 +72,7 @@ export function useDeleteRun(prId: string | null | undefined) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["pr-runs", prId] });
       qc.invalidateQueries({ queryKey: ["reviews", prId] });
+      if (prId) qc.invalidateQueries({ queryKey: smartDiffKeys.pull(prId) });
     },
   });
 }
@@ -82,7 +89,10 @@ export function useDeleteReview(prId: string | null | undefined) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (reviewId: string) => api.del<{ ok: boolean }>(`/reviews/${reviewId}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["reviews", prId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["reviews", prId] });
+      if (prId) qc.invalidateQueries({ queryKey: smartDiffKeys.pull(prId) });
+    },
   });
 }
 
@@ -155,9 +165,35 @@ export function useFindingAction() {
         reply ? { reply } : undefined,
       ),
     onSuccess: (_d, { prId }) => {
-      if (prId) qc.invalidateQueries({ queryKey: ["reviews", prId] });
+      if (prId) {
+        qc.invalidateQueries({ queryKey: ["reviews", prId] });
+        qc.invalidateQueries({ queryKey: smartDiffKeys.pull(prId) });
+      }
     },
   });
+}
+
+/** Refresh findings + Smart Diff after a run settles. */
+export function useInvalidateReviewResults(prId: string | null | undefined): () => void {
+  const qc = useQueryClient();
+  return React.useCallback(() => {
+    if (!prId) return;
+    void qc.invalidateQueries({ queryKey: reviewsKeys.pull(prId) });
+    void qc.invalidateQueries({ queryKey: smartDiffKeys.pull(prId) });
+  }, [qc, prId]);
+}
+
+/** While mounted (Files changed tab), refresh reviews + smart-diff when the PR's in-flight runs drop to zero. */
+export function useReviewResultsSync(prId: string | null | undefined): void {
+  const { data: active } = usePrActiveRuns(prId);
+  const invalidate = useInvalidateReviewResults(prId);
+  const prev = React.useRef(0);
+  React.useEffect(() => {
+    if (active == null) return;
+    const n = active.length;
+    if (prev.current > 0 && n === 0) invalidate();
+    prev.current = n;
+  }, [active, invalidate]);
 }
 
 /**

@@ -8,6 +8,7 @@ import reviews from './reviews/routes.js';
 import repoIntel from './repo-intel/routes.js';
 import skills from './skills/routes.js';
 import intent from './intent/routes.js';
+import smartDiff from './smart-diff/routes.js';
 // onion:module-imports (new-module.mjs inserts above this line)
 
 /**
@@ -33,5 +34,6 @@ export const modules: Record<string, FastifyPluginAsync> = {
   repoIntel,
   skills,
   intent,
+  smartDiff,
   // onion:module-entries (new-module.mjs inserts above this line)
 };

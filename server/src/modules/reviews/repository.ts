@@ -64,6 +64,11 @@ export class ReviewRepository {
     return reviewRepo.reviewsForPull(this.db, prId);
   }
 
+  /** Location anchors of every finding of every review of a PR (Smart Diff). */
+  findingAnchorsForPull(prId: string): Promise<{ file: string; start_line: number; dismissed: boolean }[]> {
+    return reviewRepo.findingAnchorsForPull(this.db, prId);
+  }
+
   getReview(reviewId: string): Promise<ReviewRow | undefined> {
     return reviewRepo.getReview(this.db, reviewId);
   }

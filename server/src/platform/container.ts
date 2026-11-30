@@ -31,6 +31,7 @@ import { SkillsService } from '../modules/skills/service.js';
 import { IntentRepository } from '../modules/intent/repository.js';
 import { IntentService } from '../modules/intent/service.js';
 import { resolveFeatureModel } from '../modules/settings/feature-models.js';
+import { SmartDiffService } from '../modules/smart-diff/service.js';
 // onion:module-imports (new-module.mjs inserts above this line)
 
 /** Minimal logger the container hands to services (Fastify's pino satisfies it). */
@@ -99,6 +100,7 @@ export class Container {
   private _pulls?: PullsService;
   private _skills?: SkillsService;
   private _intent?: IntentService;
+  private _smartDiff?: SmartDiffService;
   // onion:module-fields (new-module.mjs inserts above this line)
 
   constructor(
@@ -163,6 +165,11 @@ export class Container {
       symbols: (repoId, paths) => this.repoIntel.getSymbolsInFiles(repoId, paths),
       log: this.log,
     }));
+  }
+
+  /** Smart Diff read model (file roles + finding lines), wired in the composition root (OA-C1). */
+  get smartDiff(): SmartDiffService {
+    return (this._smartDiff ??= new SmartDiffService({ prs: this.pulls, findings: this.reviewRepo }));
   }
 
   // onion:module-getters (new-module.mjs inserts above this line)

@@ -54,6 +54,22 @@ export async function insertFindings(
   return rows;
 }
 
+/**
+ * Every finding of every review of the PR, as location anchors (Smart Diff).
+ * No workspace check: callers scope the PR first.
+ */
+export async function findingAnchorsForPull(
+  db: Db,
+  prId: string,
+): Promise<{ file: string; start_line: number; dismissed: boolean }[]> {
+  const rows = await db
+    .select({ file: t.findings.file, startLine: t.findings.startLine, dismissedAt: t.findings.dismissedAt })
+    .from(t.findings)
+    .innerJoin(t.reviews, eq(t.findings.reviewId, t.reviews.id))
+    .where(eq(t.reviews.prId, prId));
+  return rows.map((r) => ({ file: r.file, start_line: r.startLine, dismissed: r.dismissedAt != null }));
+}
+
 /** Reviews for a PR (newest first), each with its findings. */
 export async function reviewsForPull(
   db: Db,

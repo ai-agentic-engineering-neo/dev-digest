@@ -14,3 +14,4 @@ detailed for it.
 ## Index
 
 - [adr/0001-onion-architecture.md](adr/0001-onion-architecture.md): onion (ports & adapters) layering, enforced by dependency-cruiser
+- [adr/0002-smart-diff-classifier-rule-order.md](adr/0002-smart-diff-classifier-rule-order.md): Smart Diff classifier as an ordered, deterministic rule list (snapshots before tests, `.claude/**` and `e2e/` before docs)

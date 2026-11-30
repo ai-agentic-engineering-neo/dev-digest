@@ -5,9 +5,11 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
+import type { FindingRecord } from "@devdigest/shared";
 import type { PrFile } from "@/lib/types";
-import { AUTO_EXPAND_MAX_LINES } from "../constants";
-import { parsePatch, type Line } from "../helpers";
+import { AUTO_EXPAND_MAX_LINES, SEVERITY_DOT_CLASS } from "../constants";
+import { findingsForPath, highestSeverity, parsePatch, partitionFindings, type Line } from "../helpers";
+import type { DiffFindingApi } from "../findings";
 import {
   buildThreads,
   keysForLine,
@@ -18,6 +20,7 @@ import {
 import { s, chevronFor } from "../styles";
 import { CodeLine } from "../CodeLine";
 import { OutdatedComments } from "../OutdatedComments";
+import { OffPatchFindings } from "../OffPatchFindings";
 
 /** Threads anchored to a given parsed line (RIGHT=new, LEFT=old). */
 function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): CommentThread[] {
@@ -30,7 +33,27 @@ function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): Commen
   return out;
 }
 
-export function FileCard({ file, commenting }: { file: PrFile; commenting?: DiffCommentApi }) {
+/** Findings anchored to a given parsed line (RIGHT=new line only). */
+function lineFindingsFor(ln: Line, matched: Map<string, FindingRecord[]>): FindingRecord[] {
+  if (matched.size === 0) return [];
+  const out: FindingRecord[] = [];
+  for (const key of keysForLine(ln)) {
+    if (!key.startsWith("RIGHT:")) continue;
+    const list = matched.get(key);
+    if (list) out.push(...list);
+  }
+  return out;
+}
+
+export function FileCard({
+  file,
+  commenting,
+  findings,
+}: {
+  file: PrFile;
+  commenting?: DiffCommentApi;
+  findings?: DiffFindingApi;
+}) {
   const t = useTranslations("shell");
   const [open, setOpen] = React.useState(
     (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
@@ -48,6 +71,20 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
     return partitionThreads(fileThreads, renderedKeys);
   }, [comments, file.path, lines]);
 
+  // Review findings of this file: anchored to a rendered RIGHT line vs. off the patch.
+  const allFindings = findings?.findings;
+  const fileFindings = React.useMemo(
+    () => (allFindings ? findingsForPath(allFindings, file.path) : []),
+    [allFindings, file.path],
+  );
+  const { findingMatched, offPatch } = React.useMemo(() => {
+    const rightKeys = new Set<string>();
+    for (const ln of lines) for (const k of keysForLine(ln)) if (k.startsWith("RIGHT:")) rightKeys.add(k);
+    const { matched: findingMatched, offPatch } = partitionFindings(fileFindings, rightKeys);
+    return { findingMatched, offPatch };
+  }, [fileFindings, lines]);
+  const fileSev = highestSeverity(fileFindings);
+
   const commentCount = commenting
     ? commenting.comments.filter((c) => c.path === file.path).length
     : 0;
@@ -57,6 +94,13 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
       <div onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <Icon.FileText size={14} style={s.fileIcon} />
+        {fileSev && (
+          <span
+            role="img"
+            aria-label={t("diffViewer.findingDot", { label: t(`diffViewer.findingLabel.${fileSev}`) })}
+            className={`inline-block size-2 shrink-0 rounded-full ${SEVERITY_DOT_CLASS[fileSev]}`}
+          />
+        )}
         <span className="mono" style={s.filePath}>
           {file.path}
         </span>
@@ -85,10 +129,15 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
                 path={file.path}
                 threads={threadsForLine(ln, matched)}
                 commenting={commenting}
+                findings={findings}
+                lineFindings={lineFindingsFor(ln, findingMatched)}
               />
             ))
           )}
           {commenting && commenting.showComments && <OutdatedComments threads={outdated} />}
+          {findings && findings.show && (
+            <OffPatchFindings findings={offPatch} renderFinding={findings.renderFinding} />
+          )}
         </div>
       )}
     </div>

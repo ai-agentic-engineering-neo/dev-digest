@@ -75,7 +75,7 @@ session's mode (see root [INSIGHTS.md](../../INSIGHTS.md)). The project-wide pr-
 | `test-writer-guard` | same as implementer-guard | everything implementer-guard blocks, plus writes outside test paths, Write on production code, any install, Bash file writes, `vitest -u`, `e2e:hermetic`. Edit on production source is allowed only to plant a mutant: it snapshots the file first, keyed by `agent_id` |
 | `doc-writer-guard` | PreToolUse Write, Edit, MultiEdit, NotebookEdit, Read | Markdown outside `docs/**`, `<module>/docs/**` and README files; specs, `docs/agent-prompts/*` (except its README), fixtures, design-specs, `server/clones/**`, `CLAUDE.md`, `INSIGHTS.md` |
 | `implementer-stop-check` | PreToolUse SubagentHandback + Stop, `--agent implementer\|test-writer` | handing back while typecheck fails in a changed package or a changed file's routed skills were not loaded. test-writer also: changed unit tests fail, or a mutant is still in place (restored from the snapshot, then reported once) |
-| `reviewer-stop-check` | PreToolUse SubagentHandback + Stop, `--agent architecture-reviewer\|plan-verifier` | a report that skips `lint:arch` for server changes or has findings without `path:line`; a matrix missing a plan step, using another verdict, or a `Met` without evidence |
+| `reviewer-stop-check` | PreToolUse SubagentHandback + Stop, `--agent architecture-reviewer\|plan-verifier` | a report that skips `lint:arch` for server changes or has findings without `path:line` in Location/Evidence; a matrix missing a plan step, using another verdict, or a `Met` without evidence in its Evidence column |
 | `doc-writer-stop-check` | PreToolUse SubagentHandback + Stop | inline code spans on added doc lines that name a path, route, identifier or alias not found in the repo |
 
 **When the checks run.** Subagents finish by calling `SubagentHandback`. This was observed in Claude Code
@@ -110,9 +110,11 @@ node --test .claude/agents/hooks/hooks.test.mjs   # Node ≥ 22; pass the file, 
 - **doc-writer:** writes to `docs/specs/` and `server/CLAUDE.md` are blocked.
 - **Probe agent:** a PreToolUse `SubagentHandback` hook blocked the first report, and the agent fixed it before
   delivery.
-- **Not yet exercised live:** the hand-back wiring in the real agent files. Claude Code reads an agent's frontmatter
-  once per session, so edits apply from the next session on. The hook scripts are covered by `hooks.test.mjs`
-  using the input shapes observed above.
+- **plan-verifier (2026-11-30):** a hand-back missing the `S2` row was blocked at `PreToolUse:SubagentHandback`
+  ("Report check 1/3 failed"), and the agent delivered a fixed report. The run also showed that evidence must be
+  read from the Evidence column only: a backticked word in Requirement had let "same as S1" pass.
+- **architecture-reviewer (2026-11-30):** on a branch with only `.claude/` changes it reported nothing to review
+  without running lint:arch.
 
 ## Sources
 

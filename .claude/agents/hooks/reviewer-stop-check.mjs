@@ -3,9 +3,11 @@
 // PreToolUse SubagentHandback (blocks delivery, so the agent can still fix the report) and Stop (plain-text
 // endings). After a delivered hand-back it does nothing (lib/hook-input.mjs).
 // Checks the shape of the final report, not its judgement:
-//   architecture-reviewer  if server/src changed, lint:arch or depcruise was actually run; every finding cites path:line
+//   architecture-reviewer  if server/src changed, lint:arch or depcruise was actually run; every finding cites
+//                          path:line in its Location or Evidence column
 //   plan-verifier          every plan step **S<n>** from the brief has a matrix row; verdicts use the fixed
-//                          vocabulary; every `Met` row carries evidence (path:line or a backticked command)
+//                          vocabulary; every `Met` row carries evidence (path:line or a backticked command) in its
+//                          Evidence column, so a backticked word in the Requirement column does not count
 // Fails open when the report or transcript is missing, and stops blocking after MAX_BLOCKS (lib/stop-state.mjs).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -22,8 +24,39 @@ const EARLY_EXIT = /Clarification needed|Nothing to review|Nothing implemented/i
 
 const norm = (s) => String(s).replace(/[*`]/g, '').trim();
 
+/** Cells of a markdown table row. An escaped `\|` (e.g. a piped command in backticks) stays inside its cell. */
 export function cells(row) {
-  return row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+  return row.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
+}
+
+const SEPARATOR = /^\s*\|\s*:?-{3,}/;
+
+/** Every markdown table in `text`: normalised header cells ([] when there is no header) and its data rows. */
+export function tables(text) {
+  const lines = String(text ?? '').split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*\|/.test(lines[i])) continue;
+    const table = { header: [], rows: [] };
+    if (SEPARATOR.test(lines[i + 1] ?? '')) {
+      table.header = cells(lines[i]).map(norm);
+      i += 2;
+    }
+    for (; i < lines.length && /^\s*\|/.test(lines[i]); i++) if (!SEPARATOR.test(lines[i])) table.rows.push(lines[i]);
+    out.push(table);
+  }
+  return out;
+}
+
+/**
+ * Text of the row's cells under headers matching `re`, so a backticked word in another column (e.g. Requirement)
+ * cannot pass as evidence. Without a matching header: `fallback(row)`.
+ */
+export function columnText(header, row, re, fallback) {
+  const idx = header.flatMap((h, i) => (re.test(h) ? [i] : []));
+  if (!idx.length) return fallback(row);
+  const c = cells(row);
+  return idx.map((i) => c[i] ?? '').join(' | ');
 }
 
 /** Data rows of every markdown table in `text` (header and separator rows dropped). */
@@ -55,10 +88,13 @@ export function checkArchReport(report, { serverChanged, ranLint }) {
   if (serverChanged && ranLint === false) {
     problems.push('server/src changed, but neither `cd server && pnpm lint:arch` nor depcruise was run. Run it and report it under "Deterministic checks".');
   }
-  for (const row of tableRows(section(report, 'Findings'))) {
-    const c = cells(row);
-    if (c.every((x) => /^(none|—|-|)$/i.test(norm(x)))) continue;
-    if (!LOC.test(row)) problems.push(`Finding ${norm(c[0]) || '(no id)'} has no path:line evidence.`);
+  for (const { header, rows } of tables(section(report, 'Findings'))) {
+    for (const row of rows) {
+      const c = cells(row);
+      if (c.every((x) => /^(none|—|-|)$/i.test(norm(x)))) continue;
+      const evidence = columnText(header, row, /^(location|evidence)$/i, (r) => r);
+      if (!LOC.test(evidence)) problems.push(`Finding ${norm(c[0]) || '(no id)'} has no path:line in its Location or Evidence column.`);
+    }
   }
   return problems;
 }
@@ -70,12 +106,14 @@ export function stepIds(brief) {
 /** @returns {string[]} problems */
 export function checkVerifierReport(report, brief) {
   const problems = [];
-  const rows = tableRows(report).filter((r) => /^[STRO]\d+\b/.test(norm(cells(r)[0])));
-  const ids = new Set(rows.map((r) => norm(cells(r)[0]).match(/^[STRO]\d+/)[0]));
+  const rows = tables(report).flatMap(({ header, rows: rs }) =>
+    rs.filter((r) => /^[STRO]\d+\b/.test(norm(cells(r)[0]))).map((row) => ({ header, row })),
+  );
+  const ids = new Set(rows.map(({ row }) => norm(cells(row)[0]).match(/^[STRO]\d+/)[0]));
   const missing = stepIds(brief).filter((s) => !ids.has(s));
   if (missing.length) problems.push(`No matrix row for plan step(s): ${missing.join(', ')}.`);
   const vocab = new Map(VERDICTS.map((v) => [v.toLowerCase(), v]));
-  for (const row of rows) {
+  for (const { header, row } of rows) {
     const c = cells(row);
     const id = norm(c[0]);
     const verdict = c.map((x) => vocab.get(norm(x).toLowerCase())).find(Boolean);
@@ -83,7 +121,11 @@ export function checkVerifierReport(report, brief) {
       problems.push(`${id}: verdict must be one of ${VERDICTS.join(' | ')}.`);
       continue;
     }
-    if (verdict === 'Met' && !LOC.test(row) && !BACKTICKED.test(row)) problems.push(`${id}: "Met" without evidence (path:line or a backticked command).`);
+    // Evidence column only; without an Evidence header, the last cell (the report format puts Evidence last).
+    const evidence = columnText(header, row, /^evidence$/i, (r) => cells(r).at(-1) ?? '');
+    if (verdict === 'Met' && !LOC.test(evidence) && !BACKTICKED.test(evidence)) {
+      problems.push(`${id}: "Met" without evidence in the Evidence column (path:line or a backticked command).`);
+    }
   }
   return problems;
 }

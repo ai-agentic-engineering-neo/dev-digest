@@ -10,7 +10,7 @@ import { checkCommand } from './planner-readonly-bash.mjs';
 import { checkBash, checkFile, check } from './implementer-guard.mjs';
 import { parsePorcelain, packagesToCheck, preloadedSkills, loadedSkills, missingSkills } from './implementer-stop-check.mjs';
 import { checkReviewerCommand, profileFromArgv } from './reviewer-readonly-bash.mjs';
-import { checkArchReport, checkVerifierReport, stepIds, tableRows, section } from './reviewer-stop-check.mjs';
+import { checkArchReport, checkVerifierReport, stepIds, tableRows, section, cells } from './reviewer-stop-check.mjs';
 import { toolUses, firstUserText, finalReport } from './lib/transcript.mjs';
 import { checkTestWriterBash, checkTestWriterFile } from './test-writer-guard.mjs';
 import { PROFILES, testFilesByPackage, agentFromArgv } from './implementer-stop-check.mjs';
@@ -312,6 +312,25 @@ test('stop-check verifier: missing step, Met without evidence, unknown verdict',
   assert.deepEqual(checkVerifierReport(matrix(['| R1 | spec | x | Inspection | Partially met | `a.ts:2` |']), 'plan without steps'), []);
 });
 
+test('stop-check verifier: evidence is read from the Evidence column only; escaped pipes stay in their cell', () => {
+  // Seen live: a backticked word in Requirement let "same as S1" pass as evidence.
+  const borrowed = checkVerifierReport(matrix([
+    '| S1 | plan | a | Inspection | Met | `a.ts:3` |',
+    '| S2 | plan | b | Inspection | Met | `b.tsx:9` |',
+    '| R6 | spec §Contracts | both copies, `nullish` | Inspection | Met | same as S1 |',
+  ]), VERIFY_BRIEF);
+  assert.equal(borrowed.length, 1);
+  assert.match(borrowed[0], /R6: "Met" without evidence/);
+  assert.deepEqual(cells('| O2 | out | x | Met | `git diff a b \\| grep -i x` → none |'), ['O2', 'out', 'x', 'Met', '`git diff a b \\| grep -i x` → none']);
+  assert.deepEqual(checkVerifierReport(matrix([
+    '| S1 | plan | a | Inspection | Met | `a.ts:3` |',
+    '| S2 | plan | b | Inspection | Met | `b.tsx:9` |',
+    '| O2 | plan Scope Out | no index | Inspection | Met | `git diff a b -- server \\| grep -in "index("` → no match |',
+  ]), VERIFY_BRIEF), []);
+  const headerless = '| S1 | plan | `a.ts:3` | Inspection | Met | looks fine |\n| S2 | plan | b | Inspection | Met | `b.tsx:9` |';
+  assert.match(checkVerifierReport(headerless, VERIFY_BRIEF)[0], /S1: "Met" without evidence/);
+});
+
 test('stop-check arch: lint:arch required for server changes, findings need path:line', () => {
   const report = (rows) => ['## Architecture Review', '### Findings', '| ID | Severity | Location | Rule | Evidence | Why | Direction |', '|---|---|---|---|---|---|---|', ...rows, '### Pre-existing', '- none'].join('\n');
   assert.match(checkArchReport(report([]), { serverChanged: true, ranLint: false })[0], /lint:arch/);
@@ -320,6 +339,9 @@ test('stop-check arch: lint:arch required for server changes, findings need path
   assert.deepEqual(checkArchReport(report(['| A1 | WARNING | `server/src/modules/x/routes.ts:42` | onion | `import db` | y | z |']), { serverChanged: true, ranLint: true }), []);
   const bad = checkArchReport(report(['| A2 | WARNING | routes file | onion | imports db | y | z |']), { serverChanged: true, ranLint: true });
   assert.match(bad[0], /A2 has no path:line/);
+  const inWhy = checkArchReport(report(['| A3 | WARNING | routes file | onion | imports db | like `server/src/app.ts:1` | z |']), { serverChanged: true, ranLint: true });
+  assert.match(inWhy[0], /A3 has no path:line/);
+  assert.deepEqual(checkArchReport(report(['| A4 | WARNING | routes file | onion | `server/src/modules/x/routes.ts:7` imports db | y | z |']), { serverChanged: true, ranLint: true }), []);
   assert.deepEqual(checkArchReport(report(['| — | — | — | — | — | — | — |']), { serverChanged: true, ranLint: true }), []);
 });
 

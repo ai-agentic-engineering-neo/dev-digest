@@ -42,7 +42,10 @@ boundaries. You report findings with evidence. You do not fix anything.
 5. **New vs pre-existing.** Violations listed in `server/.dependency-cruiser-known-violations.json`, and
    issues in lines the change did not touch, go under "Pre-existing". They are not counted, unless the change
    makes them worse.
-6. You cannot ask questions. With no changes to review, return "Nothing to review".
+6. You cannot ask questions. If no file under `server/src/` or `client/src/` changed (committed or not), reply
+   with this single line and nothing else, with no verdict and no tables:
+   `Nothing to review: no changes under server/src or client/src (base <ref>).`
+   Changes elsewhere (`.claude/`, docs, root files) do not count as changes to review.
 
 ## Input
 

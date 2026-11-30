@@ -67,7 +67,8 @@ export class DrizzleIntentRepository implements IntentRepository {
     return row ? rowToRecord(row.intent) : null;
   }
 
-  async upsert(intent: NewPrIntent): Promise<PrIntentRecord> {
+  /** Writes only when the PR belongs to the workspace; null otherwise. Check and write share one transaction. */
+  async upsert(workspaceId: string, intent: NewPrIntent): Promise<PrIntentRecord | null> {
     const values = {
       intent: intent.summary,
       inScope: intent.inScope,
@@ -81,12 +82,19 @@ export class DrizzleIntentRepository implements IntentRepository {
       derivedAt: new Date(),
       trace: intent.trace,
     };
-    const [row] = await this.db
-      .insert(t.prIntent)
-      .values({ prId: intent.prId, ...values })
-      .onConflictDoUpdate({ target: t.prIntent.prId, set: values })
-      .returning();
-    return rowToRecord(row!);
+    return this.db.transaction(async (tx) => {
+      const [owned] = await tx
+        .select({ id: t.pullRequests.id })
+        .from(t.pullRequests)
+        .where(and(eq(t.pullRequests.workspaceId, workspaceId), eq(t.pullRequests.id, intent.prId)));
+      if (!owned) return null;
+      const [row] = await tx
+        .insert(t.prIntent)
+        .values({ prId: intent.prId, ...values })
+        .onConflictDoUpdate({ target: t.prIntent.prId, set: values })
+        .returning();
+      return rowToRecord(row!);
+    });
   }
 
   async syncPullSnapshot(

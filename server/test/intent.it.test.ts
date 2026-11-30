@@ -4,6 +4,7 @@ import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
+import { DrizzleIntentRepository } from '../src/modules/intent/repository.js';
 import * as t from '../src/db/schema.js';
 import {
   MockEmbedder,
@@ -191,6 +192,43 @@ d('intent (Testcontainers pg)', () => {
     ]);
     expect(intent.confidence).toBe('low');
     await a.close();
+  });
+
+  it('repository reads and writes stay inside the workspace', async () => {
+    const pr = await makePr();
+    const repo = new DrizzleIntentRepository(pg.handle.db);
+    const otherWs = '00000000-0000-4000-8000-000000000000';
+    const intent = {
+      prId: pr.id,
+      headSha: 'a1b2c3d4',
+      summary: 'Injected from another workspace',
+      inScope: [],
+      outOfScope: [],
+      confidence: 'low' as const,
+      sources: [],
+      missingContext: [],
+      provider: 'openrouter',
+      model: 'm',
+      trace: {
+        call: 'intent_classifier' as const,
+        provider: 'openrouter',
+        model: 'm',
+        parts: [],
+        tokens_in: 0,
+        tokens_out: 0,
+        cost_usd: null,
+        attempts: 1,
+        duration_ms: 0,
+        sources: [],
+        confidence: 'low' as const,
+      },
+    };
+    expect(await repo.listFiles(otherWs, pr.id)).toEqual([]);
+    expect(await repo.upsert(otherWs, intent)).toBeNull();
+    expect(await pg.handle.db.select().from(t.prIntent).where(eq(t.prIntent.prId, pr.id))).toEqual([]);
+
+    expect(await repo.listFiles(workspaceId, pr.id)).toHaveLength(1);
+    expect((await repo.upsert(workspaceId, intent))?.summary).toBe('Injected from another workspace');
   });
 
   it('404 for an unknown PR, 422 for a bad id', async () => {

@@ -49,7 +49,8 @@ class InMemoryIntents implements IntentRepository {
   async get(workspaceId: string, prId: string) {
     return workspaceId === WS && prId === this.pull.id ? this.stored : null;
   }
-  async upsert(i: NewPrIntent): Promise<PrIntentRecord> {
+  async upsert(workspaceId: string, i: NewPrIntent): Promise<PrIntentRecord | null> {
+    if (workspaceId !== WS) return null;
     this.upserts.push(i);
     this.stored = {
       pr_id: i.prId,

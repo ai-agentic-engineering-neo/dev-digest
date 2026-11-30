@@ -50,7 +50,8 @@ export interface IntentRepository {
   /** The stored intent of a workspace PR, or null. */
   get(workspaceId: string, prId: string): Promise<PrIntentRecord | null>;
   /** Insert or replace the PR's intent (one row per PR). */
-  upsert(intent: NewPrIntent): Promise<PrIntentRecord>;
+  /** Scoped like the reads: null when the PR is not in the workspace. */
+  upsert(workspaceId: string, intent: NewPrIntent): Promise<PrIntentRecord | null>;
   /** Refresh the persisted PR body/head SHA when GitHub has newer values. */
   syncPullSnapshot(workspaceId: string, prId: string, snapshot: { body: string | null; headSha: string }): Promise<void>;
 }

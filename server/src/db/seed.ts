@@ -6,7 +6,10 @@ import {
   GENERAL_REVIEWER_PROMPT,
   SECURITY_REVIEWER_PROMPT,
   PERFORMANCE_REVIEWER_PROMPT,
+  TEST_QUALITY_REVIEWER_PROMPT,
+  API_CONTRACT_REVIEWER_PROMPT,
 } from './seed-prompts.js';
+import { SEED_SKILLS } from './seed-skills.js';
 
 /** Default provider/model for the built-in reviewer agents. */
 const DEFAULT_PROVIDER = 'openrouter' as const;
@@ -175,6 +178,71 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     ]);
   }
 
+  // ---- PR #482 intent (idempotent; also fills a DB seeded before the intent layer) ----
+  await db
+    .insert(t.prIntent)
+    .values({
+      prId: pr!.id,
+      intent: 'Add rate limiting to public API endpoints to prevent abuse from unauthenticated clients.',
+      inScope: [
+        'Add middleware for rate limiting',
+        'Apply to /api/public/* routes',
+        'Return 429 with Retry-After header',
+      ],
+      outOfScope: [
+        'Authentication changes',
+        'Adding new endpoints',
+        'Logging / observability for the limiter',
+      ],
+      risks: [
+        {
+          kind: 'auth',
+          title: 'Auth surface touched',
+          explanation: 'The limiter sits in front of public routes that unauthenticated clients can reach.',
+          severity: 'high',
+          file_refs: ['src/api/public/webhooks.ts'],
+        },
+        {
+          kind: 'dependency',
+          title: 'New dependency: ioredis',
+          explanation: 'The limiter keeps its counters in Redis through a new client library.',
+          severity: 'medium',
+          file_refs: ['src/middleware/ratelimit.ts'],
+        },
+        {
+          kind: 'performance',
+          title: 'Adds Redis round-trip per request',
+          explanation: 'Every limited request waits for Redis before it is handled.',
+          severity: 'medium',
+          file_refs: ['src/middleware/ratelimit.ts'],
+        },
+      ],
+      sources: [
+        {
+          kind: 'title',
+          ref: 'title',
+          role: null,
+          status: 'read',
+          reason: null,
+          changed_in_pr: false,
+          chars: pr!.title.length,
+        },
+        {
+          kind: 'description',
+          ref: 'description',
+          role: null,
+          status: 'read',
+          reason: null,
+          changed_in_pr: false,
+          chars: pr!.body?.length ?? 0,
+        },
+      ],
+      confidence: 'partial',
+      model: 'seed',
+      headSha: pr!.headSha,
+    })
+    .onConflictDoNothing();
+
   // ---- built-in agents (the three starter presets) ----
   // Prompt bodies live in ./seed-prompts.ts (mirrored in docs/agent-prompts/*.md).
   const seedAgents: Array<typeof t.agents.$inferInsert> = [
@@ -211,6 +279,28 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       version: 1,
       createdBy: userId,
     },
+    {
+      workspaceId,
+      name: 'Test Quality Reviewer',
+      description: 'Checks that changed behavior is covered by meaningful, non-brittle tests.',
+      provider: DEFAULT_PROVIDER,
+      model: DEFAULT_MODEL,
+      systemPrompt: TEST_QUALITY_REVIEWER_PROMPT,
+      enabled: true,
+      version: 1,
+      createdBy: userId,
+    },
+    {
+      workspaceId,
+      name: 'API Contract Reviewer',
+      description: 'Finds breaking changes, response-schema drift and versioning gaps in API changes.',
+      provider: DEFAULT_PROVIDER,
+      model: DEFAULT_MODEL,
+      systemPrompt: API_CONTRACT_REVIEWER_PROMPT,
+      enabled: true,
+      version: 1,
+      createdBy: userId,
+    },
   ];
   for (const a of seedAgents) {
     const [existing] = await db
@@ -218,6 +308,49 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       .from(t.agents)
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, a.name)));
     if (!existing) await db.insert(t.agents).values(a);
+  }
+
+  // ---- built-in skills (idempotent by workspace+name; never overwrite user edits) ----
+  const agentIdByName = new Map<string, string>();
+  for (const a of await db.select().from(t.agents).where(eq(t.agents.workspaceId, workspaceId))) {
+    agentIdByName.set(a.name, a.id);
+  }
+  const nextOrder = new Map<string, number>(); // agent name → next link position
+  for (const sk of SEED_SKILLS) {
+    let [row] = await db
+      .select()
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.name, sk.name)));
+    if (!row) {
+      [row] = await db
+        .insert(t.skills)
+        .values({
+          workspaceId,
+          name: sk.name,
+          description: sk.description,
+          type: sk.type,
+          source: 'manual',
+          body: sk.body,
+          enabled: true,
+          version: 1,
+        })
+        .returning();
+      await db
+        .insert(t.skillVersions)
+        .values({ skillId: row!.id, version: 1, body: sk.body })
+        .onConflictDoNothing();
+    }
+    for (const agentName of sk.agents) {
+      const order = nextOrder.get(agentName) ?? 0;
+      nextOrder.set(agentName, order + 1);
+      const agentId = agentIdByName.get(agentName);
+      if (!agentId) continue;
+      // DO NOTHING keeps a user's later reorder/attach intact on re-seed.
+      await db
+        .insert(t.agentSkills)
+        .values({ agentId, skillId: row!.id, order })
+        .onConflictDoNothing();
+    }
   }
 
   return { workspaceId, userId };

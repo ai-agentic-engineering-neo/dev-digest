@@ -159,7 +159,7 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
 
   it('runs a review: map-reduce + grounding drops the hallucinated finding, keeps the valid one', async () => {
     const app = await appWith(REVIEW_FIXTURE);
-    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
 
     const agent = (
       await app.inject({
@@ -209,6 +209,26 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(run!.findingsCount).toBe(1);
     expect(run!.grounding).toBe('1/2 passed');
 
+    // Run Cost Badge: the mock LLM reports a cost per call; it must be persisted
+    // on the run row, in the trace stats, in the run history and on the PR list
+    // (summed over the latest done run per agent — here a single agent).
+    expect(run!.costUsd).toBeGreaterThan(0);
+    expect(trace.stats.cost_usd).toBe(run!.costUsd);
+
+    const history = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/runs` })).json();
+    expect(history.find((r: { run_id: string }) => r.run_id === runId).cost_usd).toBe(run!.costUsd);
+
+    const list = (await app.inject({ method: 'GET', url: `/repos/${repo.id}/pulls` })).json();
+    expect(list.find((p: { id: string }) => p.id === pr.id).cost_usd).toBeCloseTo(run!.costUsd!);
+
+    await app.close();
+  });
+
+  it('a PR that was never reviewed has cost_usd null on the list (no data → "—", not 0)', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const list = (await app.inject({ method: 'GET', url: `/repos/${repo.id}/pulls` })).json();
+    expect(list.find((p: { id: string }) => p.id === pr.id).cost_usd).toBeNull();
     await app.close();
   });
 
@@ -286,6 +306,31 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     // The replay buffer should contain our log lines as SSE `data:` frames.
     expect(sse.payload).toContain('Starting review');
     expect(sse.payload).toContain('Citation grounding');
+    await app.close();
+  });
+
+  it('tenancy: /runs/:id/{cancel,trace,events} 404 for a run in another workspace and do not touch it', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const db = pg.handle.db;
+    const [otherWs] = await db.insert(t.workspaces).values({ name: 'other-tenant' }).returning();
+    const [foreign] = await db
+      .insert(t.agentRuns)
+      .values({ workspaceId: otherWs!.id, status: 'running' })
+      .returning();
+    await db.insert(t.runTraces).values({ runId: foreign!.id, trace: { secret: 'tenant-b' } });
+
+    const cancel = await app.inject({ method: 'POST', url: `/runs/${foreign!.id}/cancel` });
+    const trace = await app.inject({ method: 'GET', url: `/runs/${foreign!.id}/trace` });
+    const events = await app.inject({ method: 'GET', url: `/runs/${foreign!.id}/events` });
+
+    expect(cancel.statusCode).toBe(404);
+    expect(trace.statusCode).toBe(404);
+    expect(events.statusCode).toBe(404);
+    expect(trace.payload).not.toContain('tenant-b');
+
+    // The foreign run must be untouched (cancel was rejected before any write).
+    const [after] = await db.select().from(t.agentRuns).where(eq(t.agentRuns.id, foreign!.id));
+    expect(after!.status).toBe('running');
     await app.close();
   });
 

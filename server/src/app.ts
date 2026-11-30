@@ -67,6 +67,9 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
 
   const container = new Container(config, db, opts.overrides);
   app.decorate('container', container);
+  if (config.promptLogDowngraded) {
+    app.log.warn('PROMPT_LOG=verbose works only on a local, non-production, non-CI API; using summary');
+  }
 
   // Reap runs left 'running' by a previous (now-dead) process — otherwise they
   // show as perpetually "running" in the UI and can't be cancelled (no runner).
@@ -172,9 +175,11 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     }
     app.log.error(err);
     const e = err as { statusCode?: number; message?: string };
-    reply.status(e.statusCode ?? 500).send({
-      error: { code: 'internal_error', message: e.message ?? 'Internal error' },
-    });
+    const status = e.statusCode ?? 500;
+    // 4xx from Fastify itself (bad JSON, payload too large, …) carry safe,
+    // client-facing messages. 5xx messages can expose internals — keep generic.
+    const message = status >= 500 ? 'Internal error' : (e.message ?? 'Request failed');
+    reply.status(status).send({ error: { code: 'internal_error', message } });
   });
 
   // Register feature modules from the static registry (src/modules/index.ts).

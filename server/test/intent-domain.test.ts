@@ -34,17 +34,42 @@ describe('sanitizeRef', () => {
 describe('parseIssueRefs', () => {
   it('finds closing keywords (#N, owner/repo#N) and GitHub issue/PR URLs, skipping the PR itself', () => {
     const body = [
-      'Closes #12, fixes acme/web#3 and resolved #12 again.',
+      'Closes #12, fixes: #5 and resolved #12 again.',
       'See https://github.com/acme/api/issues/40 and https://github.com/acme/api/pull/7.',
       'Mentions #99 without a keyword.',
     ].join('\n');
-    const refs = parseIssueRefs(body, REPO, 7);
-    expect(refs.map((r) => r.ref)).toEqual(['#12', 'acme/web#3', '#40']);
-    expect(refs[1]!.repo).toEqual({ owner: 'acme', name: 'web' });
+    const { refs, unavailable } = parseIssueRefs(body, REPO, 7);
+    expect(refs.map((r) => r.ref)).toEqual(['#12', '#5', '#40']);
+    expect(refs[0]!.repo).toEqual(REPO);
+    expect(unavailable).toEqual([]);
+  });
+
+  it('lists issues in other repos as unavailable, never as refs to fetch', () => {
+    const body = 'Fixes other-org/private#5. See https://github.com/acme/web/issues/3 and acme/api#8 via fixes ACME/API#8.';
+    const { refs, unavailable } = parseIssueRefs(body, REPO, 7);
+    expect(refs.map((r) => r.ref)).toEqual(['#8']);
+    expect(unavailable).toEqual([
+      { kind: 'linked_issue', ref: 'other-org/private#5', reason: 'cross-repo link' },
+      { kind: 'linked_issue', ref: 'acme/web#3', reason: 'cross-repo link' },
+    ]);
   });
 
   it('returns nothing for an empty body', () => {
-    expect(parseIssueRefs(null, REPO, 1)).toEqual([]);
+    expect(parseIssueRefs(null, REPO, 1)).toEqual({ refs: [], unavailable: [] });
+  });
+
+  it('stays fast on a hostile description (no quadratic regex backtracking)', () => {
+    const hostile = [
+      `fix${' '.repeat(60_000)}`,
+      `http://a${'.'.repeat(60_000)}a`,
+      `fixes:${' \t'.repeat(30_000)}x`,
+    ];
+    for (const body of hostile) {
+      const start = performance.now();
+      parseIssueRefs(body, REPO, 7);
+      parseDocLinks(body, REPO);
+      expect(performance.now() - start).toBeLessThan(250);
+    }
   });
 });
 

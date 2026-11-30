@@ -30,7 +30,8 @@ export function IntentCard({ prId }: { prId: string }) {
     );
   }
 
-  if (query.isError) {
+  // A failed refetch keeps the last good data (TanStack Query 5): show the error only when there is nothing to show.
+  if (!query.data) {
     return (
       <Card>
         <ErrorState title={t("loadError")} onRetry={() => query.refetch()} />

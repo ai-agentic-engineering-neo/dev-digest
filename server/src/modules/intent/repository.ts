@@ -45,7 +45,7 @@ export class DrizzleIntentRepository implements IntentRepository {
     return row ?? null;
   }
 
-  async listFiles(prId: string): Promise<IntentPullFile[]> {
+  async listFiles(workspaceId: string, prId: string): Promise<IntentPullFile[]> {
     return this.db
       .select({
         path: t.prFiles.path,
@@ -54,7 +54,8 @@ export class DrizzleIntentRepository implements IntentRepository {
         patch: t.prFiles.patch,
       })
       .from(t.prFiles)
-      .where(eq(t.prFiles.prId, prId));
+      .innerJoin(t.pullRequests, eq(t.pullRequests.id, t.prFiles.prId))
+      .where(and(eq(t.pullRequests.workspaceId, workspaceId), eq(t.prFiles.prId, prId)));
   }
 
   async get(workspaceId: string, prId: string): Promise<PrIntentRecord | null> {

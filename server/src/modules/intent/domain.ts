@@ -55,6 +55,19 @@ export interface DocLinks {
   unavailable: UnavailableRef[];
 }
 
+export interface IssueLinks {
+  /** Same-repo issues/PRs to fetch. */
+  refs: IssueRef[];
+  /** Issues in other repos: listed, never fetched with the user's token. */
+  unavailable: UnavailableRef[];
+}
+
+/**
+ * Only this much of the description is scanned for links. The prompt uses far less, and a bound keeps
+ * the regex scans cheap on a hostile body (GitHub allows 65,536 chars).
+ */
+export const MAX_PARSE_CHARS = 20_000;
+
 /** The stored intent a review run uses, and how it relates to the reviewed head. */
 export interface ReviewIntentContext {
   record: PrIntentRecord;
@@ -88,17 +101,23 @@ export function sanitizeRef(ref: string): string {
 }
 
 const URL_RE = /https?:\/\/[^\s<>()[\]"'`]+/gi;
-const TRAILING_PUNCT = /[.,;:!?]+$/;
 const IMAGE_EXT = /\.(png|jpe?g|gif|svg|webp|bmp|ico|mp4|mov|webm)$/i;
 const GITHUB_HOSTS = new Set(['github.com', 'www.github.com']);
 /** Hosts that serve attachments/images, never tickets or specs. */
 const IGNORED_HOSTS = /(^|\.)githubusercontent\.com$|(^|\.)shields\.io$/i;
 
-function extractUrls(text: string): string[] {
-  return (text.match(URL_RE) ?? []).map((u) => u.replace(TRAILING_PUNCT, ''));
+/** Drops trailing `.,;:!?`. A loop, not `/[.,;:!?]+$/`: that regex is quadratic on long punctuation runs. */
+function trimTrailingPunct(u: string): string {
+  let end = u.length;
+  while (end > 0 && '.,;:!?'.includes(u[end - 1]!)) end--;
+  return u.slice(0, end);
 }
 
-function sameRepo(a: RepoCoords, b: RepoCoords): boolean {
+function extractUrls(text: string): string[] {
+  return (text.match(URL_RE) ?? []).map(trimTrailingPunct);
+}
+
+export function sameRepo(a: RepoCoords, b: RepoCoords): boolean {
   return a.owner.toLowerCase() === b.owner.toLowerCase() && a.name.toLowerCase() === b.name.toLowerCase();
 }
 
@@ -131,16 +150,21 @@ function decode(segment: string): string {
   }
 }
 
+// `(?:\s*:)?\s+`, not `\s*:?\s+`: the latter splits one whitespace run in O(n) ways and backtracks quadratically.
 const CLOSING_KEYWORD_RE =
-  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:([\w.-]+)\/([\w.-]+))?#(\d+)\b/gi;
+  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?:\s*:)?\s+(?:([\w.-]+)\/([\w.-]+))?#(\d+)\b/gi;
 
 /**
  * Issues/PRs the description points at: closing keywords with `#N` or
  * `owner/repo#N`, and plain github.com issue/PR URLs. The PR itself is skipped.
+ * Refs to other repos go to `unavailable` ("cross-repo link"): the PR author picks
+ * them, and fetching them would read whatever the user's token can see.
  */
-export function parseIssueRefs(body: string | null, repo: RepoCoords, prNumber: number): IssueRef[] {
-  if (!body) return [];
-  const out: IssueRef[] = [];
+export function parseIssueRefs(body: string | null, repo: RepoCoords, prNumber: number): IssueLinks {
+  if (!body) return { refs: [], unavailable: [] };
+  const text = body.slice(0, MAX_PARSE_CHARS);
+  const refs: IssueRef[] = [];
+  const unavailable: UnavailableRef[] = [];
   const seen = new Set<string>();
   const add = (target: RepoCoords, n: number) => {
     if (!Number.isInteger(n) || n <= 0) return;
@@ -149,20 +173,21 @@ export function parseIssueRefs(body: string | null, repo: RepoCoords, prNumber: 
     const key = ref.toLowerCase();
     if (seen.has(key)) return;
     seen.add(key);
-    out.push({ repo: target, number: n, ref });
+    if (sameRepo(repo, target)) refs.push({ repo: target, number: n, ref });
+    else unavailable.push({ kind: 'linked_issue', ref, reason: 'cross-repo link' });
   };
-  for (const m of body.matchAll(CLOSING_KEYWORD_RE)) {
+  for (const m of text.matchAll(CLOSING_KEYWORD_RE)) {
     const target = m[1] && m[2] ? { owner: m[1], name: m[2] } : repo;
     add(target, Number(m[3]));
   }
-  for (const raw of extractUrls(body)) {
+  for (const raw of extractUrls(text)) {
     const u = tryUrl(raw);
     if (!u || !GITHUB_HOSTS.has(u.hostname.toLowerCase())) continue;
     const [owner, name, type, num] = u.pathname.split('/').filter(Boolean);
     if (!owner || !name || (type !== 'issues' && type !== 'pull') || !num || !/^\d+$/.test(num)) continue;
     add({ owner, name }, Number(num));
   }
-  return out;
+  return { refs, unavailable };
 }
 
 function tryUrl(raw: string): URL | null {
@@ -194,6 +219,7 @@ const RELATIVE_MD_RE = /(?:^|[\s([`'"])((?:\.\/)?(?:[\w.-]+\/)*[\w.-]+\.md)(?=$|
  */
 export function parseDocLinks(body: string | null, repo: RepoCoords): DocLinks {
   if (!body) return { docs: [], unavailable: [] };
+  const text = body.slice(0, MAX_PARSE_CHARS);
   const docs: DocRef[] = [];
   const unavailable: UnavailableRef[] = [];
   const seenDocs = new Set<string>();
@@ -211,7 +237,7 @@ export function parseDocLinks(body: string | null, repo: RepoCoords): DocLinks {
     unavailable.push({ kind, ref, reason });
   };
 
-  const urls = extractUrls(body);
+  const urls = extractUrls(text);
   for (const raw of urls) {
     const u = tryUrl(raw);
     if (!u) continue;
@@ -239,7 +265,7 @@ export function parseDocLinks(body: string | null, repo: RepoCoords): DocLinks {
   }
 
   // Repo-relative markdown paths, outside of URLs.
-  const withoutUrls = urls.reduce((text, u) => text.split(u).join(' '), body);
+  const withoutUrls = urls.reduce((acc, u) => acc.split(u).join(' '), text);
   for (const m of withoutUrls.matchAll(RELATIVE_MD_RE)) {
     const path = safeRepoPath(m[1] ?? '');
     if (path) addDoc(path, null, path);

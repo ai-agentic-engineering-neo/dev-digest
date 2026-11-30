@@ -64,7 +64,7 @@ describe("IntentCard", () => {
     const sources = within(screen.getByRole("list", { name: "Sources" }));
     expect(sources.getByText("Description")).toBeInTheDocument();
     expect(sources.getByText("fetched")).toBeInTheDocument();
-    expect(sources.getByText("unavailable").closest("[title]")).toHaveAttribute("title", "not a GitHub link");
+    expect(sources.getByTitle("not a GitHub link")).toHaveTextContent("unavailable");
 
     expect(screen.getByRole("note")).toHaveTextContent("Jira ticket PAY-12 could not be fetched");
     expect(screen.queryByText("Stale")).not.toBeInTheDocument();
@@ -128,5 +128,15 @@ describe("IntentCard", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load the PR intent");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(refetch).toHaveBeenCalled();
+  });
+
+  it("keeps the loaded intent when a background refetch fails", () => {
+    queryState.mockReturnValue({
+      ...loaded({ intent: INTENT, stale: false, current_head_sha: INTENT.head_sha }),
+      isError: true,
+    });
+    renderCard();
+    expect(screen.getByText(INTENT.summary)).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load the PR intent")).not.toBeInTheDocument();
   });
 });

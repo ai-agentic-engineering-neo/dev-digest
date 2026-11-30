@@ -23,6 +23,7 @@ import {
   mergeMissingContext,
   parseDocLinks,
   parseIssueRefs,
+  sameRepo,
   partsWithTokens,
   sanitizeRef,
   traceSources,
@@ -284,7 +285,7 @@ export class IntentService {
     // Files: paths, counts, hunk headers only.
     const files: IntentPullFile[] = detail
       ? detail.files.map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions, patch: f.patch ?? null }))
-      : await this.deps.repo.listFiles(pull.id);
+      : await this.deps.repo.listFiles(workspaceId, pull.id);
     sources.push({
       kind: 'files',
       ref: `${files.length} file(s)`,
@@ -344,23 +345,32 @@ export class IntentService {
         chars: Math.min(text.length, LIMITS.issueChars),
       });
     };
-    const label = (target: RepoCoords, n: number) =>
-      target.owner.toLowerCase() === repo.owner.toLowerCase() && target.name.toLowerCase() === repo.name.toLowerCase()
-        ? `#${n}`
-        : `${target.owner}/${target.name}#${n}`;
-
     if (gh) {
       const closing = await this.bounded(() => gh.getClosingIssues(repo, prNumber), deadline).catch(() => []);
       for (const c of closing) {
         if (out.length >= LIMITS.issues) break;
-        const ref = label(c.repo, c.number);
+        // Closing issues in other repos come back with the user's token too; list them, don't read them.
+        if (!sameRepo(repo, c.repo)) {
+          const ref = `${c.repo.owner}/${c.repo.name}#${c.number}`;
+          if (seen.has(ref.toLowerCase())) continue;
+          seen.add(ref.toLowerCase());
+          markUnavailable({ kind: 'linked_issue', ref, reason: 'cross-repo link' });
+          continue;
+        }
+        const ref = `#${c.number}`;
         if (seen.has(ref.toLowerCase())) continue;
         seen.add(ref.toLowerCase());
         add(ref, c.title, c.body);
       }
     }
+    const links = parseIssueRefs(body, repo, prNumber);
+    for (const u of links.unavailable) {
+      if (seen.has(u.ref.toLowerCase())) continue;
+      seen.add(u.ref.toLowerCase());
+      markUnavailable(u);
+    }
     let attempted = out.length;
-    for (const r of parseIssueRefs(body, repo, prNumber)) {
+    for (const r of links.refs) {
       if (attempted >= LIMITS.issues) break;
       if (seen.has(r.ref.toLowerCase())) continue;
       seen.add(r.ref.toLowerCase());

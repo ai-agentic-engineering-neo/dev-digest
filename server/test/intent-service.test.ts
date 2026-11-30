@@ -254,6 +254,20 @@ describe('IntentService.derive', () => {
     expect(prompt).toContain('Unavailable sources');
   });
 
+  it('never reads issues in other repos, from the body or from closing references', async () => {
+    const github = new MockGitHubClient({
+      detail: detail({ body: 'Fixes other-org/private#5. Closes #9.' }),
+      closingIssues: [{ repo: { owner: 'other-org', name: 'secret' }, number: 1, title: 'Private', body: 'PRIVATE TEXT' }],
+    });
+    const { service, llm } = setup({ github });
+    const res = await service.derive(WS, PULL.id);
+    expect(github.issueReads).toEqual([{ repo: { owner: 'acme', name: 'api' }, n: 9 }]);
+    for (const ref of ['other-org/secret#1', 'other-org/private#5']) {
+      expect(res.intent!.sources).toContainEqual({ kind: 'linked_issue', ref, status: 'unavailable', reason: 'cross-repo link' });
+    }
+    expect(promptText(llm)).not.toContain('PRIVATE TEXT');
+  });
+
   it('a linked issue that cannot be fetched is listed as unavailable, not invented', async () => {
     const github = new MockGitHubClient({ detail: detail({ body: 'Closes #404.' }), missingIssues: [404] });
     const { service, llm } = setup({ github });

@@ -46,7 +46,7 @@ export interface NewPrIntent {
 export interface IntentRepository {
   /** The PR, scoped to the workspace. */
   findPull(workspaceId: string, prId: string): Promise<IntentPull | null>;
-  listFiles(prId: string): Promise<IntentPullFile[]>;
+  listFiles(workspaceId: string, prId: string): Promise<IntentPullFile[]>;
   /** The stored intent of a workspace PR, or null. */
   get(workspaceId: string, prId: string): Promise<PrIntentRecord | null>;
   /** Insert or replace the PR's intent (one row per PR). */

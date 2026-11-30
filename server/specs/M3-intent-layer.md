@@ -49,7 +49,7 @@ R7 Observability: prompt composition (part names, chars, token estimate), model,
 | linked_issue | GraphQL closingIssuesReferences(first:5); fallback domain regex close[sd]?/fix(e[sd])?/resolve[sd]? with #N or owner/repo#N → REST getIssue; plain github.com issue/PR URLs in body also fetched | GraphQL/REST | ≤3 issues, 4,000 chars each |
 | spec / plan | same-repo github.com/<o>/<r>/blob/<ref>/<path>.md (ref from URL) and repo-relative *.md paths (at PR head SHA) via repos.getContent; kind=plan if path matches /plan/i else spec | REST | ≤5 docs, 8,000 each, 24,000 total |
 | files | pr_files → path, +/- counts, `@@ … @@ <context>` via hunkHeadersFromPatch(patch) | DB | ≤200 files, ≤5 headers/file, 120 chars each |
-| not fetched | any other host (Jira, Notion, Google Docs, other URLs), tree links, cross-repo blobs | — | missing_context + source status unavailable, confidence drops |
+| not fetched | any other host (Jira, Notion, Google Docs, other URLs), tree links, cross-repo blobs, issues/PRs in other repos (closing refs, `owner/repo#N`, URLs) | — | missing_context + source status unavailable, confidence drops |
 Timeouts: 10 s per fetch, 20 s total. Refs logged without query string/fragment. No generic URL fetcher (SSRF avoidance).
 
 ## Call sequence
@@ -170,3 +170,6 @@ Implemented on `feat/m3-intent-layer`. Accepted deviations from the plan above:
 - One `IntentService` per app: `intent/module.ts` memoises it per `Container` (WeakMap), the intent routes use it through
   `makeIntentModule`, the review executor through `intentForReview` (narrow `ReviewIntentPort` = `ensureForReview`). Concurrent
   `POST /pulls/:id/intent` and review start on one PR share one classifier call. `intent/index.ts` does not export `makeIntentModule`.
+- Issues are read from the PR's own repo only (pr-self-review security finding: the PR author picks `owner/repo#N`, and the
+  user's token would read private issues elsewhere). Cross-repo closing refs, keyword refs and URLs are listed as unavailable with
+  reason `cross-repo link`. Only the first 20,000 chars of the description are scanned for links, and the link regexes are linear.

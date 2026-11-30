@@ -183,6 +183,11 @@ export class ReviewRunExecutor {
 
       const task = taskLine(pull) + rankNote;
 
+      // A skill reaches the prompt only if enabled globally AND on this agent's link.
+      const skillBlocks = (await this.agents.linkedSkills(agent.id))
+        .filter((l) => l.enabled && l.skill.enabled)
+        .map((l) => `### ${l.skill.name}\n${l.skill.body}`);
+
       // ---- Engine: assemble → single-pass → grounding -----------------------
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
@@ -200,6 +205,7 @@ export class ReviewRunExecutor {
         ...(callersDigest ? { callers: callersDigest } : {}),
         // T3 — repo skeleton, same omit-when-empty contract.
         ...(repoMap ? { repoMap } : {}),
+        ...(skillBlocks.length > 0 ? { skills: skillBlocks } : {}),
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
@@ -211,6 +217,8 @@ export class ReviewRunExecutor {
         },
       });
       const { tokensIn, tokensOut, costUsd, grounding } = outcome;
+      const skillsTokens = this.container.tokenizer.count(outcome.assembly.skills ?? '');
+      runLog.info(`skills: ${skillBlocks.length} attached, ${skillsTokens} tokens`);
       // Full precision so the run can be reconciled against the OpenRouter dashboard.
       runLog.result(
         costUsd == null
@@ -275,6 +283,7 @@ export class ReviewRunExecutor {
           cost_usd: costUsd,
           findings: findingRows.length,
           grounding,
+          skills_tokens: skillsTokens,
         },
         prompt_assembly: outcome.assembly,
         tool_calls: outcome.chunks.map((c) => ({

@@ -4,7 +4,10 @@ export function Toggle({
   on,
   onChange,
   size = 18,
+  label,
 }: {
+  /** Accessible name. */
+  label?: string;
   on: boolean;
   onChange: (v: boolean) => void;
   size?: number;
@@ -13,6 +16,7 @@ export function Toggle({
     <button
       onClick={() => onChange(!on)}
       role="switch"
+      aria-label={label}
       aria-checked={on}
       style={{
         width: size * 1.85,

@@ -28,6 +28,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Recurring Errors & Fixes
 
+- 2026-11-30 — A running `pnpm dev` (tsx watch) picks up a new Drizzle column before the DB has it, so existing routes start returning 500 (`GET /agents` after adding `agent_skills.enabled`) while it-tests stay green, because testcontainers migrates fresh — `src/db/schema/*.ts` — after `pnpm db:generate`, run `pnpm db:migrate` against the dev DB too.
+
 - 2026-11-21 — `pnpm typecheck` only covers `src/**` (`tsconfig.json` `include`), so a test insert missing a NOT NULL column (e.g. `t.reviews` without `workspaceId`) type-checks and fails only at runtime with Postgres 23502 — `test/*.it.test.ts` — when inserting rows directly in it-tests, copy every `.notNull()` column without a default from `src/db/schema/*.ts`.
 
 ## Session Notes

@@ -9,12 +9,13 @@
     "menu": {
       "fromFile": "Import from file",
       "fromUrl": "Import from URL",
-      "community": "Search community skills…"
+      "community": "Search community skills…",
+      "create": "Create"
     },
     "empty": {
       "title": "No skills yet",
-      "body": "Import a skill from a file, a URL, or the community catalog.",
-      "cta": "Import from file"
+      "body": "Create a skill, or import one from a .md or .zip file.",
+      "cta": "Create a skill"
     },
     "selectPrompt": {
       "title": "Select a skill",
@@ -84,7 +85,8 @@
       "manual": "Manual",
       "extracted": "Extracted",
       "community": "Community",
-      "imported_url": "Imported"
+      "imported_url": "Imported",
+      "imported_file": "Imported file"
     }
   },
   "preview": {
@@ -96,6 +98,42 @@
     "untrustedNotice": "This skill came from an untrusted source. Its body is stored as data (delimiter-wrapped) and must be vetted before it is enabled for an agent.",
     "bodyLabel": "Skill body (Markdown)",
     "bodyHint": "Saving a changed body creates a new immutable version.",
-    "version": "v{version}"
+    "version": "v{version}",
+    "close": "Close preview",
+    "delete": "Delete",
+    "confirmDelete": "Delete skill \"{name}\"? This cannot be undone."
+  },
+  "card": {
+    "toggle": "Enable {name}"
+  },
+  "form": {
+    "name": "Name",
+    "description": "Description",
+    "descriptionHint": "The description is the skill's interface — write it as a directive (Use when… / Flag…).",
+    "type": "Type",
+    "body": "Body (Markdown)"
+  },
+  "editor": {
+    "createTitle": "Create skill",
+    "editTitle": "Edit skill",
+    "cancel": "Cancel",
+    "create": "Create",
+    "save": "Save"
+  },
+  "import": {
+    "title": "Import a skill",
+    "subtitle": "From a .md file, or a .zip containing SKILL.md",
+    "fileLabel": "Skill file",
+    "confirm": "Confirm import",
+    "trustWarning": "Someone else's skill is someone else's instructions in your agent's prompt. Read the whole body before confirming.",
+    "skipped": "Skipped {count, plural, one {# file} other {# files}} — not unpacked, stored or run:",
+    "errors": {
+      "unsupported": "Only .md and .zip files can be imported.",
+      "too_large": "The file is too large (256 KB for the skill text, 5 MB for an archive).",
+      "invalid_zip": "The archive could not be read.",
+      "no_markdown": "The archive has no SKILL.md or other .md file.",
+      "ambiguous": "The archive has more than one candidate. Keep a single SKILL.md.",
+      "empty": "The skill body is empty."
+    }
   }
 }

@@ -8,7 +8,7 @@ files. Read those before changing behaviour.
 
 | Agent | Responsibility | Model | Tools | Preloaded skills | Hard limits (hooks) |
 |---|---|---|---|---|---|
-| [researcher](researcher.md) | Answers one concrete question from the repo, external sources, or both, with evidence | `sonnet` | Read, Grep, Glob, Bash, WebSearch, WebFetch | — | none. Read-only is a prompt rule only |
+| [researcher](researcher.md) | Answers one concrete question from the repo, external sources, or both, with evidence | `sonnet` | Read, Grep, Glob, Bash, WebSearch, WebFetch | — | [planner-readonly-bash](hooks/planner-readonly-bash.mjs) |
 | [planner](planner.md) | Turns a task into a Development Plan that respects modules, INSIGHTS, architecture skills and the skills the implementer will apply | `opus` | Read, Grep, Glob, Bash, Skill | onion-architecture, frontend-ui-architecture, zod, postgresql-table-design | [planner-readonly-bash](hooks/planner-readonly-bash.mjs) |
 | [implementer](implementer.md) | Executes an approved plan in `client/` and `server/`, runs the touched packages' checks, reports with evidence | `inherit` | Read, Edit, Write, Grep, Glob, Bash, Skill | onion-architecture, frontend-ui-architecture, zod | [implementer-guard](hooks/implementer-guard.mjs), [implementer-stop-check](hooks/implementer-stop-check.mjs) |
 | [test-writer](test-writer.md) | Writes client, server and reviewer-core tests with the project testing skills; proves each test can fail; reports suspected bugs | `inherit` | Read, Edit, Write, Grep, Glob, Bash, Skill | — (loads per test file) | [test-writer-guard](hooks/test-writer-guard.mjs), [implementer-stop-check](hooks/implementer-stop-check.mjs) `--agent test-writer` |

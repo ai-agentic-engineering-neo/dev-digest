@@ -397,6 +397,7 @@ test('agent contract: no nesting, read-only tool sets, hook paths exist, preload
     'architecture-reviewer': ['Read', 'Grep', 'Glob', 'Bash'],
     'plan-verifier': ['Read', 'Grep', 'Glob', 'Bash'],
     planner: ['Read', 'Grep', 'Glob', 'Bash', 'Skill'],
+    researcher: ['Read', 'Grep', 'Glob', 'Bash', 'WebSearch', 'WebFetch'],
   };
   const EXPECTED_SKILLS = {
     'architecture-reviewer': ['onion-architecture', 'frontend-ui-architecture'],
@@ -417,6 +418,10 @@ test('agent contract: no nesting, read-only tool sets, hook paths exist, preload
     if (EXPECTED_SKILLS[fm.name]) assert.deepEqual(fm.skills, EXPECTED_SKILLS[fm.name], `${file}: preloaded skills`);
     for (const s of fm.skills) assert.ok(existsSync(join(ROOT, '.claude/skills', s, 'SKILL.md')), `${file}: skill ${s} exists`);
     for (const p of fm.hookPaths) assert.ok(existsSync(join(ROOT, p)), `${file}: hook ${p} exists`);
+    // An agent without Write/Edit is read-only; with Bash that is only true if a hook guards Bash.
+    if (fm.tools.includes('Bash') && !fm.tools.includes('Write') && !fm.tools.includes('Edit')) {
+      assert.ok(fm.hookPaths.length > 0, `${file}: read-only agent with Bash needs a Bash PreToolUse hook`);
+    }
   }
   for (const name of ['architecture-reviewer', 'plan-verifier', 'test-writer', 'doc-writer']) assert.ok(agents.includes(`${name}.md`), `${name}.md present`);
 });

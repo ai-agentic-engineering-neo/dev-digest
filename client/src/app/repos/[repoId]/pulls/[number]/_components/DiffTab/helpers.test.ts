@@ -1,22 +1,19 @@
 import { describe, it, expect } from "vitest";
 import type { FindingRecord, PrFile, ReviewRecord, SmartDiff } from "@devdigest/shared";
+import { LATEST_REVIEW_CASES } from "../../../../../../../../../server/test/fixtures/latest-review-cases";
 import { countFilesWithFindings, groupFiles, latestFindings } from "./helpers";
 
 const finding = (id: string, extra: Partial<FindingRecord> = {}) =>
   ({ id, file: "a.ts", start_line: 1, dismissed_at: null, ...extra }) as FindingRecord;
-const review = (agent_id: string | null, findings: FindingRecord[]) =>
-  ({ agent_id, findings }) as ReviewRecord;
 const file = (path: string): PrFile => ({ path, additions: 1, deletions: 0 });
 
 describe("latestFindings", () => {
-  it("keeps only the latest review of each agent", () => {
-    const out = latestFindings([
-      review("one", [finding("new")]),
-      review("one", [finding("old")]),
-      review("two", [finding("other")]),
-      review(null, [finding("orphan")]),
-    ]);
-    expect(out.map((f) => f.id)).toEqual(["new", "other"]);
+  // The same table as the server's `pickLatestReviews`; each review holds one finding named after it.
+  it.each(LATEST_REVIEW_CASES)("$name", ({ reviews, picked }) => {
+    const records = reviews.map(
+      (r) => ({ id: r.id, agent_id: r.agentId, kind: r.kind, findings: [finding(r.id)] }) as ReviewRecord,
+    );
+    expect(latestFindings(records).map((f) => f.id)).toEqual(picked);
   });
 });
 

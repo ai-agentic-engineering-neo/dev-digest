@@ -1,4 +1,5 @@
 import { ROLE_ORDER, ROLE_RULES, type FileRole } from './constants.js';
+import { pickLatestReviews } from './latest-reviews.js';
 
 export interface ChangedFile {
   path: string;
@@ -8,6 +9,7 @@ export interface ChangedFile {
 
 export interface ReviewFindings {
   agentId: string | null;
+  kind: 'review' | 'summary';
   findings: { file: string; startLine: number; dismissed: boolean }[];
 }
 
@@ -22,16 +24,12 @@ export function classifyFile(path: string): FileRole {
 }
 
 /**
- * `reviews` must be newest-first. Only the latest review of each agent counts
- * (reviews without an agent cannot be grouped and are skipped, as in the PR
- * list rollup); dismissed findings are left out.
+ * `reviews` must be newest-first. Only the latest reviews count (see
+ * `pickLatestReviews`); dismissed findings are left out.
  */
 export function buildSmartDiff(files: ChangedFile[], reviews: ReviewFindings[]): SmartDiffPlan {
-  const seen = new Set<string>();
   const lines = new Map<string, Set<number>>();
-  for (const review of reviews) {
-    if (!review.agentId || seen.has(review.agentId)) continue;
-    seen.add(review.agentId);
+  for (const review of pickLatestReviews(reviews)) {
     for (const f of review.findings) {
       if (f.dismissed) continue;
       lines.set(f.file, (lines.get(f.file) ?? new Set<number>()).add(f.startLine));

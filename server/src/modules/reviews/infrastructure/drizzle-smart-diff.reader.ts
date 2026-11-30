@@ -30,7 +30,7 @@ export class DrizzleSmartDiffReader implements SmartDiffReader {
 
   async listReviewFindings(workspaceId: string, prId: string): Promise<ReviewFindings[]> {
     const reviews = await this.db
-      .select({ id: t.reviews.id, agentId: t.reviews.agentId })
+      .select({ id: t.reviews.id, agentId: t.reviews.agentId, kind: t.reviews.kind })
       .from(t.reviews)
       .where(and(eq(t.reviews.workspaceId, workspaceId), eq(t.reviews.prId, prId)))
       .orderBy(desc(t.reviews.createdAt));
@@ -46,6 +46,7 @@ export class DrizzleSmartDiffReader implements SmartDiffReader {
       .where(inArray(t.findings.reviewId, reviews.map((r) => r.id)));
     return reviews.map((r) => ({
       agentId: r.agentId,
+      kind: r.kind,
       findings: findings
         .filter((f) => f.reviewId === r.id)
         .map((f) => ({ file: f.file, startLine: f.startLine, dismissed: f.dismissedAt !== null })),

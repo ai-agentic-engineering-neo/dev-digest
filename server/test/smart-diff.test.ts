@@ -4,6 +4,15 @@ import { GetSmartDiff } from '../src/modules/reviews/application/get-smart-diff.
 import type { SmartDiffReader } from '../src/modules/reviews/application/ports.js';
 import { classifyFile } from '../src/modules/reviews/domain/smart-diff.js';
 import { toSmartDiffDto } from '../src/modules/reviews/http/smart-diff.dto.js';
+import { LATEST_REVIEW_CASES } from './fixtures/latest-review-cases.js';
+
+describe('pickLatestReviews', () => {
+  it.each(LATEST_REVIEW_CASES)('$name', async ({ reviews, picked }) => {
+    // Imported here so that a failure of this module stays inside these cases.
+    const { pickLatestReviews } = await import('../src/modules/reviews/domain/latest-reviews.js');
+    expect(pickLatestReviews(reviews).map((r) => r.id)).toEqual(picked);
+  });
+});
 
 describe('classifyFile', () => {
   it.each([
@@ -35,6 +44,14 @@ describe('classifyFile', () => {
     ['build/out.js', 'boilerplate'],
     ['src/api.generated.ts', 'boilerplate'],
     ['public/app.min.js', 'boilerplate'],
+    ['CHANGELOG.md', 'docs'],
+    ['server/tests/a.ts', 'tests'],
+    ['yarn.lock', 'boilerplate'],
+    ['package.json', 'wiring'],
+    ['client/package.json', 'wiring'],
+    ['dist/package.json', 'boilerplate'],
+    ['server/src/db/migrations/meta/_journal.json', 'boilerplate'],
+    ['server/src/db/migrations/0001_x.sql', 'core'],
   ])('%s -> %s', (path, role) => {
     expect(classifyFile(path)).toBe(role);
   });
@@ -49,9 +66,9 @@ describe('GetSmartDiff', () => {
       { path: 'src/a.ts', additions: 2, deletions: 0 },
     ],
     listReviewFindings: async () => [
-      { agentId: 'one', findings: [finding(7), finding(3), finding(9, true)] },
-      { agentId: 'one', findings: [finding(100)] },
-      { agentId: 'two', findings: [finding(3), finding(4)] },
+      { agentId: 'one', kind: 'review', findings: [finding(7), finding(3), finding(9, true)] },
+      { agentId: 'one', kind: 'review', findings: [finding(100)] },
+      { agentId: 'two', kind: 'review', findings: [finding(3), finding(4)] },
     ],
   };
   const useCase = new GetSmartDiff({ reader });
@@ -62,6 +79,31 @@ describe('GetSmartDiff', () => {
     expect(dto.groups[0]!.files[0]!.finding_lines).toEqual([3, 4, 7]);
     expect(dto.groups[4]!.files[0]!.path).toBe('pnpm-lock.yaml');
     expect(dto.split_suggestion.total_lines).toBe(8);
+  });
+
+  const linesOf = async (reviews: Awaited<ReturnType<SmartDiffReader['listReviewFindings']>>) => {
+    const only = new GetSmartDiff({ reader: { ...reader, listReviewFindings: async () => reviews } });
+    const dto = toSmartDiffDto(await only.execute({ workspaceId: 'ws', prId: 'p' }));
+    return dto.groups[0]!.files[0]!.finding_lines;
+  };
+
+  it('includes the lines of the newest review without an agent, not of older ones', async () => {
+    expect(
+      await linesOf([
+        { agentId: null, kind: 'review', findings: [finding(20)] },
+        { agentId: 'one', kind: 'review', findings: [finding(10)] },
+        { agentId: null, kind: 'review', findings: [finding(30)] },
+      ]),
+    ).toEqual([10, 20]);
+  });
+
+  it('ignores a summary, even one newer than the review of the same agent', async () => {
+    expect(
+      await linesOf([
+        { agentId: 'one', kind: 'summary', findings: [finding(40)] },
+        { agentId: 'one', kind: 'review', findings: [finding(10)] },
+      ]),
+    ).toEqual([10]);
   });
 
   it('rejects a PR of another workspace', async () => {

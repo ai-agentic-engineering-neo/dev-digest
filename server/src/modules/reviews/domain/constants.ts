@@ -15,6 +15,8 @@ export const ROLE_RULES: readonly { role: FileRole; patterns: readonly RegExp[] 
       /\.snap$/,
       /\.generated\.[^/]+$/,
       /\.min\.js$/,
+      // Written by drizzle-kit; the SQL migrations themselves stay `core`.
+      /(^|\/)db\/migrations\/meta\//,
     ],
   },
   {
@@ -30,6 +32,7 @@ export const ROLE_RULES: readonly { role: FileRole; patterns: readonly RegExp[] 
     role: 'wiring',
     patterns: [
       /(^|\/)index\.(ts|js)$/,
+      /(^|\/)package\.json$/,
       /(^|\/)[^/]*\.config\.[^/]+$/,
       /(^|\/)tsconfig[^/]*\.json$/,
       /(^|\/)\.eslintrc[^/]*$/,

@@ -14,6 +14,7 @@ import {
   ConfidenceNum,
   Button,
   Markdown,
+  Badge,
   type Severity,
   type Category,
 } from "@devdigest/ui";
@@ -64,12 +65,12 @@ export function FindingCard({
             {accepted && <span style={s.acceptedTag}>{t("finding.accepted")}</span>}
             {dismissed && <span style={s.dismissedTag}>{t("finding.dismissed")}</span>}
             {f.scope === "out" && (
-              // A status label, not a control: no button, and the hint is readable without hover.
-              <span style={s.outOfScopeTag} title={t("finding.outOfScopeHint")}>
-                <Icon.Target size={12} aria-hidden />
+              // A status label, not a control (Chip renders a button). The hint is for screen readers only;
+              // no title, so it is not announced twice.
+              <Badge icon="Target">
                 {t("finding.outOfScope")}
-                <span style={s.srOnly}>: {t("finding.outOfScopeHint")}</span>
-              </span>
+                <span style={s.srOnly}>{t("finding.outOfScopeHint")}</span>
+              </Badge>
             )}
           </div>
           <div style={s.metaRow}>

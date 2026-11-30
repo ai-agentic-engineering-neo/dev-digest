@@ -86,7 +86,8 @@ export class DrizzleIntentRepository implements IntentRepository {
       const [owned] = await tx
         .select({ id: t.pullRequests.id })
         .from(t.pullRequests)
-        .where(and(eq(t.pullRequests.workspaceId, workspaceId), eq(t.pullRequests.id, intent.prId)));
+        .where(and(eq(t.pullRequests.workspaceId, workspaceId), eq(t.pullRequests.id, intent.prId)))
+        .for('share'); // hold the PR row until the write commits
       if (!owned) return null;
       const [row] = await tx
         .insert(t.prIntent)

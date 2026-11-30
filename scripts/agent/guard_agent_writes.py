@@ -40,11 +40,15 @@ GIT_OK = {"log", "show", "blame", "diff", "ls-files", "ls-tree", "cat-file", "re
 GIT_DENY_FLAG_PREFIX = ("--output", "--ext-diff", "--textconv", "--filters", "--exec-path", "--open-files-in-pager", "-O",
                         "--upload-pack", "--receive-pack", "--paginate")
 RG_DENY = ("--pre", "--pre-glob", "-z", "--search-zip", "--hostname-bin")
-BRANCH_LIST_FLAGS = {"--list", "-l", "--show-current", "-a", "-r", "-v", "-vv", "--contains", "--merged", "--no-merged"}
-BRANCH_DENY = {"-d", "-D", "-m", "-M", "-c", "-C", "--delete", "--move", "--copy", "-f", "--force", "--set-upstream-to", "-u",
-               "--unset-upstream", "--edit-description", "--track", "--no-track"}
-TAG_LIST_FLAGS = {"-l", "--list"}
-TAG_DENY = {"-d", "-a", "-s", "-u", "-f", "-m", "-F", "--delete", "--annotate", "--sign", "--force", "--cleanup"}
+# `git branch` / `git tag`: strict allowlist. Every dash-argument must be known (no clusters like -dr, no abbreviations like
+# --del, no `--`), and a positional argument is only a list pattern when a real list flag is present (-v/--verbose alone is not
+# one: `git branch -v name` creates a branch). No positional and no flags = plain listing.
+BRANCH_LIST_FLAGS = {"--list", "-l", "--show-current", "-a", "-r", "--all", "--remotes", "--contains", "--no-contains", "--merged",
+                     "--no-merged", "--points-at"}
+BRANCH_OK_FLAGS = BRANCH_LIST_FLAGS | {"-v", "-vv", "--verbose", "--no-color"}
+TAG_LIST_FLAGS = {"-l", "--list", "-n", "--contains", "--no-contains", "--merged", "--no-merged", "--points-at"}
+TAG_OK_FLAGS = TAG_LIST_FLAGS | {"--no-column"}
+VALUE_FLAGS = {"--contains", "--no-contains", "--merged", "--no-merged", "--points-at"}  # also accepted as --flag=value
 GIT_EXEC_CONFIG = re.compile(r"^(diff\.external|diff\..+\.(textconv|command)|filter\..+\.(clean|smudge|process)|core\.fsmonitor)=", re.I)
 
 ALLOW = ("allow", "")
@@ -103,6 +107,19 @@ def git_exec_surface() -> list[str]:
     return [l.split("=", 1)[0] for l in r.stdout.splitlines() if GIT_EXEC_CONFIG.match(l)]
 
 
+def listing_only(rest: list[str], ok_flags: set[str], list_flags: set[str]) -> bool:
+    flags = []
+    for a in rest:
+        if not a.startswith("-"):
+            continue
+        name = a.split("=", 1)[0] if "=" in a and a.split("=", 1)[0] in VALUE_FLAGS else a
+        if name not in ok_flags:
+            return False
+        flags.append(name)
+    positional = len(flags) != len(rest)
+    return not positional or any(f in list_flags for f in flags)
+
+
 def bash_decision(cmd, exec_surface=git_exec_surface) -> tuple[str, str]:
     if not isinstance(cmd, str) or not cmd.strip():
         return deny("empty command")
@@ -134,12 +151,10 @@ def bash_decision(cmd, exec_surface=git_exec_surface) -> tuple[str, str]:
         bad = [a for a in rest if a.startswith(GIT_DENY_FLAG_PREFIX)]
         if bad:
             return deny(f"git flag not allowed: {bad[0]}")
-        if sub == "branch":
-            if any(a in BRANCH_DENY for a in rest) or not any(a in BRANCH_LIST_FLAGS for a in rest):
-                return deny("git branch only for listing")
-        if sub == "tag":
-            if any(a in TAG_DENY for a in rest) or not any(a in TAG_LIST_FLAGS for a in rest):
-                return deny("git tag only for listing")
+        if sub == "branch" and not listing_only(rest, BRANCH_OK_FLAGS, BRANCH_LIST_FLAGS):
+            return deny("git branch only for listing")
+        if sub == "tag" and not listing_only(rest, TAG_OK_FLAGS, TAG_LIST_FLAGS):
+            return deny("git tag only for listing")
         try:
             surface = exec_surface()
         except Exception as e:  # fail closed

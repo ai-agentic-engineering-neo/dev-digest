@@ -127,6 +127,8 @@ actionable cold.
 
 - 2026-11-26 — M2 Skills server (migration 0011, skills module + stats, agent link checks, executor skills, seed): 262 tests green; see "Sort agent_skills by order then skill_id"
 
+- 2026-11-30 — Reviewer re-run fixes: guard `git branch/tag` now a strict flag allowlist (exact flags only; `-v name` creates a branch, `-dr`/`--del` bypassed the old deny-set); `extractIssueRefs` ignores negated closing keywords (lists: only the first ref is direct); `renderIntentBlock` drops blank items
+
 ## Open Questions
 
 - 2026-11-25 — The onion template rule `routes-no-data-access` flags `new XRepository(container.db)` wiring in `routes.ts`, which onion-architecture §6 prescribes as the module composition root — change the rule or move wiring to a dedicated file? Blocks wiring depcruise into CI (context: `.claude/skills/onion-architecture/templates/dependency-cruiser.example.cjs` → `routes-no-data-access`; `src/modules/settings/routes.ts`)

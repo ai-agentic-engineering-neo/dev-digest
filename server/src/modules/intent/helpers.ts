@@ -31,7 +31,14 @@ const ISSUE_REF_RE = new RegExp(
     `|(?<![\\w/&#])#(\\d+)\\b`,
   'g',
 );
-const CLOSING_BEFORE_RE = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s*$/i;
+// "Direct" = a closing keyword immediately before the ref (our heuristic, not GitHub's full grammar). Only the ref right
+// after the keyword counts: in "Fixes #1, #2" just #1 is direct. A negation right before the keyword cancels it.
+const CLOSING_KW = '(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)';
+const CLOSING_BEFORE_RE = new RegExp(`\\b${CLOSING_KW}\\s*:?\\s*$`, 'i');
+const NEGATED_BEFORE_RE = new RegExp(
+  `(?:\\b(?:not|never|cannot)|n['\u2019]t)\\s+(?:(?:yet|fully|really|completely)\\s+)?${CLOSING_KW}\\s*:?\\s*$`,
+  'i',
+);
 
 export function extractIssueRefs(args: {
   title: string;
@@ -62,8 +69,8 @@ export function extractIssueRefs(args: {
     if (!Number.isSafeInteger(n) || n <= 0) continue;
     if (eq(o, owner) && eq(r, repo) && n === ownNumber) continue;
 
-    const before = text.slice(Math.max(0, (m.index ?? 0) - 24), m.index ?? 0);
-    const direct = CLOSING_BEFORE_RE.test(before);
+    const before = text.slice(Math.max(0, (m.index ?? 0) - 40), m.index ?? 0);
+    const direct = CLOSING_BEFORE_RE.test(before) && !NEGATED_BEFORE_RE.test(before);
     const key = `${o.toLowerCase()}/${r.toLowerCase()}#${n}`;
     const prev = found.get(key);
     if (prev) {

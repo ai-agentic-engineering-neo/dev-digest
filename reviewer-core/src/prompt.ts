@@ -52,21 +52,20 @@ export interface IntentPromptInput {
 }
 
 /** Plain-text rendering of derived intent (wrapped as untrusted by the caller). */
-export function renderIntentBlock(i: IntentPromptInput): string {
-  if (
-    i.intent.trim() === '' &&
-    i.in_scope.length === 0 &&
-    i.out_of_scope.length === 0 &&
-    i.risk_areas.length === 0
-  ) {
+export function renderIntentBlock(input: IntentPromptInput): string {
+  // Defensive: drop blank list items so [""] can't make an empty section "non-empty".
+  const nonBlank = (xs: string[]) => xs.filter((x) => x.trim() !== '');
+  const intent = input.intent.trim();
+  const inScope = nonBlank(input.in_scope);
+  const outOfScope = nonBlank(input.out_of_scope);
+  const risks = input.risk_areas.filter((r) => r.label.trim() !== '');
+  if (intent === '' && inScope.length === 0 && outOfScope.length === 0 && risks.length === 0) {
     return '';
   }
-  const lines = [`Intent: ${i.intent}`];
-  if (i.in_scope.length > 0) lines.push('In scope:', ...i.in_scope.map((x) => `- ${x}`));
-  if (i.out_of_scope.length > 0) lines.push('Out of scope:', ...i.out_of_scope.map((x) => `- ${x}`));
-  if (i.risk_areas.length > 0) {
-    lines.push('Risk areas:', ...i.risk_areas.map((r) => `- [${r.kind}] ${r.label}`));
-  }
+  const lines = [`Intent: ${input.intent}`];
+  if (inScope.length > 0) lines.push('In scope:', ...inScope.map((x) => `- ${x}`));
+  if (outOfScope.length > 0) lines.push('Out of scope:', ...outOfScope.map((x) => `- ${x}`));
+  if (risks.length > 0) lines.push('Risk areas:', ...risks.map((r) => `- [${r.kind}] ${r.label}`));
   return lines.join('\n');
 }
 

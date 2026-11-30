@@ -119,3 +119,31 @@ describe('reviewPullRequest onPromptBuilt', () => {
     expect(await run(true)).toEqual(await run(false));
   });
 });
+
+describe('empty derived intent', () => {
+  const sec = (intent: Parameters<typeof assemblePrompt>[0]['intent']) =>
+    assemblePrompt({ ...FULL, intent }).meta.sections.find((s) => s.name === 'derived_intent');
+  const empty = { intent: '', in_scope: [], out_of_scope: [], risk_areas: [], evidence_level: 'low' as const };
+
+  it.each([
+    ['fully empty', empty],
+    ['whitespace-only text', { ...empty, intent: '  \n ' }],
+    ['blank list items', { ...empty, in_scope: [''], out_of_scope: ['  '], risk_areas: [{ label: ' ', kind: 'other' }] }],
+  ])('%s -> section skipped, no "Derived intent" in prompt', (_n, intent) => {
+    expect(sec(intent)?.status).toBe('skipped');
+    const { messages } = assemblePrompt({ ...FULL, intent });
+    expect(messages.map((m) => m.content).join('\n')).not.toContain('## Derived intent');
+  });
+
+  it('mixed valid + blank items keeps only the valid ones', () => {
+    const { messages } = assemblePrompt({
+      ...FULL,
+      intent: { ...empty, in_scope: ['', 'auth', '  '], out_of_scope: [''] },
+    });
+    const text = messages.map((m) => m.content).join('\n');
+    expect(text).toContain('## Derived intent');
+    expect(text).toContain('In scope:\n- auth');
+    expect(text).not.toContain('Out of scope:');
+    expect(text).not.toMatch(/- \s*\n/);
+  });
+});

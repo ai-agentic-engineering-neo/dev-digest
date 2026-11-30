@@ -171,7 +171,7 @@ def test_researcher_cannot_write(env):
 @pytest.mark.parametrize("cmd", [
     "git log --oneline -n 20", "git show HEAD~1:server/src/app.ts", "git blame -L 1,40 server/src/app.ts",
     "git diff HEAD~3 HEAD --stat", "git ls-files -m -o --exclude-standard", "git cat-file -p HEAD:README.md",
-    "git log --grep='fix: a (b)' -n 5", "git branch --list", "git branch -a", "git tag --list", "git rev-parse HEAD",
+    "git log --grep='fix: a (b)' -n 5", "git branch", "git tag", "git branch --list", "git branch -a", "git tag --list", "git rev-parse HEAD",
     "rg -n 'workspaceId' server/src", "grep -rn foo server/src", "ls -la server", "wc -l README.md", "head -n 5 README.md",
 ])
 def test_researcher_allowed(env, cmd):
@@ -183,7 +183,10 @@ def test_researcher_allowed(env, cmd):
     "echo hi > f", "cat a > b", "git log $(whoami)", "git log `id`", "git log ${HOME}", "git log\nrm x",
     "FOO=1 git log", "git -c core.pager=x log", "git -C /tmp log", "git config user.name x", "git push", "git commit -m x",
     "git checkout main", "git reset --hard", "git clean -fdx", "git stash", "git status", "git fetch", "git apply p.diff",
-    "git branch newbranch", "git branch -D x", "git branch -m a b", "git tag v1", "git tag -d v1",
+    "git branch newbranch", "git branch -v newbranch", "git branch -vv x", "git branch --verbose x", "git branch --list -dr origin/x",
+    "git branch -a -dr x", "git branch --list --del x", "git branch --list --set-upstream-to=origin/x", "git branch -l -fd x",
+    "git branch --list -- x", "git branch --list=x -m y", "git tag -l -d v1", "git tag -ld v1", "git tag --list --del v1",
+    "git branch -n5", "git tag v1 HEAD", "git tag -a v1 -m x", "git tag --force v1", "git tag --contains=HEAD -fa v1", "git branch -D x", "git branch -m a b", "git tag v1", "git tag -d v1",
     "git diff --output=f.txt", "git log --output=f", "git show --textconv HEAD:x", "git cat-file --filters HEAD:x",
     "git diff --ext-diff", "git grep -O less foo", "git log --paginate",
     "rg --pre 'sh -c x' foo", "rg --pre=cmd foo", "rg -z foo", "rg --search-zip foo", "rg --hostname-bin=x foo",
@@ -193,6 +196,15 @@ def test_researcher_allowed(env, cmd):
 ])
 def test_researcher_denied(env, cmd):
     assert verdict(B(cmd), env["home"]) == "deny", repr(cmd)
+
+
+@pytest.mark.parametrize("cmd", [
+    "git branch -v", "git branch -vv", "git branch -r", "git branch --list 'feat/*'", "git branch -a --contains HEAD",
+    "git branch --merged=main", "git branch --show-current", "git tag -n", "git tag -n v1", "git tag -l 'v1.*'",
+    "git tag --contains HEAD", "git tag --points-at=HEAD", "git tag --list --no-column",
+])
+def test_researcher_branch_tag_listing_variants_allowed(env, cmd):
+    assert verdict(B(cmd), env["home"]) == "allow", cmd
 
 
 def test_researcher_git_disabled_when_exec_drivers_configured(env):

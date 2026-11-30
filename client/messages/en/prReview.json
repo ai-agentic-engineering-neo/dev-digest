@@ -1,4 +1,63 @@
 {
+  "intent": {
+    "title": "Intent",
+    "quoted": "“{intent}”",
+    "confidence": {
+      "stated": "Stated",
+      "partial": "Partial",
+      "inferred": "Inferred · low confidence"
+    },
+    "outdated": "Outdated",
+    "recalculate": "Recalculate",
+    "compute": "Compute intent",
+    "empty": "No intent has been derived for this PR yet.",
+    "loadError": "Couldn’t load the intent.",
+    "retry": "Retry",
+    "inScope": "In scope",
+    "outOfScope": "Out of scope",
+    "notStated": "Not stated",
+    "riskAreas": "Risk areas",
+    "riskTooltip": "{severity} risk: {explanation}",
+    "severity": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "footer": {
+      "read": "Read",
+      "notRead": "Not read",
+      "model": "Model",
+      "cost": "Cost",
+      "computed": "Computed"
+    },
+    "source": {
+      "title": "title",
+      "description": "description",
+      "branch": "branch {ref}",
+      "issue": "issue {ref}",
+      "spec": "spec {ref}",
+      "changedInPr": "{label} (changed in this PR)",
+      "withReason": "{label}: {reason}"
+    },
+    "reason": {
+      "not_found": "not found",
+      "not_file": "not a regular file",
+      "too_large": "too large",
+      "not_text": "not a text file",
+      "invalid_path": "path not allowed",
+      "external_url": "external link",
+      "other_repository": "other repository",
+      "pull_request": "pull request",
+      "directory": "directory",
+      "unsupported": "unsupported link",
+      "unsupported_file": "unsupported file",
+      "limit": "over the limit",
+      "budget": "over the size budget",
+      "empty": "empty",
+      "github_unavailable": "GitHub unavailable",
+      "github_error": "GitHub error"
+    }
+  },
   "finding": {
     "accepted": "accepted",
     "dismissed": "dismissed",
@@ -57,12 +116,25 @@
     "blockers": " · {count} blockers"
   },
   "smartDiff": {
-    "coreLabel": "Core",
+    "title": "Reviewer-ordered diff",
+    "summary": "{count, plural, one {# file} other {# files}} · +{additions} −{deletions}",
+    "orderLabel": "Diff order",
+    "smartOrder": "Smart order",
+    "originalOrder": "Original order",
+    "coreLabel": "Core logic",
+    "testsLabel": "Tests",
     "wiringLabel": "Wiring",
+    "docsLabel": "Docs",
     "boilerplateLabel": "Boilerplate",
+    "coreHint": "The substance of the change — review closely",
+    "testsHint": "Proves the change works — check coverage",
+    "wiringHint": "Hooks the core into the app",
+    "docsHint": "Explains the change — read for intent",
+    "boilerplateHint": "Generated / mechanical — skim",
+    "filesWithFindings": "{count, plural, one {# file with findings} other {# files with findings}}",
     "largeTitle": "This PR is large ({lines} changed lines)",
     "largeBody": "Consider splitting it into smaller, focused PRs for easier review:",
-    "filesCount": "{count} files",
+    "filesCount": "{count, plural, one {# file} other {# files}}",
     "findingLines": "{count} finding-lines",
     "groupedByRole": "Smart Diff · grouped by role"
   },

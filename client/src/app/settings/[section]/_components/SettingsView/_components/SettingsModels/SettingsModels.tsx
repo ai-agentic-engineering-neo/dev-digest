@@ -9,6 +9,7 @@ import { toModelOptions } from "../../../../../../../lib/model-label";
 import { FEATURE_MODELS } from "../../../../../../../lib/feature-models";
 import type { FeatureModelChoice, FeatureModelId } from "../../../../../../../lib/types";
 import { SectionTitle } from "../SectionTitle";
+import { modelsForFeature } from "./helpers";
 import { s } from "./styles";
 
 /**
@@ -24,7 +25,6 @@ export function SettingsModels() {
   const { data: models } = useProviderModels("openrouter");
 
   const chosen = (settings?.feature_models ?? {}) as Partial<Record<FeatureModelId, FeatureModelChoice>>;
-  const baseOptions = toModelOptions(models);
   const noModels = models !== undefined && models.length === 0;
 
   const setModel = (id: FeatureModelId, model: string) =>
@@ -39,6 +39,7 @@ export function SettingsModels() {
       {FEATURE_MODELS.map((f) => {
         const current = chosen[f.id]?.model ?? f.defaultModel;
         const isDefault = !chosen[f.id];
+        const baseOptions = toModelOptions(modelsForFeature(models, f.id));
         // Ensure the current value is selectable even if it isn't in the live
         // OpenRouter list (e.g. an OpenAI registry default, or an empty list).
         const options = baseOptions.some((o) => (typeof o === "string" ? o : o.value) === current)

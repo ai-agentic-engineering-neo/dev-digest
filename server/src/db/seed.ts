@@ -23,7 +23,8 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  * demo repo (acme/payments-api), PR #482 with files/commits, a sample review
  * with a few findings, the four built-in agents (General + Security +
  * Performance + Test Quality), all on the default openrouter/deepseek-v4-flash
- * provider+model, and Test Quality Reviewer's three skills (M3).
+ * provider+model, Test Quality Reviewer's three skills (M3) and PR #482's derived
+ * intent (M3 intent layer).
  *
  * Later milestones populate the other tables (conventions, memory, eval, …)
  * once their features are built — they start empty here.
@@ -181,6 +182,8 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     ]);
   }
 
+  await seedPrIntent(db, pr!.id, pr!.headSha);
+
   // ---- built-in agents (the three starter presets; Test Quality Reviewer below) ----
   // Prompt bodies live in ./seed-prompts.ts (mirrored in docs/agent-prompts/*.md).
   const seedAgents: Array<typeof t.agents.$inferInsert> = [
@@ -230,6 +233,43 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
   await seedConventions(db, workspaceId, repoId);
 
   return { workspaceId, userId };
+}
+
+/** A linked spec that is not on GitHub, so the derived intent lists it as unavailable. */
+const SEED_INTENT_SPEC_REF = 'https://www.notion.so/acme/Rate-limiting-spec';
+
+/**
+ * Derived intent for PR #482 (M3), so the Overview card (and its e2e flow) has data
+ * without a model call. One source is unavailable (a non-GitHub link) and is listed
+ * in missing_context, the way the intent service records it. Derived for the PR's
+ * current head, so it is not stale. Inserted only when the PR has no intent yet, so
+ * re-seeding never replaces one the user derived.
+ */
+async function seedPrIntent(db: Db, prId: string, headSha: string): Promise<void> {
+  await db
+    .insert(t.prIntent)
+    .values({
+      prId,
+      headSha,
+      intent: 'Add rate limiting to public API endpoints to prevent abuse from unauthenticated clients.',
+      inScope: [
+        'Add middleware for rate limiting',
+        'Apply to /api/public/* routes',
+        'Return 429 with Retry-After header',
+      ],
+      outOfScope: ['Authentication changes', 'Adding new endpoints', 'Logging / observability for the limiter'],
+      confidence: 'medium',
+      sources: [
+        { kind: 'description', ref: '#482', status: 'fetched', chars: 88 },
+        { kind: 'spec', ref: SEED_INTENT_SPEC_REF, status: 'unavailable', reason: 'not a GitHub link' },
+        { kind: 'files', ref: '4 file(s)', status: 'fetched' },
+      ],
+      missingContext: [`spec ${SEED_INTENT_SPEC_REF} could not be read (not a GitHub link)`],
+      provider: null,
+      model: 'seed',
+      trace: null,
+    })
+    .onConflictDoNothing({ target: t.prIntent.prId });
 }
 
 /**

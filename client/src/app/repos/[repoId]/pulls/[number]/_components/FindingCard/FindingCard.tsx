@@ -14,6 +14,7 @@ import {
   ConfidenceNum,
   Button,
   Markdown,
+  Chip,
   type Severity,
   type Category,
 } from "@devdigest/ui";
@@ -63,6 +64,11 @@ export function FindingCard({
             <CategoryTag category={f.category as Category} />
             {accepted && <span style={s.acceptedTag}>{t("finding.accepted")}</span>}
             {dismissed && <span style={s.dismissedTag}>{t("finding.dismissed")}</span>}
+            {f.scope === "out" && (
+              <span title={t("finding.outOfScopeHint")}>
+                <Chip icon="Target">{t("finding.outOfScope")}</Chip>
+              </span>
+            )}
           </div>
           <div style={s.metaRow}>
             <MonoLink href={fileHref}>

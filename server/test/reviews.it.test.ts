@@ -4,10 +4,16 @@ import { waitForPrRuns } from './helpers/runs.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
-import { MockLLMProvider, MockEmbedder, MockGitClient } from '../src/adapters/mocks.js';
+import {
+  MockLLMProvider,
+  MockEmbedder,
+  MockGitClient,
+  MockGitHubClient,
+  MockSecretsProvider,
+} from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
-import type { Review } from '@devdigest/shared';
+import type { IntentClassification, Review, RunTrace } from '@devdigest/shared';
 
 const hasDocker = await dockerAvailable();
 const d = hasDocker ? describe : describe.skip;
@@ -115,6 +121,10 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
       config: config(),
       db: pg.handle.db,
       overrides: {
+        // No real keys: the M3 intent step must not reach OpenRouter/GitHub with a
+        // developer's stored keys. Without an openrouter mock it fails and the
+        // review continues without intent.
+        secrets: new MockSecretsProvider({}),
         embedder: new MockEmbedder(),
         git: new MockGitClient({ diff: DIFF }),
         llm: {
@@ -295,6 +305,143 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     // The replay buffer should contain our log lines as SSE `data:` frames.
     expect(sse.payload).toContain('Starting review');
     expect(sse.payload).toContain('Citation grounding');
+    await app.close();
+  });
+
+  it('M3 intent: classifier call before the review, scope filter drops out-of-scope noise, both calls logged', async () => {
+    const CLASSIFICATION: IntentClassification = {
+      summary: 'Adds rate limiting to the public API.',
+      in_scope: ['rate limiting', 'config'],
+      out_of_scope: ['logging'],
+      confidence: 'high',
+      missing_context: [],
+    };
+    const SCOPED_REVIEW: Review = {
+      ...REVIEW_FIXTURE,
+      findings: [
+        { ...REVIEW_FIXTURE.findings[0]!, scope: 'in' },
+        {
+          id: 'f-out-noise',
+          severity: 'WARNING',
+          category: 'perf',
+          title: 'Unrelated logging is chatty',
+          file: 'src/config.ts',
+          start_line: 11,
+          end_line: 11,
+          rationale: 'Out of this PR scope.',
+          confidence: 0.6,
+          kind: 'finding',
+          scope: 'out',
+        },
+      ],
+    };
+    // One mock behind both providers, so the order of the two calls is visible.
+    const llm = new MockLLMProvider('openai', {
+      structuredBySchema: { IntentClassification: CLASSIFICATION, Review: SCOPED_REVIEW },
+    });
+    const app = await buildApp({
+      config: config(),
+      db: pg.handle.db,
+      overrides: {
+        secrets: new MockSecretsProvider({}),
+        embedder: new MockEmbedder(),
+        git: new MockGitClient({ diff: DIFF }),
+        github: new MockGitHubClient(),
+        llm: { openai: llm, openrouter: llm },
+      },
+    });
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'Scoped', provider: 'openai', model: 'gpt-4.1', system_prompt: 'sec' },
+      })
+    ).json();
+
+    const res = await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+    expect(res.statusCode).toBe(200);
+    const runId = res.json().runs[0].run_id;
+    const [run] = await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+    expect(run!.error ?? null).toBeNull();
+    expect(run!.status).toBe('done');
+
+    // Two separate model calls, intent first.
+    const calls = llm.calls
+      .filter((c) => c.method === 'completeStructured')
+      .map((c) => c.req as { schemaName: string; model: string; messages: { content: string }[] });
+    expect(calls.map((c) => c.schemaName)).toEqual(['IntentClassification', 'Review']);
+    expect(calls[0]!.model).toBe('google/gemini-2.5-flash-lite');
+    // The classifier never sees the diff body; the reviewer gets the derived intent.
+    expect(calls[0]!.messages.map((m) => m.content).join('\n')).not.toContain('sk_live_xxx');
+    expect(calls[1]!.messages.map((m) => m.content).join('\n')).toContain('Derived intent');
+
+    // The out-of-scope non-bug WARNING is not persisted; the in-scope CRITICAL is, tagged.
+    const reviews = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/reviews` })).json();
+    const titles = reviews[0].findings.map((f: { title: string }) => f.title);
+    expect(titles).toEqual(['Hardcoded Stripe secret key']);
+    expect(reviews[0].findings[0].scope).toBe('in');
+    const rows = await pg.handle.db.select().from(t.findings).where(eq(t.findings.reviewId, reviews[0].id));
+    expect(rows.map((r) => r.scope)).toEqual(['in']);
+
+    // Trace: intent section with the classifier call record and the filter result.
+    const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json() as RunTrace;
+    expect(trace.intent).toMatchObject({
+      head_sha: 'a1b2c3d4',
+      confidence: 'high',
+      stale: false,
+      reused: false,
+      call: { call: 'intent_classifier', provider: 'openrouter', tokens_in: 100, tokens_out: 50 },
+      scope_filter: {
+        applied: true,
+        dropped: [{ title: 'Unrelated logging is chatty', file: 'src/config.ts', line: 11, severity: 'WARNING' }],
+        collapsed: [],
+      },
+    });
+    expect(trace.prompt_assembly.intent).toContain('Adds rate limiting to the public API.');
+
+    // Persisted log has both call lines, with sizes and numbers but no prompt text.
+    const msgs = trace.log.map((l) => l.msg);
+    const classifierLine = msgs.find((m) => m.startsWith('intent_classifier call:'));
+    const reviewLine = msgs.find((m) => m.startsWith('main_review call:'));
+    expect(classifierLine).toContain('openrouter/google/gemini-2.5-flash-lite');
+    expect(classifierLine).toContain('tokens 100 in / 50 out');
+    expect(reviewLine).toContain('openai/gpt-4.1');
+    expect(reviewLine).toMatch(/intent=\d+/);
+    expect(msgs.indexOf(classifierLine!)).toBeLessThan(msgs.indexOf(reviewLine!));
+    expect(classifierLine).not.toContain('Add rate limiting');
+    expect(reviewLine).not.toContain('sk_live_xxx');
+
+    // A second review reuses the stored intent: one more call (the review), no classifier.
+    await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 2 });
+    const after = llm.calls.filter((c) => c.method === 'completeStructured').map((c) => (c.req as { schemaName: string }).schemaName);
+    expect(after).toEqual(['IntentClassification', 'Review', 'Review']);
+
+    await app.close();
+  });
+
+  it('M3 intent: a failing classifier never fails the review', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'NoIntent', provider: 'openai', model: 'gpt-4.1', system_prompt: 's' },
+      })
+    ).json();
+    const runId = (
+      await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } })
+    ).json().runs[0].run_id;
+    const [run] = await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+    expect(run!.status).toBe('done');
+    const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json() as RunTrace;
+    expect(trace.intent ?? null).toBeNull();
+    const unavailable = trace.log.find((l) => l.msg.startsWith('Intent unavailable'));
+    expect(unavailable?.kind).toBe('info');
+    expect(unavailable?.msg).toContain('OPENROUTER_API_KEY is not configured');
+    expect(trace.log.some((l) => l.kind === 'error')).toBe(false);
     await app.close();
   });
 

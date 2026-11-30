@@ -1,0 +1,21 @@
+{
+  "name": "PR Overview shows the seeded derived intent before review results",
+  "description": "From the seeded repo's PR list, opens PR #482 (Overview is the default tab) and confirms the Intent card renders the seeded pr_intent row: in-scope and out-of-scope items, the confidence badge, the sources with one unavailable non-GitHub spec link, the missing-context warning and the footer. Exercises GET /pulls/:id/intent and the IntentCard end to end. Read-only: Re-derive / Derive now are never clicked, so no model call is made. Stale, empty and error states are covered by the client IntentCard tests. Assumes a freshly-seeded DB (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["wait", "--text", "Add rate limiting to public API endpoints"], "label": "seeded PR title row is visible" },
+    { "cmd": ["find", "text", "Add rate limiting to public API endpoints", "click"], "label": "open the PR row" },
+    { "cmd": ["wait", "--url", "/pulls/482"], "label": "navigate to the PR detail route (Overview tab)" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "PR detail and intent fetches settle" },
+    { "cmd": ["wait", "--text", "Apply to /api/public/* routes"], "label": "an in-scope item renders" },
+    { "cmd": ["wait", "--text", "Return 429 with Retry-After header"], "label": "the last in-scope item renders" },
+    { "cmd": ["wait", "--text", "Logging / observability for the limiter"], "label": "an out-of-scope item renders" },
+    { "cmd": ["wait", "--text", "Medium confidence"], "label": "confidence badge renders" },
+    { "cmd": ["wait", "--text", "https://www.notion.so/acme/Rate-limiting-spec"], "label": "the non-GitHub spec source is listed" },
+    { "cmd": ["wait", "--text", "unavailable"], "label": "its status chip says unavailable" },
+    { "cmd": ["wait", "--text", "Missing context"], "label": "missing-context warning renders" },
+    { "cmd": ["wait", "--text", "Derived by seed"], "label": "footer shows who derived it" },
+    { "cmd": ["wait", "--text", "Re-derive"], "label": "Re-derive is offered (not clicked: it would call the model)" }
+  ]
+}

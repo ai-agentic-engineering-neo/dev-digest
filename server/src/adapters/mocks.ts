@@ -17,6 +17,8 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  ClosingIssue,
+  RepoFileContent,
   GitClient,
   CloneOptions,
   UnifiedDiff,
@@ -126,6 +128,14 @@ export interface MockGitHubOptions {
   login?: string;
   /** Existing inline review comments returned by listReviewComments. */
   comments?: PrReviewComment[];
+  /** Issues returned by getClosingIssues (default: none). */
+  closingIssues?: ClosingIssue[];
+  /** Issues by number for getIssue; a number missing here gets a generic mock issue. */
+  issues?: Record<number, IssueMeta>;
+  /** Issue numbers for which getIssue throws a 404-like error. */
+  missingIssues?: number[];
+  /** Repo files by path for getRepoFile; a missing path returns null (404). */
+  repoFiles?: Record<string, string>;
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -133,6 +143,9 @@ export class MockGitHubClient implements GitHubClient {
   public openedPrs: OpenPrPayload[] = [];
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
+  /** Every getRepoFile / getIssue call, for "fetched only what was linked" checks. */
+  public fileReads: { repo: RepoRef; path: string; ref: string; maxBytes: number }[] = [];
+  public issueReads: { repo: RepoRef; n: number }[] = [];
 
   constructor(private opts: MockGitHubOptions = {}) {}
 
@@ -231,8 +244,30 @@ export class MockGitHubClient implements GitHubClient {
     return pr ? { url: 'https://github.com/mock/mock/pull/1' } : null;
   }
 
-  async getIssue(_repo: RepoRef, n: number): Promise<IssueMeta> {
-    return { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
+  async getIssue(repo: RepoRef, n: number): Promise<IssueMeta> {
+    this.issueReads.push({ repo, n });
+    if (this.opts.missingIssues?.includes(n)) {
+      throw Object.assign(new Error('Not Found'), { status: 404 });
+    }
+    return this.opts.issues?.[n] ?? { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
+  }
+
+  async getClosingIssues(_repo: RepoRef, _n: number): Promise<ClosingIssue[]> {
+    return this.opts.closingIssues ?? [];
+  }
+
+  async getRepoFile(
+    repo: RepoRef,
+    path: string,
+    ref: string,
+    maxBytes: number,
+  ): Promise<RepoFileContent | null> {
+    this.fileReads.push({ repo, path, ref, maxBytes });
+    const text = this.opts.repoFiles?.[path];
+    if (text === undefined) return null;
+    const bytes = Buffer.from(text, 'utf8');
+    const truncated = bytes.length > maxBytes;
+    return { content: truncated ? bytes.subarray(0, maxBytes).toString('utf8') : text, truncated };
   }
 
   async currentLogin(): Promise<string> {

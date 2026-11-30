@@ -6,9 +6,18 @@ import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
 import { REVIEW_STRATEGY } from './constants.js';
-import { taskLine } from './helpers.js';
+import { assemblySlotChars, assemblyText, mainReviewLogLine, taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
 import { preparePromptSkills, skillsLogLine, type PromptSkills } from '../skills/index.js';
+import {
+  reviewIntentLine,
+  runTraceIntent,
+  scopeFilterApplies,
+  toReviewIntent,
+  type ReviewIntentPort,
+  type ReviewIntentContext,
+} from '../intent/index.js';
+import { AppError } from '../../platform/errors.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -46,6 +55,8 @@ export class ReviewRunExecutor {
     private container: Container,
     private repo: ReviewRepository,
     private agents: Container['agentsRepo'],
+    /** M3 intent: derived or reused once per batch; absent → reviews run without intent. */
+    private intent?: ReviewIntentPort,
   ) {}
 
   /**
@@ -105,6 +116,9 @@ export class ReviewRunExecutor {
     }
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
+    // M3 — intent, once for every queued run. Never fails the review.
+    const intent = await this.loadIntent(workspaceId, pull, repo, runLog, logger);
+
     for (const { agent, runId } of jobs) {
       const agentStart = Date.now();
       logger?.info(
@@ -112,7 +126,7 @@ export class ReviewRunExecutor {
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog);
+        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, intent, logger);
         logger?.info(
           {
             runId,
@@ -144,6 +158,8 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     runId: string,
     parentLog: RunLogger,
+    intent: ReviewIntentContext | null = null,
+    logger?: Logger,
   ): Promise<RunOutcome> {
     const start = Date.now();
     // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
@@ -210,6 +226,11 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        // M3 — derived intent (untrusted, rendered under `## Derived intent`).
+        // The filter only tags when the intent is stale or low-confidence.
+        ...(intent
+          ? { intent: toReviewIntent(intent.record), applyScopeFilter: scopeFilterApplies(intent) }
+          : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
@@ -218,6 +239,40 @@ export class ReviewRunExecutor {
         },
       });
       const { tokensIn, tokensOut, costUsd, grounding } = outcome;
+
+      // M3 observability — the main review call: slot sizes + token estimate,
+      // model, real tokens/cost. Never prompt text.
+      const slots = assemblySlotChars(outcome.assembly);
+      const tokensEst = this.container.tokenizer.count(assemblyText(outcome.assembly));
+      logger?.info(
+        {
+          call: 'main_review',
+          runId,
+          prId: pull.id,
+          agent: agent.name,
+          provider: agent.provider,
+          model: agent.model,
+          mode: outcome.mode,
+          slots,
+          tokens_est: tokensEst,
+          tokens_in: tokensIn,
+          tokens_out: tokensOut,
+          cost_usd: costUsd,
+        },
+        'review: main review call',
+      );
+      runLog.tool(
+        mainReviewLogLine({
+          provider: agent.provider,
+          model: agent.model,
+          mode: outcome.mode,
+          slots,
+          tokensEst,
+          tokensIn,
+          tokensOut,
+          costUsd,
+        }),
+      );
 
       const keptFindings = outcome.review.findings;
 
@@ -287,6 +342,7 @@ export class ReviewRunExecutor {
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),
+        ...(intent ? { intent: runTraceIntent(intent, outcome.scope) } : {}),
       };
       runLog.info('Run complete; trace persisted');
       await this.repo.saveRunTrace(runId, trace);
@@ -329,6 +385,49 @@ export class ReviewRunExecutor {
         .catch(() => undefined);
       this.container.runBus.complete(runId);
       throw err;
+    }
+  }
+
+  /**
+   * M3 — the PR's intent for this batch: the stored one (even when stale), else
+   * one classifier call. Any failure (no key, model error, DB) is reported in
+   * the Live Log as info — not as an `error` event, which the UI toasts as a
+   * failed run — and the review continues without intent.
+   */
+  private async loadIntent(
+    workspaceId: string,
+    pull: PullRow,
+    repo: typeof schema.repos.$inferSelect,
+    runLog: RunLogger,
+    logger?: Logger,
+  ): Promise<ReviewIntentContext | null> {
+    if (!this.intent) return null;
+    const t0 = Date.now();
+    runLog.tool('Deriving PR intent…');
+    try {
+      const ctx = await this.intent.ensureForReview(workspaceId, pull.id, {
+        reviewHeadSha: pull.headSha,
+        events: runLog,
+        ...(logger ? { log: logger } : {}),
+        sessionId: `${repo.owner}/${repo.name}#${pull.number}:intent`,
+      });
+      runLog.tool(`Deriving PR intent done (${Date.now() - t0}ms)`);
+      runLog.info(reviewIntentLine(ctx));
+      return ctx;
+    } catch (err) {
+      const reason = err instanceof AppError ? err.message : 'unexpected error';
+      // No raw error text in logs: fixed fields only (AppError code when there is one).
+      logger?.warn(
+        {
+          call: 'intent_classifier',
+          prId: pull.id,
+          err: err instanceof Error ? err.name : 'unknown',
+          ...(err instanceof AppError ? { code: err.code } : {}),
+        },
+        'review: intent unavailable',
+      );
+      runLog.info(`Intent unavailable (${Date.now() - t0}ms): ${reason} — reviewing without intent`);
+      return null;
     }
   }
 

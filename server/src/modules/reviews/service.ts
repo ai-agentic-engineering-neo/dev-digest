@@ -7,6 +7,7 @@ import { type ReviewDto, type ReviewDtoFinding } from './helpers.js';
 import { ReviewRunExecutor, type Logger } from './run-executor.js';
 import { actOnFinding as actOnFindingImpl } from './findings.js';
 import { reviewToDto } from './helpers.js';
+import { intentForReview } from '../intent/index.js';
 
 // Re-export DTO types + converters for backward-compatible imports from
 // './service.js' (these previously lived here; logic now in ./helpers.ts).
@@ -33,7 +34,9 @@ export class ReviewService {
   constructor(private container: Container) {
     this.repo = new ReviewRepository(container.db);
     this.agents = container.agentsRepo;
-    this.executor = new ReviewRunExecutor(container, this.repo, this.agents);
+    // M3: intent is derived (or reused) once per run batch, before the agents.
+    // Same per-app IntentService as the intent routes (shared single-flight).
+    this.executor = new ReviewRunExecutor(container, this.repo, this.agents, intentForReview(container));
   }
 
   // ===========================================================================

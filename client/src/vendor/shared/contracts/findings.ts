@@ -31,6 +31,10 @@ export const FindingKind = z.enum([
 ]);
 export type FindingKind = z.infer<typeof FindingKind>;
 
+/** Whether a finding falls inside the PR's derived intent (tagged by the model, acted on by the engine). */
+export const FindingScope = z.enum(['in', 'out']);
+export type FindingScope = z.infer<typeof FindingScope>;
+
 export const Verdict = z.enum(['request_changes', 'approve', 'comment']);
 export type Verdict = z.infer<typeof Verdict>;
 
@@ -67,6 +71,11 @@ export const Finding = z.object({
   // Lethal-trifecta variant fields (present only when kind === 'lethal_trifecta')
   trifecta_components: z.array(TrifectaComponent).nullish(),
   evidence: z.array(TrifectaEvidence).nullish(),
+  /**
+   * In or out of the PR's derived intent. Null/absent = no intent or not tagged,
+   * which the scope filter treats as in scope. Never lowers severity.
+   */
+  scope: FindingScope.nullish(),
 });
 export type Finding = z.infer<typeof Finding>;
 

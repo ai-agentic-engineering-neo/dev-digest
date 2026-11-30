@@ -6,12 +6,54 @@ import { z } from 'zod';
  */
 
 // ---- Intent ----
+/** How sure the classifier (and the server's source checks) are about the derived intent. */
+export const IntentConfidence = z.enum(['high', 'medium', 'low']);
+export type IntentConfidence = z.infer<typeof IntentConfidence>;
+
+/** Where a piece of intent input came from. Collected by code, never requested by the model. */
+export const IntentSourceKind = z.enum(['description', 'linked_issue', 'spec', 'plan', 'files']);
+export type IntentSourceKind = z.infer<typeof IntentSourceKind>;
+
+/** Fetch outcome of one source. `unavailable` sources are listed, never invented. */
+export const IntentSourceStatus = z.enum(['fetched', 'truncated', 'empty', 'unavailable']);
+export type IntentSourceStatus = z.infer<typeof IntentSourceStatus>;
+
+export const IntentSource = z.object({
+  kind: IntentSourceKind,
+  /** Reference without query string or fragment (e.g. `#12`, `docs/plan.md`, `owner/repo#3`). */
+  ref: z.string(),
+  status: IntentSourceStatus,
+  /** Characters of this source that went into the classifier prompt. */
+  chars: z.number().int().min(0).optional(),
+  /** Why the source is unavailable/truncated (e.g. "offline", "not a GitHub link"). */
+  reason: z.string().optional(),
+});
+export type IntentSource = z.infer<typeof IntentSource>;
+
+/** A PR's derived intent: what it is meant to change and what it leaves alone. */
 export const Intent = z.object({
-  intent: z.string(),
+  summary: z.string(),
   in_scope: z.array(z.string()),
   out_of_scope: z.array(z.string()),
+  confidence: IntentConfidence,
+  sources: z.array(IntentSource),
+  missing_context: z.array(z.string()),
 });
 export type Intent = z.infer<typeof Intent>;
+
+/**
+ * LLM structured output of the intent classifier. Types only: length/count caps
+ * are applied in code after parsing (server INSIGHTS). `sources` is not here —
+ * the server collects it; the model only reports what context it missed.
+ */
+export const IntentClassification = z.object({
+  summary: z.string(),
+  in_scope: z.array(z.string()),
+  out_of_scope: z.array(z.string()),
+  confidence: IntentConfidence,
+  missing_context: z.array(z.string()),
+});
+export type IntentClassification = z.infer<typeof IntentClassification>;
 
 // ---- Blast radius ----
 export const ChangedSymbol = z.object({

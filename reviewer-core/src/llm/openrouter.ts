@@ -81,6 +81,12 @@ export class OpenRouterProvider implements LLMProvider {
         // OpenRouter usage accounting — ask it to return the REAL generation
         // cost (USD) in `usage.cost`, instead of estimating from a price book.
         ...(this.id === 'openrouter' ? { usage: { include: true } } : {}),
+        // Opt-in per request (the intent classifier): route only to endpoints that
+        // support every parameter sent, so `json_schema` is honoured. Not global —
+        // it can make a model unroutable when no endpoint qualifies.
+        ...(this.id === 'openrouter' && req.requireParameters
+          ? { provider: { require_parameters: true } }
+          : {}),
       });
 
       // OpenRouter can return HTTP 200 with no `choices` (an upstream provider
@@ -131,6 +137,7 @@ export class OpenRouterProvider implements LLMProvider {
         name?: string;
         context_length?: number;
         pricing?: { prompt?: string; completion?: string };
+        supported_parameters?: string[];
       }>;
     };
     const models: ModelInfo[] = (json.data ?? []).map((m) => {
@@ -149,6 +156,10 @@ export class OpenRouterProvider implements LLMProvider {
         label: m.name ?? null,
         pricing,
         contextLength: m.context_length ?? null,
+        // Unknown (field absent) stays null; the Settings picker only hides `false`.
+        structured_output: Array.isArray(m.supported_parameters)
+          ? m.supported_parameters.includes('structured_outputs')
+          : null,
       };
     });
     return models.sort(

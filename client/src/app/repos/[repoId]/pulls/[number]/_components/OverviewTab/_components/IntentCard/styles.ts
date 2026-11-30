@@ -1,0 +1,72 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  card: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 18,
+  } satisfies CSSProperties,
+  header: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    flexWrap: "wrap",
+  } satisfies CSSProperties,
+  title: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 8,
+    fontSize: 14,
+    fontWeight: 700,
+    color: "var(--text-primary)",
+  } satisfies CSSProperties,
+  titleIcon: { color: "var(--accent)" } satisfies CSSProperties,
+  staleDetail: {
+    fontSize: 12.5,
+    color: "var(--text-muted)",
+  } satisfies CSSProperties,
+  headerAction: { marginLeft: "auto" } satisfies CSSProperties,
+  summary: {
+    margin: 0,
+    padding: "4px 0 4px 14px",
+    borderLeft: "3px solid var(--accent)",
+    fontSize: 15,
+    lineHeight: 1.55,
+    color: "var(--text-primary)",
+    fontStyle: "italic",
+  } satisfies CSSProperties,
+  scopeGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+    gap: 18,
+  } satisfies CSSProperties,
+  missing: {
+    display: "flex",
+    gap: 10,
+    padding: "10px 12px",
+    borderRadius: 6,
+    background: "var(--warn-bg)",
+    color: "var(--text-secondary)",
+    fontSize: 13,
+    lineHeight: 1.5,
+  } satisfies CSSProperties,
+  missingIcon: { color: "var(--warn)", flexShrink: 0, marginTop: 2 } satisfies CSSProperties,
+  missingTitle: { fontWeight: 600, color: "var(--text-primary)" } satisfies CSSProperties,
+  missingList: { margin: "4px 0 0", paddingLeft: 18 } satisfies CSSProperties,
+  footer: {
+    fontSize: 12,
+    color: "var(--text-muted)",
+    borderTop: "1px solid var(--border)",
+    paddingTop: 12,
+  } satisfies CSSProperties,
+  empty: {
+    display: "flex",
+    alignItems: "center",
+    gap: 14,
+    flexWrap: "wrap",
+  } satisfies CSSProperties,
+  emptyText: { display: "flex", flexDirection: "column", gap: 4, flex: 1, minWidth: 220 } satisfies CSSProperties,
+  emptyTitle: { fontSize: 14, fontWeight: 600, color: "var(--text-primary)" } satisfies CSSProperties,
+  emptyHint: { fontSize: 13, color: "var(--text-muted)" } satisfies CSSProperties,
+  skeleton: { display: "flex", flexDirection: "column", gap: 12 } satisfies CSSProperties,
+} as const;

@@ -24,6 +24,11 @@ export const ModelInfo = z.object({
     .nullish(),
   /** Max context window in tokens (when the provider exposes it). */
   contextLength: z.number().int().nullish(),
+  /**
+   * Whether the model supports structured outputs (OpenRouter `supported_parameters`
+   * contains `structured_outputs`). Null/absent = unknown.
+   */
+  structured_output: z.boolean().nullish(),
 });
 export type ModelInfo = z.infer<typeof ModelInfo>;
 
@@ -61,6 +66,12 @@ export interface StructuredRequest<T> {
   maxTokens?: number;
   timeoutMs?: number;
   maxRetries?: number;
+  /**
+   * Ask OpenRouter to route only to endpoints that support every request
+   * parameter (`provider.require_parameters`), so `json_schema` is honoured.
+   * Opt-in per call (the intent classifier sets it); ignored by other providers.
+   */
+  requireParameters?: boolean;
   /**
    * OpenRouter session id — groups related generations (e.g. all map-reduce
    * chunks of one review) into a session in the OpenRouter dashboard. Sent as
@@ -140,6 +151,20 @@ export interface CommitFilesPayload {
   files: CommitFile[];
 }
 
+/** An issue a PR closes (`closingIssuesReferences`), with the repo it lives in. */
+export interface ClosingIssue {
+  repo: RepoRef;
+  number: number;
+  title: string;
+  body: string | null;
+}
+
+/** A repository file read through the API, possibly cut to a byte budget. */
+export interface RepoFileContent {
+  content: string;
+  truncated: boolean;
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
   getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
@@ -162,6 +187,16 @@ export interface GitHubClient {
   /** The open PR whose head is `branch`, if any (so re-publish reuses it). */
   findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null>;
   getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
+  /**
+   * Issues the PR closes (GraphQL `closingIssuesReferences`, first 5). May span
+   * repositories; empty when the PR links none.
+   */
+  getClosingIssues(repo: RepoRef, n: number): Promise<ClosingIssue[]>;
+  /**
+   * One file's text at `ref` (`repos.getContent`), cut to `maxBytes`. Null when
+   * the path does not exist at that ref or is not a file.
+   */
+  getRepoFile(repo: RepoRef, path: string, ref: string, maxBytes: number): Promise<RepoFileContent | null>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }

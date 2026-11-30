@@ -90,6 +90,75 @@ describe('reviewPullRequest (engine)', () => {
     expect(outcome.assembly.skills).toContain('Flag untested branches.');
   });
 
+  describe('intent + scope filter (M3)', () => {
+    const at11 = {
+      file: 'src/config.ts',
+      start_line: 11,
+      end_line: 11,
+      rationale: 'r',
+      confidence: 0.8,
+      kind: 'finding',
+    };
+    const scoped = {
+      verdict: 'comment',
+      summary: 's',
+      score: 50,
+      findings: [
+        { ...at11, id: 'in', severity: 'WARNING', category: 'bug', title: 'in-scope bug', scope: 'in' },
+        { ...at11, id: 'nit', severity: 'SUGGESTION', category: 'style', title: 'out nit', scope: 'out' },
+        { ...at11, id: 'sec', severity: 'SUGGESTION', category: 'security', title: 'out security', scope: 'out' },
+        { ...at11, id: 'perf', severity: 'WARNING', category: 'perf', title: 'out perf warning', scope: 'out' },
+      ],
+    };
+    const intent = { summary: 'Add Stripe config', in_scope: ['config'], out_of_scope: [], confidence: 'high' as const };
+
+    it('passes the intent to the model and filters out-of-scope noise (D-A kept, one event per drop)', async () => {
+      const llm = new MockLLMProvider('openai', { structured: scoped });
+      const diff = await new MockGitClient().diff();
+      const events: string[] = [];
+      const outcome = await reviewPullRequest({
+        systemPrompt: 's',
+        model: 'm',
+        diff,
+        llm,
+        intent,
+        applyScopeFilter: true,
+        onEvent: (e) => events.push(e.msg),
+      });
+
+      const messages = (llm.calls[0]!.req as { messages: { content: string }[] }).messages;
+      expect(messages[1]!.content).toContain('## Derived intent');
+      expect(outcome.assembly.intent).toContain('Add Stripe config');
+
+      expect(outcome.review.findings.map((x) => x.id)).toEqual(['in', 'sec']);
+      expect(outcome.scope.applied).toBe(true);
+      expect(outcome.scope.dropped.map((d) => d.finding.id)).toEqual(['nit', 'perf']);
+      expect(events.filter((m) => m.startsWith('scope filter dropped'))).toHaveLength(2);
+      // score from the kept findings only: 100 − 12 (WARNING) − 3 (SUGGESTION)
+      expect(outcome.review.score).toBe(85);
+    });
+
+    it('applyScopeFilter=false (stale / low confidence) keeps everything, tags intact', async () => {
+      const llm = new MockLLMProvider('openai', { structured: scoped });
+      const diff = await new MockGitClient().diff();
+      const outcome = await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm, intent });
+      expect(outcome.scope).toEqual({ applied: false, dropped: [], collapsed: [] });
+      expect(outcome.review.findings).toHaveLength(4);
+      expect(outcome.review.findings.find((x) => x.id === 'nit')!.scope).toBe('out');
+    });
+
+    it('without intent: no filter even if asked, and stray scope tags are stripped', async () => {
+      const llm = new MockLLMProvider('openai', { structured: scoped });
+      const diff = await new MockGitClient().diff();
+      const outcome = await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm, applyScopeFilter: true });
+      const messages = (llm.calls[0]!.req as { messages: { content: string }[] }).messages;
+      expect(messages[1]!.content).not.toContain('## Derived intent');
+      expect(outcome.scope.applied).toBe(false);
+      expect(outcome.review.findings).toHaveLength(4);
+      expect(outcome.review.findings.every((x) => !('scope' in x))).toBe(true);
+    });
+  });
+
   it('score is deterministic from findings: a clean approve scores 100', async () => {
     // Model "approves" but reports a nonsense low score (the cheap-model bug).
     // The engine must ignore that and score the zero findings as a perfect 100.

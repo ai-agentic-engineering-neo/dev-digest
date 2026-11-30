@@ -3,6 +3,12 @@ import {
   Review,
   Finding,
   Intent,
+  IntentClassification,
+  PrIntentRecord,
+  PrIntentResponse,
+  DeriveIntentInput,
+  ModelInfo,
+  FEATURE_MODELS,
   BlastRadius,
   Risks,
   PrHistory,
@@ -69,7 +75,14 @@ describe('AI contracts parse fixtures', () => {
 
   it('Intent / BlastRadius / Risks / PrHistory', () => {
     expect(() =>
-      Intent.parse({ intent: 'x', in_scope: ['a'], out_of_scope: ['b'] }),
+      Intent.parse({
+        summary: 'x',
+        in_scope: ['a'],
+        out_of_scope: ['b'],
+        confidence: 'medium',
+        sources: [{ kind: 'description', ref: 'PR #482', status: 'fetched', chars: 120 }],
+        missing_context: [],
+      }),
     ).not.toThrow();
     expect(() =>
       BlastRadius.parse({
@@ -171,6 +184,58 @@ describe('AI contracts parse fixtures', () => {
     expect(trace.stats.cost_usd).toBe(0.06);
   });
 
+  it('Finding.scope is optional, nullable and only in/out', () => {
+    const base = {
+      id: 'f3',
+      severity: 'WARNING',
+      category: 'bug',
+      title: 't',
+      file: 'a.ts',
+      start_line: 1,
+      end_line: 1,
+      rationale: 'r',
+      confidence: 0.5,
+    };
+    expect(Finding.parse(base).scope).toBeUndefined();
+    expect(Finding.parse({ ...base, scope: null }).scope).toBeNull();
+    expect(Finding.parse({ ...base, scope: 'out' }).scope).toBe('out');
+    expect(() => Finding.parse({ ...base, scope: 'maybe' })).toThrow();
+  });
+
+  it('RunTrace.intent is optional (pre-M3 traces) and parses the scope-filter record', () => {
+    const base = {
+      config: { agent: 'a', model: 'm' },
+      stats: { duration_ms: 1, tokens_in: 1, tokens_out: 1, findings: 0, grounding: '0/0 passed' },
+      prompt_assembly: { system: 's', user: 'u' },
+      tool_calls: [],
+      raw_output: '{}',
+      memory_pulled: [],
+      specs_read: [],
+      log: [],
+    };
+    expect(RunTrace.parse(base).intent).toBeUndefined();
+    const withIntent = RunTrace.parse({
+      ...base,
+      prompt_assembly: { system: 's', user: 'u', intent: '## Derived intent' },
+      intent: {
+        derived_at: '2026-11-30T10:00:00.000Z',
+        head_sha: 'abc1234',
+        model: 'google/gemini-2.5-flash-lite',
+        confidence: 'high',
+        stale: false,
+        reused: true,
+        call: null,
+        scope_filter: {
+          applied: true,
+          dropped: [{ title: 'nit', file: 'a.ts', line: 3, severity: 'SUGGESTION' }],
+          collapsed: [],
+        },
+      },
+    });
+    expect(withIntent.intent?.scope_filter.dropped).toHaveLength(1);
+    expect(withIntent.prompt_assembly.intent).toBe('## Derived intent');
+  });
+
   it('RunStats.cost_usd is optional (traces stored before cost was tracked) and may be null', () => {
     const base = { duration_ms: 1, tokens_in: 1, tokens_out: 1, findings: 0, grounding: '0/0 passed' };
     expect(RunStats.parse(base).cost_usd).toBeUndefined();
@@ -237,5 +302,70 @@ describe('platform DTOs', () => {
         .finding_counts,
     ).toEqual({ CRITICAL: 2, WARNING: 0, SUGGESTION: 1 });
     expect(() => PrMeta.parse({ ...base, finding_counts: { CRITICAL: 2 } })).toThrow();
+  });
+});
+
+describe('intent layer contracts (M3)', () => {
+  const intent = {
+    summary: 'Add rate limiting to the public API',
+    in_scope: ['rate limiter middleware'],
+    out_of_scope: ['auth refactor'],
+    confidence: 'low',
+    sources: [
+      { kind: 'description', ref: 'PR #482', status: 'empty' },
+      { kind: 'spec', ref: 'https://example.com/doc', status: 'unavailable', reason: 'not a GitHub link' },
+    ],
+    missing_context: ['Linked Jira ticket could not be fetched'],
+  };
+
+  it('IntentClassification is the model output: no sources', () => {
+    const { sources: _sources, ...classification } = intent;
+    expect(() => IntentClassification.parse(classification)).not.toThrow();
+    expect(() => IntentClassification.parse({ ...classification, confidence: 'certain' })).toThrow();
+  });
+
+  it('PrIntentRecord + PrIntentResponse (stale, empty)', () => {
+    const record = PrIntentRecord.parse({
+      ...intent,
+      pr_id: 'p1',
+      head_sha: 'abc1234',
+      provider: 'openrouter',
+      model: 'google/gemini-2.5-flash-lite',
+      derived_at: '2026-11-30T10:00:00.000Z',
+      trace: {
+        call: 'intent_classifier',
+        provider: 'openrouter',
+        model: 'google/gemini-2.5-flash-lite',
+        parts: [{ name: 'files', chars: 300, tokens_est: 80 }],
+        tokens_in: 900,
+        tokens_out: 120,
+        cost_usd: null,
+        attempts: 1,
+        duration_ms: 850,
+        sources: [{ kind: 'description', ref: 'PR #482', status: 'empty' }],
+        confidence: 'low',
+      },
+    });
+    expect(record.trace?.call).toBe('intent_classifier');
+    expect(
+      PrIntentResponse.parse({ intent: record, stale: true, current_head_sha: 'def5678' }).stale,
+    ).toBe(true);
+    expect(PrIntentResponse.parse({ intent: null, stale: false, current_head_sha: null }).intent).toBeNull();
+  });
+
+  it('DeriveIntentInput.force is optional', () => {
+    expect(DeriveIntentInput.parse({})).toEqual({});
+    expect(DeriveIntentInput.parse({ force: true }).force).toBe(true);
+  });
+
+  it('ModelInfo.structured_output is optional', () => {
+    const base = { id: 'm', provider: 'openrouter' };
+    expect(ModelInfo.parse(base).structured_output).toBeUndefined();
+    expect(ModelInfo.parse({ ...base, structured_output: false }).structured_output).toBe(false);
+  });
+
+  it('review_intent defaults to the cheap OpenRouter classifier (D-D)', () => {
+    const def = FEATURE_MODELS.find((f) => f.id === 'review_intent');
+    expect(def).toMatchObject({ defaultProvider: 'openrouter', defaultModel: 'google/gemini-2.5-flash-lite' });
   });
 });

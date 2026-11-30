@@ -15,5 +15,45 @@
     "blame": "blame",
     "noHistory": "No history available for this line.",
     "noCommits": "No commits found for this line."
+  },
+  "intent": {
+    "sectionLabel": "PR brief",
+    "title": "Intent",
+    "summary": "Summary",
+    "inScope": "In scope",
+    "outOfScope": "Out of scope",
+    "emptyList": "—",
+    "confidence": {
+      "label": "Confidence",
+      "high": "High confidence",
+      "medium": "Medium confidence",
+      "low": "Low confidence"
+    },
+    "sources": "Sources",
+    "sourceKind": {
+      "description": "Description",
+      "linked_issue": "Linked issue",
+      "spec": "Spec",
+      "plan": "Plan",
+      "files": "Files"
+    },
+    "sourceStatus": {
+      "fetched": "fetched",
+      "truncated": "truncated",
+      "empty": "empty",
+      "unavailable": "unavailable"
+    },
+    "missingContext": "Missing context",
+    "stale": "Stale",
+    "staleDetail": "derived for {derived}, head is {head}",
+    "derivedBy": "Derived by {model} · {when}",
+    "derivedAt": "Derived {when}",
+    "rederive": "Re-derive",
+    "deriveNow": "Derive now",
+    "empty": "Derived automatically when a review starts",
+    "emptyHint": "Or derive it now with the intent model (one cheap model call).",
+    "loadError": "Couldn't load the PR intent",
+    "deriveError": "Couldn't derive the PR intent",
+    "deriveErrorBody": "The intent model call failed. Try again later."
   }
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Finding, Verdict } from './findings.js';
 import { Intent, SmartDiff } from './brief.js';
+import { IntentCallTrace } from './trace.js';
 
 /**
  * A2 — Review-Core API surface contracts. These extend the core
@@ -56,9 +57,33 @@ export const ReviewRunResponse = z.object({
 });
 export type ReviewRunResponse = z.infer<typeof ReviewRunResponse>;
 
-/** Intent persisted for a PR (the Intent plus the pr_id it scopes). */
-export const PrIntentRecord = Intent.extend({ pr_id: z.string() });
+/** Intent persisted for a PR, derived for one head SHA. */
+export const PrIntentRecord = Intent.extend({
+  pr_id: z.string(),
+  /** PR head SHA the intent was derived for ('' for rows stored before M3). */
+  head_sha: z.string(),
+  provider: z.string().nullable(),
+  model: z.string().nullable(),
+  derived_at: z.string(),
+  /** Classifier call record (no prompt text). */
+  trace: IntentCallTrace.nullish(),
+});
 export type PrIntentRecord = z.infer<typeof PrIntentRecord>;
+
+/** Response of `GET /pulls/:id/intent` and `POST /pulls/:id/intent`. */
+export const PrIntentResponse = z.object({
+  intent: PrIntentRecord.nullable(),
+  /** True when `intent.head_sha` differs from the PR's current head SHA. */
+  stale: z.boolean(),
+  current_head_sha: z.string().nullable(),
+});
+export type PrIntentResponse = z.infer<typeof PrIntentResponse>;
+
+/** Body of `POST /pulls/:id/intent`. `force` re-derives even when the stored intent is fresh. */
+export const DeriveIntentInput = z.object({
+  force: z.boolean().optional(),
+});
+export type DeriveIntentInput = z.infer<typeof DeriveIntentInput>;
 
 /** Smart-diff response for a PR (the SmartDiff). */
 export const SmartDiffResponse = SmartDiff;

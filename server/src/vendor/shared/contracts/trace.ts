@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { IntentConfidence, IntentSourceKind, IntentSourceStatus } from './brief.js';
+import { Severity } from './findings.js';
 
 /**
  * Run trace. The ENTIRE trace of one run is persisted as a SINGLE
@@ -63,9 +65,71 @@ export const PromptAssembly = z.object({
   repo_map: z.string().nullish(),
   /** PR author's description/body (truncated); null when absent. */
   pr_description: z.string().nullish(),
+  /** `## Derived intent` section (wrapped); null when the review ran without intent. */
+  intent: z.string().nullish(),
   user: z.string(),
 });
 export type PromptAssembly = z.infer<typeof PromptAssembly>;
+
+/** One named part of the intent classifier prompt (sizes only, never text). */
+export const IntentPromptPart = z.object({
+  name: z.string(),
+  chars: z.number().int(),
+  tokens_est: z.number().int(),
+});
+export type IntentPromptPart = z.infer<typeof IntentPromptPart>;
+
+/**
+ * Record of one intent-classifier call (stored in `pr_intent.trace`, copied into
+ * `RunTrace.intent.call`). No prompt text, no diff content; refs have no query
+ * string or fragment.
+ */
+export const IntentCallTrace = z.object({
+  call: z.literal('intent_classifier'),
+  provider: z.string(),
+  model: z.string(),
+  parts: z.array(IntentPromptPart),
+  tokens_in: z.number().int(),
+  tokens_out: z.number().int(),
+  /** Real cost reported by the provider; null when unknown. */
+  cost_usd: z.number().nullable(),
+  attempts: z.number().int(),
+  duration_ms: z.number().int(),
+  sources: z.array(
+    z.object({ kind: IntentSourceKind, ref: z.string(), status: IntentSourceStatus }),
+  ),
+  confidence: IntentConfidence,
+});
+export type IntentCallTrace = z.infer<typeof IntentCallTrace>;
+
+/** A finding removed or collapsed by the scope filter (enough to find it again). */
+export const ScopeFilteredFinding = z.object({
+  title: z.string(),
+  file: z.string(),
+  line: z.number().int(),
+  severity: Severity,
+});
+export type ScopeFilteredFinding = z.infer<typeof ScopeFilteredFinding>;
+
+/** Intent used by one review run, and what the scope filter did with it. */
+export const RunTraceIntent = z.object({
+  derived_at: z.string(),
+  head_sha: z.string(),
+  model: z.string().nullable(),
+  confidence: IntentConfidence,
+  stale: z.boolean(),
+  /** True when a stored intent was reused instead of derived for this run. */
+  reused: z.boolean(),
+  call: IntentCallTrace.nullish(),
+  scope_filter: z.object({
+    /** False when the filter only tagged (intent stale, low confidence or missing). */
+    applied: z.boolean(),
+    dropped: z.array(ScopeFilteredFinding),
+    /** Out-of-scope serious findings folded into the one kept signal (D-B). */
+    collapsed: z.array(ScopeFilteredFinding),
+  }),
+});
+export type RunTraceIntent = z.infer<typeof RunTraceIntent>;
 
 export const MemoryPulled = z.object({
   pr: z.number().int().nullish(),
@@ -101,6 +165,8 @@ export const RunTrace = z.object({
   memory_pulled: z.array(MemoryPulled),
   specs_read: z.array(z.string()),
   log: z.array(RunLogLine),
+  /** Intent section; absent on runs without intent and on traces stored before M3. */
+  intent: RunTraceIntent.nullish(),
 });
 export type RunTrace = z.infer<typeof RunTrace>;
 

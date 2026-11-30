@@ -8,7 +8,9 @@ import {
   timestamp,
   doublePrecision,
   index,
+  check,
 } from 'drizzle-orm/pg-core';
+import type { IntentCallTrace, IntentSource } from '@devdigest/shared';
 import { now } from './_shared';
 import { workspaces } from './core';
 import { pullRequests } from './pulls';
@@ -59,23 +61,49 @@ export const findings = pgTable(
     confidence: doublePrecision('confidence').notNull(),
     kind: text('kind').notNull().default('finding'),
     trifectaComponents: jsonb('trifecta_components').$type<string[]>(),
+    /** In/out of the PR's derived intent (M3); null = no intent or not tagged. */
+    scope: text('scope', { enum: ['in', 'out'] }),
     acceptedAt: timestamp('accepted_at', { withTimezone: true }),
     dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
   },
   (t) => ({
     // findings of a review, and per-severity counts on the PR list
     reviewIdx: index('findings_review_severity_idx').on(t.reviewId, t.severity),
+    scopeCheck: check('findings_scope_check', sql`${t.scope} is null or ${t.scope} in ('in', 'out')`),
   }),
 );
 
-export const prIntent = pgTable('pr_intent', {
-  prId: uuid('pr_id')
-    .primaryKey()
-    .references(() => pullRequests.id, { onDelete: 'cascade' }),
-  intent: text('intent').notNull(),
-  inScope: jsonb('in_scope').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
-  outOfScope: jsonb('out_of_scope').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
-});
+/**
+ * Derived intent per PR (one row, replaced on re-derive). `intent` is the
+ * contract's `summary` (column name kept, D-C); `head_sha` is the PR head the
+ * intent was derived for ('' on rows stored before M3).
+ */
+export const prIntent = pgTable(
+  'pr_intent',
+  {
+    prId: uuid('pr_id')
+      .primaryKey()
+      .references(() => pullRequests.id, { onDelete: 'cascade' }),
+    intent: text('intent').notNull(),
+    inScope: jsonb('in_scope').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    outOfScope: jsonb('out_of_scope').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    headSha: text('head_sha').notNull().default(''),
+    confidence: text('confidence', { enum: ['high', 'medium', 'low'] }).notNull().default('low'),
+    sources: jsonb('sources').$type<IntentSource[]>().notNull().default(sql`'[]'::jsonb`),
+    missingContext: jsonb('missing_context').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    provider: text('provider'),
+    model: text('model'),
+    derivedAt: timestamp('derived_at', { withTimezone: true }).defaultNow().notNull(),
+    /** Classifier call record (IntentCallTrace); no prompt text. */
+    trace: jsonb('trace').$type<IntentCallTrace>(),
+  },
+  (t) => ({
+    confidenceCheck: check(
+      'pr_intent_confidence_check',
+      sql`${t.confidence} in ('high', 'medium', 'low')`,
+    ),
+  }),
+);
 
 export const prBrief = pgTable('pr_brief', {
   prId: uuid('pr_id')

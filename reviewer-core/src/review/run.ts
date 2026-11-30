@@ -7,9 +7,10 @@ import type {
   UnifiedDiff,
 } from '@devdigest/shared';
 import { Review as ReviewSchema } from '@devdigest/shared';
-import { assemblePrompt } from '../prompt.js';
+import { assemblePrompt, renderReviewIntent, type ReviewIntent } from '../prompt.js';
 import { groundFindings, groundingSummary } from '../grounding.js';
 import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
+import { applyScopeFilter, type ScopeDropped } from './scope-filter.js';
 
 /**
  * reviewPullRequest — the review engine entry point.
@@ -19,7 +20,7 @@ import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
  * This is the pure core lifted out of the server's `ReviewService.runOneAgent`:
  * assemble prompt → single-pass OR map-reduce per file → reduce → SHARED
  * citation-grounding gate. It performs NO I/O beyond the injected LLM provider
- * (no DB, GitHub, fs, memory retrieval, intent, or persistence) — those stay in
+ * (no DB, GitHub, fs, memory retrieval, intent derivation, or persistence) — those stay in
  * the caller (server persists + streams SSE; runner posts + writes an artifact).
  *
  * Skill bodies / memory / specs are RESOLVED strings here: the caller turns
@@ -73,6 +74,18 @@ export interface ReviewInput {
   prDescription?: string;
   /** Task framing line, e.g. "Review PR #482 …". */
   task?: string;
+  /**
+   * Derived PR intent (untrusted; rendered under `## Derived intent`). When set,
+   * the model tags every finding's `scope`. Absent → prompt unchanged and any
+   * `scope` tags the model emits anyway are removed.
+   */
+  intent?: ReviewIntent;
+  /**
+   * Run the scope filter (D-A/D-B) on the grounded findings. The caller passes
+   * false when the intent is stale or low-confidence (tag only). Ignored without
+   * `intent`.
+   */
+  applyScopeFilter?: boolean;
   /** Override the structured-output retry budget. */
   maxRetries?: number;
   /** Override the map-reduce line threshold. */
@@ -99,6 +112,11 @@ export interface ReviewOutcome {
   grounding: string;
   /** Findings dropped by grounding, with reasons (for logs / "never go silent"). */
   dropped: { finding: Finding; reason: string }[];
+  /**
+   * What the scope filter did. `applied` false → findings only tagged. `dropped`
+   * are removed from `review.findings`; `collapsed` were folded into one kept signal.
+   */
+  scope: { applied: boolean; dropped: ScopeDropped[]; collapsed: Finding[] };
   /** Which path ran. */
   mode: ReviewMode;
   /** Prompt assembly (for the run trace). Single-pass: the one call; map-reduce: the whole-diff assembly. */
@@ -135,6 +153,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     callers: input.callers,
     repoMap: input.repoMap,
     prDescription: input.prDescription,
+    intent: input.intent ? renderReviewIntent(input.intent) : undefined,
     task: input.task,
   };
 
@@ -201,13 +220,37 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
   }
   emit('result', `Citation grounding: ${grounding}`);
 
-  // Score is derived from the findings that SURVIVED grounding (not the model's
-  // self-reported number, and not the pre-grounding set) so the score, the
-  // findings list, and the deterministic event always agree.
+  // Scope filter (after grounding, before score). Without an intent, scope tags
+  // mean nothing: strip any the model emitted and skip the filter.
+  const grounded = input.intent ? ground.kept : ground.kept.map(stripScope);
+  const applied = Boolean(input.intent && input.applyScopeFilter);
+  const scoped = applyScopeFilter(grounded, { apply: applied });
+  for (const d of scoped.dropped) {
+    emit(
+      'info',
+      `scope filter dropped "${d.finding.title}" (${d.finding.file}:${d.finding.start_line}, ${d.finding.severity}): ${d.reason}`,
+    );
+  }
+  if (scoped.collapsed.length > 0) {
+    emit('info', `scope filter collapsed ${scoped.collapsed.length} out-of-scope issue(s) into one finding`);
+  }
+  if (input.intent) {
+    emit(
+      'result',
+      applied
+        ? `Scope filter: ${scoped.kept.length} kept, ${scoped.dropped.length} dropped, ${scoped.collapsed.length} collapsed`
+        : 'Scope filter: tag only (not applied)',
+    );
+  }
+
+  // Score is derived from the findings that SURVIVED grounding and the scope
+  // filter (not the model's self-reported number, and not the pre-grounding set)
+  // so the score, the findings list, and the deterministic event always agree.
   return {
-    review: { ...merged, findings: ground.kept, score: scoreFromFindings(ground.kept) },
+    review: { ...merged, findings: scoped.kept, score: scoreFromFindings(scoped.kept) },
     grounding,
     dropped: ground.dropped,
+    scope: { applied, dropped: scoped.dropped, collapsed: scoped.collapsed },
     mode,
     assembly,
     chunks: chunks.map((c) => ({ label: c.label })),
@@ -216,4 +259,10 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     costUsd,
     raw: raws.join('\n---\n'),
   };
+}
+
+function stripScope(f: Finding): Finding {
+  if (f.scope === undefined) return f;
+  const { scope: _scope, ...rest } = f;
+  return rest;
 }

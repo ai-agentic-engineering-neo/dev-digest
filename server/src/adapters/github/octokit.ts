@@ -11,10 +11,45 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  ClosingIssue,
+  RepoFileContent,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
 
 const TIMEOUT = 30_000;
+/** Intent-source reads (closing issues, linked docs) are small; fail fast. */
+const SOURCE_TIMEOUT = 10_000;
+
+const CLOSING_ISSUES_QUERY = `
+  query ($owner: String!, $name: String!, $number: Int!) {
+    repository(owner: $owner, name: $name) {
+      pullRequest(number: $number) {
+        closingIssuesReferences(first: 5) {
+          nodes { number title body repository { name owner { login } } }
+        }
+      }
+    }
+  }
+`;
+
+interface ClosingIssuesResponse {
+  repository: {
+    pullRequest: {
+      closingIssuesReferences: {
+        nodes: Array<{
+          number: number;
+          title: string;
+          body: string | null;
+          repository: { name: string; owner: { login: string } };
+        } | null> | null;
+      } | null;
+    } | null;
+  } | null;
+}
+
+function httpStatus(err: unknown): number | undefined {
+  return (err as { status?: number })?.status;
+}
 
 function mapStatus(state: string, merged: boolean | undefined): PrStatus {
   if (merged) return 'merged';
@@ -360,6 +395,62 @@ export class OctokitGitHubClient implements GitHubClient {
       title: res.data.title,
       body: res.data.body,
       state: res.data.state,
+    };
+  }
+
+  async getClosingIssues(repo: RepoRef, n: number): Promise<ClosingIssue[]> {
+    const res = await withRetry(() =>
+      withTimeout(
+        this.octokit.graphql<ClosingIssuesResponse>(CLOSING_ISSUES_QUERY, {
+          owner: repo.owner,
+          name: repo.name,
+          number: n,
+        }),
+        SOURCE_TIMEOUT,
+      ),
+    );
+    const nodes = res.repository?.pullRequest?.closingIssuesReferences?.nodes ?? [];
+    return nodes
+      .filter((x): x is NonNullable<typeof x> => x !== null)
+      .map((x) => ({
+        repo: { owner: x.repository.owner.login, name: x.repository.name },
+        number: x.number,
+        title: x.title,
+        body: x.body,
+      }));
+  }
+
+  async getRepoFile(
+    repo: RepoRef,
+    path: string,
+    ref: string,
+    maxBytes: number,
+  ): Promise<RepoFileContent | null> {
+    let data: unknown;
+    try {
+      const res = await withRetry(() =>
+        withTimeout(
+          this.octokit.rest.repos.getContent({ owner: repo.owner, repo: repo.name, path, ref }),
+          SOURCE_TIMEOUT,
+        ),
+      );
+      data = res.data;
+    } catch (err) {
+      // Missing path / unknown ref (e.g. a fork head SHA the base repo lacks).
+      if (httpStatus(err) === 404) return null;
+      throw err;
+    }
+    const file = data as { type?: string; content?: string; encoding?: string; size?: number };
+    if (Array.isArray(data) || file.type !== 'file') return null;
+    // Files over 1 MB come back without content (encoding "none").
+    if (file.encoding !== 'base64' || typeof file.content !== 'string') {
+      return { content: '', truncated: (file.size ?? 0) > 0 };
+    }
+    const bytes = Buffer.from(file.content, 'base64');
+    const truncated = bytes.length > maxBytes;
+    return {
+      content: (truncated ? bytes.subarray(0, maxBytes) : bytes).toString('utf8'),
+      truncated,
     };
   }
 

@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: split-pr-detail-page
+expected_outcome: |
+  page.tsx becomes a thin route entry that renders a view component from the route's _components/
+  folder; the 'use client' directive moves into that view (or deeper) instead of the page. The logic
+  that was inline (data wiring, tab state in ?tab, run handling) is extracted into a named custom hook
+  and/or pure functions next to the view, not into a container/view pair. The new files have no
+  index.ts barrel, use named exports, and the deep ../../../../../ relative imports are replaced by
+  @/ aliases. Behavior is unchanged.

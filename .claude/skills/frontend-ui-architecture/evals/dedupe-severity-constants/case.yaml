@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: dedupe-severity-constants
+expected_outcome: |
+  The severity list, sort order and related helpers move into one shared domain module under
+  src/lib/ (for example src/lib/severity.ts or src/lib/findings.ts), not into a global utils/ or
+  helpers/ folder and not into a barrel. The severity values are derived from the Severity Zod
+  contract in @devdigest/shared (or the mismatch with the extra INFO value is called out explicitly),
+  expressed as `as const` data with derived types rather than a TS enum, and all former copies import
+  the shared module via the @/ alias.

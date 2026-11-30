@@ -1,7 +1,7 @@
 # Insights — repo-wide
 
 Dated discoveries and decisions that explain *why* the code looks the way it does.
-Not loaded by default. Promote an entry to a CLAUDE.md "Gotchas" line only if dropping it would make Claude err.
+Not loaded by default. Promote an entry to a AGENTS.md "Gotchas" line only if dropping it would make Claude err.
 
 ## 2026-11-24 — Comment tags like T1.3 / T3 / S11 / A2 / F1 / L02 / L04
 Internal course ticket ids. There is no index of them in the repo — treat them as history, not as a spec to look up.

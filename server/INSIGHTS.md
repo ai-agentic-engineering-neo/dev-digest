@@ -1,7 +1,7 @@
 # Insights — server
 
 Dated discoveries and decisions. Not loaded by default.
-Promote an entry to `server/CLAUDE.md` → Gotchas only if dropping it would make Claude err.
+Promote an entry to `server/AGENTS.md` → Gotchas only if dropping it would make Claude err.
 
 ## 2026-11-24 — Cost UI removed, pricing kept
 Commits removed per-PR/run cost from the UI, but `platform/price-book.ts` and `adapters/llm/pricing.ts` (live OpenRouter prices + static fallback) remain — M1 brings the cost badge back.

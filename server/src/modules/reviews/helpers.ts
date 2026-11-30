@@ -103,7 +103,7 @@ export interface SkillBlockInput {
  */
 export function formatSkillBlocks(links: SkillBlockInput[]): string[] {
   return links
-    .filter((l) => l.skill.enabled === true)
+    .filter((l) => l.skill.enabled)
     .sort((a, b) => a.order - b.order)
     .map((l) => `### Skill: ${l.skill.name}\n${l.skill.description}\n\n${l.skill.body}`);
 }

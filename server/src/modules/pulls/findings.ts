@@ -21,6 +21,9 @@ export interface FindingRow {
 
 const RATIONALE_MAX = 240;
 
+const truncateRationale = (text: string) =>
+  text.length > RATIONALE_MAX ? `${text.slice(0, RATIONALE_MAX - 1)}…` : text;
+
 /**
  * Open findings per PR, from the PR's current review (newest per agent). Dismissed
  * findings and non-`finding` kinds (e.g. lethal-trifecta summaries) are skipped;
@@ -47,8 +50,7 @@ export function aggregatePrFindings(
       start_line: f.startLine,
       end_line: f.endLine,
       confidence: f.confidence,
-      rationale:
-        f.rationale.length > RATIONALE_MAX ? `${f.rationale.slice(0, RATIONALE_MAX - 1)}…` : f.rationale,
+      rationale: truncateRationale(f.rationale),
     });
     out.set(prId, list);
   }

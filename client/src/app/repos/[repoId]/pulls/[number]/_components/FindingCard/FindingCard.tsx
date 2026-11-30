@@ -14,7 +14,6 @@ import {
   ConfidenceNum,
   Button,
   Markdown,
-  Chip,
   type Severity,
   type Category,
 } from "@devdigest/ui";
@@ -65,8 +64,11 @@ export function FindingCard({
             {accepted && <span style={s.acceptedTag}>{t("finding.accepted")}</span>}
             {dismissed && <span style={s.dismissedTag}>{t("finding.dismissed")}</span>}
             {f.scope === "out" && (
-              <span title={t("finding.outOfScopeHint")}>
-                <Chip icon="Target">{t("finding.outOfScope")}</Chip>
+              // A status label, not a control: no button, and the hint is readable without hover.
+              <span style={s.outOfScopeTag} title={t("finding.outOfScopeHint")}>
+                <Icon.Target size={12} aria-hidden />
+                {t("finding.outOfScope")}
+                <span style={s.srOnly}>: {t("finding.outOfScopeHint")}</span>
               </span>
             )}
           </div>

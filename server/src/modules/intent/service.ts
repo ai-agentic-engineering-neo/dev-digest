@@ -218,7 +218,7 @@ export class IntentService {
       confidence,
     };
 
-    const record = await this.deps.repo.upsert({
+    const record = await this.deps.repo.upsert(workspaceId, {
       prId: pull.id,
       headSha: g.headSha,
       summary: capped.summary,
@@ -231,6 +231,7 @@ export class IntentService {
       model: result.model,
       trace,
     });
+    if (!record) throw new NotFoundError('Pull request not found');
 
     log.info({ prId: pull.id, ...trace }, 'intent: classifier call');
     opts.events?.tool(classifierLogLine(trace));

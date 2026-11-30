@@ -61,6 +61,9 @@ describe("FindingCard (smoke, both themes)", () => {
   it("shows the Out of scope chip only when the engine tagged the finding out of scope", () => {
     renderWithIntl(<FindingCard f={{ ...FINDING, scope: "out" }} />);
     expect(screen.getByText("Out of scope")).toBeInTheDocument();
+    // A label, not a control, and the hint does not depend on hover.
+    expect(screen.queryByRole("button", { name: /out of scope/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Outside the PR's derived intent/)).toBeInTheDocument();
     cleanup();
 
     for (const scope of ["in", null, undefined] as const) {

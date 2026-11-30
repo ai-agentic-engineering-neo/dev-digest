@@ -287,15 +287,20 @@ function check() {
 }
 
 // PreToolUse hook on Bash: guard only `gh pr create|merge`, let every other command through.
+// Fails closed: once the command matches, any error blocks it (a non-2 exit would let it run).
 function hook() {
-  let cmd = '';
+  const raw = readFileSync(0, 'utf8');
+  let cmd = raw; // unparseable input: match the raw text rather than allow blindly
   try {
-    cmd = JSON.parse(readFileSync(0, 'utf8')).tool_input?.command ?? '';
-  } catch {
-    return;
-  }
+    cmd = JSON.parse(raw).tool_input?.command ?? '';
+  } catch {}
   // shortcut: matches `gh` only in command position, so a heredoc line starting with "gh pr create" still trips it; parse the shell if that bites.
-  if (/(^|[;&|(\n])\s*(\w+=\S*\s+)*gh\s+pr\s+(create|merge)\b/.test(cmd)) check();
+  if (!/(^|[;&|(\n])\s*(\w+=\S*\s+)*gh\s+pr\s+(create|merge)\b/.test(cmd)) return;
+  try {
+    check();
+  } catch (e) {
+    block(`PR self-review gate could not verify the changes, so the command is blocked: ${e.message}`);
+  }
 }
 
 const [command, arg] = process.argv.slice(2);

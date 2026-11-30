@@ -91,6 +91,16 @@ test('a PASS goes stale when the changes move after the review', () => {
   assert.match(res.stderr, /stale/);
 });
 
+test('the gate fails closed on a corrupt verdict and on unparseable hook input', () => {
+  const r = repo();
+  r.put('.git/pr-self-review.json', '{ not json');
+  const res = r.run(['hook'], hookInput('gh pr create --fill'));
+  assert.equal(res.status, 2);
+  assert.match(res.stderr, /could not verify/);
+  assert.equal(r.run(['hook'], 'garbage && gh pr merge 1').status, 2);
+  assert.equal(r.run(['hook'], 'garbage').status, 0);
+});
+
 test('record refuses to run without fresh checks', () => {
   const r = repo();
   r.put('.git/findings.json', '{"findings":[]}');

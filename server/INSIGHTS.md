@@ -164,6 +164,11 @@ actionable cold.
 **Rule:** ALWAYS bump `SKILL_SCANNER_VERSION` when a rule changes — because `effectiveSkillSafety()` trusts a stored `skills.safety` only for the current version and rescans older ones on read.
 **Evidence:** `reviewer-core/src/skill-safety.ts` → `scanSkillBody()`, `effectiveSkillSafety()` | `server/src/modules/skills/repository.ts` → `insert()`, `update()`, `restore()` | `agents/service.ts` → `assertNotFlagged()`
 
+### 2026-11-30 — Prompt logs are allowlisted metadata; verbose needs dev + loopback
+**Insight:** `assemblePrompt()` now returns content-free `meta` (section sizes/order/status as closed enums); `reviewPullRequest` fires injected `onPromptBuilt` before each LLM request and `reviews/prompt-log.ts` turns it into `prompt.assembled` (info) / `prompt.sections` (debug, verbose only). NODE_ENV=development alone does not prove a local run, so `config.promptLogVerbose` also requires a loopback `API_HOST` (Docker/remote binds 0.0.0.0). Provider retries reprompt inside `completeStructured`, so one `runId:phase:chunkIndex` = one logical request.
+**Rule:** NEVER pass prompt/diff/spec text, errors or whole objects to the logger — add fields to the allowlist builders only, with numbers or closed unions; tokens are `chars/4` estimates, labelled as such.
+**Evidence:** `server/src/modules/reviews/prompt-log.ts`; `server/src/platform/config.ts` → `promptLogVerbose`; `reviewer-core/src/prompt-meta.ts`
+
 ## Tool & Library Notes
 
 ### 2026-11-25 — Keep dependency-cruiser rule regexes flat and unanchored for pnpm
@@ -191,6 +196,11 @@ actionable cold.
 **Rule:** ALWAYS add a new source / type value to the schema enum AND both `vendor/shared` contracts, and do not expect a migration — because the DB accepts any text and only the contract rejects unknown values.
 **Evidence:** `server/src/db/schema/skills.ts` → `source` | `vendor/shared/contracts/knowledge.ts` → `SkillSource` | `pnpm db:generate`
 
+### 2026-11-29 — Read the zod skill as Zod 3, not v4
+**Insight:** `.claude/skills/zod` cites Zod v4 / Zod Mini sources, but server, client and reviewer-core pin `zod@^3.25` and all imports are `from 'zod'` (v3 API); the same applies to the client copy of `vendor/shared`.
+**Rule:** ALWAYS write contracts with the Zod 3 API and skip v4-only rules such as `perf-zod-mini` — because v4 syntax would not match the default `zod` import and would break both contract copies.
+**Evidence:** `server/package.json` → `zod`; `.claude/skills/zod/SKILL.md` → Sources; `.claude/agents/implementer-backend.md` → `## Skills`
+
 ## Recurring Errors & Fixes
 
 ## Session Notes
@@ -212,6 +222,10 @@ actionable cold.
 - 2026-11-27 — Final phase (API Contract Reviewer experiment on CookBook_fool#22, pr-self-review PASS, PR description): done; see "Skill rules copied into the agent system prompt hide the skills' effect"
 
 - 2026-11-27 — Skills safety + import (migration 0013 `skills.safety`, rule scanner in reviewer-core, 422 skill_flagged on enable/link, POST /skills/scan, SSRF-safe POST /skills/import-url, source imported_file/url stored disabled): server 399 green; see "Do the SSRF IP check inside the https socket lookup"
+
+- 2026-11-30 — Reviewer re-run fixes: guard `git branch/tag` now a strict flag allowlist (exact flags only; `-v name` creates a branch, `-dr`/`--del` bypassed the old deny-set); `extractIssueRefs` ignores negated closing keywords (lists: only the first ref is direct); `renderIntentBlock` drops blank items
+
+- 2026-11-30 — Merged main into homework-02: both branches had a migration 0012 (main: pr_intent; ours: conventions). Kept main's 0012, dropped our 0012/0013 and regenerated one `0013_nappy_jack_power.sql` (skills.safety + conventions.details/rejected_at); references above to "migration 0012/0013" for conventions/safety now mean 0013. A dev DB that applied the old ones needs a reset
 
 ## Open Questions
 

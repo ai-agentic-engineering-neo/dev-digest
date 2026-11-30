@@ -25,6 +25,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (branch_slug, current_branch, is_test_file, load_json, repo_root,  # noqa: E402
                     state_dir, write_json)
 
+# Shared check core: command definitions + the preflight-resolved toolchain (also used by scripts/agent/verify.py).
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts" / "agent"))
+import checks_core as core  # noqa: E402
+
+_ENV: dict | None = None
+
+
+def _env() -> dict:
+    global _ENV
+    if _ENV is None:
+        _ENV = core.subprocess_env()
+    return _ENV
+
 SECRET_RULES = [
     ("aws-access-key", r"\bAKIA[0-9A-Z]{16}\b", "CRITICAL"),
     ("github-token", r"\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})\b", "CRITICAL"),
@@ -131,13 +144,12 @@ def check_tests(plan: dict) -> list[dict]:
 
 def run_tsc(root: Path, pkg: str, changed: set[str]) -> list[dict]:
     pkg_dir = root / pkg
-    tsc = pkg_dir / "node_modules" / ".bin" / "tsc"
-    if not tsc.exists():
+    cmd = core.command("typecheck", pkg, root)
+    if not cmd:
         return [finding("typecheck", "skipped", None, None, "SUGGESTION",
                         f"{pkg}: node_modules missing, typecheck not run", f"Install deps in {pkg}/.")]
     try:
-        res = subprocess.run([str(tsc), "--noEmit", "-p", "tsconfig.json", "--pretty", "false"],
-                             cwd=pkg_dir, capture_output=True, text=True, timeout=600)
+        res = subprocess.run(cmd[0], cwd=cmd[1], capture_output=True, text=True, timeout=600, env=_env())
     except subprocess.TimeoutExpired:
         return [finding("typecheck", "timeout", None, None, "WARNING", f"{pkg}: tsc timed out", "Run it manually.")]
     if res.returncode == 0:
@@ -169,7 +181,7 @@ def run_eslint(root: Path, files: list[str], added: dict[str, dict[int, str]]) -
     rel = [f[len("client/"):] for f in files]
     try:
         res = subprocess.run([str(eslint), "--format", "json", *rel], cwd=pkg_dir,
-                             capture_output=True, text=True, timeout=300)
+                             capture_output=True, text=True, timeout=300, env=_env())
         report = json.loads(res.stdout or "[]")
     except (subprocess.TimeoutExpired, json.JSONDecodeError):
         return []
@@ -205,7 +217,13 @@ def main() -> None:
     findings = check_secrets(root, plan, added) + check_contracts(root, plan) + \
         check_i18n(root, plan, added) + check_tests(plan)
     ran = ["secrets", "contracts", "i18n", "tests"]
-    if mode == "full":
+    pre = core.preflight() if mode == "full" else None
+    if pre is not None and not pre["ok"]:
+        # Fail closed: a typecheck/lint on the wrong toolchain must not look like a pass.
+        findings.append(finding("typecheck", "environment", None, None, "CRITICAL",
+                                "environment preflight failed, typecheck/lint not run: " + "; ".join(pre["problems"]),
+                                "Fix the environment (python3 scripts/agent/envcheck.py), then re-run."))
+    elif mode == "full":
         for pkg in plan["packages"]:
             if pkg in ("server", "client", "reviewer-core") and (root / pkg / "tsconfig.json").is_file():
                 findings += run_tsc(root, pkg, changed)

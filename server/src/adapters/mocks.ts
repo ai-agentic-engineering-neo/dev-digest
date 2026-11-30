@@ -35,6 +35,7 @@ import type {
 import { parseUnifiedDiff } from './git/diff-parser.js';
 import { ValidationError } from '../platform/errors.js';
 import type { FetchedText, RemoteTextFetcher } from '../modules/skills/ports.js';
+import type { DocUrlFetcher, DocUrlResult, RepoDocReader } from '../modules/intent/ports.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -344,5 +345,32 @@ export class MockSecretsProvider implements SecretsProvider {
   constructor(private secrets: Partial<Record<string, string>> = {}) {}
   async get(key: SecretKey): Promise<string | undefined> {
     return this.secrets[key as string];
+  }
+}
+
+// ---------- Mock Intent doc adapters ----------
+export class MockDocUrlFetcher implements DocUrlFetcher {
+  public calls: { url: string; allowlist: readonly string[] }[] = [];
+  constructor(private results: Record<string, DocUrlResult> = {}) {}
+  async fetchText(url: string, allowlist: readonly string[]): Promise<DocUrlResult> {
+    this.calls.push({ url, allowlist });
+    return this.results[url] ?? { ok: false, reason: 'host_not_allowed' };
+  }
+}
+
+export class MockRepoDocReader implements RepoDocReader {
+  public calls: { repo: RepoRef; headSha: string; prNumber: number; path: string; maxBytes: number }[] = [];
+  constructor(
+    private results: Record<string, { text: string; ref: 'head' | 'default-branch' } | null> = {},
+  ) {}
+  async readDoc(
+    repo: RepoRef,
+    headSha: string,
+    prNumber: number,
+    path: string,
+    maxBytes: number,
+  ): Promise<{ text: string; ref: 'head' | 'default-branch' } | null> {
+    this.calls.push({ repo, headSha, prNumber, path, maxBytes });
+    return this.results[path] ?? null;
   }
 }

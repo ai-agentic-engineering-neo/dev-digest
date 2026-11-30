@@ -41,6 +41,11 @@ actionable cold.
 **Rule:** NEVER move skills into the system message to match UI wording — because the CI runner shares this engine and prompt-role changes alter every agent's behaviour; change the hint text instead if it confuses users.
 **Evidence:** `reviewer-core/src/prompt.ts` → `assemblePrompt()` `userSections`; `client/messages/en/agents.json` → `config.systemPromptHint`
 
+### 2026-11-30 — Observe prompt assembly here, physical LLM requests in the adapters
+**Insight:** One `completeStructured` call can send several HTTP requests (schema reprompts + SDK transport retries inside the provider adapters), so a prompt-level log cannot describe real requests, usage or latency.
+**Rule:** ALWAYS keep reviewer-core to content-free prompt-assembly metadata via an injected, synchronous callback (`onPromptBuilt`) — it stays pure and never logs raw prompt text or sensitive data; put per-request retries, reprompts, actual token usage and latency in the provider adapters, not in `review/run.ts`.
+**Evidence:** `reviewer-core/src/review/run.ts` → `onPromptBuilt`; `reviewer-core/src/llm/openrouter.ts` → retry loop
+
 ## Tool & Library Notes
 
 ## Recurring Errors & Fixes

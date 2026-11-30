@@ -117,6 +117,11 @@ actionable cold.
 **Rule:** ALWAYS call `onClose` once (ref guard + latest-callback ref, effect keyed on the "nothing to show" flag) when a URL-triggered dialog decides not to render, and ignore X / backdrop while its mutation is in flight — because otherwise the flag outlives the flow and a mid-flight close loses the per-row outcomes.
 **Evidence:** `client/src/app/skills/_components/AgentSuggestionsDialog/useAgentSuggestionsDialog.ts` → `nothingToShow`, `dismiss` | tests `AgentSuggestionsDialog.test.tsx` "no agent fits…", "while links are in flight…"
 
+### 2026-11-30 — Whole-list PUT editors need a ref guard, not `isPending`
+**Insight:** `SettingsIntentSources` PUTs the full allowlist built from the rendered `hosts`; `isPending` only updates on the next render, so a second Enter (or Remove) in the same tick used the stale list and last-write-wins dropped an entry.
+**Rule:** ALWAYS serialise read-modify-write mutations with a `useRef` in-flight flag set before `mutateAsync` (released in `finally`) — because `disabled={isPending}` cannot stop two calls inside one render; clear the draft only after success.
+**Evidence:** `client/src/app/settings/[section]/_components/SettingsView/_components/SettingsIntentSources/SettingsIntentSources.tsx` → `commit`; sibling `.test.tsx`
+
 ## Tool & Library Notes
 
 ### 2026-11-22 — @testing-library/user-event is not installed in client

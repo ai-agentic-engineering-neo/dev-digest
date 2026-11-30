@@ -7,7 +7,8 @@ import type {
   UnifiedDiff,
 } from '@devdigest/shared';
 import { Review as ReviewSchema } from '@devdigest/shared';
-import { assemblePrompt } from '../prompt.js';
+import { assemblePrompt, type IntentPromptInput } from '../prompt.js';
+import type { PromptBuiltEvent } from '../prompt-meta.js';
 import { groundFindings, groundingSummary } from '../grounding.js';
 import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
 
@@ -71,6 +72,8 @@ export interface ReviewInput {
   /** PR author's description/body (untrusted; truncated + delimiter-wrapped in
       the prompt). Empty/undefined → section omitted. */
   prDescription?: string;
+  /** Derived intent (M3); passed straight to assemblePrompt. Undefined → omitted. */
+  intent?: IntentPromptInput;
   /** Task framing line, e.g. "Review PR #482 …". */
   task?: string;
   /** Override the structured-output retry budget. */
@@ -82,6 +85,14 @@ export interface ReviewInput {
    * review group into one session in the OpenRouter dashboard.
    */
   sessionId?: string;
+  /**
+   * Observability hook: called once per logical `completeStructured` call with
+   * CONTENT-FREE prompt metadata (sizes, section names, model). Provider-internal
+   * retries/reprompts share that call, so sizes describe the first attempt.
+   * Must be synchronous; thrown errors (and any returned promise rejection) are
+   * swallowed — logging must never affect a review.
+   */
+  onPromptBuilt?: (e: PromptBuiltEvent) => void;
   /** Progress sink. */
   onEvent?: (e: ReviewEvent) => void;
   /**
@@ -135,6 +146,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     callers: input.callers,
     repoMap: input.repoMap,
     prDescription: input.prDescription,
+    intent: input.intent,
     task: input.task,
   };
 
@@ -159,7 +171,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
   let costUsd: number | null = 0;
   const raws: string[] = [];
 
-  for (const chunk of chunks) {
+  for (const [chunkIndex, chunk] of chunks.entries()) {
     // Cancellation checkpoint — stop before the next (expensive) LLM call.
     input.checkCancelled?.();
     // 'map:' prefix only for the map-reduce path (one call per file). In
@@ -169,8 +181,22 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
       mode === 'map-reduce' ? `map: reviewing ${chunk.label}` : `Reviewing ${chunk.label} in one pass`,
       { file: chunk.label },
     );
+    const t0 = performance.now();
     const a = assemblePrompt({ ...promptParts, diff: chunk.diffText });
+    const durationMs = Math.round(performance.now() - t0);
     if (mode === 'single-pass') assembly = a.assembly;
+    try {
+      const ret: unknown = input.onPromptBuilt?.({
+        phase: mode === 'map-reduce' ? 'map' : 'review',
+        chunkIndex,
+        model: input.model,
+        durationMs,
+        meta: a.meta,
+      });
+      if (ret instanceof Promise) ret.catch(() => undefined);
+    } catch {
+      // observability only — never let a logging failure change the review
+    }
     const res = await input.llm.completeStructured<Review>({
       model: input.model,
       schema: ReviewSchema,

@@ -118,7 +118,20 @@ failures return `422` (app-wide Zod handler).
 | `REPO_INTEL_ENABLED` | `true` | repo skeleton + callers in the prompt; `false` → ripgrep-only |
 | `DEVDIGEST_CLONE_DIR` | `./clones` | imported-repo checkouts (git-ignored) |
 | `LOG_LEVEL` | `info` (`silent` in test) | pino level |
+| `PROMPT_LOG_VERBOSE` | unset (off) | `true` → per-section prompt structure log (`prompt.sections`, debug level). **Local only**: honoured only when `NODE_ENV=development` **and** `API_HOST` is loopback (`127.0.0.1`/`localhost`/`::1`); otherwise ignored. Also set `LOG_LEVEL=debug` to see it. |
 | `NODE_ENV` | `development` | `test` → silent logs + global rate-limit disabled |
+
+### Prompt logging
+
+Every logical LLM call (`completeStructured`) is preceded by one `prompt.assembled` info log (provider retries/reprompts share its `correlationId`; sizes describe the first attempt) (`correlationId` =
+`<runId>:<review|map>:<chunkIndex>`, `model`, `promptChars` = system + user messages
+incl. headings/wrappers/`\n\n` joiners, `sectionCount`, `tokensEstimated` = chars/4 —
+an **estimate**, not API usage — and `durationMs`). With
+`PROMPT_LOG_VERBOSE=true LOG_LEVEL=debug pnpm dev` a `prompt.sections` debug log adds, per
+section, `name`/`source`/`order`/`chars`/`status`/`reason`. Sections' `chars` + `separatorChars`
+= `promptChars`. Logs are built from an allowlist of numbers and closed enums — never prompt,
+diff, spec, skill or error text. Limit: loopback `API_HOST` is the only local-vs-remote signal;
+a tunnel/reverse proxy in front of a loopback bind still counts as local.
 
 Secrets (API keys, `GITHUB_TOKEN`) are **not** part of `AppConfig` — they go
 through `SecretsProvider` (`~/.devdigest/secrets.json`, mode `0600`, with

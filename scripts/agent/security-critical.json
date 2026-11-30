@@ -1,0 +1,22 @@
+{
+  "_comment": "Files whose changes need FULL review reads and, before a PR, a security test gate. Gitignore-style globs (scripts/agent/snapshot.py uses the pr-self-review matcher). Extend deliberately; routing.json's `security` group is too broad for this purpose.",
+  "globs": [
+    "server/src/adapters/http/**",
+    "server/src/adapters/git/**",
+    "server/src/platform/contained-read.ts",
+    "server/src/platform/**/secrets*",
+    "server/src/modules/intent/**",
+    "server/src/modules/settings/**",
+    "server/src/modules/**/repository*",
+    "server/src/modules/**/repository/**",
+    "server/src/db/migrations/**",
+    "*/src/vendor/shared/**",
+    "reviewer-core/src/prompt.ts",
+    "reviewer-core/src/grounding.ts",
+    "reviewer-core/src/intent/**",
+    ".claude/settings.json",
+    ".claude/agents/**",
+    ".claude/skills/pr-self-review/scripts/guard_pr.py",
+    "scripts/agent/**"
+  ]
+}

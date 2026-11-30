@@ -9,6 +9,25 @@
             "command": "python3 \"${CLAUDE_PROJECT_DIR}\"/.claude/skills/pr-self-review/scripts/guard_pr.py"
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}\"/scripts/agent/guard_agent_writes.py"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}\"/scripts/agent/guard_agent_writes.py --subagent-start"
+          }
+        ]
       }
     ]
   }

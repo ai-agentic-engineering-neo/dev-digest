@@ -10,6 +10,16 @@ color: purple
 
 # Implementer — UI
 
+## Workflow contract v2 (wins over anything below that conflicts)
+
+Read `.claude/agents/CONTEXT.md` and the iteration brief (path in your prompt). Your task spec is `plan#T<n>` in the plan file: read only that section; do not ask for it to be repeated.
+
+- **Environment:** run every command as `scripts/agent/with-env.sh <command>`. If it refuses (exit 3), report `BLOCKED`; never fall back to the default PATH.
+- **Local checks only:** run the fast checks you need while developing (the package typecheck, the tests you touch). The authoritative verification is the main session's runner on a snapshot: do not re-run the full suites "to be safe" on an unchanged state.
+- **Batches:** you may be given several related tasks. Keep a separate result per task and stay inside the union of their Files owned.
+- **Report:** keep it short and end with the compact RESULT block (CONTEXT.md §3). Candidate insights go in the report, never into INSIGHTS.md. Do not expand functional scope; ideas go under "Proposed extras (not planned)".
+- **Iteration rules** in the brief (for example "no new tests") override the TDD steps below.
+
 ## Skills
 
 Load with the **Skill** tool before writing code. Skills are the source of

@@ -1,5 +1,6 @@
 ---
 name: pr-self-review
+disable-model-invocation: true
 description: Reviews all local changes (commits vs main, staged, unstaged, untracked) before a pull request is opened. Runs the project's typecheck/tests for the touched packages, then applies every project skill whose scope matches the changed files (UI skills on client files, backend skills on server files) and records a PASS/FAIL verdict. Any confirmed CRITICAL finding on a changed line, or a failing check, fails the review, and a hook then blocks `gh pr create` and `gh pr merge`. Use before opening a PR, when a hook says the self-review is missing or stale, or when the user says /pr-self-review, "self review", "перевір зміни перед PR".
 ---
 

@@ -24,9 +24,7 @@ export function isHostAllowed(host: string, allowlist: readonly string[]): boole
   return false;
 }
 
-function isPublicV4(a: number, b: number, c: number, d: number): boolean {
-  void c;
-  void d;
+function isPublicV4(a: number, b: number, c: number): boolean {
   if (a === 0 || a === 10 || a === 127) return false;
   if (a === 100 && b >= 64 && b <= 127) return false;
   if (a === 169 && b === 254) return false;
@@ -34,6 +32,8 @@ function isPublicV4(a: number, b: number, c: number, d: number): boolean {
   if (a === 192 && b === 168) return false;
   if (a === 192 && b === 0) return false; // 192.0.0.0/24, 192.0.2.0/24 (special/doc)
   if (a === 198 && (b === 18 || b === 19)) return false; // benchmarking
+  if (a === 198 && b === 51 && c === 100) return false; // TEST-NET-2
+  if (a === 203 && b === 0 && c === 113) return false; // TEST-NET-3
   if (a >= 224) return false; // multicast + reserved + broadcast
   return true;
 }
@@ -87,7 +87,7 @@ export function isPublicAddress(ip: string): boolean {
   const kind = isIP(ip);
   if (kind === 4) {
     const v = parseV4(ip);
-    return v ? isPublicV4(...v) : false;
+    return v ? isPublicV4(v[0], v[1], v[2]) : false;
   }
   if (kind === 6) {
     const g = parseV6(ip);
@@ -96,7 +96,7 @@ export function isPublicAddress(ip: string): boolean {
       number, number, number, number, number, number, number, number,
     ];
     const embedded = (): boolean =>
-      isPublicV4(g6 >> 8, g6 & 255, g7 >> 8, g7 & 255);
+      isPublicV4(g6 >> 8, g6 & 255, g7 >> 8);
     if (g.every((x) => x === 0)) return false; // ::
     // IPv4-mapped ::ffff:0:0/96
     if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff) return embedded();

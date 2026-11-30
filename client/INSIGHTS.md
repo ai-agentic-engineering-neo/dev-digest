@@ -12,6 +12,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Codebase Patterns
 
+- 2026-11-26 — User decision: client/ structure now follows the sources, not the old house style — new code gets no `index.ts` in component folders, no new `helpers.ts` (`utils.ts` or `<domain>.ts`), queries as `xxxQueryOptions()` + key factory, `@/` instead of `../../../` — `.claude/skills/frontend-ui-architecture` (SKILL.md "Existing code that predates this skill") — don't mass-migrate legacy folders; `client/AGENTS.md` Conventions still describes the old anatomy until updated.
+
 - 2026-11-21 — User correction: the PR-list Findings popover must list ALL of the PR's counted findings and scroll, not a top-3 preview (the mockup showed 3, but the user wants to scroll) — `PrFindingsSummary.findings` (server `modules/pulls/findings-summary.ts` `summarizeFindings`, no cap) → `PRRow` → `FindingsSummary` — don't reintroduce a preview limit; keep `overscrollBehavior: "contain"` so wheel at the list's end doesn't scroll the page (which closes the popover).
 
 - 2026-11-21 — Popovers over the PR list must be `position: fixed` (from the trigger's `getBoundingClientRect`), because the table card `tableCard` in `app/repos/[repoId]/pulls/styles.ts` has `overflow: hidden` and clips absolute children on the bottom rows — reuse `pulls/_components/FindingsSummary` (counts + popover, shared by the PR list and the Timeline) instead of building another.
@@ -22,9 +24,15 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Tool & Library Notes
 
+- 2026-11-26 — In a git worktree with `client/node_modules` symlinked to the main checkout, `pnpm typecheck`/`pnpm test` first run pnpm's install check (fails with `ERR_PNPM_IGNORED_BUILDS`, esbuild) and rewrite the main checkout's `node_modules/.modules.yaml` through the symlink — `client/package.json` scripts — in worktrees call `./node_modules/.bin/tsc --noEmit` and `./node_modules/.bin/vitest run` directly.
+
+- 2026-11-26 — Runtime (non-type) imports from `@devdigest/shared` (`Severity.options`, `Schema.parse`) pass `tsc` and Vitest but break `next build` ("Can't resolve './contracts/knowledge.js'"), because `vendor/shared/index.ts` re-exports with `.js` specifiers — `src/vendor/shared/index.ts` — use `import type` only (all current imports are type-only) and tie local data with `satisfies Record<Severity, …>`; verify any runtime use with `next build`.
+
 - 2026-11-21 — `messages/en/prReview.json` has the same keys in several namespaces (`filesCount` in both `smartDiff` and `list`), so text-anchored inserts silently hit the wrong block — edit it as JSON: it round-trips byte-exact with `json.dumps(obj, indent=2, ensure_ascii=False) + "\n"`.
 
 ## Recurring Errors & Fixes
+
+- 2026-11-26 — A test using `describe`/`it`/`expect` without importing them passes `vitest run` (`globals: true`) but fails `pnpm typecheck` with TS2593, since tsconfig doesn't include vitest global types — `vitest.config.ts` vs `tsconfig.json` — always `import { describe, it, expect } from "vitest"` in client tests.
 
 - 2026-11-21 — Next dev badge "1 Issue" = React warning "Updating borderColor … borderLeftColor": `borderColor`/`border` are shorthands, so changing them on rerender next to `borderLeft*` warns — `FindingCard/styles.ts` `s.card` (now per-side `borderTopColor`/`borderRightColor`/`borderBottomColor`) — for state-dependent borders use per-side longhands; check with `agent-browser console`, unit tests don't show it.
 
@@ -33,3 +41,5 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 ## Session Notes
 
 ## Open Questions
+
+- 2026-11-26 — `@devdigest/ui` has no `'use client'` directive in any file and is an `export *` barrel, yet many components use hooks; it works only because every importer is a client file (all pages but `agents/page.tsx` and `settings/[section]/page.tsx` are `'use client'`) — `src/vendor/ui/index.ts` — not build-verified; before a Server Component imports a UI primitive, add `'use client'` to that DS entry module.

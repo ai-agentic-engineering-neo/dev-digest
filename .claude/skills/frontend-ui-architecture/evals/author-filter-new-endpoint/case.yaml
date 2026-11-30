@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: author-filter-new-endpoint
+expected_outcome: |
+  A new route-private AuthorFilter component under app/repos/[repoId]/pulls/_components/, without an
+  index.ts barrel, with a named export. The contributors query is exposed as a queryOptions factory
+  with a query-key factory in a domain file under src/lib/hooks/ (e.g. core.ts, where repos live), going through the
+  existing api client (no raw fetch in the component). The selected author lives in the URL search
+  params, not in useState or localStorage. Imports across modules use the @/ alias, UI primitives
+  come from @devdigest/ui, and visible strings go through next-intl messages.

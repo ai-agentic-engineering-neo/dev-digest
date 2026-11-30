@@ -9,6 +9,7 @@ import { REVIEW_STRATEGY } from './constants.js';
 import { skillPromptBlocks, skillsLogLine, taskLine } from './helpers.js';
 import type { PromptSkillsSource } from './ports.js';
 import { loadDiff } from './diff-loader.js';
+import { makePromptLogHook } from './prompt-log.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -114,7 +115,7 @@ export class ReviewRunExecutor {
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog);
+        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, logger);
         logger?.info(
           {
             runId,
@@ -146,6 +147,7 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     runId: string,
     parentLog: RunLogger,
+    logger?: Logger,
   ): Promise<RunOutcome> {
     const start = Date.now();
     // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
@@ -215,6 +217,9 @@ export class ReviewRunExecutor {
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
         task,
+        // Content-free prompt metadata → allowlisted structured log (verbose
+        // only on a local dev server; see config.promptLogVerbose).
+        onPromptBuilt: makePromptLogHook(logger, runId, this.container.config.promptLogVerbose),
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
         checkCancelled: () => {

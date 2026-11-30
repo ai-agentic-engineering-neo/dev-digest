@@ -47,7 +47,7 @@ async function runWith(skills: PromptSkill[]) {
   const llm = new MockLLMProvider('openai', { structured: REVIEW });
   const git = new MockGitClient();
   const runBus = new RunBus();
-  const container = { llm: async () => llm, git, runBus } as unknown as Container;
+  const container = { llm: async () => llm, git, runBus, config: { promptLogVerbose: false } } as unknown as Container;
   const traces: RunTrace[] = [];
   const repo = {
     getPrFiles: async () => [],

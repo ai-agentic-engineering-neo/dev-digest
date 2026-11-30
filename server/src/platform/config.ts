@@ -36,6 +36,10 @@ const EnvSchema = z.object({
   API_ALLOWED_HOSTS: z.string().optional(),
   WEB_PORT: z.coerce.number().int().default(3000),
   DEVDIGEST_CLONE_DIR: z.string().optional(),
+  // Local-only verbose prompt logging (section structure + sizes, never content).
+  // Only honoured when NODE_ENV=development AND the API is bound to loopback —
+  // see `promptLogVerbose` below.
+  PROMPT_LOG_VERBOSE: z.string().optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // `.env` (and .env.example) ship `LOG_LEVEL=` empty; an empty string is not a
   // valid enum member, so coerce '' → undefined to fall through to the default.
@@ -64,6 +68,11 @@ export type AppConfig = {
   secretsPath: string;
   nodeEnv: 'development' | 'test' | 'production';
   logLevel: string;
+  /**
+   * Effective verbose prompt-log flag: PROMPT_LOG_VERBOSE=true AND
+   * NODE_ENV=development AND a loopback API_HOST. Always false otherwise.
+   */
+  promptLogVerbose: boolean;
   /** Allowed CORS origin for the Next.js dev server. */
   webOrigin: string;
   /** Whether memory/RAG embeddings (OpenAI) are enabled. Default false. */
@@ -76,6 +85,8 @@ export type AppConfig = {
    */
   repoIntelEnabled: boolean;
 };
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const parsed = EnvSchema.parse(env);
@@ -101,6 +112,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     secretsPath: join(homedir(), '.devdigest', 'secrets.json'),
     nodeEnv: parsed.NODE_ENV,
     logLevel: parsed.LOG_LEVEL ?? (parsed.NODE_ENV === 'test' ? 'silent' : 'info'),
+    promptLogVerbose:
+      parsed.PROMPT_LOG_VERBOSE === 'true' &&
+      parsed.NODE_ENV === 'development' &&
+      LOOPBACK_HOSTS.has(parsed.API_HOST.toLowerCase()),
     webOrigin: `http://localhost:${parsed.WEB_PORT}`,
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',

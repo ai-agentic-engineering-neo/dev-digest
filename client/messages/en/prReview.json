@@ -114,6 +114,39 @@
     "deleteRun": "Delete run",
     "tokens": "{count} tok"
   },
+  "overview": {
+    "intent": {
+      "title": "Intent",
+      "evidence": {
+        "high": "High evidence",
+        "medium": "Medium evidence",
+        "low": "Low evidence"
+      },
+      "regenerate": "Regenerate",
+      "generate": "Generate",
+      "loadErrorTitle": "Couldn't load the intent",
+      "loadErrorBody": "The engine returned an error.",
+      "emptyTitle": "No intent yet",
+      "emptyBody": "No intent yet — it is derived on the next review run.",
+      "lowEvidenceBanner": "Inferred from indirect data (title, branch, commits, files) — lower confidence",
+      "staleBanner": "Computed for {sha}; head moved — Regenerate",
+      "inScope": "In scope",
+      "outOfScope": "Out of scope",
+      "riskAreas": "Risk areas",
+      "sources": "Sources:",
+      "generatedAt": "Generated {time}",
+      "risk": {
+        "security": "Security",
+        "auth": "Auth",
+        "data": "Data",
+        "dependency": "Dependency",
+        "performance": "Performance",
+        "api": "API",
+        "config": "Config",
+        "other": "Other"
+      }
+    }
+  },
   "detail": {
     "loadErrorTitle": "Couldn't load this pull request",
     "loadErrorBody": "PR #{number} could not be loaded.",

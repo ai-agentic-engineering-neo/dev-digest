@@ -15,9 +15,38 @@
 export {
   assemblePrompt,
   wrapUntrusted,
+  renderIntentBlock,
+  type IntentPromptInput,
   type PromptParts,
   type AssembledPrompt,
 } from './prompt.js';
+export type {
+  PromptMeta,
+  PromptSectionMeta,
+  PromptSectionName,
+  PromptSectionSource,
+  PromptSectionStatus,
+  PromptSectionReason,
+  PromptPhase,
+  PromptBuiltEvent,
+} from './prompt-meta.js';
+
+// Intent Layer (M3): classifier, sanitizer, evidence rules.
+export {
+  classifyIntent,
+  DEFAULT_MAX_SOURCE_CHARS,
+  type ClassifyIntentInput,
+  type ClassifyIntentResult,
+  type IntentSourceText,
+} from './intent/classify.js';
+export { sanitizeClassification } from './intent/sanitize.js';
+export {
+  evidenceLevel,
+  finalConfidence,
+  isNonTrivialBody,
+  EVIDENCE_CEILING,
+  INTENT_PROMPT_VERSION,
+} from './intent/evidence.js';
 
 // Citation grounding — the mandatory mechanical gate for diff findings.
 export { groundFindings, groundingSummary, type GroundingResult } from './grounding.js';

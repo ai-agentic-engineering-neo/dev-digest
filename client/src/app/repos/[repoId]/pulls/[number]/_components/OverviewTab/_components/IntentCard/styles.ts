@@ -1,0 +1,68 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  card: {
+    border: "1px solid var(--border)",
+    borderRadius: 8,
+    background: "var(--bg-elevated)",
+    padding: 18,
+    display: "flex",
+    flexDirection: "column",
+    gap: 16,
+  } satisfies CSSProperties,
+  headerRight: { display: "flex", alignItems: "center", gap: 10 } satisfies CSSProperties,
+  quote: {
+    margin: 0,
+    paddingLeft: 14,
+    borderLeft: "3px solid var(--accent-text)",
+    fontSize: 15,
+    lineHeight: 1.55,
+    color: "var(--text-primary)",
+    whiteSpace: "pre-wrap",
+  } satisfies CSSProperties,
+  columns: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+    gap: 20,
+  } satisfies CSSProperties,
+  colTitle: (color: string): CSSProperties => ({
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 8,
+    fontSize: 12,
+    fontWeight: 700,
+    letterSpacing: "0.07em",
+    textTransform: "uppercase",
+    color,
+  }),
+  list: { margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 } satisfies CSSProperties,
+  item: (muted: boolean): CSSProperties => ({
+    fontSize: 13.5,
+    lineHeight: 1.5,
+    color: muted ? "var(--text-muted)" : "var(--text-secondary)",
+  }),
+  chips: { display: "flex", flexWrap: "wrap", gap: 8 } satisfies CSSProperties,
+  banner: (color: string, bg: string): CSSProperties => ({
+    padding: "8px 12px",
+    borderRadius: 6,
+    fontSize: 13,
+    color,
+    background: bg,
+  }),
+  footer: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "6px 14px",
+    paddingTop: 12,
+    borderTop: "1px solid var(--border)",
+    fontSize: 12,
+    color: "var(--text-muted)",
+  } satisfies CSSProperties,
+  sources: { display: "inline-flex", flexWrap: "wrap", gap: 8 } satisfies CSSProperties,
+  source: (used: boolean): CSSProperties => ({
+    color: used ? "var(--text-secondary)" : "var(--text-muted)",
+    textDecoration: used ? "none" : "line-through",
+  }),
+} as const;

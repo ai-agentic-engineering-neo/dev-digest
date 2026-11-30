@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Provider } from './knowledge.js';
+import { IntentHostPattern } from './intent.js';
 
 /**
  * Platform / scaffolding DTOs owned by F1:
@@ -51,9 +52,9 @@ export const FEATURE_MODELS: FeatureModelDef[] = [
   {
     id: 'review_intent',
     label: 'PR Review · Intent',
-    description: 'Derives a PR’s intent and scope before review.',
-    defaultProvider: 'openai',
-    defaultModel: 'gpt-4.1',
+    description: 'Cheap classifier: derives a PR’s intent, scope and risk areas before review.',
+    defaultProvider: 'openrouter',
+    defaultModel: 'deepseek/deepseek-v4-flash',
   },
   {
     id: 'risk_brief',
@@ -90,6 +91,8 @@ export const SettingsKnown = z.object({
   density: z.enum(['regular', 'compact']).default('regular'),
   sync_to_folder: z.boolean().default(true),
   automatic_reviews: z.boolean().default(false),
+  /** Extra hosts the intent layer may fetch URLs from (exact or `*.` wildcard). */
+  intent_url_allowlist: z.array(IntentHostPattern).max(50).default([]),
   /** Per-feature model overrides (provider+model), keyed by FeatureModelId. */
   feature_models: z.record(FeatureModelId, FeatureModelChoice).default({}),
 });

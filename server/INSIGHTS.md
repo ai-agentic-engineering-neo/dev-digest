@@ -83,6 +83,11 @@ actionable cold.
 **Rule:** ALWAYS order links by `order, skill_id` and bump the agent version inside the relink transaction comparing (id, order) before/after — because ids alone miss order-only changes and a post-write re-read races.
 **Evidence:** `server/src/modules/agents/repository.ts` → `relink()` | `server/src/modules/reviews/repository/skill.repo.ts` | test `agents-skills.it.test.ts`
 
+### 2026-11-30 — Prompt logs are allowlisted metadata; verbose needs dev + loopback
+**Insight:** `assemblePrompt()` now returns content-free `meta` (section sizes/order/status as closed enums); `reviewPullRequest` fires injected `onPromptBuilt` before each LLM request and `reviews/prompt-log.ts` turns it into `prompt.assembled` (info) / `prompt.sections` (debug, verbose only). NODE_ENV=development alone does not prove a local run, so `config.promptLogVerbose` also requires a loopback `API_HOST` (Docker/remote binds 0.0.0.0). Provider retries reprompt inside `completeStructured`, so one `runId:phase:chunkIndex` = one logical request.
+**Rule:** NEVER pass prompt/diff/spec text, errors or whole objects to the logger — add fields to the allowlist builders only, with numbers or closed unions; tokens are `chars/4` estimates, labelled as such.
+**Evidence:** `server/src/modules/reviews/prompt-log.ts`; `server/src/platform/config.ts` → `promptLogVerbose`; `reviewer-core/src/prompt-meta.ts`
+
 ## Tool & Library Notes
 
 ### 2026-11-25 — Keep dependency-cruiser rule regexes flat and unanchored for pnpm
@@ -104,6 +109,11 @@ actionable cold.
 **Insight:** `CreateSkillInput.partial()` wraps defaulted fields in `ZodOptional`, so a missing key stays `undefined` and `PUT {}` does not reset description/type to defaults — the desired behaviour for patches, but it may change under zod 4.
 **Rule:** ALWAYS keep the it-test asserting `PUT {}` leaves fields untouched when upgrading zod — because patch semantics depend on this zod 3 behaviour.
 **Evidence:** `server/src/vendor/shared/contracts/knowledge.ts` → `UpdateSkillInput` | test `skills.it.test.ts`
+
+### 2026-11-29 — Read the zod skill as Zod 3, not v4
+**Insight:** `.claude/skills/zod` cites Zod v4 / Zod Mini sources, but server, client and reviewer-core pin `zod@^3.25` and all imports are `from 'zod'` (v3 API); the same applies to the client copy of `vendor/shared`.
+**Rule:** ALWAYS write contracts with the Zod 3 API and skip v4-only rules such as `perf-zod-mini` — because v4 syntax would not match the default `zod` import and would break both contract copies.
+**Evidence:** `server/package.json` → `zod`; `.claude/skills/zod/SKILL.md` → Sources; `.claude/agents/implementer-backend.md` → `## Skills`
 
 ## Recurring Errors & Fixes
 

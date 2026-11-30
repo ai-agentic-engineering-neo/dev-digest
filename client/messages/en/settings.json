@@ -28,6 +28,32 @@
     "liveNote": "Prices are pulled live from OpenRouter — USD per 1M input/output tokens.",
     "noKeyNote": "Add an OpenRouter API key under API Keys to load the model list and prices."
   },
+  "intentSources": {
+    "title": "Intent Sources",
+    "body": "Hosts the intent layer may fetch linked context from when deriving a PR’s intent.",
+    "noteNoAllowlist": "Repo files and GitHub issues need no allowlist.",
+    "noteHttps": "Only https on port 443 to public IP addresses is fetched.",
+    "noteMatching": "Hosts are matched exactly, or with *. to include subdomains (e.g. *.example.com).",
+    "addLabel": "Allowed host",
+    "addHint": "A host like docs.example.com or *.example.com — no scheme, path or port.",
+    "placeholder": "docs.example.com",
+    "add": "Add",
+    "remove": "Remove {host}",
+    "emptyTitle": "No allowed hosts",
+    "emptyBody": "Only repo files and GitHub issues are used as intent context until you add a host.",
+    "errors": {
+      "empty": "Enter a host.",
+      "scheme": "Remove the scheme (http:// or https://).",
+      "path": "Remove the path, query or fragment.",
+      "port": "Remove the port.",
+      "whitespace": "Hosts cannot contain spaces.",
+      "wildcard": "Use * only as a leading *. prefix, e.g. *.example.com.",
+      "publicSuffix": "Wildcards on shared hosting domains such as github.io are not allowed — list the exact host instead.",
+      "format": "Not a valid host. Use host.tld or *.host.tld in lowercase.",
+      "duplicate": "This host is already in the list.",
+      "limit": "At most 50 hosts are allowed."
+    }
+  },
   "workspace": {
     "title": "Workspace",
     "body": "Appearance and sync preferences for this workspace.",

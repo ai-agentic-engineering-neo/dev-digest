@@ -4,7 +4,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
 const SKILLS_DIR = '.claude/skills';
 // Skills that are not code-review criteria.
@@ -206,7 +206,7 @@ function validate(f, i) {
     SEVERITIES.includes(f.severity) &&
     (f.line === null || Number.isInteger(f.line));
   if (!ok) die(`findings[${i}] is invalid: need {skill, file, line: int|null, severity: ${SEVERITIES.join('|')}, title}`);
-  return f;
+  return { ...f, file: relative(process.cwd(), resolve(f.file)) }; // cwd is the repo root here
 }
 
 function waiverAt(file, line) {
@@ -221,8 +221,11 @@ function waiverAt(file, line) {
 
 function annotate(f, s) {
   const ranges = s.changed.get(f.file);
+  // A null line in a changed file stays in the diff, so a CRITICAL without a line still blocks.
   const inDiff =
-    f.line !== null && (ranges === 'all' || (Array.isArray(ranges) && ranges.some(([a, b]) => f.line >= a && f.line <= b)));
+    f.line === null
+      ? s.changed.has(f.file)
+      : ranges === 'all' || (Array.isArray(ranges) && ranges.some(([a, b]) => f.line >= a && f.line <= b));
   const waived = inDiff ? waiverAt(f.file, f.line) : null;
   return {
     ...f,
@@ -275,6 +278,8 @@ function check() {
   const s = snapshot();
   const v = existsSync(r.verdictPath) ? JSON.parse(readFileSync(r.verdictPath, 'utf8')) : null;
   if (!v) block('No PR self-review for these changes. Run /pr-self-review first.');
+  // The PR ships HEAD, so a PASS earned by uncommitted edits must not let older commits through.
+  if (git(['status', '--porcelain']).trim()) block('Uncommitted changes: a PR ships only commits. Commit them, then re-run /pr-self-review.');
   if (v.diff_hash !== s.diffHash) block('The PR self-review is stale: the changes differ from what was reviewed. Re-run /pr-self-review.');
   if (v.verdict !== 'PASS') {
     const why = [
@@ -286,7 +291,7 @@ function check() {
   console.log('PR self-review: PASS for the current changes.');
 }
 
-// PreToolUse hook on Bash: guard only `gh pr create|merge`, let every other command through.
+// PreToolUse hook on Bash: guard only `gh pr create|new|merge` (new = alias of create), let every other command through.
 // Fails closed: once the command matches, any error blocks it (a non-2 exit would let it run).
 function hook() {
   const raw = readFileSync(0, 'utf8');
@@ -295,7 +300,7 @@ function hook() {
     cmd = JSON.parse(raw).tool_input?.command ?? '';
   } catch {}
   // shortcut: matches `gh` only in command position, so a heredoc line starting with "gh pr create" still trips it; parse the shell if that bites.
-  if (!/(^|[;&|(\n])\s*(\w+=\S*\s+)*gh\s+pr\s+(create|merge)\b/.test(cmd)) return;
+  if (!/(^|[;&|(\n])\s*(\w+=\S*\s+)*gh\s+pr\s+(create|new|merge)\b/.test(cmd)) return;
   try {
     check();
   } catch (e) {

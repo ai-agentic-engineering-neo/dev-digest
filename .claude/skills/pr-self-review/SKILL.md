@@ -11,6 +11,7 @@ Your job is the review itself. Leave diff collection, line mapping, verdict and 
 
 ## Steps
 
+0. **Commit first** if you are about to open a PR. The gate refuses a dirty tree, because a PR ships only commits. A review of uncommitted work is fine as a check, but its verdict can't open a PR.
 1. **Collect.** Run `git fetch -q origin main`, then `prsr collect`. It prints JSON:
    - `plan`: skill → changed files, each with `changed_lines` (`[start, end]` ranges, or `"all"` for new files);
    - `checks`: the commands that will run;
@@ -50,6 +51,6 @@ Your job is the review itself. Leave diff collection, line mapping, verdict and 
 
 ## Enforcement
 
-`.claude/settings.json` registers `prsr hook` as a PreToolUse hook on Bash. For `gh pr create` and `gh pr merge` it requires a PASS verdict whose `diff_hash` matches the current changes. Any edit made after the review makes the verdict stale. This guards PRs that Claude opens or merges. Merges made in the GitHub UI are only blocked if the repo has branch protection with a required check.
+`.claude/settings.json` registers `prsr hook` as a PreToolUse hook on Bash. For `gh pr create`, `gh pr new` and `gh pr merge` it requires a clean working tree and a PASS verdict whose `diff_hash` matches the current changes. Any edit made after the review makes the verdict stale. It fails closed: if it can't verify, it blocks. It only matches `gh` in command position, so a heredoc or `$(...)` line that starts with that command can trip it. In that case, put the text in a file. This guards PRs that Claude opens or merges. Merges made in the GitHub UI are only blocked if the repo has branch protection with a required check.
 
 Self-test: `node --test .claude/skills/pr-self-review/scripts/pr-self-review.test.mjs`.

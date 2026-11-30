@@ -28,12 +28,18 @@ function repo() {
   git('add', '.');
   git('commit', '-qm', 'init');
   git('checkout', '-qb', 'feature');
-  return { dir, put, run };
+  const commit = () => {
+    git('add', '-A');
+    git('commit', '-qm', 'wip', '--allow-empty');
+  };
+  return { dir, put, run, commit };
 }
 
 const hookInput = (command) => JSON.stringify({ tool_name: 'Bash', tool_input: { command } });
 
+// Mirrors the real flow: commit, then review (the gate rejects uncommitted changes).
 function review(r, findings) {
+  r.commit();
   assert.equal(r.run(['checks']).status, 0);
   r.put('.git/findings.json', JSON.stringify({ findings }));
   const res = r.run(['record', '.git/findings.json']);
@@ -63,6 +69,7 @@ test('critical on a changed line blocks gh pr create; other commands pass', () =
   assert.equal(r.run(['hook'], hookInput('git status && gh pr create --fill')).status, 2);
   assert.equal(r.run(['hook'], hookInput('ls -la')).status, 0);
   assert.equal(r.run(['hook'], hookInput('x=$(GH_PAGER= gh pr merge 3)')).status, 2);
+  assert.equal(r.run(['hook'], hookInput('gh pr new --fill')).status, 2);
   // Mentioning the command in text (commit message, grep pattern) is not running it.
   assert.equal(r.run(['hook'], hookInput("git commit -m 'hook blocks `gh pr create` now'")).status, 0);
   assert.equal(r.run(['hook'], hookInput('grep -n "gh pr create" README.md')).status, 0);
@@ -86,9 +93,21 @@ test('a PASS goes stale when the changes move after the review', () => {
   review(r, []);
   assert.equal(r.run(['check']).status, 0);
   r.put('lib/new.ts', 'export {};\n');
-  const res = r.run(['check']);
-  assert.equal(res.status, 2);
-  assert.match(res.stderr, /stale/);
+  const dirty = r.run(['check']);
+  assert.equal(dirty.status, 2);
+  assert.match(dirty.stderr, /Uncommitted/);
+  r.commit();
+  const stale = r.run(['check']);
+  assert.equal(stale.status, 2);
+  assert.match(stale.stderr, /stale/);
+});
+
+test('a CRITICAL with a ./ path or no line in a changed file still blocks', () => {
+  const r = repo();
+  r.put('lib/a.ts', 'export const a = 1;\nexport const b = eval(x);\n');
+  assert.match(review(r, [{ skill: 'security', file: './lib/a.ts', line: 2, severity: 'CRITICAL', title: 'eval' }]), /FAIL/);
+  assert.match(review(r, [{ skill: 'security', file: 'lib/a.ts', line: null, severity: 'CRITICAL', title: 'eval' }]), /FAIL/);
+  assert.match(review(r, [{ skill: 'security', file: 'lib/other.ts', line: null, severity: 'CRITICAL', title: 'not in diff' }]), /PASS/);
 });
 
 test('the gate fails closed on a corrupt verdict and on unparseable hook input', () => {

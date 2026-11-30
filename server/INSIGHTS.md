@@ -24,6 +24,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## Tool & Library Notes
 
+- 2026-11-25 — installed dependency-cruiser is 17.4.3 but the online docs describe v18: `--baseline` / `--baseline-mode` don't exist here (use `npx depcruise-baseline src` + `--ignore-known`), and pnpm resolves packages to `node_modules/.pnpm/<pkg>@<ver>/node_modules/<pkg>/` — `.claude/skills/onion-architecture/assets/dependency-cruiser.cjs` — match `node_modules/<pkg>/` in rule paths and check `npx depcruise --help` before copying flags from the docs.
+
 - 2026-11-20 — Drizzle `sum(col)` is typed and returned as `string | null` even for `double precision` (pg numeric aggregate) — `modules/pulls/routes.ts` list cost — convert with `Number()` after the null check, or the JSON ships `"0.001"`.
 
 ## Recurring Errors & Fixes

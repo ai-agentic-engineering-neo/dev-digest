@@ -2,12 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkCommand, shellExpansion, uniqOperands } from './planner-readonly-bash.mjs';
-import { checkBash, checkFile, check, checkGrep } from './implementer-guard.mjs';
+import { checkBash, checkFile, check, checkGrep, toRepoPath, WRITE_OPS } from './implementer-guard.mjs';
 import { parsePorcelain, packagesToCheck, preloadedSkills, loadedSkills, missingSkills } from './implementer-stop-check.mjs';
 import { checkReviewerCommand, profileFromArgv } from './reviewer-readonly-bash.mjs';
 import { checkArchReport, checkVerifierReport, stepIds, tableRows, section, cells } from './reviewer-stop-check.mjs';
@@ -805,4 +805,66 @@ test('reviewer bash: a vitest value flag never swallows a following flag', () =>
   }
   assert.equal(checkReviewerCommand("cd server && pnpm exec vitest run -t 'counts findings'", 'verify'), null);
   assert.equal(checkReviewerCommand("cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'", 'verify'), null);
+});
+
+// ── pr-self-review security findings, second pass (2026-11-30) ─────────────
+test('planner bash: git grep pager option is refused in every form', () => {
+  for (const c of ["git grep -O'true' x", "git grep -iO'true' x", 'git grep -Otrue x', "git grep --open='true' x", 'git grep --op x']) {
+    assert.match(checkCommand(c), /git grep -O/, c);
+  }
+  assert.equal(checkCommand('git grep -n -i -e foo -- src'), null);
+});
+
+test('planner bash: zsh glob qualifiers, =(…) and subshells are refused; quoted or escaped parens are fine', () => {
+  for (const c of ["ls *(e:'touch x':)", 'cat =(touch x)', '(cd server && ls)']) assert.match(checkCommand(c), /unquoted \(/, c);
+  assert.equal(checkCommand("git log --format='%h (%s)' -3"), null);
+  assert.equal(checkCommand('find . \\( -name a.ts \\)'), null);
+});
+
+test('planner bash: >& is an fd duplication only as a whole token', () => {
+  assert.match(checkCommand('echo pwned >&2x'), /redirection/);
+  assert.match(checkCommand('echo pwned >&2 x >&1y'), /redirection/);
+  for (const c of ['ls 2>&1', 'grep x a >&2', 'git log 2>&1 | head', 'ls nope 2>/dev/null; ls']) assert.equal(checkCommand(c), null, c);
+});
+
+test('implementer guard: .claude/.git without a slash, cd into them and git config writes are refused', () => {
+  for (const c of ['ln -s .claude cfg', 'ln -s .git g', 'cd .git && cp /tmp/x hooks/pre-commit', 'pushd .claude', 'git config core.hooksPath tools/h', 'git -C server config alias.x !sh']) {
+    assert.ok(checkBash(c), c);
+  }
+  for (const c of ['git config --get user.name', 'git config --list', 'cat .github/workflows/ci.yml', 'cd server && pnpm test', 'git status']) {
+    assert.equal(checkBash(c), null, c);
+  }
+});
+
+test('guards: Write/Edit through a symlink is checked at the real path', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'guard-symlink-'));
+  mkdirSync(join(dir, '.claude', 'agents'), { recursive: true });
+  mkdirSync(join(dir, 'docs', 'specs'), { recursive: true });
+  writeFileSync(join(dir, '.claude', 'agents', 'implementer.md'), 'x');
+  symlinkSync('.claude', join(dir, 'cfg'));
+  symlinkSync('specs', join(dir, 'docs', 'notes'));
+  symlinkSync('/etc', join(dir, 'out'));
+  symlinkSync('nowhere', join(dir, 'dangling'));
+  assert.equal(toRepoPath('cfg/agents/implementer.md', dir), '.claude/agents/implementer.md');
+  assert.match(checkFile('Edit', 'cfg/agents/implementer.md', dir), /\.claude\/agents\/implementer\.md: agent, skill/);
+  assert.match(checkFile('Write', 'cfg/agents/new.md', dir), /\.claude\//);
+  assert.ok(checkDocWriterFile('Write', 'docs/notes/x.md', dir), 'a docs/ link into docs/specs is still specs');
+  assert.match(checkFile('Read', 'out/hosts', dir), /outside the repository/);
+  assert.match(checkFile('Write', 'dangling', dir), /outside the repository/);
+  assert.equal(checkFile('Write', 'server/src/new-file.ts', dir), null, 'a new file under a missing folder is fine');
+});
+
+test('test-writer bash: every redirection to a file is a write; fd duplication and /dev/null are not', () => {
+  for (const c of ['echo x >&2out.ts', 'echo x 2>out.ts', 'echo x &>out.ts', 'echo x >>out.ts']) {
+    assert.ok(WRITE_OPS.test(c), c);
+    assert.ok(checkTestWriterBash(c), c);
+  }
+  for (const c of ['cd client && pnpm exec vitest run a.test.ts 2>&1 | tail -20', 'ls >/dev/null 2>&1', 'grep x a >&2', 'ls nope 2>/dev/null']) {
+    assert.equal(WRITE_OPS.test(c), false, c);
+  }
+});
+
+test('implementer guard: more .env readers are refused (still a deny-list, see README known limits)', () => {
+  for (const c of ['rg KEY server/.env', 'nl server/.env', 'base64 server/.env', 'xxd server/.env']) assert.ok(checkBash(c), c);
+  assert.equal(checkBash('rg KEY server/.env.example'), null);
 });

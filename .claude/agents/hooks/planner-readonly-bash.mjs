@@ -60,6 +60,8 @@ export function shellExpansion(s) {
   }
   if (/\$[\w{(@*#?$!'"-]/.test(bare) || /\$[\w{(@*#?$!-]/.test(dq)) return 'shell parameter expansion ($…) is not allowed';
   if (/\{[^{}\s]*(?:,|\.\.)[^{}\s]*\}/.test(bare)) return 'shell brace expansion ({a,b}) is not allowed';
+  // zsh runs commands from glob qualifiers `*(e:'cmd':)` and from `=(cmd)`; subshells `( … )` are not needed either.
+  if (/[()]/.test(bare)) return 'unquoted ( or ) is not allowed (subshells, zsh glob qualifiers and =(…))';
   return null;
 }
 
@@ -120,12 +122,13 @@ export function tokenize(cmd) {
       }
     } else if (c === '>') {
       // Allow N>&M and >/dev/null, N>/dev/null; refuse any other output redirection.
-      const fdDup = /^&\d/.test(s.slice(i + 1));
+      // `>&2` is an fd duplication only as a whole token: `>&2x` redirects stdout and stderr to the file `2x`.
+      const fdDup = s.slice(i + 1).match(/^&(?:\d+|-)(?=$|[\s;|&])/);
       const rest = s.slice(i + 1).replace(/^>/, '').trimStart();
       if (fdDup) {
         if (inWord && /^\d$/.test(word)) { word = ''; inWord = false; } // the "2" of 2>&1 is not an argument
         endWord();
-        i += 2;
+        i += fdDup[0].length;
       } else if (rest.startsWith('/dev/null') && !/^\/dev\/null[^\s;|&]/.test(rest)) {
         if (inWord && /^\d$/.test(word)) { word = ''; inWord = false; }
         endWord();
@@ -155,6 +158,11 @@ function checkGit(args) {
   if (!GIT_SUBCOMMANDS.has(sub)) return `git ${sub} is not read-only`;
   if (rest.some((a) => a.startsWith('--output') || a === '--ext-diff' || a === '-O' || a.startsWith('--open-files-in-pager'))) {
     return `git ${sub} with a writing or program-running flag is not allowed`;
+  }
+  // git grep -O<cmd> runs <cmd> through the shell: refuse O in any short-flag cluster (-O'cmd', -iO'cmd') and any
+  // abbreviation of --open-files-in-pager (--op, --open=…), which git's option parser accepts.
+  if (sub === 'grep' && rest.some((a) => /^-[^-]*O/.test(a) || /^--op/.test(a))) {
+    return 'git grep -O/--open-files-in-pager runs a program; it is not allowed';
   }
   if (sub === 'branch' && rest.some((a) => !GIT_BRANCH_FLAGS.has(a))) return 'git branch may only list branches';
   if (sub === 'remote' && rest.some((a) => !GIT_REMOTE_FLAGS.has(a))) return 'git remote may only list remotes';

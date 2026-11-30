@@ -69,9 +69,9 @@ session's mode (see root [INSIGHTS.md](../../INSIGHTS.md)). The project-wide pr-
 
 | Hook | Wired on | Blocks |
 |---|---|---|
-| `planner-readonly-bash` | PreToolUse Bash (planner, doc-writer) | anything not on a read-only allowlist (git log/show/diff/grep/blame…, ls, cat, grep, jq, find without -exec/-delete, `gh pr/issue view/list`), `$(…)`, `$VAR`/`${…}` and brace expansion, output redirection to files (incl. `sort -o` in any form and `uniq`'s output operand), background jobs |
+| `planner-readonly-bash` | PreToolUse Bash (planner, doc-writer) | anything not on a read-only allowlist (git log/show/diff/grep/blame…, ls, cat, grep, jq, find without -exec/-delete, `gh pr/issue view/list`), `$(…)`, `$VAR`/`${…}` and brace expansion, unquoted `(`/`)` (subshells, zsh glob qualifiers, `=(…)`), output redirection to files (incl. `>&2x`, `sort -o` in any form and `uniq`'s output operand), `git grep -O`/`--open…`, background jobs |
 | `reviewer-readonly-bash` | PreToolUse Bash, `--profile arch\|verify` | the planner allowlist plus exact shapes: `arch` adds `pnpm lint:arch` and `depcruise` to stdout; `verify` adds typecheck, test and `vitest run` (no `-u`, `--outputFile`, `--coverage`, watch; a value flag such as `-t` never takes a following flag as its value) |
-| `implementer-guard` | PreToolUse Bash, Write, Edit, MultiEdit, NotebookEdit, Read, Grep | commit/push/PR and destructive git; `docker compose down` and volumes; `db:migrate`/`db:seed`/`drizzle-kit push`; recursive `rm`; installs from the repo root; edits to `server/src/db/migrations/`, `.claude/`, `.git/`, `.env*`, lockfiles, `CLAUDE.md`, `INSIGHTS.md`; reading or grepping `.env`. Protected paths match case-insensitively (macOS filesystem) |
+| `implementer-guard` | PreToolUse Bash, Write, Edit, MultiEdit, NotebookEdit, Read, Grep | commit/push/PR and destructive git; `docker compose down` and volumes; `db:migrate`/`db:seed`/`drizzle-kit push`; recursive `rm`; installs from the repo root; edits to `server/src/db/migrations/`, `.claude/`, `.git/`, `.env*`, lockfiles, `CLAUDE.md`, `INSIGHTS.md`; Bash writes or `cd`/`pushd` that name `.claude` or `.git`; `git config` writes; reading or grepping `.env`. Paths are checked after resolving symlinks and match case-insensitively (macOS filesystem) |
 | `test-writer-guard` | same as implementer-guard | everything implementer-guard blocks, plus writes outside test paths, Write on production code, any install, Bash file writes, `vitest -u`, `e2e:hermetic`. Edit on production source is allowed only to plant a mutant: it snapshots the file first, keyed by `agent_id` |
 | `doc-writer-guard` | PreToolUse Write, Edit, MultiEdit, NotebookEdit, Read, Grep | Markdown outside `docs/**`, `<module>/docs/**` and README files; specs, `docs/agent-prompts/*` (except its README), fixtures, design-specs, `server/clones/**`, `CLAUDE.md`, `INSIGHTS.md`, in any letter case; Read and Grep of `.env` |
 | `implementer-stop-check` | PreToolUse SubagentHandback + Stop, `--agent implementer\|test-writer` | handing back while typecheck fails in a changed package or a changed file's routed skills were not loaded. test-writer also: changed unit tests fail, or a mutant is still in place (restored from the snapshot, then reported once) |
@@ -98,6 +98,21 @@ The hooks are best-effort guards for an honest agent. They match command text an
 - the finish checks look at the whole working tree, so changes left by someone else also count;
 - the doc claim check is a heuristic. On the existing READMEs it produced 4 false positives in 253 spans, and it
   also found real stale claims (`toReview`).
+
+**Known limits (security).** Each `/pr-self-review full` pass on the hooks found new bypasses in the same code,
+because bash and zsh have many ways to spell one command. Fixed bypasses are covered by `hooks.test.mjs`; these
+remain by design:
+- **The finish checks run agent-written code.** `implementer-stop-check` runs `typecheck` and, for the
+  test-writer, the changed test files, as the user, without a permission prompt, and returns up to 40 lines of
+  output to the agent. A test can read `.env` or write anywhere. Running that code is the point of the check.
+- **The `.env` read rule is a deny-list of readers** (`cat`, `rg`, `nl`, `base64`, …). Any program missing from
+  it, or one the implementer writes itself, can print the file. A Grep over a whole folder relies on the Grep tool
+  skipping hidden and git-ignored files.
+- **The implementer and test-writer keep general Bash.** Their guards block known dangerous shapes; they do not
+  allowlist commands like the read-only agents do.
+
+A real boundary needs the OS sandbox or `permissions.deny` rules, not more patterns. That is a separate task:
+first check whether those settings also apply to subagents.
 
 ```sh
 node --test .claude/agents/hooks/hooks.test.mjs   # Node ≥ 22; pass the file, not the directory

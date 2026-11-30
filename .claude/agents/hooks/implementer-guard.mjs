@@ -6,8 +6,8 @@
 //
 // Best-effort guard for an honest agent, not a sandbox: it matches command text after removing quotes.
 // The project-wide pr-self-review hook (.claude/settings.json) still runs as well.
-import { readFileSync } from 'node:fs';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const PACKAGES = ['server', 'client', 'reviewer-core', 'e2e'];
@@ -29,16 +29,24 @@ const BASH_RULES = [
   [/\bdrizzle-kit\s+(migrate|push|drop)\b/, (m) => `drizzle-kit ${m[1]} changes the DB; only \`pnpm db:generate\` is allowed`],
   [/\brm\s+(?:-\S*[rR]\S*|--recursive)\b/, () => 'recursive rm is not allowed; delete planned files one by one'],
   [/\bsudo\b/, () => 'sudo is not allowed'],
+  // `git config core.hooksPath …` or an alias would run code as the user after the agent is gone; reading is fine.
+  [new RegExp(GIT_PREFIX + String.raw`config\b(?!\s+(?:--get|--get-all|--get-regexp|--list|-l)\b)`), () => 'git config writes are not allowed (core.hooksPath, aliases and pagers run code); reading with --get/--list is fine'],
+  [/\b(?:cd|pushd)\s+(?:\S*\/)?\.(?:claude|git)(?![\w.-])/i, () => 'working inside .claude/ or .git/ is not allowed'],
 ];
 
 export const INSTALL = /\b(?:pnpm|npm|yarn)\s+(add|install|i|remove|rm|uninstall|update|up)\b/;
 const CD_INTO_PACKAGE = new RegExp(String.raw`\bcd\s+(?:\S*/)?(?:${PACKAGES.join('|')})/?(?:\s|$)[^;|\n]*?(?:&&|;)\s*(?:pnpm|npm|yarn)\b`);
 const PKG_FLAG = new RegExp(String.raw`(?:--dir|--prefix|-C)\s+(?:\S*/)?(?:${PACKAGES.join('|')})\b`);
 
-export const WRITE_OPS = /(^|[^<>&\d])>(?!\s*\/dev\/null|&)|\btee\b|\bmv\b|\bcp\b|\brm\b|\bsed\s+-i|\btruncate\b|\bln\b|\bdd\b|\bpython3?\b|\bperl\b|\bnode\s+(-e|--eval|-p|--print)\b/;
+// Any output redirection (`>`, `>>`, `2>`, `&>`) except to /dev/null or a whole-token fd duplication (`>&2`, `2>&1`);
+// `>&2x` writes the file `2x`.
+const REDIRECT = String.raw`(?:^|[^<>])(?:\d*|&)(?:>>|>(?!>))(?!\s*\/dev\/null\b|&(?:\d+|-)(?=$|[\s;|&)]))`;
+export const WRITE_OPS = new RegExp(REDIRECT + String.raw`|\btee\b|\bmv\b|\bcp\b|\brm\b|\bsed\s+-i|\btruncate\b|\bln\b|\bdd\b|\bpython3?\b|\bperl\b|\bnode\s+(-e|--eval|-p|--print)\b`);
 // Deny-lists match case-insensitively: on the default macOS filesystem `.Claude/` or `Server/.ENV` is the same file.
-const PROTECTED_IN_BASH = /(server\/src\/db\/migrations\/|(^|[\s/])\.claude\/|(^|[\s/])\.git\/|(^|[\s/])\.env\b|CLAUDE\.md|INSIGHTS\.md)/i;
-const ENV_READ = /\b(cat|head|tail|less|more|grep|sed|awk|source|\.)\b[^;&|\n]*(^|[\s/])\.env(?!\.example)\b/i;
+// `.claude`/`.git` also match without a trailing slash, so `ln -s .claude cfg` counts as a write to them.
+const PROTECTED_IN_BASH = /(server\/src\/db\/migrations\/|(^|[\s/=])\.(claude|git)(?![\w.-])|(^|[\s/])\.env\b|CLAUDE\.md|INSIGHTS\.md)/i;
+// A deny-list of readers is best effort: any program that prints a file can leak .env (see README "Known limits").
+const ENV_READ = /\b(cat|head|tail|less|more|grep|rg|ag|sed|awk|nl|base64|xxd|od|hexdump|strings|cut|sort|uniq|diff|cmp|source|\.)\b[^;&|\n]*(^|[\s/])\.env(?!\.example)\b/i;
 
 function inPackageDir(cwd, projectDir) {
   if (!cwd || !projectDir) return false;
@@ -63,13 +71,51 @@ export function checkBash(command, { cwd, projectDir } = {}) {
   return null;
 }
 
-/** Repo-relative POSIX path, or null when the path is outside the project. */
+/**
+ * Real path of `abs` relative to the real project dir: symlinks in the part of the path that exists are resolved
+ * (so `cfg/x.md` with `cfg -> .claude` is `.claude/x.md`), and on a case-insensitive filesystem existing folders get
+ * their on-disk case. null when it resolves outside the project or through a dangling symlink; undefined when the
+ * project dir itself cannot be resolved (callers fall back to the lexical path).
+ */
+function realRelative(abs, projectDir) {
+  let root;
+  try {
+    root = realpathSync.native(projectDir);
+  } catch {
+    return undefined;
+  }
+  let head = abs;
+  const tail = [];
+  for (;;) {
+    try {
+      lstatSync(head);
+      break;
+    } catch {
+      const up = dirname(head);
+      if (up === head) return undefined;
+      tail.unshift(basename(head));
+      head = up;
+    }
+  }
+  let real;
+  try {
+    real = join(realpathSync.native(head), ...tail);
+  } catch {
+    return null; // dangling symlink
+  }
+  const rel = relative(root, real);
+  return rel.startsWith('..') || isAbsolute(rel) ? null : rel;
+}
+
+/** Repo-relative POSIX path with symlinks resolved, or null when the path (or its target) is outside the project. */
 export function toRepoPath(filePath, projectDir) {
   if (!filePath) return null;
   const abs = isAbsolute(filePath) ? filePath : resolve(projectDir, filePath);
   const rel = relative(projectDir, abs);
   if (rel.startsWith('..') || isAbsolute(rel)) return null;
-  return rel.split(sep).join('/');
+  const real = realRelative(abs, projectDir);
+  if (real === null) return null;
+  return (real ?? rel).split(sep).join('/');
 }
 
 const ENV_FILE = /(^|\/)\.env(?!\.example$)(\.[^/]*)?$/i;

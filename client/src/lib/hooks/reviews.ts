@@ -57,12 +57,18 @@ export function usePrReviews(prId: string | null | undefined) {
   });
 }
 
-/** PR files grouped by role (path rules on the server, no model call). */
-export function useSmartDiff(prId: string | null | undefined) {
+/**
+ * PR files grouped by role (path rules on the server, no model call).
+ * `filesKey` identifies the PR's file paths: when they change, the grouping is
+ * read again and the same PR's previous groups stay on screen meanwhile.
+ */
+export function useSmartDiff(prId: string | null | undefined, filesKey: string) {
   return useQuery({
-    queryKey: ["smart-diff", prId],
+    queryKey: ["smart-diff", prId, filesKey],
     queryFn: () => api.get<SmartDiffResponse>(`/pulls/${prId}/smart-diff`),
     enabled: !!prId,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === prId ? previous : undefined,
   });
 }
 

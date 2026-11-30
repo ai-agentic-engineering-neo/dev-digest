@@ -1,20 +1,23 @@
 import type { FindingRecord, PrFile, ReviewRecord, SmartDiff, SmartDiffRole } from "@devdigest/shared";
 
 /**
- * Findings of the latest reviews (`reviews` is newest-first): only
- * `kind: "review"`, one newest per agent; reviews without an agent form one
- * group of their own. Same rule as the server's `pickLatestReviews`; both are
- * tested against `server/test/fixtures/latest-review-cases.ts`.
+ * The latest reviews (`reviews` is newest-first): only `kind: "review"`, one
+ * newest per agent; reviews without an agent form one group of their own. Same
+ * rule as the server's `pickLatestReviews`; both are tested against
+ * `server/test/fixtures/latest-review-cases.ts`.
  */
-export function latestFindings(reviews: ReviewRecord[]): FindingRecord[] {
+export function latestReviews(reviews: ReviewRecord[]): ReviewRecord[] {
   const seen = new Set<string | null>();
-  const out: FindingRecord[] = [];
-  for (const r of reviews) {
-    if (r.kind !== "review" || seen.has(r.agent_id)) continue;
+  return reviews.filter((r) => {
+    if (r.kind !== "review" || seen.has(r.agent_id)) return false;
     seen.add(r.agent_id);
-    out.push(...r.findings);
-  }
-  return out;
+    return true;
+  });
+}
+
+/** Findings of the latest reviews, see `latestReviews`. */
+export function latestFindings(reviews: ReviewRecord[]): FindingRecord[] {
+  return latestReviews(reviews).flatMap((r) => r.findings);
 }
 
 export interface FileGroup {

@@ -31,6 +31,8 @@
   --sugg-bg: rgba(59, 130, 246, 0.12);
   --info: #6b7280;
   --info-bg: rgba(107, 114, 128, 0.12);
+  --role-tests: #a78bfa;
+  --role-docs: #2dd4bf;
 
   --ok: #10b981;
   --ok-bg: rgba(16, 185, 129, 0.12);
@@ -71,6 +73,8 @@
   --sugg-bg: rgba(37, 99, 235, 0.08);
   --info: #6b7280;
   --info-bg: rgba(107, 114, 128, 0.1);
+  --role-tests: #7c3aed;
+  --role-docs: #0d9488;
 
   --ok: #059669;
   --ok-bg: rgba(5, 150, 105, 0.08);

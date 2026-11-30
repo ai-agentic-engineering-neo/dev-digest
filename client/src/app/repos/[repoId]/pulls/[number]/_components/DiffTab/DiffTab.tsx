@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { SectionLabel, Button } from "@devdigest/ui";
+import { SectionLabel, Button, Skeleton } from "@devdigest/ui";
 import { useTranslations } from "next-intl";
 import { DiffViewer, type DiffCommentApi, type DiffFindingsApi } from "@/components/diff-viewer";
 import {
@@ -12,11 +12,11 @@ import {
   useFindingAction,
 } from "@/lib/hooks/reviews";
 import { notify } from "@/lib/toast";
-import type { PrFile } from "@devdigest/shared";
+import type { PrFile, SmartDiffRole } from "@devdigest/shared";
 import { FindingCard } from "../FindingCard";
 import { SmartGroup } from "./_components/SmartGroup";
-import { COLLAPSED_ROLES, ROLE_LABEL_KEYS } from "./constants";
-import { countFilesWithFindings, groupFiles, latestFindings } from "./helpers";
+import { COLLAPSED_ROLES, ROLE_META } from "./constants";
+import { countFilesWithFindings, groupFiles, latestFindings, latestReviews } from "./helpers";
 import { s } from "./styles";
 
 interface DiffTabProps {
@@ -32,15 +32,24 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
   const create = useCreatePrComment(prId);
   const t = useTranslations("prReview");
   const { data: reviews } = usePrReviews(prId);
-  const { data: smartDiff } = useSmartDiff(prId);
+  // A new set of PR files (new commits) needs a new grouping.
+  const smartDiff = useSmartDiff(prId, files.map((f) => f.path).join("\n"));
   const action = useFindingAction();
   const [order, setOrder] = React.useState<"smart" | "original">("smart");
-  const items = latestFindings(reviews ?? []);
-  // Until toggled: shown when there are findings, otherwise the diff stays clean.
-  const [visibility, setVisibility] = React.useState<boolean | null>(null);
-  const showComments = visibility ?? items.length > 0;
+  // Kept here so that opened and collapsed groups survive an order switch.
+  const [openRoles, setOpenRoles] = React.useState<Partial<Record<SmartDiffRole, boolean>>>({});
+  // Findings on files outside the PR are drawn nowhere, so they do not count.
+  const paths = new Set(files.map((f) => f.path));
+  const items = latestFindings(reviews ?? []).filter((f) => paths.has(f.file));
+  const noReview = !!reviews && latestReviews(reviews).length === 0;
 
-  const toggleCount = (comments?.length ?? 0) + items.length;
+  // Until toggled: finding cards are shown and GitHub comments are hidden.
+  const [visibility, setVisibility] = React.useState<boolean | null>(null);
+  const showCards = visibility ?? true;
+  const showComments = visibility ?? false;
+  const commentCount = comments?.length ?? 0;
+  const toggleCount = commentCount + items.length;
+  const somethingHidden = visibility === null ? commentCount > 0 : !visibility;
 
   const commenting: DiffCommentApi = {
     comments: comments ?? [],
@@ -61,7 +70,7 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
 
   const findings: DiffFindingsApi = {
     items,
-    showCards: showComments,
+    showCards,
     renderCard: (f) => (
       <FindingCard
         f={f}
@@ -74,6 +83,11 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
     ),
   };
 
+  const isSmart = order === "smart";
+  const groups = isSmart && smartDiff.data ? groupFiles(files, smartDiff.data) : null;
+  const isGrouping = isSmart && !smartDiff.data && smartDiff.isPending;
+  const groupingFailed = isSmart && !smartDiff.data && !smartDiff.isPending;
+
   return (
     <section>
       <SectionLabel
@@ -83,10 +97,10 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
             <Button
               kind="ghost"
               size="sm"
-              icon={showComments ? "EyeOff" : "Eye"}
-              onClick={() => setVisibility(!showComments)}
+              icon={somethingHidden ? "Eye" : "EyeOff"}
+              onClick={() => setVisibility(somethingHidden)}
             >
-              {t(showComments ? "smartDiff.hideComments" : "smartDiff.showComments", {
+              {t(somethingHidden ? "smartDiff.showComments" : "smartDiff.hideComments", {
                 count: toggleCount,
               })}
             </Button>
@@ -95,37 +109,61 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
       >
         {t("smartDiff.filesChanged", { count: filesCount })}
       </SectionLabel>
-      <div style={s.toolbar}>
-        {(["smart", "original"] as const).map((value) => (
-          <Button
-            key={value}
-            kind="tertiary"
-            size="sm"
-            active={order === value}
-            style={order === value ? s.segmentActive : undefined}
-            aria-pressed={order === value}
-            onClick={() => setOrder(value)}
-          >
-            {t(`smartDiff.${value}Order`)}
-          </Button>
-        ))}
-      </div>
-      {reviews?.length === 0 && <div style={s.note}>{t("smartDiff.noReview")}</div>}
-      {order === "smart" && smartDiff ? (
-        <div style={s.groups}>
-          {groupFiles(files, smartDiff).map((g) => (
-            <SmartGroup
-              key={g.role}
-              label={t(`smartDiff.${ROLE_LABEL_KEYS[g.role]}`)}
-              filesCount={g.files.length}
-              findingFiles={countFilesWithFindings(g.files, items)}
-              defaultOpen={!COLLAPSED_ROLES.includes(g.role)}
+      <div style={s.toolbarRow}>
+        <div style={s.toolbar}>
+          {(["smart", "original"] as const).map((value) => (
+            <Button
+              key={value}
+              kind="tertiary"
+              size="sm"
+              active={order === value}
+              aria-pressed={order === value}
+              onClick={() => setOrder(value)}
             >
-              <DiffViewer files={g.files} commenting={commenting} findings={findings} />
-            </SmartGroup>
+              {t(`smartDiff.${value}Order`)}
+            </Button>
           ))}
         </div>
-      ) : (
+      </div>
+      {noReview && <div style={s.note}>{t("smartDiff.noReview")}</div>}
+      {groupingFailed && (
+        <div style={s.errorRow}>
+          <span>{t("smartDiff.groupError")}</span>
+          <Button kind="secondary" size="sm" onClick={() => smartDiff.refetch()}>
+            {t("smartDiff.retry")}
+          </Button>
+        </div>
+      )}
+      {isGrouping && (
+        <div style={s.groups}>
+          {Object.keys(ROLE_META).map((role) => (
+            <Skeleton key={role} height={36} />
+          ))}
+        </div>
+      )}
+      {groups && (
+        <div style={s.groups}>
+          {groups.map((g) => {
+            const meta = ROLE_META[g.role];
+            const open = openRoles[g.role] ?? !COLLAPSED_ROLES.includes(g.role);
+            return (
+              <SmartGroup
+                key={g.role}
+                label={t(`smartDiff.${meta.labelKey}`)}
+                hint={t(`smartDiff.${meta.hintKey}`)}
+                color={meta.color}
+                filesCount={g.files.length}
+                findingFiles={countFilesWithFindings(g.files, items)}
+                open={open}
+                onToggle={() => setOpenRoles((roles) => ({ ...roles, [g.role]: !open }))}
+              >
+                <DiffViewer files={g.files} commenting={commenting} findings={findings} />
+              </SmartGroup>
+            );
+          })}
+        </div>
+      )}
+      {!isGrouping && !groups && (
         <DiffViewer files={files} commenting={commenting} findings={findings} />
       )}
     </section>

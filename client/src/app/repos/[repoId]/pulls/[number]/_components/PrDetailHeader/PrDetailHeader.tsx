@@ -4,6 +4,8 @@ import React, { useCallback } from "react";
 import { Icon, Avatar, Badge, Button, Tabs } from "@devdigest/ui";
 import { RunReviewDropdown } from "../RunReviewDropdown";
 import { s } from "./styles";
+import { usePublishHeight } from "./usePublishHeight";
+import { PR_HEADER_HEIGHT_VAR } from "@/app/repos/[repoId]/pulls/[number]/constants";
 import { STATUS_META } from "@/app/repos/[repoId]/pulls/constants";
 import type { PrDetail } from "@/lib/types";
 
@@ -37,10 +39,12 @@ export function PrDetailHeader({
     onRunsStarted();
   }, [onRunsStarted]);
 
+  const rootRef = usePublishHeight<HTMLDivElement>(PR_HEADER_HEIGHT_VAR);
+
   const statusColor = STATUS_META[pr.status]?.c ?? "var(--warn)";
 
   return (
-    <div style={s.root}>
+    <div ref={rootRef} style={s.root}>
       <div style={s.titleRow}>
         <div style={s.titleCol}>
           <h1 style={s.h1}>

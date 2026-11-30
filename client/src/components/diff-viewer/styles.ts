@@ -23,7 +23,7 @@ export const s = {
     width: 8,
     height: 8,
     borderRadius: "50%",
-    background: "var(--warn)",
+    background: "var(--crit)",
     flexShrink: 0,
   } satisfies CSSProperties,
   severityLabel: { fontSize: 11, fontWeight: 700, paddingRight: 12, flexShrink: 0 } satisfies CSSProperties,

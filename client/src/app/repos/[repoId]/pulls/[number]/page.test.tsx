@@ -1,11 +1,13 @@
 /* The intent wiring of the PR page: the first computation does not depend on the Overview tab,
-   and a finished review run re-reads the stored intent. */
+   and a finished review run re-reads the stored intent, the reviews and the smart diff. */
 import React from "react";
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor, act } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NextIntlClientProvider } from "next-intl";
 import type { PrDetail, PrIntentRecord } from "@devdigest/shared";
 import { mockApi, renderWithProviders, type ApiReply } from "@/test/render";
+import { ToastProvider } from "@/lib/toast";
 import brief from "../../../../../../messages/en/brief.json";
 import prReview from "../../../../../../messages/en/prReview.json";
 import runs from "../../../../../../messages/en/runs.json";
@@ -115,5 +117,82 @@ describe("PR page: intent", () => {
 
     await waitFor(() => expect(http.sent("GET", "/pulls/p1/intent")).toHaveLength(2));
     expect(http.requests.filter((r) => r.method === "POST")).toHaveLength(0);
+  });
+});
+
+describe("PR page: refresh after a run", () => {
+  const FILE = { path: "src/a.ts", additions: 1, deletions: 0 };
+  const WITH_FILE: PrDetail = { ...DETAIL, files_count: 1, files: [FILE] };
+
+  /** The app's 30 s `staleTime`, so that only an invalidation can cause a second read. */
+  function openWithCache(search: string, activeRuns: () => unknown[]) {
+    route.search = search;
+    const http = mockApi({
+      "GET /repos/r1/pulls": () => ({ body: [{ ...WITH_FILE }] }),
+      "GET /pulls/p1": () => ({ body: WITH_FILE }),
+      "GET /pulls/p1/intent": () => ({ body: { intent: RECORD } }),
+      "GET /pulls/p1/reviews": () => ({ body: [] }),
+      "GET /pulls/p1/runs": () => ({ body: [] }),
+      "GET /pulls/p1/runs/active": () => ({ body: activeRuns() }),
+      "GET /pulls/p1/comments": () => ({ body: [] }),
+      "GET /pulls/p1/smart-diff": () => ({
+        body: {
+          groups: [{ role: "core", files: [{ ...FILE, finding_lines: [] }] }],
+          split_suggestion: { too_big: false, total_lines: 1, proposed_splits: [] },
+        },
+      }),
+    });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+    });
+    const view = render(<PRDetailPage />, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>
+          <NextIntlClientProvider locale="en" messages={{ brief, prReview, runs, shell }}>
+            <ToastProvider>{children}</ToastProvider>
+          </NextIntlClientProvider>
+        </QueryClientProvider>
+      ),
+    });
+    const goTo = (next: string) => {
+      route.search = next;
+      view.rerender(<PRDetailPage />);
+    };
+    const reads = () => ({
+      reviews: http.sent("GET", "/pulls/p1/reviews").length,
+      smartDiff: http.sent("GET", "/pulls/p1/smart-diff").length,
+    });
+    const idle = () => waitFor(() => expect(client.isFetching()).toBe(0));
+    return { client, goTo, reads, idle };
+  }
+
+  it("re-reads the reviews and the smart diff after a run is reported finished", async () => {
+    const page = openWithCache("tab=diff", () => []);
+    await screen.findByRole("button", { name: /Core/ });
+    await page.idle();
+    expect(page.reads()).toEqual({ reviews: 1, smartDiff: 1 });
+
+    page.goTo("tab=findings");
+    fireEvent.click(await screen.findByRole("button", { name: "finish run" }));
+    await waitFor(() => expect(page.reads().reviews).toBe(2));
+    page.goTo("tab=diff");
+    await screen.findByRole("button", { name: /Core/ });
+    await page.idle();
+
+    expect(page.reads()).toEqual({ reviews: 2, smartDiff: 2 });
+  });
+
+  it("re-reads both when a run leaves the active list while Files changed is open", async () => {
+    let active: unknown[] = [{ run_id: "run-1", agent_id: "a1", agent_name: "A", ran_at: null }];
+    const page = openWithCache("tab=diff", () => active);
+    await screen.findByRole("button", { name: /Core/ });
+    await page.idle();
+    expect(page.reads()).toEqual({ reviews: 1, smartDiff: 1 });
+
+    active = [];
+    // What the next 4 s poll of the active runs does.
+    await act(() => page.client.invalidateQueries({ queryKey: ["pr-active-runs", "p1"] }));
+
+    await waitFor(() => expect(page.reads()).toEqual({ reviews: 2, smartDiff: 2 }));
   });
 });

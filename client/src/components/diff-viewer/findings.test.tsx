@@ -7,23 +7,33 @@ import { DiffViewer } from "./DiffViewer";
 
 afterEach(cleanup);
 
-const finding = (id: string, start_line: number) =>
-  ({ id, file: "a.ts", start_line, severity: "CRITICAL", dismissed_at: null }) as FindingRecord;
+const finding = (id: string, start_line: number, extra: Partial<FindingRecord> = {}) =>
+  ({
+    id,
+    file: "a.ts",
+    start_line,
+    severity: "CRITICAL",
+    dismissed_at: null,
+    ...extra,
+  }) as FindingRecord;
 
-function show(showCards: boolean) {
+function showPatch(patch: string | null, items: FindingRecord[], showCards = true) {
   render(
     <NextIntlClientProvider locale="en" messages={{ shell: messages }}>
       <DiffViewer
-        files={[{ path: "a.ts", additions: 1, deletions: 0, patch: "@@ -0,0 +1 @@\n+const a = 1;" }]}
-        findings={{
-          items: [finding("inline", 1), finding("outside", 99)],
-          showCards,
-          renderCard: (f) => <div>card {f.id}</div>,
-        }}
+        files={[{ path: "a.ts", additions: 1, deletions: 0, patch }]}
+        findings={{ items, showCards, renderCard: (f) => <div>card {f.id}</div> }}
       />
     </NextIntlClientProvider>,
   );
 }
+
+const show = (showCards: boolean) =>
+  showPatch(
+    "@@ -0,0 +1 @@\n+const a = 1;",
+    [finding("inline", 1), finding("outside", 99)],
+    showCards,
+  );
 
 describe("DiffViewer findings", () => {
   it("shows the line label, the file dot and a block for findings outside the patch", () => {
@@ -39,5 +49,84 @@ describe("DiffViewer findings", () => {
     show(false);
     expect(screen.queryByText(/^card /)).not.toBeInTheDocument();
     expect(screen.getByText("blocker")).toBeInTheDocument();
+  });
+
+  it("paints the file dot in the critical colour", () => {
+    show(true);
+    expect(screen.getByRole("img", { name: "Has review findings" }).getAttribute("style")).toContain(
+      "var(--crit)",
+    );
+  });
+
+  it("drops the dot and the line marker when every finding is dismissed, keeping the cards", () => {
+    const dismissed_at = "2026-11-30T00:00:00Z";
+    showPatch("@@ -0,0 +1 @@\n+const a = 1;", [
+      finding("inline", 1, { dismissed_at }),
+      finding("outside", 99, { dismissed_at }),
+    ]);
+
+    expect(screen.queryByRole("img", { name: "Has review findings" })).not.toBeInTheDocument();
+    expect(screen.queryByText("blocker")).not.toBeInTheDocument();
+    expect(screen.getByText("card inline")).toBeInTheDocument();
+    expect(screen.getByText("card outside")).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      "the most severe one",
+      [
+        finding("s", 1, { severity: "SUGGESTION" }),
+        finding("c", 1, { severity: "CRITICAL" }),
+        finding("w", 1, { severity: "WARNING" }),
+      ],
+      "blocker",
+    ],
+    [
+      "the most severe one that is not dismissed",
+      [
+        finding("s", 1, { severity: "SUGGESTION" }),
+        finding("c", 1, { severity: "CRITICAL", dismissed_at: "2026-11-30T00:00:00Z" }),
+        finding("w", 1, { severity: "WARNING" }),
+      ],
+      "warning",
+    ],
+  ])("labels a line with %s", (_name, items, label) => {
+    showPatch("@@ -0,0 +1 @@\n+const a = 1;", items);
+
+    expect(
+      screen.getAllByText(/^(blocker|warning|suggestion)$/).map((el) => el.textContent),
+    ).toEqual([label]);
+  });
+
+  it("anchors a finding to the new line, not to the removed line with the same number", () => {
+    // New lines 1 and 2, then removed old line 2.
+    showPatch("@@ -2,1 +1,2 @@\n+new one\n+new two\n-old two", [finding("x", 2)]);
+
+    expect(screen.getAllByText("card x")).toHaveLength(1);
+    expect(screen.getAllByText("blocker")).toHaveLength(1);
+    const card = screen.getByText("card x");
+    expect(screen.getByText("new two").compareDocumentPosition(card)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(card.compareDocumentPosition(screen.getByText("old two"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(screen.queryByText("Findings outside this diff")).not.toBeInTheDocument();
+  });
+
+  it("treats a number that exists only on the removed side as outside the diff", () => {
+    showPatch("@@ -6,1 +5,0 @@\n-old six", [finding("x", 6)]);
+
+    expect(screen.getByText("Findings outside this diff")).toBeInTheDocument();
+    expect(screen.getByText("card x")).toBeInTheDocument();
+    expect(screen.queryByText("blocker")).not.toBeInTheDocument();
+  });
+
+  it("lists the findings of a file without a patch outside the diff", () => {
+    showPatch(null, [finding("x", 1)]);
+
+    expect(screen.getByText("Findings outside this diff")).toBeInTheDocument();
+    expect(screen.getByText("card x")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Has review findings" })).toBeInTheDocument();
   });
 });

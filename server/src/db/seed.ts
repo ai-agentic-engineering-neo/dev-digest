@@ -6,7 +6,11 @@ import {
   GENERAL_REVIEWER_PROMPT,
   SECURITY_REVIEWER_PROMPT,
   PERFORMANCE_REVIEWER_PROMPT,
+  TEST_QUALITY_REVIEWER_PROMPT,
 } from './seed-prompts.js';
+import { SEED_SKILLS } from './seed-skills.js';
+
+const TEST_QUALITY_AGENT_NAME = 'Test Quality Reviewer';
 
 /** Default provider/model for the built-in reviewer agents. */
 const DEFAULT_PROVIDER = 'openrouter' as const;
@@ -18,8 +22,9 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  *
  * Seeds: default workspace + system user + membership, default settings,
  * demo repo (acme/payments-api), PR #482 with files/commits, a sample review
- * with a few findings, and the three built-in agents (General + Security +
- * Performance), all on the default openrouter/deepseek-v4-flash provider+model.
+ * with a few findings, the built-in agents (General, Security, Performance, Test
+ * Quality — all on the default openrouter/deepseek-v4-flash provider+model) and
+ * the Test Quality Reviewer's skills.
  *
  * Later milestones populate the other tables (skills, conventions, memory, eval,
  * …) once their features are built — they start empty here.
@@ -175,7 +180,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     ]);
   }
 
-  // ---- built-in agents (the three starter presets) ----
+  // ---- built-in agents (starter presets) ----
   // Prompt bodies live in ./seed-prompts.ts (mirrored in docs/agent-prompts/*.md).
   const seedAgents: Array<typeof t.agents.$inferInsert> = [
     {
@@ -211,13 +216,53 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       version: 1,
       createdBy: userId,
     },
+    {
+      workspaceId,
+      name: TEST_QUALITY_AGENT_NAME,
+      description: 'Finds untested branches, missed corner cases, over-mocking and flaky tests.',
+      provider: DEFAULT_PROVIDER,
+      model: DEFAULT_MODEL,
+      systemPrompt: TEST_QUALITY_REVIEWER_PROMPT,
+      enabled: true,
+      version: 1,
+      createdBy: userId,
+    },
   ];
+  const newAgentIds = new Map<string, string>();
   for (const a of seedAgents) {
     const [existing] = await db
       .select()
       .from(t.agents)
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, a.name)));
-    if (!existing) await db.insert(t.agents).values(a);
+    if (!existing) {
+      const [row] = await db.insert(t.agents).values(a).returning();
+      newAgentIds.set(a.name, row!.id);
+    }
+  }
+
+  // ---- skills (idempotent by name) ----
+  const skillIds: string[] = [];
+  for (const s of SEED_SKILLS) {
+    let [skill] = await db
+      .select()
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.name, s.name)));
+    if (!skill) {
+      [skill] = await db
+        .insert(t.skills)
+        .values({ ...s, workspaceId, source: 'manual' })
+        .returning();
+      await db.insert(t.skillVersions).values({ skillId: skill!.id, version: 1, body: s.body });
+    }
+    skillIds.push(skill!.id);
+  }
+
+  // Link only when the agent was just created, so re-seeding never undoes user edits.
+  const testAgentId = newAgentIds.get(TEST_QUALITY_AGENT_NAME);
+  if (testAgentId) {
+    await db
+      .insert(t.agentSkills)
+      .values(skillIds.map((skillId, order) => ({ agentId: testAgentId, skillId, order })));
   }
 
   return { workspaceId, userId };

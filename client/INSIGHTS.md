@@ -8,7 +8,11 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 
 ## What Works
 
+- 2026-11-30 — Without `agent-browser`, a UI flow (incl. file upload via `DOM.setFileInputFiles`) can be driven in headless Chrome over CDP with Node 22's built-in `WebSocket`, no new dependency; a second `next dev` in `client/` would share `.next/` with a running dev server — run it from a scratch copy of `client/` (symlinked `node_modules`) against an isolated API/DB on the `scripts/e2e.sh` ports — do this to keep test data out of the dev DB.
+
 ## What Doesn't Work
+
+- 2026-11-30 — Checking dialog focus from a CDP script with `element.click()` gives a false failure: a programmatic click doesn't focus the button, so focus "returns" to `<body>` after close; jsdom also doesn't move focus on Tab — `vendor/ui/kit/Modal.tsx` `useDialogKeyboard` — focus the opener and send a real Enter key; check Tab trapping with real key events in a browser.
 
 ## Codebase Patterns
 
@@ -23,6 +27,8 @@ Entry: `- YYYY-MM-DD — <what, concrete> — <path + symbol> — <what to do>`
 - 2026-11-20 — `vendor/shared` differs from the server copy in 5 files (adapters, eval-ci, knowledge, productionize, trace) — check with `diff -r server/src/vendor/shared client/src/vendor/shared`.
 
 ## Tool & Library Notes
+
+- 2026-11-30 — Not every messages file survives a JSON rewrite: `messages/en/runs.json` does not round-trip byte-exact with `json.dumps(indent=2)`, while `agents.json` and `skills.json` do — `messages/en/*.json` — compare the dump with the raw file before rewriting; if it differs, make a targeted text insert.
 
 - 2026-11-26 — In a git worktree with `client/node_modules` symlinked to the main checkout, `pnpm typecheck`/`pnpm test` first run pnpm's install check (fails with `ERR_PNPM_IGNORED_BUILDS`, esbuild) and rewrite the main checkout's `node_modules/.modules.yaml` through the symlink — `client/package.json` scripts — in worktrees call `./node_modules/.bin/tsc --noEmit` and `./node_modules/.bin/vitest run` directly.
 

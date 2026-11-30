@@ -31,6 +31,12 @@ import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
 export const DEFAULT_MAP_THRESHOLD_LINES = 400;
 /** Default structured-output reprompt retries (matches REVIEW_MAX_RETRIES). */
 export const DEFAULT_REVIEW_MAX_RETRIES = 2;
+/**
+ * Output-token cap per review call. Without it OpenRouter reserves the model's
+ * full output window (e.g. 131072) against the key's credit limit and rejects
+ * the call with 402 up front. A Review JSON is a few thousand tokens at most.
+ */
+export const DEFAULT_REVIEW_MAX_OUTPUT_TOKENS = 16_000;
 
 export type ReviewStrategy = 'auto' | 'single-pass' | 'map-reduce';
 export type ReviewMode = 'single-pass' | 'map-reduce';
@@ -181,6 +187,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
       schemaName: 'Review',
       messages: a.messages,
       maxRetries,
+      maxTokens: DEFAULT_REVIEW_MAX_OUTPUT_TOKENS,
       ...(input.sessionId ? { sessionId: input.sessionId } : {}),
     });
     tokensIn += res.tokensIn;

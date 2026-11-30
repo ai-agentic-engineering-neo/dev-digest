@@ -23,9 +23,11 @@ const CODE = /\.[cm]?[jt]sx?$/;
 // tests: test files are reviewed only by skills that set it.
 const SKILL_MAP = {
   'next-best-practices': { paths: [/^client\/src\/app\//, /^client\/next\.config\.mjs$/] },
+  'frontend-ui-architecture': { paths: [/^client\/.*\.[cm]?tsx?$/], tests: true },
   'react-best-practices': { paths: [/^client\/.*\.tsx$/] },
   'react-testing-library': { paths: [/^client\/.*\.(test|spec)\.tsx?$/], tests: true },
   'fastify-best-practices': { paths: [/^server\/src\/(modules|platform|adapters)\/.*\.ts$/, /^server\/src\/(app|server)\.ts$/] },
+  'onion-architecture': { paths: [/^server\/src\/.*\.ts$/, /^reviewer-core\/src\/.*\.ts$/], tests: true },
   'drizzle-orm-patterns': { paths: [/^server\/src\/db\/.*\.ts$/], content: /from\s+['"]drizzle-orm/ },
   'postgresql-table-design': { paths: [/^server\/src\/db\/schema/, /^server\/src\/db\/migrations\/.*\.sql$/] },
   zod: { paths: [/\/vendor\/shared\/contracts\//], content: /from\s+['"]zod['"]/ },

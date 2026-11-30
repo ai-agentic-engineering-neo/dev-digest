@@ -21,7 +21,15 @@ function repo() {
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 't@t');
   git('config', 'user.name', 't');
-  for (const s of ['react-best-practices', 'drizzle-orm-patterns', 'typescript-expert', 'mermaid-diagram', 'brand-new-skill']) {
+  for (const s of [
+    'react-best-practices',
+    'frontend-ui-architecture',
+    'drizzle-orm-patterns',
+    'onion-architecture',
+    'typescript-expert',
+    'mermaid-diagram',
+    'brand-new-skill',
+  ]) {
     put(`.claude/skills/${s}/SKILL.md`, `# ${s}\n`);
   }
   put('lib/a.ts', 'export const a = 1;\nexport const b = 2;\n');
@@ -51,12 +59,27 @@ test('collect maps changed files to skills and reports unmapped skills', () => {
   const r = repo();
   r.put('client/src/X.tsx', 'export const X = () => null;\n');
   r.put('server/src/db/repo.ts', "import { eq } from 'drizzle-orm';\n");
+  r.put('reviewer-core/src/review.ts', 'export const review = () => null;\n');
+  r.put('client/src/X.test.tsx', 'export {};\n');
+  r.put('server/src/db/repo.test.ts', 'export {};\n');
   r.put('pnpm-lock.yaml', 'lock\n');
   const out = JSON.parse(r.run(['collect']).stdout);
   const plan = Object.fromEntries(out.plan.map((p) => [p.skill, p.files.map((f) => f.path)]));
   assert.deepEqual(plan['react-best-practices'], ['client/src/X.tsx']);
+  assert.deepEqual(plan['frontend-ui-architecture'], ['client/src/X.test.tsx', 'client/src/X.tsx']);
   assert.deepEqual(plan['drizzle-orm-patterns'], ['server/src/db/repo.ts']);
-  assert.deepEqual(plan['typescript-expert'], ['client/src/X.tsx', 'server/src/db/repo.ts']);
+  assert.deepEqual(plan['onion-architecture'], [
+    'reviewer-core/src/review.ts',
+    'server/src/db/repo.test.ts',
+    'server/src/db/repo.ts',
+  ]);
+  assert.deepEqual(plan['typescript-expert'], [
+    'client/src/X.test.tsx',
+    'client/src/X.tsx',
+    'reviewer-core/src/review.ts',
+    'server/src/db/repo.test.ts',
+    'server/src/db/repo.ts',
+  ]);
   assert.ok(!out.files.includes('pnpm-lock.yaml'));
   assert.deepEqual(out.unmapped_skills, ['brand-new-skill']);
 });

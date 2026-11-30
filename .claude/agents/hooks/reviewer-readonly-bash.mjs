@@ -52,7 +52,8 @@ function isVitestRun(w) {
     const a = rest[i];
     if (!a.startsWith('-')) continue; // file or filter
     if (VITEST_BOOL_FLAGS.has(a)) continue;
-    if (VITEST_VALUE_FLAGS.has(a) && rest[i + 1] !== undefined) { i++; continue; }
+    // A value never starts with '-': vitest would parse `-t -u` as two flags, so `-u` must be checked on its own.
+    if (VITEST_VALUE_FLAGS.has(a) && rest[i + 1] !== undefined && !rest[i + 1].startsWith('-')) { i++; continue; }
     if (/^(--exclude|--testNamePattern)=/.test(a)) continue;
     if (a === '--reporter' && VITEST_REPORTERS.has(rest[i + 1])) { i++; continue; }
     if (a.startsWith('--reporter=') && VITEST_REPORTERS.has(a.slice('--reporter='.length))) continue;

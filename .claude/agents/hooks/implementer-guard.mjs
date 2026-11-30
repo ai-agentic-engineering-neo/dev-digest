@@ -36,8 +36,9 @@ const CD_INTO_PACKAGE = new RegExp(String.raw`\bcd\s+(?:\S*/)?(?:${PACKAGES.join
 const PKG_FLAG = new RegExp(String.raw`(?:--dir|--prefix|-C)\s+(?:\S*/)?(?:${PACKAGES.join('|')})\b`);
 
 export const WRITE_OPS = /(^|[^<>&\d])>(?!\s*\/dev\/null|&)|\btee\b|\bmv\b|\bcp\b|\brm\b|\bsed\s+-i|\btruncate\b|\bln\b|\bdd\b|\bpython3?\b|\bperl\b|\bnode\s+(-e|--eval|-p|--print)\b/;
-const PROTECTED_IN_BASH = /(server\/src\/db\/migrations\/|(^|[\s/])\.claude\/|(^|[\s/])\.git\/|(^|[\s/])\.env\b|CLAUDE\.md|INSIGHTS\.md)/;
-const ENV_READ = /\b(cat|head|tail|less|more|grep|sed|awk|source|\.)\b[^;&|\n]*(^|[\s/])\.env(?!\.example)\b/;
+// Deny-lists match case-insensitively: on the default macOS filesystem `.Claude/` or `Server/.ENV` is the same file.
+const PROTECTED_IN_BASH = /(server\/src\/db\/migrations\/|(^|[\s/])\.claude\/|(^|[\s/])\.git\/|(^|[\s/])\.env\b|CLAUDE\.md|INSIGHTS\.md)/i;
+const ENV_READ = /\b(cat|head|tail|less|more|grep|sed|awk|source|\.)\b[^;&|\n]*(^|[\s/])\.env(?!\.example)\b/i;
 
 function inPackageDir(cwd, projectDir) {
   if (!cwd || !projectDir) return false;
@@ -71,14 +72,15 @@ export function toRepoPath(filePath, projectDir) {
   return rel.split(sep).join('/');
 }
 
+const ENV_FILE = /(^|\/)\.env(?!\.example$)(\.[^/]*)?$/i;
 const PROTECTED_FILES = [
-  [/^server\/src\/db\/migrations\//, 'migrations are generated: edit the Drizzle schema and run `cd server && pnpm db:generate`'],
-  [/^\.claude\//, 'agent, skill and settings files are out of scope for the implementer'],
-  [/^\.git\//, '.git/ is not editable'],
-  [/(^|\/)\.env(?!\.example$)(\.[^/]*)?$/, '.env files hold secrets and are not edited by agents'],
-  [/(^|\/)(pnpm-lock\.yaml|package-lock\.json)$/, 'lockfiles are written by the package manager, not by hand'],
-  [/(^|\/)INSIGHTS\.md$/, 'return insights under "INSIGHTS candidates"; the main session records them via /engineering-insights'],
-  [/(^|\/)CLAUDE\.md$/, 'CLAUDE.md files are instructions; propose changes in your report instead'],
+  [/^server\/src\/db\/migrations\//i, 'migrations are generated: edit the Drizzle schema and run `cd server && pnpm db:generate`'],
+  [/^\.claude\//i, 'agent, skill and settings files are out of scope for the implementer'],
+  [/^\.git\//i, '.git/ is not editable'],
+  [ENV_FILE, '.env files hold secrets and are not edited by agents'],
+  [/(^|\/)(pnpm-lock\.yaml|package-lock\.json)$/i, 'lockfiles are written by the package manager, not by hand'],
+  [/(^|\/)INSIGHTS\.md$/i, 'return insights under "INSIGHTS candidates"; the main session records them via /engineering-insights'],
+  [/(^|\/)CLAUDE\.md$/i, 'CLAUDE.md files are instructions; propose changes in your report instead'],
 ];
 
 /** @returns {string|null} reason to block, or null to allow */
@@ -86,9 +88,27 @@ export function checkFile(toolName, filePath, projectDir) {
   const rel = toRepoPath(filePath, projectDir);
   if (rel === null) return `${filePath} is outside the repository`;
   if (toolName === 'Read') {
-    return /(^|\/)\.env(?!\.example$)(\.[^/]*)?$/.test(rel) ? '.env files hold secrets; read .env.example for variable names' : null;
+    return ENV_FILE.test(rel) ? '.env files hold secrets; read .env.example for variable names' : null;
   }
   for (const [re, why] of PROTECTED_FILES) if (re.test(rel)) return `${rel}: ${why}`;
+  return null;
+}
+
+/**
+ * Grep reads file contents like Read does: refuse a search pointed at a .env file (path or glob) or outside the repo.
+ * Best effort: a plain directory search relies on Grep skipping hidden and git-ignored files such as `.env`.
+ * @returns {string|null} reason to block, or null to allow
+ */
+export function checkGrep(toolInput, projectDir) {
+  const { path, glob } = toolInput ?? {};
+  if (path) {
+    const rel = toRepoPath(path, projectDir);
+    if (rel === null) return `${path} is outside the repository`;
+    if (ENV_FILE.test(rel)) return '.env files hold secrets; search .env.example for variable names';
+  }
+  if (glob && /\.env/i.test(glob) && !/^(\*\*\/)?\.env\.example$/i.test(glob)) {
+    return 'searching .env files is not allowed (they hold secrets); search .env.example instead';
+  }
   return null;
 }
 
@@ -96,6 +116,7 @@ export function check(input, projectDir) {
   const tool = input.tool_name;
   const ti = input.tool_input ?? {};
   if (tool === 'Bash') return checkBash(ti.command, { cwd: input.cwd, projectDir });
+  if (tool === 'Grep') return checkGrep(ti, projectDir);
   if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Read'].includes(tool)) {
     return checkFile(tool, ti.file_path ?? ti.notebook_path, projectDir);
   }

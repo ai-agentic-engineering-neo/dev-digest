@@ -11,7 +11,7 @@ hooks:
         - type: command
           command: node "$CLAUDE_PROJECT_DIR/.claude/agents/hooks/implementer-stop-check.mjs" --agent test-writer
           timeout: 600
-    - matcher: Bash|Write|Edit|MultiEdit|NotebookEdit|Read
+    - matcher: Bash|Write|Edit|MultiEdit|NotebookEdit|Read|Grep
       hooks:
         - type: command
           command: node "$CLAUDE_PROJECT_DIR/.claude/agents/hooks/test-writer-guard.mjs"

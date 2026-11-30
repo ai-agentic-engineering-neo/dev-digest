@@ -8,7 +8,7 @@
 // Best-effort guard for an honest agent, not a sandbox.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { checkBash, checkFile, normalize, toRepoPath, INSTALL, WRITE_OPS } from './implementer-guard.mjs';
+import { checkBash, checkFile, checkGrep, normalize, toRepoPath, INSTALL, WRITE_OPS } from './implementer-guard.mjs';
 import { isMutablePath, isTestPath } from './lib/test-paths.mjs';
 import { takeSnapshot } from './lib/snapshots.mjs';
 
@@ -57,6 +57,8 @@ function main() {
   let reason = null;
   if (input.tool_name === 'Bash') {
     reason = checkTestWriterBash(ti.command, { cwd: input.cwd, projectDir });
+  } else if (input.tool_name === 'Grep') {
+    reason = checkGrep(ti, projectDir);
   } else if ([...WRITE_TOOLS, 'Read'].includes(input.tool_name)) {
     const r = checkTestWriterFile(input.tool_name, ti.file_path ?? ti.notebook_path, projectDir, input.agent_id);
     reason = r.block;

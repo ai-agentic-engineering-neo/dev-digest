@@ -12,7 +12,7 @@ hooks:
         - type: command
           command: node "$CLAUDE_PROJECT_DIR/.claude/agents/hooks/doc-writer-stop-check.mjs"
           timeout: 120
-    - matcher: Write|Edit|MultiEdit|NotebookEdit|Read
+    - matcher: Write|Edit|MultiEdit|NotebookEdit|Read|Grep
       hooks:
         - type: command
           command: node "$CLAUDE_PROJECT_DIR/.claude/agents/hooks/doc-writer-guard.mjs"

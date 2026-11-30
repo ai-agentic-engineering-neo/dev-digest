@@ -28,9 +28,46 @@ const GH_READ = { pr: new Set(['view', 'list', 'diff']), issue: new Set(['view',
  * /dev/null or as fd duplication (2>&1). Background `&`, `$(...)`, backticks and process substitution
  * are refused outright.
  */
+/**
+ * Bash expands `$…` (also inside double quotes) and `{a,b}`/`{a..b}` after this hook has read the text, so
+ * `{-u,x}`, `x${IFS}-u` or `$'\x6f'` would turn into flags the checks never saw. Refuse them.
+ * A `$` that bash keeps literal (end of word, before a space or a closing quote, e.g. `grep "foo$"`) is fine.
+ * @returns {string|null}
+ */
+export function shellExpansion(s) {
+  let bare = ''; // text outside quotes, with each quoted span replaced by its quote char
+  let dq = ''; // text inside double quotes
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '\\') { i++; continue; }
+    if (c === "'") {
+      const j = s.indexOf("'", i + 1);
+      bare += "'";
+      if (j < 0) break;
+      i = j;
+    } else if (c === '"') {
+      let j = i + 1;
+      for (; j < s.length && s[j] !== '"'; j++) {
+        if (s[j] === '\\') j++;
+        else dq += s[j];
+      }
+      dq += ' ';
+      bare += '"';
+      i = j;
+    } else {
+      bare += c;
+    }
+  }
+  if (/\$[\w{(@*#?$!'"-]/.test(bare) || /\$[\w{(@*#?$!-]/.test(dq)) return 'shell parameter expansion ($…) is not allowed';
+  if (/\{[^{}\s]*(?:,|\.\.)[^{}\s]*\}/.test(bare)) return 'shell brace expansion ({a,b}) is not allowed';
+  return null;
+}
+
 export function tokenize(cmd) {
   const s = String(cmd ?? '');
   if (/\$\(|`|<\(|>\(/.test(s)) return { error: 'command or process substitution is not allowed' };
+  const expansion = shellExpansion(s);
+  if (expansion) return { error: expansion };
   const segments = [];
   let words = [];
   let word = '';
@@ -124,6 +161,18 @@ function checkGit(args) {
   return null;
 }
 
+/** File operands of `uniq [OPTION]... [INPUT [OUTPUT]]`, skipping the values of -f/-s/-w and their long forms. */
+export function uniqOperands(args) {
+  const out = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (/^(-[fsw]|--(skip-fields|skip-chars|check-chars))$/.test(a)) { i++; continue; }
+    if (a.startsWith('-') && a !== '-') continue;
+    out.push(a);
+  }
+  return out;
+}
+
 function checkSegment(words) {
   const [cmd, ...args] = words;
   if (cmd === 'git') return checkGit(args);
@@ -135,7 +184,9 @@ function checkSegment(words) {
     const allowed = GH_READ[args[0]];
     return allowed && allowed.has(args[1]) ? null : `gh ${args.slice(0, 2).join(' ')} is not a read command`;
   }
-  if (cmd === 'sort' && args.some((a) => a === '-o' || a.startsWith('--output'))) return 'sort -o writes a file';
+  // sort: -o in any short-flag cluster (-o FILE, -oFILE, -uo FILE) and --output or its abbreviations (--o, --out=).
+  if (cmd === 'sort' && args.some((a) => /^-[^-]*o/.test(a) || /^--o/.test(a))) return 'sort -o writes a file';
+  if (cmd === 'uniq' && uniqOperands(args).length > 1) return 'uniq writes to its second file operand';
   if (SIMPLE_COMMANDS.has(cmd)) return null;
   return `\`${cmd}\` is not on the planner's read-only allowlist`;
 }

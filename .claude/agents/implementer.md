@@ -12,7 +12,7 @@ hooks:
         - type: command
           command: node "$CLAUDE_PROJECT_DIR/.claude/agents/hooks/implementer-stop-check.mjs"
           timeout: 600
-    - matcher: Bash|Write|Edit|MultiEdit|NotebookEdit|Read
+    - matcher: Bash|Write|Edit|MultiEdit|NotebookEdit|Read|Grep
       hooks:
         - type: command
           command: node "$CLAUDE_PROJECT_DIR/.claude/agents/hooks/implementer-guard.mjs"

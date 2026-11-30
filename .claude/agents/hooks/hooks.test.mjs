@@ -6,8 +6,8 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } fro
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkCommand } from './planner-readonly-bash.mjs';
-import { checkBash, checkFile, check } from './implementer-guard.mjs';
+import { checkCommand, shellExpansion, uniqOperands } from './planner-readonly-bash.mjs';
+import { checkBash, checkFile, check, checkGrep } from './implementer-guard.mjs';
 import { parsePorcelain, packagesToCheck, preloadedSkills, loadedSkills, missingSkills } from './implementer-stop-check.mjs';
 import { checkReviewerCommand, profileFromArgv } from './reviewer-readonly-bash.mjs';
 import { checkArchReport, checkVerifierReport, stepIds, tableRows, section, cells } from './reviewer-stop-check.mjs';
@@ -730,4 +730,79 @@ test('agent contract: every agent with a finish check also runs it at hand-back'
     assert.match(pre, /matcher: SubagentHandback\n\s+hooks:\n\s+- type: command\n\s+command: (.+)/, `${name}: SubagentHandback hook`);
     assert.equal(pre.match(/matcher: SubagentHandback\n\s+hooks:\n\s+- type: command\n\s+command: (.+)/)[1], stopCmd, `${name}: same command at hand-back and stop`);
   }
+});
+
+// ── pr-self-review security findings (2026-11-30) ──────────────────────────
+test('guards: protected paths match case-insensitively (default macOS filesystem)', () => {
+  for (const p of ['docs/Specs/pr-self-review.md', 'docs/Agent-Prompts/security-reviewer.md', '.Claude/agents/README.md', 'Server/Clones/x/README.md', 'server/Claude.md']) {
+    assert.ok(checkDocWriterFile('Write', p, ROOT), `doc-writer blocks ${p}`);
+  }
+  assert.equal(checkDocWriterFile('Write', 'docs/agent-prompts/README.md', ROOT), null);
+  assert.equal(checkDocWriterFile('Write', 'server/docs/Flow.md', ROOT), null);
+  assert.ok(isDocPath('Docs/guide.md'), 'an allowed doc path in another case stays allowed');
+  for (const p of ['.CLAUDE/settings.json', 'server/src/db/Migrations/0001.sql', 'server/INSIGHTS.MD', 'server/.ENV']) {
+    assert.ok(checkFile('Write', p, ROOT), `checkFile blocks ${p}`);
+  }
+  assert.ok(checkFile('Read', 'server/.Env', ROOT));
+  assert.ok(checkBash('cat server/.ENV'));
+  assert.ok(checkBash('echo x > .Claude/agents/a.md'));
+});
+
+test('guards: Grep cannot read .env files', () => {
+  assert.match(checkGrep({ pattern: 'KEY', path: 'server/.env' }, ROOT), /\.env/);
+  assert.match(checkGrep({ pattern: 'KEY', path: join(ROOT, 'server', '.ENV') }, ROOT), /\.env/);
+  assert.match(checkGrep({ pattern: 'KEY', path: 'server', glob: '.env*' }, ROOT), /\.env/);
+  assert.match(checkGrep({ pattern: 'KEY', glob: '**/.env' }, ROOT), /\.env/);
+  assert.match(checkGrep({ pattern: 'x', path: '/etc' }, ROOT), /outside the repository/);
+  assert.equal(checkGrep({ pattern: 'KEY', path: 'server/.env.example' }, ROOT), null);
+  assert.equal(checkGrep({ pattern: 'KEY', glob: '.env.example' }, ROOT), null);
+  assert.equal(checkGrep({ pattern: 'routes', path: 'server/src', glob: '*.ts' }, ROOT), null);
+  assert.match(check({ tool_name: 'Grep', tool_input: { pattern: 'KEY', path: 'server/.env' } }, ROOT), /\.env/);
+  for (const [script, extra] of [['implementer-guard.mjs', {}], ['test-writer-guard.mjs', { agent_id: 'a1' }], ['doc-writer-guard.mjs', {}]]) {
+    const r = spawnSync('node', [join(HERE, script)], {
+      input: JSON.stringify({ tool_name: 'Grep', tool_input: { pattern: 'KEY', path: 'server/.env' }, ...extra }),
+      encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT },
+    });
+    assert.equal(r.status, 2, `${script} blocks Grep on server/.env`);
+  }
+});
+
+test('agent contract: every agent with a file guard also routes Grep through it', () => {
+  for (const name of ['implementer', 'test-writer', 'doc-writer']) {
+    const md = readFileSync(join(HERE, '..', `${name}.md`), 'utf8');
+    assert.match(md, /matcher: [\w|]*\bRead\|Grep\b/, `${name}: file-guard matcher includes Grep`);
+  }
+});
+
+test('planner bash: uniq output operand and every sort -o form are blocked', () => {
+  assert.match(checkCommand('echo x | uniq - scripts/dev.sh'), /uniq/);
+  assert.match(checkCommand('uniq a.txt b.txt'), /uniq/);
+  assert.equal(checkCommand('sort a.txt | uniq -c'), null);
+  assert.equal(checkCommand('uniq -f 1 a.txt'), null);
+  assert.deepEqual(uniqOperands(['-f', '2', '-c', 'in.txt']), ['in.txt']);
+  for (const c of ['sort -oout.txt a', 'sort -uo out.txt a', 'sort -o out.txt a', 'sort --output=x a', 'sort --o=x a']) {
+    assert.match(checkCommand(c), /sort -o/, c);
+  }
+  assert.equal(checkCommand('sort -u -k2 a.txt'), null);
+});
+
+test('bash guards: shell expansion that could rebuild blocked flags is refused', () => {
+  for (const c of ['cd server && pnpm exec vitest run {-u,x}', 'cd server && pnpm exec vitest run --exclude=x${IFS}-u', "sort -$'\\x6f' out a", 'cd server && pnpm exec vitest run "$X"']) {
+    assert.ok(checkReviewerCommand(c, 'verify'), c);
+  }
+  assert.match(shellExpansion('ls {a,b}'), /brace/);
+  assert.match(shellExpansion('cat $HOME/x'), /\$/);
+  assert.equal(shellExpansion("grep -n 'foo$' a.ts"), null);
+  assert.equal(shellExpansion('grep -n "foo$" a.ts'), null);
+  assert.equal(shellExpansion("grep -rn 'a{1,2}' src"), null);
+  assert.equal(shellExpansion('git log @{u}..HEAD'), null);
+  assert.equal(checkCommand('git diff origin/main...HEAD --name-only'), null);
+});
+
+test('reviewer bash: a vitest value flag never swallows a following flag', () => {
+  for (const c of ['cd server && pnpm exec vitest run -t -u', 'cd server && pnpm exec vitest run --exclude --outputFile=/tmp/x', 'cd server && pnpm exec vitest run --testNamePattern --update']) {
+    assert.ok(checkReviewerCommand(c, 'verify'), c);
+  }
+  assert.equal(checkReviewerCommand("cd server && pnpm exec vitest run -t 'counts findings'", 'verify'), null);
+  assert.equal(checkReviewerCommand("cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'", 'verify'), null);
 });

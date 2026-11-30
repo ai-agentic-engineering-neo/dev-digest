@@ -1,4 +1,4 @@
-import type { IntentClassification } from '@devdigest/shared';
+import { IntentRiskKind, type IntentClassification } from '@devdigest/shared';
 
 const MAX_INTENT_CHARS = 300;
 const MAX_SCOPE_ITEMS = 8;
@@ -44,10 +44,11 @@ export function sanitizeClassification(raw: IntentClassification): IntentClassif
   for (const r of Array.isArray(raw.risk_areas) ? raw.risk_areas : []) {
     const label = clean(r?.label, MAX_RISK_LABEL_CHARS);
     if (!label) continue;
-    const key = `${r.kind}:${label.toLowerCase()}`;
+    const kind = IntentRiskKind.safeParse(r?.kind).data ?? 'other';
+    const key = `${kind}:${label.toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    risk_areas.push({ label, kind: r.kind });
+    risk_areas.push({ label, kind });
     if (risk_areas.length >= MAX_RISK_ITEMS) break;
   }
   const conf = Number.isFinite(raw.confidence) ? Math.min(1, Math.max(0, raw.confidence)) : 0;

@@ -58,6 +58,8 @@ test/                   vitest; test/helpers/pg.ts = testcontainers Postgres
 - You add or change a route, or an env var → `README.md` (API map, Environment).
 - You touch what goes into the review prompt → `README.md` (Review context).
 - You need repo-intel data (repo map, rank, callers, blast radius) → `src/modules/repo-intel/README.md`.
+- You add a module, route, service, repository or adapter, or decide where code goes → `onion-architecture` skill
+  (`../.claude/skills/onion-architecture/SKILL.md`).
 - You change engine behaviour (prompt, grounding, parsing) → `../reviewer-core/AGENTS.md`.
 - You write tests → `../TESTING.md`.
 - You start a feature → write the spec in `specs/` first; design notes and ADRs → `docs/`.

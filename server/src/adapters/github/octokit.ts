@@ -1,4 +1,5 @@
 import { Octokit } from 'octokit';
+import { z } from 'zod';
 import type {
   GitHubClient,
   RepoRef,
@@ -11,10 +12,36 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  RepoFileContent,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
+import { ExternalServiceError } from '../../platform/errors.js';
 
 const TIMEOUT = 30_000;
+
+const CLOSING_ISSUES_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){closingIssuesReferences(first:10){nodes{number repository{nameWithOwner}}}}}}`;
+
+/** Foreign payload from GitHub GraphQL — validated before use. */
+const ClosingIssuesResponse = z.object({
+  repository: z
+    .object({
+      pullRequest: z
+        .object({
+          closingIssuesReferences: z.object({
+            nodes: z.array(
+              z
+                .object({
+                  number: z.number().int(),
+                  repository: z.object({ nameWithOwner: z.string() }),
+                })
+                .nullable(),
+            ),
+          }),
+        })
+        .nullable(),
+    })
+    .nullable(),
+});
 
 function mapStatus(state: string, merged: boolean | undefined): PrStatus {
   if (merged) return 'merged';
@@ -361,6 +388,64 @@ export class OctokitGitHubClient implements GitHubClient {
       body: res.data.body,
       state: res.data.state,
     };
+  }
+
+  async getFileAtRef(
+    repo: RepoRef,
+    path: string,
+    ref: string,
+    maxBytes: number,
+  ): Promise<RepoFileContent | null> {
+    let data: unknown;
+    try {
+      const res = await withRetry(() =>
+        withTimeout(
+          this.octokit.rest.repos.getContent({
+            owner: repo.owner,
+            repo: repo.name,
+            path,
+            ref,
+            mediaType: { format: 'raw' },
+          }),
+          TIMEOUT,
+        ),
+      );
+      data = res.data;
+    } catch (err) {
+      if ((err as { status?: number }).status === 404) return null;
+      throw err;
+    }
+    if (typeof data !== 'string') return null;
+    const bytes = Buffer.from(data, 'utf8');
+    if (bytes.byteLength <= maxBytes) return { path, ref, content: data, truncated: false };
+    return {
+      path,
+      ref,
+      content: bytes.subarray(0, maxBytes).toString('utf8'),
+      truncated: true,
+    };
+  }
+
+  async listClosingIssueNumbers(repo: RepoRef, n: number): Promise<number[]> {
+    try {
+      const raw = await withRetry(() =>
+        withTimeout(
+          this.octokit.graphql(CLOSING_ISSUES_QUERY, { owner: repo.owner, name: repo.name, n }),
+          TIMEOUT,
+        ),
+      );
+      const parsed = ClosingIssuesResponse.parse(raw);
+      const full = `${repo.owner}/${repo.name}`.toLowerCase();
+      const nodes = parsed.repository?.pullRequest?.closingIssuesReferences.nodes ?? [];
+      return nodes
+        .filter((x): x is NonNullable<typeof x> => x !== null)
+        .filter((x) => x.repository.nameWithOwner.toLowerCase() === full)
+        .map((x) => x.number);
+    } catch (err) {
+      throw new ExternalServiceError('GitHub closing issues lookup failed', {
+        cause: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   async currentLogin(): Promise<string> {

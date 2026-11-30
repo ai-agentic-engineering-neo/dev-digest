@@ -220,7 +220,7 @@ d('M2 skills (Testcontainers pg)', () => {
     expect(trace.log.some((l: { msg: string }) => /Loaded 2 skill\(s\) \(\d[\d,]* tokens\): run-first, run-second/.test(l.msg))).toBe(true);
 
     // The model really received the skills block.
-    const call = llm.calls.find((c) => c.method === 'completeStructured')!;
+    const call = llm.calls.find((c) => c.method === 'completeStructured' && (c.req as { schemaName?: string }).schemaName === 'Review')!;
     expect(JSON.stringify(call.req)).toContain('BODY-run-first');
 
     const [run] = await db.select().from(t.agentRuns).where(eq(t.agentRuns.id, runId));

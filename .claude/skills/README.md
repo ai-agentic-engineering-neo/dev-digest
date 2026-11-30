@@ -20,6 +20,33 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
 | [engineering-insights](engineering-insights/SKILL.md) | Shared | Read/append module `INSIGHTS.md` — append-only learnings loop |
 
+## Path → skills map
+
+Single source for which skills apply to which files. The `planner` agent names a
+skill and rule for every plan step from this table, and the `implementer` agent
+loads skills from it (see [../agents/README.md](../agents/README.md)). `planner`, `implementer` and
+`architecture-reviewer` preload `frontend-ui-architecture` and `onion-architecture`; `test-writer`
+preloads `react-testing-library` and `engineering-insights`; `doc-writer` preloads `mermaid-diagram`;
+the rest are read or invoked per step. Change it here only — the agents read it instead of keeping their own copy.
+
+| Paths / topic | Skills | Enforced by |
+|---|---|---|
+| `client/src/**`: file placement, imports, data layer, i18n | `frontend-ui-architecture` | `pnpm arch` (client) |
+| `client/src/**`: components, hooks, RSC, App Router | `next-best-practices`, `react-best-practices` | `pnpm typecheck`, `pnpm test` (client) |
+| `server/src/**`, `reviewer-core/src/**`: layers, import direction | `onion-architecture` | depcruise (`server/CLAUDE.md`), PostToolUse hook `onion-check.sh` |
+| `server/src/modules/**/routes.ts`, plugins | `fastify-best-practices` | server unit / route smoke |
+| `server/src/db/**`, repositories, migrations | `drizzle-orm-patterns`, `postgresql-table-design` | `pnpm db:generate`, server integration |
+| `@devdigest/shared` contracts, validation: **both** copies `server/src/vendor/shared` and `client/src/vendor/shared` | `zod` | `diff` of both copies, `typecheck` in every consumer, `pnpm build` (client) |
+| Non-trivial types, generics, tsconfig aliases | `typescript-expert` | `typecheck` |
+| Secrets, user input, auth (implementation reference; review is a separate agent) | `security` | — |
+| Existing component/hook tests (only when a plan changes asserted behaviour) | `react-testing-library` | `pnpm test` (client) |
+| New tests in `client/src/**/*.test.ts(x)` (test-writer) | `react-testing-library`, `frontend-ui-architecture` (P4 colocation, S3 every namespace) | `pnpm test` (client) |
+| New tests in `server/test/**`, `server/src/**/*.test.ts`, `reviewer-core/test/**` (test-writer) | `onion-architecture` (`references/testing.md`, OA-T1), `fastify-best-practices` (route tests via `inject`) | server unit / integration, `npm test` (reviewer-core) |
+| New e2e flows `e2e/flows/*.flow.json` (test-writer) | — (rules in `e2e/CLAUDE.md`) | `./scripts/e2e.sh` |
+| Architecture review of a diff (architecture-reviewer) | `onion-architecture`, `frontend-ui-architecture` | depcruise, `pnpm arch` |
+| README, `docs/`, ADR, diagrams (doc-writer) | `mermaid-diagram` | manual render check |
+| Any module, before and after work | `engineering-insights` | append via `append-insight.mjs` only |
+
 ## What Are Skills?
 
 Skills are modular packages that extend the AI agent with specialized knowledge and workflows. Unlike rules (always applied) or agents (invoked for specific tasks), skills are loaded on-demand when the agent determines they're relevant.

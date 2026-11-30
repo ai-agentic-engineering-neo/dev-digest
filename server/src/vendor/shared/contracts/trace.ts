@@ -54,9 +54,25 @@ export const PromptAssembly = z.object({
   skill_ids: z.array(z.string()).nullish(),
   /** Token count of the `skills` block; null when none. */
   skills_tokens: z.number().int().nullish(),
+  /** Rendered derived-intent block (untrusted); null when absent. */
+  intent: z.string().nullish(),
   user: z.string(),
 });
 export type PromptAssembly = z.infer<typeof PromptAssembly>;
+
+/** The intent step of a review round, recorded on every run's trace. */
+export const RunIntentCall = z.object({
+  status: z.enum(['computed', 'cached', 'failed']),
+  provider: z.string().nullable(),
+  model: z.string().nullable(),
+  confidence: z.enum(['high', 'medium', 'low']).nullable(),
+  tokens_in: z.number().int(),
+  tokens_out: z.number().int(),
+  cost_usd: z.number().nullish(),
+  duration_ms: z.number().int(),
+  error: z.string().nullable(),
+});
+export type RunIntentCall = z.infer<typeof RunIntentCall>;
 
 export const MemoryPulled = z.object({
   pr: z.number().int().nullish(),
@@ -88,6 +104,7 @@ export const RunTrace = z.object({
   stats: RunStats,
   prompt_assembly: PromptAssembly,
   tool_calls: z.array(ToolCall),
+  intent_call: RunIntentCall.nullish(),
   raw_output: z.string(),
   memory_pulled: z.array(MemoryPulled),
   specs_read: z.array(z.string()),

@@ -49,6 +49,8 @@
       "repoMap": "Repo skeleton — repo-intel (dynamic)",
       "specs": "Project context (dynamic)",
       "callers": "Callers of changed symbols — repo-intel (dynamic)",
+      "intent": "Intent — derived, untrusted (dynamic)",
+      "intentMeta": "{confidence} confidence · {model} · {status}",
       "user": "User / diff (dynamic)",
       "skillsMeta": "{count, plural, one {# skill} other {# skills}} · {tokens} tokens",
       "skillsCount": "{count, plural, one {# skill} other {# skills}}",

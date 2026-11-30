@@ -140,6 +140,14 @@ export interface CommitFilesPayload {
   files: CommitFile[];
 }
 
+/** A text file read from the repo at a ref (Contents API, raw). */
+export interface RepoFileContent {
+  path: string;
+  ref: string;
+  content: string;
+  truncated: boolean;
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
   getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
@@ -162,6 +170,15 @@ export interface GitHubClient {
   /** The open PR whose head is `branch`, if any (so re-publish reuses it). */
   findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null>;
   getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
+  /** File at `ref` via Contents API (raw). null on 404 / directory / non-file. Content cut to maxBytes. */
+  getFileAtRef(
+    repo: RepoRef,
+    path: string,
+    ref: string,
+    maxBytes: number,
+  ): Promise<RepoFileContent | null>;
+  /** Issue numbers GitHub links as closing this PR (GraphQL closingIssuesReferences), same repo only. */
+  listClosingIssueNumbers(repo: RepoRef, n: number): Promise<number[]>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }

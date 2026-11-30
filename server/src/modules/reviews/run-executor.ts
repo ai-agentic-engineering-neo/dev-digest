@@ -1,5 +1,12 @@
 import type { Container } from '../../platform/container.js';
-import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
+import type {
+  IntentDraft,
+  Provider,
+  Review,
+  RunIntentCall,
+  RunTrace,
+  UnifiedDiff,
+} from '@devdigest/shared';
 import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import * as schema from '../../db/schema.js';
@@ -28,6 +35,9 @@ export type Logger = {
 
 // A reduced "Review per file" — same schema as Review (the model returns a small
 // Review per file; we merge findings + take the worst verdict / mean score).
+/** Result of the round's intent step: the draft for the prompt (if any) and the trace record. */
+type IntentRun = { forPrompt?: IntentDraft; call: RunIntentCall };
+
 export type RunOutcome = {
   review: ReviewRow;
   findings: FindingRow[];
@@ -106,14 +116,31 @@ export class ReviewRunExecutor {
     }
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
-    for (const { agent, runId } of jobs) {
+    // Intent is derived (or reused) ONCE per round, before any agent runs. It
+    // never throws: on failure the review simply runs without it.
+    const intentRun = await this.prepareIntent(workspaceId, pull, diff, runLog, logger);
+
+    for (const [index, { agent, runId }] of jobs.entries()) {
       const agentStart = Date.now();
       logger?.info(
         { runId, agent: agent.name, provider: agent.provider, model: agent.model, prId: pull.id },
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog);
+        // The round's first run carries the cost of a freshly computed intent,
+        // so the PR COST rollup includes it exactly once.
+        const chargeIntent = index === 0 && intentRun.call.status === 'computed';
+        const outcome = await this.runOneAgent(
+          workspaceId,
+          pull,
+          repo,
+          diff,
+          agent,
+          runId,
+          runLog,
+          intentRun,
+          chargeIntent,
+        );
         logger?.info(
           {
             runId,
@@ -145,6 +172,8 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     runId: string,
     parentLog: RunLogger,
+    intentRun: IntentRun,
+    chargeIntent: boolean,
   ): Promise<RunOutcome> {
     const start = Date.now();
     // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
@@ -209,6 +238,8 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        // Derived PR intent: untrusted; assemblePrompt wraps it as `pr-intent`.
+        ...(intentRun.forPrompt ? { intent: intentRun.forPrompt } : {}),
         ...(skills.rendered.blocks.length > 0 ? { skills: skills.rendered.blocks } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
@@ -217,7 +248,14 @@ export class ReviewRunExecutor {
           if (this.container.runBus.isCancelled(runId)) throw new RunCancelledError();
         },
       });
-      const { tokensIn, tokensOut, costUsd, grounding } = outcome;
+      const { grounding } = outcome;
+      let { tokensIn, tokensOut, costUsd } = outcome;
+      if (chargeIntent) {
+        tokensIn += intentRun.call.tokens_in;
+        tokensOut += intentRun.call.tokens_out;
+        costUsd =
+          costUsd == null || intentRun.call.cost_usd == null ? null : costUsd + intentRun.call.cost_usd;
+      }
 
       const keptFindings = outcome.review.findings;
 
@@ -283,12 +321,24 @@ export class ReviewRunExecutor {
           skill_ids: skills.rendered.ids.length > 0 ? skills.rendered.ids : null,
           skills_tokens: skills.rendered.names.length > 0 ? skills.tokens : null,
         },
-        tool_calls: outcome.chunks.map((c) => ({
-          tool: 'review_file',
-          args: c.label,
-          meta: outcome.mode,
-          ms: Math.round(durationMs / Math.max(outcome.chunks.length, 1)),
-        })),
+        intent_call: intentRun.call,
+        tool_calls: [
+          {
+            tool: 'derive_intent',
+            args:
+              intentRun.call.provider && intentRun.call.model
+                ? `${intentRun.call.provider}/${intentRun.call.model}`
+                : '—',
+            meta: intentRun.call.status,
+            ms: intentRun.call.duration_ms,
+          },
+          ...outcome.chunks.map((c) => ({
+            tool: 'review_file',
+            args: c.label,
+            meta: outcome.mode,
+            ms: Math.round(durationMs / Math.max(outcome.chunks.length, 1)),
+          })),
+        ],
         raw_output: outcome.raw,
         memory_pulled: [],
         specs_read: [],
@@ -325,6 +375,81 @@ export class ReviewRunExecutor {
         .catch(() => undefined);
       this.container.runBus.complete(runId);
       throw err;
+    }
+  }
+
+  /**
+   * Derive (or reuse) the PR intent for this round. NEVER throws: a failure is
+   * logged as info (not error: the run still succeeds) and recorded as
+   * `status: 'failed'` so the trace shows why the prompt has no intent section.
+   */
+  private async prepareIntent(
+    workspaceId: string,
+    pull: PullRow,
+    diff: UnifiedDiff,
+    runLog: RunLogger,
+    logger?: Logger,
+  ): Promise<IntentRun> {
+    runLog.event('tool', 'Deriving PR intent…');
+    const t0 = Date.now();
+    try {
+      const { record, cached } = await this.container.intent.ensureForReview(workspaceId, pull.id, {
+        diff,
+      });
+      const elapsed = Date.now() - t0;
+      const sha = record.head_sha.slice(0, 7);
+      const usedKinds = [
+        ...new Set(record.sources.filter((s) => s.status === 'used').map((s) => s.kind)),
+      ].join(', ');
+      const inferred = record.inferred ? ' (inferred)' : '';
+      if (cached) {
+        runLog.info(
+          `Intent: cached for ${sha} (${record.provider}/${record.model}), confidence ${record.confidence}${inferred}`,
+        );
+      } else {
+        const cost = record.cost_usd == null ? 'unknown' : record.cost_usd.toFixed(4);
+        runLog.info(
+          `Intent: derived in ${record.duration_ms}ms with ${record.provider}/${record.model} — ${record.tokens_in}/${record.tokens_out} tokens, ${cost === 'unknown' ? cost : `$${cost}`}; confidence ${record.confidence}${inferred}; sources: ${usedKinds || 'none'}`,
+        );
+      }
+      return {
+        forPrompt: {
+          intent: record.intent,
+          in_scope: record.in_scope,
+          out_of_scope: record.out_of_scope,
+          risk_areas: record.risk_areas,
+          confidence: record.confidence,
+          inferred: record.inferred,
+        },
+        call: {
+          status: cached ? 'cached' : 'computed',
+          provider: record.provider,
+          model: record.model,
+          confidence: record.confidence,
+          tokens_in: cached ? 0 : record.tokens_in,
+          tokens_out: cached ? 0 : record.tokens_out,
+          cost_usd: cached ? 0 : record.cost_usd,
+          duration_ms: cached ? elapsed : record.duration_ms,
+          error: null,
+        },
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      runLog.info(`Intent unavailable — reviewing without it: ${msg}`);
+      logger?.warn({ prId: pull.id, err: msg }, 'intent: failed — review continues without intent');
+      return {
+        call: {
+          status: 'failed',
+          provider: null,
+          model: null,
+          confidence: null,
+          tokens_in: 0,
+          tokens_out: 0,
+          cost_usd: null,
+          duration_ms: Date.now() - t0,
+          error: msg,
+        },
+      };
     }
   }
 

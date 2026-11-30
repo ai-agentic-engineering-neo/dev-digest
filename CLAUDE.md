@@ -51,6 +51,22 @@ reviewer prompts, model choice).
    only what is new and non-obvious; writing nothing is fine. Do not skip this step.
 3. `INSIGHTS.md` is **append-only**: never edit or delete existing entries.
 
+## Agents
+
+Project subagents live in `.claude/agents/`. The map is [.claude/agents/README.md](.claude/agents/README.md):
+roles, permissions, and the planner ↔ implementer step-type contract.
+
+- Feature or non-trivial change: `researcher` (only if external facts are needed)
+  → `planner` → save the plan in [docs/plans/](docs/plans/README.md) as `draft` →
+  user approves → set it to `approved` → `implementer` with the plan path →
+  `implemented` → `test-writer` (if the plan hands off tests) →
+  `architecture-reviewer` ∥ `plan-verifier` on the same diff range → show findings
+  to the user → `verified` (needs `VERIFIED` and `PASS`) → `doc-writer`.
+- Pass the plan **path**, not a summary. Subagents don't see this conversation.
+- Show the implementer's report (step statuses, command evidence) to the user
+  before starting reviews. Don't commit unless the user asks.
+- Don't auto-fix reviewer findings; show them with evidence first.
+
 ## Workflow
 
 1. Find the spec in `<module>/specs/` (or write one from

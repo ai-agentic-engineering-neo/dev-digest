@@ -1,5 +1,5 @@
 import type { LogLine } from "@devdigest/ui";
-import type { RunTrace } from "@devdigest/shared";
+import type { RunIntentCall, RunTrace } from "@devdigest/shared";
 
 interface RawEvent {
   t: string;
@@ -42,4 +42,12 @@ export function skillsMeta(
     tokens: tokens == null ? null : tokens.toLocaleString("en-US"),
     names: names.join(", "),
   };
+}
+
+/** Intent block meta for the trace's prompt assembly; null when the trace has no intent call. */
+export function intentMeta(
+  call: RunIntentCall | null | undefined,
+): { confidence: string; model: string; status: string } | null {
+  if (!call) return null;
+  return { confidence: call.confidence ?? "—", model: call.model ?? "—", status: call.status };
 }

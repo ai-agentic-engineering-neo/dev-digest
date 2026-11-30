@@ -13,6 +13,58 @@ export const Intent = z.object({
 });
 export type Intent = z.infer<typeof Intent>;
 
+export const IntentConfidence = z.enum(['high', 'medium', 'low']);
+export type IntentConfidence = z.infer<typeof IntentConfidence>;
+
+export const IntentSourceKind = z.enum([
+  'title',
+  'description',
+  'closing_issue',
+  'linked_issue',
+  'branch_issue',
+  'external_ticket',
+  'doc',
+  'commits',
+  'branch',
+  'diff',
+]);
+export type IntentSourceKind = z.infer<typeof IntentSourceKind>;
+
+export const IntentSourceStatus = z.enum(['used', 'referenced', 'unreachable', 'skipped']);
+export type IntentSourceStatus = z.infer<typeof IntentSourceStatus>;
+
+export const IntentSource = z.object({
+  kind: IntentSourceKind,
+  ref: z.string(),
+  status: IntentSourceStatus,
+  note: z.string().nullable(),
+});
+export type IntentSource = z.infer<typeof IntentSource>;
+
+export const IntentRiskKind = z.enum([
+  'auth',
+  'security',
+  'dependency',
+  'performance',
+  'data',
+  'api',
+  'config',
+  'infra',
+  'other',
+]);
+export type IntentRiskKind = z.infer<typeof IntentRiskKind>;
+
+export const IntentRiskArea = z.object({ kind: IntentRiskKind, label: z.string() });
+export type IntentRiskArea = z.infer<typeof IntentRiskArea>;
+
+/** LLM output of the intent model (strict json_schema: no optional fields, caps applied after parse). */
+export const IntentDraft = Intent.extend({
+  risk_areas: z.array(IntentRiskArea),
+  confidence: IntentConfidence,
+  inferred: z.boolean(),
+});
+export type IntentDraft = z.infer<typeof IntentDraft>;
+
 // ---- Blast radius ----
 export const ChangedSymbol = z.object({
   name: z.string(),

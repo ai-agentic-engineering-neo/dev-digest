@@ -26,6 +26,7 @@ Never edit or delete entries in a session; supersede with a new dated entry. Pru
 - **2026-11-29 · depcruise baseline breaks on dependency bumps without preserveSymlinks** → under pnpm, resolved paths carry versions (`.pnpm/drizzle-orm@0.45.4…`), so known-violation entries stop matching after an upgrade → NEVER drop `preserveSymlinks: true` from the config; regenerate the baseline only to remove fixed entries. _(evidence: server/.dependency-cruiser.cjs `options`)_
 - **2026-11-29 · MockUnitOfWork passes a dummy {} TxHandle** → executor() treats any truthy handle as a Drizzle tx, so a real repository called with it crashes → NEVER combine MockUnitOfWork with a real repository; pair it with an in-memory store (see pulls-service.test.ts) or use DrizzleUnitOfWork in *.it.test.ts. _(evidence: src/adapters/mocks.ts `MockUnitOfWork`, src/db/tx.ts `executor`)_
 - **2026-11-29 · pnpm add fails with ERR_PNPM_UNEXPECTED_STORE** → server/node_modules was linked from the pnpm v11 store but the local CLI is pnpm 10 (CI pins version 10) → ALWAYS install with `npx pnpm@11 add <pkg>`, then restore the lockfile and regenerate it with `pnpm install --lockfile-only` (pnpm 10) so CI's frozen install matches. _(evidence: server/node_modules/.modules.yaml `storeDir`, .github/workflows/server-unit.yml `pnpm/action-setup`)_
+- **2026-11-29 · Run depcruise via nvm exec + root .nvmrc** → Supersedes: "depcruise CLI refuses Node 23". The repo root now has `.nvmrc` (22, as CI) and the agent-guard `reviewer` mode only allows the `nvm exec --silent pnpm …` form, not a PATH override; pnpm is installed per Node version under nvm, so v22 needs its own global pnpm or `nvm exec` fails with `exec: pnpm: not found` (exit 127) → ALWAYS run `nvm exec --silent pnpm exec depcruise …` / `pnpm arch`, and install pnpm for v22 once. _(evidence: .nvmrc, .claude/hooks/agent-guard.py `reviewer_bash`)_
 
 ## Recurring Errors & Fixes
 - **API errors on first run (`relation ... does not exist`)** → migrations don't run on boot → run `pnpm db:migrate`.
@@ -35,5 +36,6 @@ Never edit or delete entries in a session; supersede with a new dated entry. Pru
 - **2026-11-29** · Added onion-architecture skill + dependency-cruiser guard (19 legacy violations baselined), ADR 0001, CI job `architecture`.
 - **2026-11-29** · onion-architecture v1.1: UnitOfWork + atomic agents (fixed lost-skills bug), pulls reference module (polling folded in), new-module.mjs generator, baseline ratchet, PostToolUse hook, Architecture Reviewer agent (seeded disabled). Baseline 19 → 15.
 - **2026-11-29** · M2 Skills: skills module (CRUD, versions, .md/.zip import preview via fflate), skills in run prompt + trace (skill_names, skills_tokens), Test Quality Reviewer + 3 seeded skills, import fixture in docs/skill-examples.
+- **2026-11-29** · Agent dry-runs (plan review-test-doc-agents step 11): added root .nvmrc + nvm exec path for depcruise.
 
 ## Open Questions

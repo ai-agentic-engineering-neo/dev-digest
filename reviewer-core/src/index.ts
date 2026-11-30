@@ -57,3 +57,26 @@ export {
 // The single OpenAI-compatible structured provider (OpenRouter), shared by the
 // CI runner and the server's openrouter path. Owns session grouping + guards.
 export { OpenRouterProvider, type OpenRouterProviderOptions } from './llm/openrouter.js';
+
+// Intent layer: derive a PR's motivation/scope with a cheap model + render it for the review prompt.
+export {
+  deriveIntent,
+  capIntentDraft,
+  type IntentInput,
+  type IntentOutcome,
+  type DeriveIntentOptions,
+} from './intent/derive.js';
+export { buildIntentMessages } from './intent/prompt.js';
+export { renderIntentForReview } from './intent/render.js';
+export {
+  intentConfidenceCeiling,
+  clampConfidence,
+  isSubstantiveDescription,
+  hasStrongSource,
+} from './intent/confidence.js';
+export { sanitizeUntrusted } from './intent/sanitize.js';
+export {
+  INTENT_PROMPT_VERSION,
+  INTENT_INPUT_LIMITS,
+  INTENT_OUTPUT_LIMITS,
+} from './intent/constants.js';

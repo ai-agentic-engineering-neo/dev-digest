@@ -89,6 +89,9 @@ flowchart TB
   HEALTH["/health (liveness) · /health/ready (DB ping → 200/503)"]
 ```
 
+<!-- DRY-RUN: додано як тестовий прогін агента doc-writer (docs/plans/2026-11-29-review-test-doc-agents.md, крок 11.7), не як частина реальної документаційної роботи. -->
+**PR list cost.** In `GET /repos/:id/pulls`, each row's `costUsd` is the total of the known `cost_usd` of all agent runs on that PR (every review round, every agent), not the cost of the latest run. A PR whose runs have no known cost maps to `null` (the UI shows "—", not "$0.00"). The sum is `totalCostByPr` in `src/modules/pulls/helpers.ts`, called from `PullsService` in `src/modules/pulls/service.ts`.
+
 ## Environment
 
 `server/.env` (copied from `.env.example`):

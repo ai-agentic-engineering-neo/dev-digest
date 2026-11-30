@@ -4,6 +4,7 @@ import type {
   PrDetail,
   PrMeta,
   PrReviewComment,
+  RepoRef,
 } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import type { UnitOfWork } from '../../platform/unit-of-work.js';
@@ -99,6 +100,22 @@ export class PullsService {
       ]);
       return toPersistedPrDetail(pr, files, commits);
     }
+  }
+
+  /** Persisted PR snapshot for other modules (intent); never calls GitHub. */
+  async persistedDetail(
+    workspaceId: string,
+    prId: string,
+  ): Promise<{ detail: PrDetail; repo: RepoRef & { id: string } }> {
+    const { pr, repo } = await this.requirePrAndRepo(workspaceId, prId);
+    const [files, commits] = await Promise.all([
+      this.deps.repo.listFiles(pr.id),
+      this.deps.repo.listCommits(pr.id),
+    ]);
+    return {
+      detail: toPersistedPrDetail(pr, files, commits),
+      repo: { id: repo.id, owner: repo.owner, name: repo.name },
+    };
   }
 
   /** GET /pulls/:id/comments — proxied live to GitHub; [] when unavailable. */

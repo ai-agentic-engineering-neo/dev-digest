@@ -28,13 +28,17 @@ import { PullsRepository } from '../modules/pulls/repository.js';
 import { PullsService } from '../modules/pulls/service.js';
 import { SkillsRepository } from '../modules/skills/repository.js';
 import { SkillsService } from '../modules/skills/service.js';
+import { IntentRepository } from '../modules/intent/repository.js';
+import { IntentService } from '../modules/intent/service.js';
+import { resolveFeatureModel } from '../modules/settings/feature-models.js';
 // onion:module-imports (new-module.mjs inserts above this line)
 
 /** Minimal logger the container hands to services (Fastify's pino satisfies it). */
 export interface ContainerLogger {
   warn: (obj: unknown, msg?: string) => void;
+  info: (obj: unknown, msg?: string) => void;
 }
-const silentLogger: ContainerLogger = { warn: () => {} };
+const silentLogger: ContainerLogger = { warn: () => {}, info: () => {} };
 import { ConfigError } from './errors.js';
 import { AgentsRepository } from '../modules/agents/repository.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
@@ -94,6 +98,7 @@ export class Container {
   private _uow?: UnitOfWork;
   private _pulls?: PullsService;
   private _skills?: SkillsService;
+  private _intent?: IntentService;
   // onion:module-fields (new-module.mjs inserts above this line)
 
   constructor(
@@ -144,6 +149,19 @@ export class Container {
       uow: this.uow,
       log: this.log,
       tokenizer: this.tokenizer,
+    }));
+  }
+
+  /** intent use cases (PR motivation/scope), wired in the composition root (OA-C1). */
+  get intent(): IntentService {
+    return (this._intent ??= new IntentService({
+      store: new IntentRepository(this.db),
+      prs: this.pulls,
+      github: () => this.github(),
+      llm: (p) => this.llm(p),
+      resolveModel: (ws) => resolveFeatureModel(this, ws, 'review_intent'),
+      symbols: (repoId, paths) => this.repoIntel.getSymbolsInFiles(repoId, paths),
+      log: this.log,
     }));
   }
 

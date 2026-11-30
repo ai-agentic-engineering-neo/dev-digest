@@ -15,5 +15,50 @@
     "blame": "blame",
     "noHistory": "No history available for this line.",
     "noCommits": "No commits found for this line."
+  },
+  "prBrief": "PR Brief",
+  "intent": {
+    "title": "Intent",
+    "inScope": "In scope",
+    "outOfScope": "Out of scope",
+    "riskAreas": "Risk areas",
+    "noItems": "—",
+    "noRisks": "No risk areas flagged.",
+    "confidence": {
+      "high": "High confidence",
+      "medium": "Medium confidence",
+      "low": "Low confidence"
+    },
+    "inferred": "Inferred from code changes — no description, ticket or plan found",
+    "stale": "Out of date — the PR or the intent model changed",
+    "derivedWith": "Derived with {model} · {cost}",
+    "sources": {
+      "title": "Sources ({count})",
+      "kind": {
+        "title": "Title",
+        "description": "Description",
+        "closing_issue": "Closing issue",
+        "linked_issue": "Linked issue",
+        "branch_issue": "Issue from branch",
+        "external_ticket": "External ticket",
+        "doc": "Plan / spec",
+        "commits": "Commits",
+        "branch": "Branch name",
+        "diff": "Code changes"
+      },
+      "status": {
+        "used": "used",
+        "referenced": "referenced (content unknown)",
+        "unreachable": "unreachable",
+        "skipped": "skipped"
+      }
+    },
+    "empty": "Intent hasn't been derived yet. It is computed on the next review run.",
+    "derive": "Derive intent",
+    "rederive": "Re-derive intent",
+    "deriving": "Deriving…",
+    "loadError": "Couldn't load the intent.",
+    "deriveError": "Couldn't derive the intent: {message}",
+    "retry": "Retry"
   }
 }

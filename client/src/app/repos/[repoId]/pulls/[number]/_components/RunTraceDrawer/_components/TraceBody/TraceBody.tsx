@@ -8,7 +8,7 @@ import { Badge } from "@devdigest/ui";
 import type { RunTrace, FindingRecord } from "@devdigest/shared";
 import { PROMPT_COLORS } from "../../constants";
 import { formatTokenPair, formatUsd } from "@/lib/format";
-import { formatSeconds, skillsMeta } from "../../helpers";
+import { formatSeconds, intentMeta, skillsMeta } from "../../helpers";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
 import { ToolCallRow } from "../ToolCallRow";
@@ -28,6 +28,7 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
         sk.names,
       ].join(" · ")
     : undefined;
+  const im = intentMeta(trace.intent_call);
   return (
     <>
       <TraceSection icon="Settings" title={t("trace.configuration")}>
@@ -88,6 +89,14 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
             text={trace.prompt_assembly.skills}
             color={PROMPT_COLORS.skills}
             meta={skillsLabel}
+          />
+        )}
+        {trace.prompt_assembly.intent != null && (
+          <PromptBlock
+            label={t("trace.prompt.intent")}
+            text={trace.prompt_assembly.intent}
+            color={PROMPT_COLORS.intent}
+            meta={im ? t("trace.prompt.intentMeta", im) : undefined}
           />
         )}
         {trace.prompt_assembly.memory != null && (

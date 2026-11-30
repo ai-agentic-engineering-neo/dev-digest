@@ -17,6 +17,7 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  RepoFileContent,
   GitClient,
   CloneOptions,
   UnifiedDiff,
@@ -128,6 +129,10 @@ export interface MockGitHubOptions {
   login?: string;
   /** Existing inline review comments returned by listReviewComments. */
   comments?: PrReviewComment[];
+  /** Repo files for getFileAtRef: key `${ref}:${path}`, or `*:${path}` for any ref. */
+  files?: Record<string, string>;
+  /** Issue numbers returned by listClosingIssueNumbers. */
+  closingIssues?: number[];
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -135,6 +140,7 @@ export class MockGitHubClient implements GitHubClient {
   public openedPrs: OpenPrPayload[] = [];
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
+  public fileReads: { path: string; ref: string }[] = [];
 
   constructor(private opts: MockGitHubOptions = {}) {}
 
@@ -235,6 +241,28 @@ export class MockGitHubClient implements GitHubClient {
 
   async getIssue(_repo: RepoRef, n: number): Promise<IssueMeta> {
     return { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
+  }
+
+  async getFileAtRef(
+    _repo: RepoRef,
+    path: string,
+    ref: string,
+    maxBytes: number,
+  ): Promise<RepoFileContent | null> {
+    this.fileReads.push({ path, ref });
+    const content = this.opts.files?.[`${ref}:${path}`] ?? this.opts.files?.[`*:${path}`];
+    if (content === undefined) return null;
+    const truncated = Buffer.byteLength(content, 'utf8') > maxBytes;
+    return {
+      path,
+      ref,
+      content: truncated ? Buffer.from(content, 'utf8').subarray(0, maxBytes).toString('utf8') : content,
+      truncated,
+    };
+  }
+
+  async listClosingIssueNumbers(_repo: RepoRef, _n: number): Promise<number[]> {
+    return this.opts.closingIssues ?? [];
   }
 
   async currentLogin(): Promise<string> {

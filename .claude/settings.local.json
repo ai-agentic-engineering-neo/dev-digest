@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(xargs ls *)",
+      "Bash(node -e \"const p=require\\('./package.json'\\); console.log\\(JSON.stringify\\(p.pnpm,null,2\\)\\)\")",
+      "Bash(pnpm --version)",
+      "Bash(pnpm install *)",
+      "Bash(xargs sed *)",
+      "Bash(find *)",
+      "mcp__claude_ai_Claude_Docs__batch",
+      "mcp__claude_ai_Claude_Docs__guide",
+      "mcp__claude_ai_Claude_Docs__update",
+      "Bash(pnpm db:generate)",
+      "Bash(pnpm db:migrate *)",
+      "Bash(npx tsc *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(pnpm tsc *)",
+      "Bash(pnpm test *)"
+    ]
+  }
+}

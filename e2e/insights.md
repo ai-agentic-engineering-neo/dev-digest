@@ -34,6 +34,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** `SecretsProvider` reads the developer's secrets file. The PR list and detail routes try GitHub, fail, and fall back to the seeded rows.
 **Do instead:** expected; flows still pass. Do not "fix" it by stubbing GitHub in the seed.
 
+### 2026-12-01 — flow 08 reads an open file card from the "No diff text available" text
+**Where:** `e2e/specs/08-smart-diff.flow.json:28` (`wait --fn`), `server/src/db/seed.ts:120` (`prFiles`)
+**Symptom:** after a seed change, the group-button steps of flow 08 fail although the UI works.
+**Cause:** the seeded PR files have no patch, so an open card shows only that text and a collapsed one nothing; the steps also assume every seeded file is at most 200 lines and only Core has files.
+**Do instead:** when you add a patch, a file over `AUTO_EXPAND_MAX_LINES` or a second non-empty group to the seed, rewrite those steps (and the flow 08 rows in `e2e/docs/how-e2e-works.md`) in the same change.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 

@@ -3,3 +3,5 @@
 export { DiffViewer } from "./DiffViewer";
 export type { DiffCommentApi } from "./comments";
 export type { DiffFindingsApi } from "./findings";
+export { opensByDefault } from "./open-state";
+export type { DiffOpenApi } from "./open-state";

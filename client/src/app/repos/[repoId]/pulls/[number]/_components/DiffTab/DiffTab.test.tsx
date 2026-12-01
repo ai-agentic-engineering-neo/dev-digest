@@ -2,7 +2,7 @@
    comments toggle, the smart/original order and the states of the grouping request. */
 import React from "react";
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NextIntlClientProvider } from "next-intl";
 import type {
@@ -130,10 +130,12 @@ function show({
   reviews = [],
   comments = [],
   routes = {},
+  files: prFiles = FILES,
 }: {
   reviews?: ReviewRecord[];
   comments?: PrReviewComment[];
   routes?: Record<string, ApiHandler>;
+  files?: PrFile[];
 } = {}) {
   const http = mockApi({
     [`GET ${REVIEWS_PATH}`]: () => ({ body: reviews }),
@@ -145,7 +147,7 @@ function show({
   const tab = (prId: string, files: PrFile[]) => (
     <DiffTab prId={prId} filesCount={files.length} files={files} canComment />
   );
-  const view = render(tab("p1", FILES), {
+  const view = render(tab("p1", prFiles), {
     wrapper: ({ children }) => (
       <QueryClientProvider client={client}>
         <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
@@ -547,5 +549,309 @@ describe("DiffTab: grouping follows the PR files", () => {
     await waitFor(() => expect(http.sent("GET", "/pulls/p2/smart-diff")).toHaveLength(1));
     expect(groupHeaders()).toHaveLength(0);
     expect(container.querySelector(".skeleton")).toBeInTheDocument();
+  });
+});
+
+describe("DiffTab: collapse and expand the files of a group", () => {
+  const sized = (path: string, additions: number, deletions = 0): PrFile => ({
+    ...file(path, `body of ${path}`),
+    additions,
+    deletions,
+  });
+  /** `limit.ts` is exactly at the auto-expand limit (200 lines), `big.ts` and the lock are over. */
+  const SIZED = [
+    sized("src/a.ts", 1),
+    sized("src/limit.ts", 120, 80),
+    sized("src/big.ts", 121, 80),
+    sized("src/a.test.ts", 1),
+    sized("src/app.ts", 1),
+    sized("README.md", 1),
+    sized("pnpm-lock.yaml", 900),
+  ];
+  const ALL = SIZED.map((f) => f.path);
+  const CORE = ["src/a.ts", "src/limit.ts", "src/big.ts"];
+  const GROUPED: SmartDiff = {
+    ...SMART,
+    groups: [
+      group("core", ...CORE),
+      group("tests", "src/a.test.ts"),
+      group("wiring", "src/app.ts"),
+      group("docs", "README.md"),
+      group("boilerplate", "pnpm-lock.yaml"),
+    ],
+  };
+  const ROLES = ["Core", "Tests", "Wiring", "Docs", "Boilerplate"];
+  const COLLAPSE = "Collapse all files";
+  const EXPAND = "Expand all files";
+
+  /** Files whose diff is on screen, in the order of `SIZED`. */
+  const openFiles = () => ALL.filter((path) => screen.queryByText(`body of ${path}`) !== null);
+  const listed = () => ALL.filter((path) => screen.queryByText(path) !== null);
+  const clickFile = (path: string) => fireEvent.click(screen.getByText(path));
+  const expandedGroups = () => groupHeaders().map((b) => b.getAttribute("aria-expanded"));
+  const DEFAULT_GROUPS = ["true", "true", "true", "false", "false"];
+
+  const follows = (first: Element, second: Element) =>
+    first.compareDocumentPosition(second) === Node.DOCUMENT_POSITION_FOLLOWING;
+  const allFilesButtons = () =>
+    screen.queryAllByRole("button", { name: /^(Collapse|Expand) all files$/ });
+  /** The all-files buttons between this group's header and the next one. */
+  const groupButtons = (label: string) => {
+    const headers = groupHeaders();
+    const at = headers.indexOf(groupHeader(label));
+    const [own, next] = [headers[at]!, headers[at + 1]];
+    return allFilesButtons().filter((b) => follows(own, b) && (!next || follows(b, next)));
+  };
+  const groupButton = (label: string) => {
+    const buttons = groupButtons(label);
+    expect(buttons, `all-files buttons of ${label}`).toHaveLength(1);
+    return buttons[0]!;
+  };
+  /** Click the group's button, which must offer `name` at this moment. */
+  const pressAll = (label: string, name: string) => {
+    expect(groupButton(label)).toHaveAccessibleName(name);
+    fireEvent.click(groupButton(label));
+  };
+
+  async function showSized(smart: SmartDiff = GROUPED) {
+    const view = show({ files: SIZED, routes: { [`GET ${SMART_PATH}`]: () => ({ body: smart }) } });
+    await screen.findByRole("button", { name: /Core/ });
+    await loaded(view.client);
+    return view;
+  }
+
+  it("opens files up to the line limit until something is clicked, in both orders", async () => {
+    await showSized();
+
+    expect(openFiles()).toEqual(["src/a.ts", "src/limit.ts", "src/a.test.ts", "src/app.ts"]);
+
+    press("Original order");
+    expect(openFiles()).toEqual([
+      "src/a.ts",
+      "src/limit.ts",
+      "src/a.test.ts",
+      "src/app.ts",
+      "README.md",
+    ]);
+
+    press("Smart order");
+    expect(openFiles()).toEqual(["src/a.ts", "src/limit.ts", "src/a.test.ts", "src/app.ts"]);
+    expect(expandedGroups()).toEqual(DEFAULT_GROUPS);
+  });
+
+  it("gives each non-empty group one icon button after its file count, outside the toggle", async () => {
+    await showSized();
+
+    for (const label of ROLES) {
+      const toggle = groupHeader(label);
+      const button = groupButton(label);
+      const count = label === "Core" ? "3 files" : "1 file";
+
+      expect(toggle.contains(button)).toBe(false);
+      // The count stays inside the toggle, and the button comes after it.
+      expect(follows(within(toggle).getByText(count), button)).toBe(true);
+      expect(button).not.toHaveAttribute("aria-expanded");
+      expect(button.querySelector("svg.lucide-chevrons-up-down")).toBeInTheDocument();
+    }
+    expect(allFilesButtons()).toHaveLength(5);
+    expect(groupHeaders()).toHaveLength(5);
+  });
+
+  it("gives an empty group no button", async () => {
+    await showSized({
+      ...GROUPED,
+      groups: GROUPED.groups.map((g) =>
+        g.role === "core"
+          ? group("core", ...CORE, "README.md")
+          : g.role === "docs"
+            ? group("docs")
+            : g,
+      ),
+    });
+
+    expect(groupHeader("Docs")).toHaveTextContent("0 files");
+    expect(groupButtons("Docs")).toHaveLength(0);
+    expect(ROLES.map((label) => groupButtons(label).length)).toEqual([1, 1, 1, 0, 1]);
+
+    // Opening the empty group does not bring one.
+    fireEvent.click(groupHeader("Docs"));
+    expect(groupButtons("Docs")).toHaveLength(0);
+  });
+
+  it("collapses a mixed group, then expands it with the file over the limit, then collapses it", async () => {
+    await showSized();
+    const others = ["src/a.test.ts", "src/app.ts"];
+    expect(openFiles()).toEqual(["src/a.ts", "src/limit.ts", ...others]);
+
+    pressAll("Core", COLLAPSE);
+    expect(openFiles()).toEqual(others);
+    expect(expandedGroups()).toEqual(DEFAULT_GROUPS);
+
+    pressAll("Core", EXPAND);
+    expect(openFiles()).toEqual([...CORE, ...others]);
+    expect(expandedGroups()).toEqual(DEFAULT_GROUPS);
+
+    pressAll("Core", COLLAPSE);
+    expect(openFiles()).toEqual(others);
+    expect(expandedGroups()).toEqual(DEFAULT_GROUPS);
+    expect(listed()).toEqual([...CORE, ...others]);
+    expect(groupButton("Core")).toHaveAccessibleName(EXPAND);
+  });
+
+  it("decides by the files as they are after header clicks", async () => {
+    await showSized();
+    pressAll("Core", COLLAPSE);
+
+    // Only the file over the limit is open: still "some file is open".
+    clickFile("src/big.ts");
+    expect(openFiles()).toEqual(["src/big.ts", "src/a.test.ts", "src/app.ts"]);
+    pressAll("Core", COLLAPSE);
+    expect(openFiles()).toEqual(["src/a.test.ts", "src/app.ts"]);
+
+    // Closing the only open file by its header turns the button into "expand".
+    expect(groupButton("Tests")).toHaveAccessibleName(COLLAPSE);
+    clickFile("src/a.test.ts");
+    expect(openFiles()).toEqual(["src/app.ts"]);
+    pressAll("Tests", EXPAND);
+    expect(openFiles()).toEqual(["src/a.test.ts", "src/app.ts"]);
+  });
+
+  it("opens a closed group and expands its files when all of them are collapsed", async () => {
+    await showSized();
+    const before = openFiles();
+
+    pressAll("Boilerplate", EXPAND);
+
+    expect(expandedGroups()).toEqual(["true", "true", "true", "false", "true"]);
+    expect(openFiles()).toEqual([...before, "pnpm-lock.yaml"]);
+    expect(groupButton("Boilerplate")).toHaveAccessibleName(COLLAPSE);
+
+    // On the now open group the next click collapses the files and leaves the group open.
+    pressAll("Boilerplate", COLLAPSE);
+    expect(expandedGroups()).toEqual(["true", "true", "true", "false", "true"]);
+    expect(openFiles()).toEqual(before);
+    expect(listed()).toContain("pnpm-lock.yaml");
+  });
+
+  it("opens a closed group and collapses its files when they are open by default", async () => {
+    await showSized();
+    const before = openFiles();
+
+    pressAll("Docs", COLLAPSE);
+
+    expect(expandedGroups()).toEqual(["true", "true", "true", "true", "false"]);
+    expect(listed()).toContain("README.md");
+    expect(openFiles()).toEqual(before);
+    expect(groupButton("Docs")).toHaveAccessibleName(EXPAND);
+  });
+
+  it("applies the same rule to a group the user has closed", async () => {
+    await showSized();
+    const others = ["src/a.test.ts", "src/app.ts"];
+
+    fireEvent.click(groupHeader("Core"));
+    pressAll("Core", COLLAPSE);
+    expect(groupHeader("Core")).toHaveAttribute("aria-expanded", "true");
+    expect(listed()).toEqual([...CORE, ...others]);
+    expect(openFiles()).toEqual(others);
+
+    fireEvent.click(groupHeader("Core"));
+    pressAll("Core", EXPAND);
+    expect(groupHeader("Core")).toHaveAttribute("aria-expanded", "true");
+    expect(openFiles()).toEqual([...CORE, ...others]);
+  });
+
+  it("leaves the files and the open state of every other group alone", async () => {
+    await showSized();
+    fireEvent.click(groupHeader("Docs"));
+    fireEvent.click(groupHeader("Boilerplate"));
+    const allOpenGroups = ["true", "true", "true", "true", "true"];
+    const before = ["src/a.ts", "src/limit.ts", "src/a.test.ts", "src/app.ts", "README.md"];
+    expect(openFiles()).toEqual(before);
+
+    pressAll("Boilerplate", EXPAND);
+    expect(openFiles()).toEqual([...before, "pnpm-lock.yaml"]);
+    expect(expandedGroups()).toEqual(allOpenGroups);
+
+    pressAll("Wiring", COLLAPSE);
+    expect(openFiles()).toEqual([
+      "src/a.ts",
+      "src/limit.ts",
+      "src/a.test.ts",
+      "README.md",
+      "pnpm-lock.yaml",
+    ]);
+    expect(expandedGroups()).toEqual(allOpenGroups);
+    expect(ROLES.map((label) => groupButton(label).getAttribute("aria-label"))).toEqual([
+      COLLAPSE,
+      COLLAPSE,
+      EXPAND,
+      COLLAPSE,
+      COLLAPSE,
+    ]);
+  });
+
+  it("keeps files set by the button and by their headers across order switches", async () => {
+    await showSized();
+    pressAll("Core", COLLAPSE);
+    clickFile("src/big.ts");
+    clickFile("src/app.ts");
+    const chosen = ["src/big.ts", "src/a.test.ts"];
+    expect(openFiles()).toEqual(chosen);
+
+    press("Original order");
+    // Docs have no group to hide behind here, and nobody touched the readme.
+    expect(openFiles()).toEqual([...chosen, "README.md"]);
+    expect(allFilesButtons()).toHaveLength(0);
+
+    press("Smart order");
+    expect(openFiles()).toEqual(chosen);
+    expect(groupButton("Core")).toHaveAccessibleName(COLLAPSE);
+    expect(groupButton("Wiring")).toHaveAccessibleName(EXPAND);
+  });
+
+  it("keeps a header click made in Original order after the switch back", async () => {
+    await showSized();
+
+    press("Original order");
+    clickFile("src/a.ts");
+    clickFile("pnpm-lock.yaml");
+    const chosen = [
+      "src/limit.ts",
+      "src/a.test.ts",
+      "src/app.ts",
+      "README.md",
+      "pnpm-lock.yaml",
+    ];
+    expect(openFiles()).toEqual(chosen);
+
+    press("Smart order");
+    fireEvent.click(groupHeader("Docs"));
+    fireEvent.click(groupHeader("Boilerplate"));
+    expect(openFiles()).toEqual(chosen);
+
+    press("Original order");
+    expect(openFiles()).toEqual(chosen);
+  });
+
+  it("keeps file states across closing and reopening a group", async () => {
+    await showSized();
+    const others = ["src/a.test.ts", "src/app.ts"];
+    clickFile("src/a.ts");
+    clickFile("src/big.ts");
+    const chosen = ["src/limit.ts", "src/big.ts", ...others];
+    expect(openFiles()).toEqual(chosen);
+
+    fireEvent.click(groupHeader("Core"));
+    expect(openFiles()).toEqual(others);
+    fireEvent.click(groupHeader("Core"));
+    expect(openFiles()).toEqual(chosen);
+
+    // The same for a state the button has set.
+    pressAll("Core", COLLAPSE);
+    fireEvent.click(groupHeader("Core"));
+    fireEvent.click(groupHeader("Core"));
+    expect(openFiles()).toEqual(others);
+    expect(groupButton("Core")).toHaveAccessibleName(EXPAND);
   });
 });

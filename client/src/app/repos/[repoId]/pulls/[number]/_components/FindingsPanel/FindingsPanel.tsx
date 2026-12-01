@@ -10,7 +10,8 @@ import { FindingCard } from "../FindingCard";
 import { SeverityCounters } from "../SeverityCounters";
 import { useFindingAction } from "@/lib/hooks/reviews";
 import { KEY_TO_ACTION } from "./constants";
-import { countBySeverity, filterBySeverity, visibleFindings } from "./helpers";
+import { countBySeverity } from "@/lib/severity";
+import { filterBySeverity, visibleFindings } from "./helpers";
 import { s } from "./styles";
 
 export function FindingsPanel({

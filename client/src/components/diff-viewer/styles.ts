@@ -26,6 +26,14 @@ export const s = {
     background: "var(--crit)",
     flexShrink: 0,
   } satisfies CSSProperties,
+  severityCount: (color: string): CSSProperties => ({
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 4,
+    fontSize: 12,
+    fontWeight: 600,
+    color,
+  }),
   severityLabel: { fontSize: 11, fontWeight: 700, paddingRight: 12, flexShrink: 0 } satisfies CSSProperties,
   filePath: {
     fontSize: 13,
@@ -35,7 +43,15 @@ export const s = {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   } satisfies CSSProperties,
-  fileStat: { fontSize: 12, marginLeft: "auto" } satisfies CSSProperties,
+  /** The right side of the file row: finding counters, then the line counts. */
+  fileMeta: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 12,
+    marginLeft: "auto",
+    flexShrink: 0,
+  } satisfies CSSProperties,
+  fileStat: { fontSize: 12 } satisfies CSSProperties,
   addText: { color: "var(--code-add-text)" } satisfies CSSProperties,
   delText: { color: "var(--code-del-text)" } satisfies CSSProperties,
   fileBody: {

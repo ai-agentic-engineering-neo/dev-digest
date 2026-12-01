@@ -47,6 +47,11 @@
       "CRITICAL": "blocker",
       "WARNING": "warning",
       "SUGGESTION": "suggestion"
+    },
+    "severityCount": {
+      "CRITICAL": "Blocker findings: {count}",
+      "WARNING": "Warning findings: {count}",
+      "SUGGESTION": "Suggestion findings: {count}"
     }
   }
 }

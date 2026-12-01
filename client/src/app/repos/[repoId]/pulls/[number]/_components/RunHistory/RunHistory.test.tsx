@@ -26,6 +26,7 @@ function run(o: Partial<RunSummary>): RunSummary {
     tokens_in: 100,
     tokens_out: 50,
     findings_count: 0,
+    cost_usd: null,
     grounding: "0/0 passed",
     ran_at: "2026-06-11T18:44:34.000Z",
     score: null,

@@ -34,6 +34,7 @@ const EnvSchema = z.object({
   // API_ALLOWED_HOSTS or the Host check rejects them.
   API_HOST: z.string().min(1).default('127.0.0.1'),
   API_ALLOWED_HOSTS: z.string().optional(),
+  API_ALLOWED_ORIGINS: z.string().optional(),
   WEB_PORT: z.coerce.number().int().default(3000),
   DEVDIGEST_CLONE_DIR: z.string().optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -95,7 +96,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         .map((h) => h.trim().toLowerCase())
         .filter((h) => h.length > 0),
     ],
-    allowedOrigins: [`http://localhost:${parsed.WEB_PORT}`, `http://127.0.0.1:${parsed.WEB_PORT}`],
+    allowedOrigins: [
+      `http://localhost:${parsed.WEB_PORT}`,
+      `http://127.0.0.1:${parsed.WEB_PORT}`,
+      ...(parsed.API_ALLOWED_ORIGINS ?? '')
+        .split(',')
+        .map((o) => o.trim().toLowerCase().replace(/\/$/, ''))
+        .filter((o) => o.length > 0),
+    ],
     webPort: parsed.WEB_PORT,
     cloneDir,
     secretsPath: join(homedir(), '.devdigest', 'secrets.json'),

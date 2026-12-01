@@ -201,6 +201,21 @@ actionable cold.
 **Rule:** ALWAYS write contracts with the Zod 3 API and skip v4-only rules such as `perf-zod-mini` — because v4 syntax would not match the default `zod` import and would break both contract copies.
 **Evidence:** `server/package.json` → `zod`; `.claude/skills/zod/SKILL.md` → Sources; `.claude/agents/implementer-backend.md` → `## Skills`
 
+### 2026-12-01 — Merged "intent layer" was only Stage A+B: no route, so the UI showed "Couldn't load the intent"
+**Insight:** The M3 commits on main held contracts, migration, helpers, ports and SSRF adapters but no `IntentService`/routes/wiring, while the client hook already called `GET /pulls/:id/intent`; the 404 surfaced as the generic engine-error card. `git log --all -S"IntentService"` and `git ls-tree` per branch proved it was never committed (not lost in a stash/dangling commit).
+**Rule:** ALWAYS check that every client hook path has a server route (`grep` the path in `modules/*/routes.ts`) before merging a staged feature, and tick plan stages only when committed — because a half-merged layer looks complete in the UI code.
+**Evidence:** `server/src/modules/intent/{service,routes,repository}.ts` | `Container.intentService` | live check: `POST /pulls/:id/intent/regenerate` → 200, run trace `intent.cached=false`
+
+### 2026-12-01 — Intent must never fail a run; cache key excludes head sha on purpose
+**Insight:** `ReviewRunExecutor` derives intent once before the agent loop inside try/catch (logs "Intent unavailable — continuing without it"); `IntentService.ensure` dedupes concurrent derivations per (workspace, PR) and treats cache as `head_sha` match AND `input_hash` match (hash covers title/body/branch/commits/files/model/allowlist/prompt version, not issue or doc content) so only Regenerate refreshes linked-source edits.
+**Rule:** ALWAYS keep intent errors non-fatal in the executor and map them to `intent_llm_unavailable` (400) / `intent_failed` (502) only on the explicit Regenerate route — because a cheap-classifier outage must not block a review.
+**Evidence:** `modules/reviews/run-executor.ts` → `this.intent.ensure`; `modules/intent/service.ts`; `test/intent-service.test.ts`
+
+### 2026-12-01 — Bare `#NNNN` in a dependabot body is another repo's issue
+**Insight:** Release notes in dependency-bump PRs mention upstream issues (`#6620`), which `extractIssueRefs` treats as same-repo issues, so up to 3 `getIssue` calls fail per PR and show as failed sources (harmless: only direct failures lower evidence).
+**Rule:** Do not count non-direct failed issue sources against evidence; if noise matters, drop bare `#N` refs found inside `<details>`/blockquote blocks in `extractIssueRefs`.
+**Evidence:** PR CookBook_fool#15 sources → `AlenaMushko/CookBook_fool#6620 failed fetch_failed direct=false`
+
 ## Recurring Errors & Fixes
 
 ## Session Notes

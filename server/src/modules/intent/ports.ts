@@ -80,7 +80,10 @@ export interface StoredPrIntent extends Intent {
 
 export interface IntentStore {
   getPull(workspaceId: string, prId: string): Promise<IntentPull | undefined>;
-  getRepo(workspaceId: string, repoId: string): Promise<{ owner: string; name: string } | undefined>;
+  getRepo(
+    workspaceId: string,
+    repoId: string,
+  ): Promise<{ owner: string; name: string; defaultBranch?: string } | undefined>;
   getPrFiles(prId: string): Promise<IntentPrFile[]>;
   getPrCommits(prId: string): Promise<{ sha: string; message: string }[]>;
   getIntent(prId: string): Promise<StoredPrIntent | undefined>;

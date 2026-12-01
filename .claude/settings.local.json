@@ -21,7 +21,12 @@
       "WebSearch",
       "WebFetch(domain:github.com)",
       "WebFetch(domain:www.robinwieruch.de)",
-      "WebFetch(domain:tkdodo.eu)"
+      "WebFetch(domain:tkdodo.eu)",
+      "Bash(xargs -I {} basename {})",
+      "Bash(pnpm typecheck *)",
+      "Bash(pnpm lint *)",
+      "Bash(echo \"EXIT=$?\")",
+      "Read(//tmp/**)"
     ]
   }
 }

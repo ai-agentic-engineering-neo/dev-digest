@@ -3,7 +3,7 @@
 // Entries are kept unless they are clearly about the agent tooling: every path-like ref in the entry's
 // "(date, refs)" tail points into `.claude/agents/`, and the bucket itself changes nothing under `.claude/`.
 // Anything else is kept, including entries with no refs, branch names or commit hashes: when in doubt the
-// reviewer still gets the check.
+// reviewer still gets the check. A `#` heading ends the current entry, so later sections are never absorbed.
 
 const ENTRY_START = /^- \*\*/;
 const TAIL = /\((\d{4}-\d{2}-\d{2})([^()]*)\)\s*$/;
@@ -20,6 +20,10 @@ export function parseInsights(md) {
     if (ENTRY_START.test(line)) {
       if (cur) entries.push(cur);
       cur = { lines: [line] };
+    } else if (/^#/.test(line)) {
+      // a heading ends the entry: headings and prose after it are not part of any entry
+      if (cur) entries.push(cur);
+      cur = null;
     } else if (cur && line.trim() !== '' && /^\s/.test(line)) {
       cur.lines.push(line);
     } else if (cur && line.trim() !== '') {

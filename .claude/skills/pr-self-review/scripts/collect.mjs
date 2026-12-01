@@ -6,7 +6,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { git, repoRoot, stateDirFor, commitMessages, mergeSubjects, untrackedFiles } from './lib/git.mjs';
+import { git, repoRoot, stateDirFor, commitMessages, mergeSubjects, untrackedFiles, fileAtRef } from './lib/git.mjs';
 import { matchAny } from './lib/glob.mjs';
 import { takeSnapshot } from './lib/snapshot.mjs';
 import { routeFile, checkCoverage, matchSpecs, specCandidates, branchAlreadyMerged } from './lib/routing.mjs';
@@ -65,16 +65,21 @@ export function chunkFiles(files, { maxLines, splitBy } = {}) {
   return chunks;
 }
 
-/** INSIGHTS entries for one bucket, inlined into its prompt, grouped by source file. */
-function bucketInsights(root, paths, bucketPaths) {
+/**
+ * INSIGHTS entries for one bucket, inlined into its prompt, grouped by source file. They are read from the merge
+ * base, not the working tree, so the change under review cannot write its own reviewer instructions; entries the
+ * branch adds apply from the next PR on. `texts` maps repo-relative path → file text at the base.
+ */
+function bucketInsights(texts, bucketPaths) {
   let dropped = 0;
   const sections = [];
-  for (const p of paths) {
-    const r = insightsForBucket(readText(p), bucketPaths);
+  for (const [rel, md] of texts) {
+    const r = insightsForBucket(md, bucketPaths);
     dropped += r.dropped;
-    if (r.kept.length) sections.push(`From \`${p.replace(`${root}/`, '')}\`:\n\n${r.kept.join('\n')}`);
+    if (r.kept.length) sections.push(`From \`${rel}\`:\n\n${r.kept.join('\n')}`);
   }
-  return { text: sections.join('\n\n'), dropped };
+  // The prompt wraps this text in <recorded-pitfalls>; a closing tag inside it must not end the block early.
+  return { text: sections.join('\n\n').replace(/<\/?recorded-pitfalls>/gi, ''), dropped };
 }
 
 export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = true, stateDir, routingPath } = {}) {
@@ -148,8 +153,11 @@ export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = t
       writeText(diffPath, diffText);
 
       const mods = [...new Set(chunk.map((f) => f.module).filter(Boolean))].sort();
-      const insights = [...mods.map((m) => join(root, m, 'INSIGHTS.md')), join(root, 'INSIGHTS.md')].filter((p) => existsSync(p));
-      const { text: insightsText, dropped: insightsDropped } = bucketInsights(root, insights, chunk.map((f) => f.path));
+      const insightTexts = [...mods.map((m) => `${m}/INSIGHTS.md`), 'INSIGHTS.md']
+        .map((rel) => [rel, fileAtRef(root, snap.base.mergeBase, rel)])
+        .filter(([, md]) => md !== null);
+      const insights = insightTexts.map(([rel]) => join(root, rel));
+      const { text: insightsText, dropped: insightsDropped } = bucketInsights(insightTexts, chunk.map((f) => f.path));
 
       const cacheKey = sha256(skillText, examplesText, severityText, reviewerTpl, insightsText, diffText);
       const cachePath = join(P.cache, `review-${cacheKey}.json`);

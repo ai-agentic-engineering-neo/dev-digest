@@ -85,8 +85,10 @@ merge button stays blocked.
   for security, onion-architecture and react-best-practices), `splitBy: "module"` (one bucket per module, used for
   security), `bucketMaxDiffLines` (overrides the global one). `specModel` sets the spec reviewers' model; CRITICAL
   verifiers always use the session's model.
-- INSIGHTS entries are inlined into each reviewer prompt. An entry whose refs all point into `.claude/agents/` is
-  left out of buckets that change nothing under `.claude/` (`scripts/lib/insights.mjs`); every other entry is kept.
+- INSIGHTS entries are inlined into each reviewer prompt, read from the merge base (an edit on the branch takes
+  effect from the next PR, so a change cannot write its own reviewer instructions) and wrapped in
+  `<recorded-pitfalls>` before the rules. An entry whose refs all point into `.claude/agents/` is left out of
+  buckets that change nothing under `.claude/` (`scripts/lib/insights.mjs`); every other entry is kept.
 - Spec matching by branch name is off when the base already has a merge of the branch: new commits there are a
   follow-up, and the feature's spec would come back as "missing".
 - Tests: `node --test ".claude/skills/pr-self-review/scripts/test/*.test.mjs"`.

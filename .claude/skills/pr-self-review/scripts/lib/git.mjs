@@ -79,6 +79,11 @@ export function mergeSubjects(root, ref) {
   return git(['log', '--merges', '--format=%s', '-n', '500', ref], { cwd: root, allowFail: true }) ?? '';
 }
 
+/** A file's text at `ref` (e.g. the merge base), or null when it does not exist there. */
+export function fileAtRef(root, ref, path) {
+  return git(['show', `${ref}:${path}`], { cwd: root, allowFail: true }) ?? null;
+}
+
 export function commitMessages(root, mergeBase) {
   return git(['log', '--format=%s%n%b', `${mergeBase}..HEAD`], { cwd: root, allowFail: true }) ?? '';
 }

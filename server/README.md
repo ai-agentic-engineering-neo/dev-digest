@@ -70,6 +70,7 @@ flowchart TB
     repos["repos<br/>/repos"]
     pulls["pulls<br/>/pulls/:id · /pulls/:id/comments"]
     polling["polling<br/>/repos/:id/poll"]
+    conventions["conventions<br/>/repos/:id/conventions (extract · :conventionId)<br/>/repos/:id/conventions/skill-preview · /skill"]
   end
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
@@ -111,6 +112,15 @@ through `SecretsProvider` (`~/.devdigest/secrets.json`, mode `0600`, with
 Migrations are **not** applied on boot — run `pnpm db:migrate` (pgvector is
 enabled by migration `0000`). `pnpm db:seed` is idempotent demo data
 (`acme/payments-api`, PR #482, the five built-in agents and five skills).
+
+## Conventions extraction
+
+`POST /repos/:id/conventions/extract` (`modules/conventions/`): code picks the input
+(top 12 of `repoIntel.getConventionSamples` plus root eslint / tsconfig / prettier
+files), the `conventions` feature model is called once, and a candidate is stored only
+if its snippet is found in a file that was sent. Line numbers come from the file.
+A re-scan replaces `pending` rows and keeps accepted and rejected ones. Rules and
+limits: `specs/m2-conventions.md`.
 
 ## Review context (non-obvious)
 

@@ -26,6 +26,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** `tableCard` has `overflow: hidden` (for its rounded corners), which clips any `position: absolute` child.
 **Do instead:** render row popovers through `AnchoredPopover` (portal to `<body>`, `position: fixed`, flips up, caps height). Keep `onClick={e => e.stopPropagation()}` on it: React events still bubble through the portal to the row link. Check the last row in a real browser.
 
+### 2026-11-29 — snapshot rollback is wrong for scoped optimistic mutations
+**Where:** `client/src/lib/hooks/conventions.ts:103` (`useUpdateConvention`)
+**Symptom:** with the API down, Accept then Reject left the unsaved `accepted` on screen; a test whose GET never fails or never resolves did not show it.
+**Cause:** TanStack Query 5.108 `scope` queues only `mutationFn`; `onMutate` of a queued mutation runs at once, so its `previous` snapshot already holds the earlier optimistic patch.
+**Do instead:** keep the last server-confirmed row per id and re-apply the still-pending patches on settle (`confirmedRows`). In tests, hold the PATCHes and make the refetch GET fail.
+
 ## Codebase Patterns
 <!-- Conventions and architecture decisions that are not obvious from the code. -->
 

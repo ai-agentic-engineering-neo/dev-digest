@@ -8,7 +8,7 @@ import {
   isValidDescription,
   isValidName,
   SKILL_LIMITS,
-} from "@/app/skills/_components/skill-limits";
+} from "@/lib/skill-limits";
 import { skillTypeOptions } from "@/app/skills/_components/skill-type-options";
 import { s } from "../../styles";
 

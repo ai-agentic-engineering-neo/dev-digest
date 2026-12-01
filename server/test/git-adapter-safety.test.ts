@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, rm, mkdir, writeFile, readFile, access } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, writeFile, readFile, access, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SimpleGitClient, UnsafeClonePathError } from '../src/adapters/git/simple-git.js';
+import { MAX_CHECKOUT_FILE_BYTES } from '../src/platform/contained-read.js';
 
 /**
  * S1 (security hardening) — the adapter's own line of defence:
@@ -92,5 +93,40 @@ describe('SimpleGitClient.clone', () => {
     const client = new SimpleGitClient(cloneDir);
     await expect(client.clone({ owner: '..', name: 'sentinel' }, upstream)).rejects.toThrow(UnsafeClonePathError);
     await expect(access(sentinel)).resolves.toBeUndefined();
+  });
+});
+
+describe('SimpleGitClient.readFile', () => {
+  const repo = { owner: 'acme', name: 'reads' };
+  let client: SimpleGitClient;
+
+  beforeAll(async () => {
+    const root = join(work, 'read-clones');
+    client = new SimpleGitClient(root);
+    const clone = client.clonePathFor(repo);
+    await mkdir(join(clone, '.git'), { recursive: true });
+    await mkdir(join(clone, 'src'));
+    await writeFile(join(clone, '.git', 'config'), '[core]\n');
+    await writeFile(join(clone, 'src', 'ok.ts'), 'export const ok = 1;\n');
+    await writeFile(join(clone, 'big.txt'), 'x'.repeat(MAX_CHECKOUT_FILE_BYTES + 1));
+    await writeFile(join(work, 'outside.txt'), 'secret\n');
+    await symlink(join('..', '.git', 'config'), join(clone, 'src', 'gitconfig'));
+    await symlink(join(work, 'outside.txt'), join(clone, 'src', 'escape'));
+  });
+
+  it('reads a regular file of the checkout', async () => {
+    await expect(client.readFile(repo, 'src/ok.ts')).resolves.toBe('export const ok = 1;\n');
+  });
+
+  it.each([
+    ['an oversize file', 'big.txt'],
+    ['git metadata', '.git/config'],
+    ['a symlink to .git/config', 'src/gitconfig'],
+    ['a symlink out of the clone', 'src/escape'],
+    ['../ traversal', '../../../outside.txt'],
+    ['a directory', 'src'],
+    ['a missing file', 'missing.ts'],
+  ])('refuses %s', async (_label, path) => {
+    await expect(client.readFile(repo, path)).rejects.toThrow('Refusing to read');
   });
 });

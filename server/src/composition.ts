@@ -10,6 +10,8 @@
  */
 import type { FastifyPluginAsync } from 'fastify';
 import type { Container } from './platform/container.js';
+import type { Logger } from './kernel/ports.js';
+import { createConventionsModule } from './modules/conventions/index.js';
 import { createSettingsModule } from './modules/settings/index.js';
 import { createSkillsModule } from './modules/skills/index.js';
 import { createReposModule } from './modules/repos/index.js';
@@ -39,7 +41,12 @@ export interface ComposedApp {
   registerJobs(): void;
 }
 
-export function composeModules(container: Container, overrides: ModuleOverrides = {}): ComposedApp {
+export function composeModules(
+  container: Container,
+  logger: Logger,
+  overrides: ModuleOverrides = {},
+): ComposedApp {
+  const settings = createSettingsModule({ container });
   const skills = createSkillsModule({ db: container.db, tokenizer: container.tokenizer });
   const agents = createAgentsModule({ db: container.db, skills: skills.facade });
   const repos = createReposModule({ container });
@@ -47,6 +54,16 @@ export function composeModules(container: Container, overrides: ModuleOverrides 
     container,
     repos: repos.facade,
     ...(overrides.repoIntel ? { override: overrides.repoIntel } : {}),
+  });
+  const conventions = createConventionsModule({
+    db: container.db,
+    repos: repos.facade,
+    samples: repoIntel.facade,
+    clone: container.git,
+    models: settings.facade,
+    skills: skills.facade,
+    llm: (provider) => container.llm(provider),
+    logger,
   });
   const reviews = createReviewsModule({
     runtime: container,
@@ -59,7 +76,7 @@ export function composeModules(container: Container, overrides: ModuleOverrides 
     modules: { agents: agents.facade, reviews: reviews.facade, repoIntel: repoIntel.facade },
     // Same order as the former `modules/index.ts` registry.
     routes: [
-      createSettingsModule().routes,
+      settings.routes,
       repos.routes,
       createPullsModule().routes,
       createPollingModule().routes,
@@ -68,6 +85,7 @@ export function composeModules(container: Container, overrides: ModuleOverrides 
       skills.routes,
       reviews.routes,
       repoIntel.routes,
+      conventions.routes,
     ],
     registerJobs() {
       repos.registerJobs(); // clone

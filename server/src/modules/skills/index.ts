@@ -1,7 +1,13 @@
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import type { Db } from '../../db/client.js';
 import { AssertSkillsOwned } from './application/assert-owned.js';
-import { CreateSkill, DeleteSkill, RestoreSkillVersion, UpdateSkill } from './application/commands.js';
+import {
+  CreateSkill,
+  DeleteSkill,
+  RestoreSkillVersion,
+  UpdateSkill,
+  type CreateSkillCommand,
+} from './application/commands.js';
 import { ImportSkill, PreviewSkillImport } from './application/import.js';
 import type { TokenCounter } from './application/ports.js';
 import { CountTokens, GetSkill, GetSkillStats, ListSkillVersions, ListSkills } from './application/queries.js';
@@ -15,6 +21,8 @@ import { ZipArchiveReader } from './infrastructure/zip-archive.reader.js';
 export interface SkillsFacade {
   /** Throws `skill_not_found` unless every id is a skill of this workspace. */
   assertOwned(workspaceId: string, skillIds: string[]): Promise<void>;
+  /** A skill another module composed from repository data. Throws `skill_name_taken`. */
+  createExtracted(cmd: CreateSkillCommand): Promise<{ id: string; name: string }>;
 }
 
 export interface SkillsModule {
@@ -49,6 +57,10 @@ export function createSkillsModule(deps: { db: Db; tokenizer: TokenCounter }): S
     facade: {
       assertOwned: (workspaceId, skillIds) =>
         useCases.assertOwned.execute({ workspaceId, skillIds }),
+      createExtracted: async (cmd) => {
+        const { id, name } = await createSkill.execute(cmd);
+        return { id, name };
+      },
     },
   };
 }

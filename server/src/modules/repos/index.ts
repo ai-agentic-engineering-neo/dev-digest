@@ -12,6 +12,16 @@ import { RepoRepository } from './repository.js';
 export interface ReposFacade {
   /** True when the repo exists in this workspace. */
   exists(workspaceId: string, repoId: string): Promise<boolean>;
+  /** Where the repo is checked out; null when it is not in this workspace. */
+  getCheckout(workspaceId: string, repoId: string): Promise<RepoCheckout | null>;
+}
+
+export interface RepoCheckout {
+  owner: string;
+  name: string;
+  fullName: string;
+  /** null until the repo is cloned. */
+  clonePath: string | null;
 }
 
 export interface ReposModule {
@@ -25,7 +35,15 @@ export function createReposModule(deps: { container: Container }): ReposModule {
   const repo = new RepoRepository(deps.container.db);
   return {
     routes: async (app: FastifyInstance) => routes(app, service),
-    facade: { exists: async (workspaceId, repoId) => (await repo.getById(workspaceId, repoId)) !== undefined },
+    facade: {
+      exists: async (workspaceId, repoId) => (await repo.getById(workspaceId, repoId)) !== undefined,
+      getCheckout: async (workspaceId, repoId) => {
+        const row = await repo.getById(workspaceId, repoId);
+        if (!row) return null;
+        const { owner, name, fullName, clonePath } = row;
+        return { owner, name, fullName, clonePath };
+      },
+    },
     registerJobs: () => service.registerCloneJobHandler(),
   };
 }

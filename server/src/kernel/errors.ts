@@ -22,7 +22,13 @@ export type ErrorCode =
   | 'skill_name_taken'
   | 'skill_import_invalid'
   | 'skill_import_no_markdown'
-  | 'skill_import_too_large';
+  | 'skill_import_too_large'
+  | 'repo_not_cloned'
+  | 'conventions_no_samples'
+  | 'conventions_none_verified'
+  | 'conventions_extraction_failed'
+  | 'conventions_none_accepted'
+  | 'convention_not_found';
 
 export class AppError extends Error {
   constructor(

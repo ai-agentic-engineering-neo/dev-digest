@@ -36,6 +36,33 @@ export interface OpenRouterProviderOptions {
   estimateCost?: (model: string, tokensIn: number, tokensOut: number) => number | null;
 }
 
+/** Longest parse/schema error kept on a failed structured call. */
+const MAX_PARSE_ERROR_CHARS = 500;
+
+/**
+ * Why `completeStructured` gave up, attached to its error as `diagnostics` so a caller can log it.
+ * Never holds the answer itself.
+ */
+export interface StructuredFailureDiagnostics {
+  /** `finish_reason` of the last attempt (`length` means the answer was truncated). */
+  finishReason: string | null;
+  /** JSON or schema error of the last attempt. */
+  parseError: string;
+  /** Characters in the last answer. */
+  rawLength: number;
+  /** Summed over all attempts, as is the cost. */
+  tokensIn: number;
+  tokensOut: number;
+  costUsd: number | null;
+}
+
+/** V8 quotes the start of the input in a JSON syntax error: drop that excerpt. */
+function describeParseError(error: string): string {
+  return error
+    .replace(/, (?:\.\.\.)?".*"(?:\.\.\.)? is not valid JSON/s, ' is not valid JSON')
+    .slice(0, MAX_PARSE_ERROR_CHARS);
+}
+
 export class OpenRouterProvider implements LLMProvider {
   readonly id: 'openai' | 'openrouter';
   private client: OpenAI;
@@ -64,6 +91,8 @@ export class OpenRouterProvider implements LLMProvider {
     let tokensOut = 0;
     let costFromApi: number | null = null;
     let lastRaw = '';
+    let finishReason: string | null = null;
+    let parseError = '';
 
     for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
       const res = await this.client.chat.completions.create({
@@ -91,6 +120,7 @@ export class OpenRouterProvider implements LLMProvider {
         throw new Error(`OpenRouter returned no choices for ${req.schemaName}${errMsg ? `: ${errMsg}` : ''}`);
       }
       lastRaw = choice.message?.content ?? '';
+      finishReason = choice.finish_reason ?? null;
       tokensIn += res.usage?.prompt_tokens ?? 0;
       tokensOut += res.usage?.completion_tokens ?? 0;
       // `usage.cost` is an OpenRouter extension (USD), absent from the OpenAI SDK type.
@@ -109,10 +139,22 @@ export class OpenRouterProvider implements LLMProvider {
           attempts: attempt,
         };
       }
+      parseError = describeParseError(parsed.error);
       messages.push({ role: 'assistant', content: lastRaw });
       messages.push({ role: 'user', content: parsed.repromptMessage });
     }
-    throw new Error(`OpenRouter structured output failed schema validation for ${req.schemaName}`);
+    const diagnostics: StructuredFailureDiagnostics = {
+      finishReason,
+      parseError,
+      rawLength: lastRaw.length,
+      tokensIn,
+      tokensOut,
+      costUsd: costFromApi ?? this.estimateCost?.(req.model, tokensIn, tokensOut) ?? null,
+    };
+    throw Object.assign(
+      new Error(`OpenRouter structured output failed schema validation for ${req.schemaName}`),
+      { diagnostics },
+    );
   }
 
   /**

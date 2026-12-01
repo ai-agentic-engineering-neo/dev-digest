@@ -23,6 +23,12 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   skill_import_invalid: 400,
   skill_import_no_markdown: 400,
   skill_import_too_large: 400,
+  repo_not_cloned: 409,
+  conventions_no_samples: 409,
+  conventions_none_verified: 422,
+  conventions_extraction_failed: 502,
+  conventions_none_accepted: 409,
+  convention_not_found: 404,
 };
 
 /** Status for an `AppError` code; an unmapped code falls back to 400. */

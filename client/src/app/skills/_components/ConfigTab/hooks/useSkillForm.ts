@@ -15,7 +15,7 @@ import {
   useSkillDraft,
   type SkillDraft,
 } from "@/app/skills/_components/skill-draft";
-import { isValidSkill } from "@/app/skills/_components/skill-limits";
+import { isValidSkill } from "@/lib/skill-limits";
 import { EMPTY_SKILL } from "../constants";
 import { buildSkillPatch, changedFields } from "../helpers";
 

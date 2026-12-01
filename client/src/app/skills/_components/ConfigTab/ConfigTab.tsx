@@ -4,11 +4,11 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Button, FormField, SelectInput, TextInput, Toggle } from "@devdigest/ui";
 import type { Skill, SkillType } from "@devdigest/shared";
+import { SkillBodyEditor } from "@/components/skill-body-editor";
 import { useSkillTokens } from "@/lib/hooks/skills";
-import { SKILL_LIMITS } from "@/app/skills/_components/skill-limits";
+import { SKILL_LIMITS } from "@/lib/skill-limits";
 import { skillTypeOptions } from "@/app/skills/_components/skill-type-options";
 import { DeleteSkillSection } from "./_components/DeleteSkillSection";
-import { SkillBodyEditor } from "./_components/SkillBodyEditor";
 import { useSkillForm } from "./hooks/useSkillForm";
 import { s } from "./styles";
 

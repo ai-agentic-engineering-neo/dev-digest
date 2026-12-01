@@ -11,6 +11,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 ## What Works
 <!-- Approaches and solutions that proved effective here. -->
 
+### 2026-11-29 — test a lock race deterministically by queueing both requests behind the lock
+**Where:** `server/test/conventions.it.test.ts:236` (`waitForLockQueue`)
+**Symptom:** firing PATCH and re-scan with `Promise.all` against real Postgres may not overlap, and one valid order answers `convention_not_found`.
+**Cause:** the order of two independent requests is not controlled.
+**Do instead:** hold the advisory lock in a test transaction, start request A, wait until `pg_locks` shows one ungranted `advisory` lock, start B, wait for two, then commit. `startPg` has a pool of 5 connections.
+
 ## What Doesn't Work
 <!-- Dead ends, rejected approaches, antipatterns: what was tried, why it failed, what to do instead. Most valuable section. -->
 
@@ -69,6 +75,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** the clone path is `<cloneDir>/<owner>/<name>` with no workspace segment, while `repos` is unique only per `(workspace_id, full_name)`.
 **Do instead:** before removing or rewriting a clone, check that no other `repos` row (any workspace) still has that `owner/name`.
 
+### 2026-11-29 — a review of a PR whose base is not in the clone has an empty diff until the PR page was opened
+**Where:** `server/src/modules/reviews/diff-loader.ts:12` (`loadDiff`), `server/src/modules/pulls/routes.ts:233` (`/pulls/:id`)
+**Symptom:** a listed PR with a base such as `v5` has 0 rows in `pr_files`, so a run started before its page was opened would review nothing (read from the code and the dev DB, not reproduced).
+**Cause:** clones are shallow, `git diff base...head` fails or is empty, and the fallback rebuilds the diff from `pr_files`, which only `GET /pulls/:id` fills.
+**Do instead:** open the PR page (or call `GET /pulls/:id`) and check the file list before running a review on such a PR.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 
@@ -126,6 +138,18 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** `fastify-type-provider-zod` `createSerializerCompiler` `safeParse`s the raw handler result.
 **Do instead:** make the schema cover every field the client reads, use `z.date()` for a `Date` value, and assert the fields in an integration test.
 
+### 2026-11-29 — the openai SDK `timeout` stops counting once response headers arrive
+**Where:** `reviewer-core/src/llm/openrouter.ts:78` (`OpenRouterProvider` constructor, `timeout`)
+**Symptom:** the 90 s limit does not bound a response whose headers came early and whose body is slow.
+**Cause:** openai 4.104.0 `fetchWithTimeout` (`core.js`) clears the timer as soon as `fetch` resolves. This narrows the reviewer-core insight "`OpenRouterProvider` ignores the per-request `timeoutMs`", which says a long generation is cut at 90 s.
+**Do instead:** do not rely on it as a total deadline; bound the answer with `maxTokens`, or pass an abort signal if a hard limit is needed.
+
+### 2026-11-29 — type-checking `server/test` shows errors that predate your change
+**Where:** `server/test/prompt-callers.test.ts:29`, `server/test/settings-test-connection.test.ts:4`, `server/test/repo-intel-facade-degraded.test.ts:112`
+**Symptom:** with `"include": ["src", "test"]`, `tsc` fails in five files (also `adapters.test.ts`, `agents-versions.it.test.ts`).
+**Cause:** tests are never type-checked (see "`pnpm typecheck` does not type-check `server/test/**`").
+**Do instead:** read the output for the files you touched; zero errors overall is not the baseline.
+
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 
@@ -152,3 +176,9 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** (found by reading the code, not reproduced) a cancelled run keeps going and later shows `done`, with a review and findings.
 **Cause:** `cancelRun` sets the cancel flag, awaits `cancelRunIfRunning`, then immediately calls `runBus.complete`, which deletes the flag. The runner reads the flag only synchronously at chunk checkpoints, so it sees it only if a checkpoint lands inside that one-UPDATE window. Every later checkpoint (all map-reduce chunks, the single-pass one if not yet reached) sees `false`. When the runner finishes, `completeAgentRun` (no `status = 'running'` guard) overwrites `cancelled` with `done`.
 **Do instead:** open. Keep the flag until the runner exits (do not clear it in `complete`, or clear it from the executor's `finally`), and guard `completeAgentRun('done')` with `status = 'running'`. Documented in `server/docs/run-events-and-trace.md` (Pitfalls).
+
+### 2026-11-29 — a conventions scan can fail once and the cause is only in the API log
+**Where:** `server/src/modules/conventions/infrastructure/llm-convention.extractor.ts:64` (`LlmConventionExtractor.extract`, `maxTokens: 4000`)
+**Symptom:** on `pmndrs/zustand` with `deepseek/deepseek-v4-flash`, 1 of 3 scans ended in `conventions_extraction_failed` after tens of seconds; the other two succeeded with the same input.
+**Cause:** unknown (the log line was not read). Candidates: JSON truncated at `maxTokens`, the 90 s OpenRouter cut, or a schema miss with `maxRetries: 0`.
+**Do instead:** open. Read the `conventions: extraction failed` log line first; raise `maxTokens` to 6000 only if it shows truncated JSON (`specs/m2-conventions.md`).

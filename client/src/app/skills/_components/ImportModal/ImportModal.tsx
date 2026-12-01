@@ -8,7 +8,7 @@ import type { SkillImportPreview } from "@devdigest/shared";
 import { ApiError } from "@/lib/api";
 import { useImportSkill, useSkillImportPreview } from "@/lib/hooks/skills";
 import { useToast } from "@/lib/toast";
-import { isValidSkill } from "@/app/skills/_components/skill-limits";
+import { isValidSkill } from "@/lib/skill-limits";
 import { PickStep } from "./_components/PickStep";
 import { PreviewStep, type ImportFields } from "./_components/PreviewStep";
 import { MODAL_WIDTH } from "./constants";

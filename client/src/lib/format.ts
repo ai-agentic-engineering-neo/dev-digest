@@ -74,3 +74,16 @@ export function formatDay(iso: string | null | undefined): string {
   const two = (n: number) => String(n).padStart(2, "0");
   return formatDate(iso, (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`);
 }
+
+/** Compact relative time, e.g. "now", "3h", "2d" (PR list, conventions scan). */
+export function relativeTime(iso: string | null | undefined): string {
+  if (!iso) return EMPTY;
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return EMPTY;
+  const m = Math.max(0, Math.round((Date.now() - then) / 60_000));
+  if (m < 1) return "now";
+  if (m < 60) return `${m}m`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h`;
+  return `${Math.round(h / 24)}d`;
+}

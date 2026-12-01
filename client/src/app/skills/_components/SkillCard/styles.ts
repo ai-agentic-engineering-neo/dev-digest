@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 /** Co-located styles for SkillCard. */
 export const s = {
   card: (active: boolean, enabled: boolean): CSSProperties => ({
-    padding: 14,
+    padding: "12px 14px",
     borderRadius: 8,
     cursor: "pointer",
     border: "1px solid " + (active ? "var(--border-strong)" : "var(--border)"),
@@ -29,11 +29,17 @@ export const s = {
   description: {
     fontSize: 13,
     color: "var(--text-muted)",
-    margin: "8px 0",
-    lineHeight: 1.4,
-    display: "-webkit-box",
-    WebkitLineClamp: 2,
-    WebkitBoxOrient: "vertical",
+    margin: "8px 0 10px",
+    whiteSpace: "nowrap",
     overflow: "hidden",
+    textOverflow: "ellipsis",
+  } satisfies CSSProperties,
+  meta: { display: "flex", alignItems: "center", gap: 8 } satisfies CSSProperties,
+  source: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 4,
+    fontSize: 12,
+    color: "var(--text-muted)",
   } satisfies CSSProperties,
 } as const;

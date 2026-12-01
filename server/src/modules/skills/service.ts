@@ -1,7 +1,7 @@
 import type { Container } from '../../platform/container.js';
-import type { Skill } from '@devdigest/shared';
+import type { Skill, SkillVersion } from '@devdigest/shared';
 import { SkillsRepository, type InsertSkill, type UpdateSkill } from './repository.js';
-import { toSkillDto } from './helpers.js';
+import { toSkillDto, toSkillVersionDto } from './helpers.js';
 
 /** Skills service. A skill is configuration text only — nothing here executes it. */
 export class SkillsService {
@@ -18,6 +18,12 @@ export class SkillsService {
   async get(workspaceId: string, id: string): Promise<Skill | undefined> {
     const row = await this.repo.getById(workspaceId, id);
     return row ? toSkillDto(row) : undefined;
+  }
+
+  /** Version history, newest first; undefined when the skill isn't in this workspace. */
+  async listVersions(workspaceId: string, id: string): Promise<SkillVersion[] | undefined> {
+    if (!(await this.repo.getById(workspaceId, id))) return undefined;
+    return (await this.repo.listVersions(id)).map(toSkillVersionDto);
   }
 
   async create(workspaceId: string, input: Omit<InsertSkill, 'workspaceId'>): Promise<Skill> {

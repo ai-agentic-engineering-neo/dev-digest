@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 
@@ -8,6 +8,7 @@ import * as t from '../../db/schema.js';
  */
 
 export type SkillRow = typeof t.skills.$inferSelect;
+export type SkillVersionRow = typeof t.skillVersions.$inferSelect;
 
 export type InsertSkill = Pick<
   typeof t.skills.$inferInsert,
@@ -74,6 +75,15 @@ export class SkillsRepository {
       }
       return row;
     });
+  }
+
+  /** Body snapshots of a skill, newest version first. Callers check the workspace first. */
+  async listVersions(skillId: string): Promise<SkillVersionRow[]> {
+    return this.db
+      .select()
+      .from(t.skillVersions)
+      .where(eq(t.skillVersions.skillId, skillId))
+      .orderBy(desc(t.skillVersions.version));
   }
 
   /** Versions and agent links cascade. Returns false if not in this workspace. */

@@ -11,6 +11,7 @@ import { SkillsService } from './service.js';
  * Skills module.
  *   GET    /skills        → list (workspace-scoped)
  *   GET    /skills/:id    → one skill
+ *   GET    /skills/:id/versions → body history (newest first)
  *   POST   /skills        → create (manual or imported from a file)
  *   PUT    /skills/:id    → update / toggle enabled (a body change bumps version)
  *   DELETE /skills/:id    → delete (versions + agent links cascade)
@@ -45,6 +46,13 @@ export default async function skillsRoutes(appBase: FastifyInstance) {
     const skill = await service.get(workspaceId, req.params.id);
     if (!skill) throw new NotFoundError('Skill not found');
     return skill;
+  });
+
+  app.get('/skills/:id/versions', { schema: { params: IdParams } }, async (req) => {
+    const { workspaceId } = await getContext(app.container, req);
+    const versions = await service.listVersions(workspaceId, req.params.id);
+    if (!versions) throw new NotFoundError('Skill not found');
+    return versions;
   });
 
   app.post('/skills', { schema: { body: CreateSkillBody } }, async (req, reply) => {

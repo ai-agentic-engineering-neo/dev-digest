@@ -2,10 +2,18 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Toggle } from "@devdigest/ui";
-import type { Skill } from "@devdigest/shared";
-import { SkillTypeBadge } from "../../../../components/skill-type-badge";
+import { Icon, Toggle, type IconName } from "@devdigest/ui";
+import type { Skill, SkillSource } from "@devdigest/shared";
+import { SkillTypeBadge, SkillTypeIcon } from "@/components/skill-type-badge/SkillTypeBadge";
 import { s } from "./styles";
+
+const SOURCE_ICON: Record<SkillSource, IconName> = {
+  manual: "Edit",
+  imported_file: "Upload",
+  imported_url: "ExternalLink",
+  extracted: "Zap",
+  community: "Users",
+};
 
 export function SkillCard({
   skill,
@@ -19,11 +27,13 @@ export function SkillCard({
   onToggle: (enabled: boolean) => void;
 }) {
   const t = useTranslations("skills");
+  const SourceIcon = Icon[SOURCE_ICON[skill.source]];
   return (
     <div onClick={onClick} style={s.card(!!active, skill.enabled)}>
       <div style={s.headerRow}>
+        <SkillTypeIcon type={skill.type} />
         {/* A real button so the card is reachable by keyboard; its click bubbles to the card. */}
-        <button type="button" aria-pressed={!!active} style={s.name}>
+        <button type="button" aria-pressed={!!active} className="mono" style={s.name}>
           {skill.name}
         </button>
         <div onClick={(e) => e.stopPropagation()}>
@@ -36,7 +46,13 @@ export function SkillCard({
         </div>
       </div>
       <div style={s.description}>{skill.description}</div>
-      <SkillTypeBadge type={skill.type} />
+      <div style={s.meta}>
+        <SkillTypeBadge type={skill.type} />
+        <span style={s.source}>
+          <SourceIcon size={12} aria-hidden />
+          {t(`listItem.source.${skill.source}`)}
+        </span>
+      </div>
     </div>
   );
 }

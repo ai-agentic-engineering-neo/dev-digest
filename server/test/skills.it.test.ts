@@ -109,6 +109,11 @@ d('skills (Testcontainers pg)', () => {
     expect((await put({ body: 'rule v2' })).json()).toMatchObject({ version: 2, body: 'rule v2' });
     expect((await put({ body: 'rule v2' })).json().version).toBe(2);
     expect(await versionsOf(skill.id)).toEqual([1, 2]);
+    const history = (await app.inject({ method: 'GET', url: `/skills/${skill.id}/versions` })).json();
+    expect(history.map((v: { version: number; body: string }) => [v.version, v.body])).toEqual([
+      [2, 'rule v2'],
+      [1, 'rule crud'],
+    ]);
 
     expect((await put({ body: '' })).statusCode).toBe(422);
     expect((await put({ name: 'x'.repeat(101) })).statusCode).toBe(422);
@@ -121,6 +126,7 @@ d('skills (Testcontainers pg)', () => {
 
     expect((await app.inject({ method: 'DELETE', url: `/skills/${skill.id}` })).statusCode).toBe(200);
     expect((await app.inject({ method: 'GET', url: `/skills/${skill.id}` })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: `/skills/${skill.id}/versions` })).statusCode).toBe(404);
     await app.close();
   });
 

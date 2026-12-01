@@ -40,6 +40,12 @@ export function Markdown({ children }: { children?: string | null }) {
             </span>
           ),
           p: ({ children }) => <p style={{ margin: "0 0 10px" }}>{children}</p>,
+          // Tailwind preflight strips list markers and heading sizes; restore them.
+          ul: ({ children }) => <ul style={{ listStyle: "disc", paddingLeft: 22, margin: "0 0 10px" }}>{children}</ul>,
+          ol: ({ children }) => <ol style={{ listStyle: "decimal", paddingLeft: 22, margin: "0 0 10px" }}>{children}</ol>,
+          h1: ({ children }) => <h1 style={{ fontSize: "1.3em", fontWeight: 700, margin: "0 0 10px" }}>{children}</h1>,
+          h2: ({ children }) => <h2 style={{ fontSize: "1.12em", fontWeight: 700, margin: "16px 0 8px" }}>{children}</h2>,
+          h3: ({ children }) => <h3 style={{ fontSize: "1em", fontWeight: 700, margin: "14px 0 6px" }}>{children}</h3>,
           strong: ({ children }) => (
             <strong style={{ fontWeight: 650, color: "var(--text-primary)" }}>{children}</strong>
           ),

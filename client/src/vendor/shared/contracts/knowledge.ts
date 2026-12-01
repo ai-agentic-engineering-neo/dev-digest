@@ -137,6 +137,14 @@ export const Skill = z.object({
 });
 export type Skill = z.infer<typeof Skill>;
 
+/** An immutable snapshot of a skill's body, recorded on create and on every body change. */
+export const SkillVersion = z.object({
+  version: z.number().int(),
+  body: z.string(),
+  created_at: z.string(),
+});
+export type SkillVersion = z.infer<typeof SkillVersion>;
+
 export const CommunitySkill = z.object({
   name: z.string(),
   repo: z.string(),

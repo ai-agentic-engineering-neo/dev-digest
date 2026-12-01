@@ -1,5 +1,5 @@
-import type { Skill } from '@devdigest/shared';
-import type { SkillRow } from './repository.js';
+import type { Skill, SkillVersion } from '@devdigest/shared';
+import type { SkillRow, SkillVersionRow } from './repository.js';
 
 /** Map a persisted skill row to the public `Skill` DTO. */
 export function toSkillDto(row: SkillRow): Skill {
@@ -14,4 +14,8 @@ export function toSkillDto(row: SkillRow): Skill {
     version: row.version,
     evidence_files: row.evidenceFiles ?? null,
   };
+}
+
+export function toSkillVersionDto(row: SkillVersionRow): SkillVersion {
+  return { version: row.version, body: row.body, created_at: row.createdAt.toISOString() };
 }

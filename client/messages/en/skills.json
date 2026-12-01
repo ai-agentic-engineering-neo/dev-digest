@@ -135,5 +135,27 @@
       "ambiguous": "The archive has more than one candidate. Keep a single SKILL.md.",
       "empty": "The skill body is empty."
     }
+  },
+  "tabs": {
+    "config": "Config",
+    "preview": "Preview",
+    "versions": "Versions"
+  },
+  "config": {
+    "title": "Configuration",
+    "unsaved": "unsaved"
+  },
+  "previewTab": {
+    "title": "Preview",
+    "subtitle": "Rendered as the reviewing agent receives it."
+  },
+  "versions": {
+    "title": "Version history",
+    "count": "{count, plural, one {# version} other {# versions}}",
+    "subtitle": "Every body change saves a snapshot, so eval runs stay reproducible against the exact text they scored.",
+    "current": "Current",
+    "restore": "Restore",
+    "confirmRestore": "Restore the body of v{version}? It is saved as a new version.",
+    "loadError": "Could not load the version history."
   }
 }

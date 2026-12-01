@@ -1,9 +1,9 @@
 /* hooks/skills.ts — React Query hooks for skills and agent ↔ skill links. */
 "use client";
 
-import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { AgentSkillLink, Skill } from "@devdigest/shared";
+import type { AgentSkillLink, Skill, SkillVersion } from "@devdigest/shared";
 
 export type SkillInput = Pick<Skill, "name" | "description" | "type" | "body">;
 export type CreateSkillInput = SkillInput & { source: "manual" | "imported_file" };
@@ -14,6 +14,19 @@ function invalidateSkills(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: ["skills"] });
   qc.invalidateQueries({ queryKey: ["agents"] });
 }
+
+/** Every skill key starts with "skills", so `invalidateSkills` also refreshes version history. */
+export const skillKeys = {
+  all: ["skills"] as const,
+  versions: (id: string) => ["skills", id, "versions"] as const,
+};
+
+/** Body snapshots of a skill, newest first. */
+export const skillVersionsQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: skillKeys.versions(id),
+    queryFn: () => api.get<SkillVersion[]>(`/skills/${id}/versions`),
+  });
 
 export function useSkills() {
   return useQuery({

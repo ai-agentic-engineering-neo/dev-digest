@@ -58,6 +58,10 @@ message. Prompt each one with exactly:
 
 > Read the file `<promptPath>` and follow its instructions exactly. Write your JSON result to `<outputPath>`.
 
+When the bucket or spec has a `model` in the plan (set per skill in `routing.json`, `specModel` for specs), pass it
+as the Agent call's `model`; when it is `null`, omit `model`. Each agent replies with one line; the JSON file is the
+result, so do not ask for or relay more.
+
 Do not add your own opinion of the code to the prompt: the prompt files already contain the skill, severity map,
 INSIGHTS, diff and output schema. Cached buckets need no agent.
 
@@ -68,7 +72,8 @@ node $S/gate.mjs merge
 ```
 
 It lists incomplete buckets (rerun that one agent once if its output is missing or invalid) and the CRITICAL
-findings to verify (full mode). For each uncached one, spawn one `general-purpose` subagent in parallel with:
+findings to verify (full mode). For each uncached one, spawn one `general-purpose` subagent in parallel (no
+`model` override: verification runs on the session's model) with:
 
 > Read the file `<promptPath>` and follow its instructions exactly. Write your JSON result to `<outputPath>`.
 

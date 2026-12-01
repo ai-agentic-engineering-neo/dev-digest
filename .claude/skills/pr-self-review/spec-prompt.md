@@ -43,4 +43,7 @@ Do not edit any file except the output file. Write exactly this JSON to `{{OUTPU
 }
 ```
 
-Then reply with one line: `spec {{SPEC_REL}}: <n> met, <n> partial, <n> missing, <n> not-verifiable`.
+The JSON file is the record; the orchestrator reads nothing else from your reply. Reply with exactly one line and
+nothing before or after it (no summary, no list of what you checked):
+
+`spec {{SPEC_REL}}: <n> met, <n> partial, <n> missing, <n> not-verifiable`

@@ -74,12 +74,22 @@ merge button stays blocked.
   writing state, not every possible shell trick.
 - Reviewers are LLMs: they can miss things. Deterministic checks are the hard floor.
 - Server DB integration tests (`*.it.test.ts`, Docker) are not run.
-- Cost and time per `full` run were not measured yet; measure on the first real PRs and tune
-  `bucketMaxDiffLines` / `autoQuickMaxLines` in `routing.json`.
+- Cost: each reviewer agent pays a fixed ~60k tokens (skill, severity map, files) before the diff matters, so fewer,
+  larger buckets are cheaper. Tune `bucketMaxDiffLines` (default 2000) / `autoQuickMaxLines` in `routing.json`.
 
 ## Changing it
 
 - New skill: add it to `routing.json` (`include` globs, optional `contentRegex`, `quick: true` if it should run in
   quick mode) and a section to `severity.md`. Otherwise `collect.mjs` exits 3.
+- Per skill, optional: `model` (e.g. `"sonnet"` for checklist-style skills; omit to use the session's model, kept
+  for security, onion-architecture and react-best-practices), `splitBy: "module"` (one bucket per module, used for
+  security), `bucketMaxDiffLines` (overrides the global one). `specModel` sets the spec reviewers' model; CRITICAL
+  verifiers always use the session's model.
+- INSIGHTS entries are inlined into each reviewer prompt, read from the merge base (an edit on the branch takes
+  effect from the next PR, so a change cannot write its own reviewer instructions) and wrapped in
+  `<recorded-pitfalls>` before the rules. An entry whose refs all point into `.claude/agents/` is left out of
+  buckets that change nothing under `.claude/` (`scripts/lib/insights.mjs`); every other entry is kept.
+- Spec matching by branch name is off when the base already has a merge of the branch: new commits there are a
+  follow-up, and the feature's spec would come back as "missing".
 - Tests: `node --test ".claude/skills/pr-self-review/scripts/test/*.test.mjs"`.
 - Evals: `evals/` (same format as the other project skills).

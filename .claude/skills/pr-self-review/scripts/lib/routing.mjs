@@ -70,10 +70,29 @@ export function specSlug(path) {
 }
 
 /**
- * Specs that belong to this change: changed in the diff, named like the branch, or named in a commit message.
- * `candidates` are repo-relative spec paths that exist in the working tree.
+ * True when the base already has a merge of `branch` (GitHub "Merge pull request #N from owner/<branch>" or
+ * git "Merge branch '<branch>'"). New commits on such a branch are a follow-up, not the feature itself.
  */
-export function matchSpecs({ candidates, changedPaths, branch, commitText }) {
+export function branchAlreadyMerged(mergeSubjects, branch) {
+  if (!branch) return false;
+  const b = branch.toLowerCase();
+  return String(mergeSubjects ?? '')
+    .toLowerCase()
+    .split('\n')
+    .map((s) => s.trim())
+    .some((s) => {
+      const gh = s.match(/^merge pull request #\d+ from [^/\s]+\/(\S+)$/);
+      return (gh && gh[1] === b) || s.startsWith(`merge branch '${b}'`);
+    });
+}
+
+/**
+ * Specs that belong to this change: changed in the diff, named like the branch, or named in a commit message.
+ * `candidates` are repo-relative spec paths that exist in the working tree. When the branch was already merged
+ * into the base (`branchMerged`), the branch name no longer selects a spec: the diff is only the follow-up, and
+ * a spec review against it reports the whole merged feature as "missing".
+ */
+export function matchSpecs({ candidates, changedPaths, branch, commitText, branchMerged = false }) {
   const branchSlug = (branch ?? '').split('/').pop().toLowerCase();
   const commits = (commitText ?? '').toLowerCase();
   const out = [];
@@ -81,7 +100,7 @@ export function matchSpecs({ candidates, changedPaths, branch, commitText }) {
     const slug = specSlug(path);
     const reasons = [];
     if (changedPaths.includes(path)) reasons.push('changed in this diff');
-    if (slug && branchSlug && (branchSlug === slug || branchSlug.includes(slug) || slug.includes(branchSlug)) && branchSlug.length >= 4)
+    if (!branchMerged && slug && branchSlug && (branchSlug === slug || branchSlug.includes(slug) || slug.includes(branchSlug)) && branchSlug.length >= 4)
       reasons.push(`branch name matches "${slug}"`);
     if (slug && (commits.includes(slug) || commits.includes(basename(path).toLowerCase())))
       reasons.push('named in a commit message');

@@ -1,0 +1,22 @@
+[
+  {"query": "add an endpoint GET /repos/:id/stats in server/ that returns open PR count and last review date for the repo, scoped to the workspace like the other repo routes", "should_trigger": true},
+  {"query": "в server/src/modules/settings нужно добавить запрос который возвращает все overrides моделей для воркспейса, сделай пожалуйста + тест", "should_trigger": true},
+  {"query": "can you move server/src/modules/polling into the new domain/application/infrastructure/http folders? routes.ts currently does the github fetch and the upsert inline", "should_trigger": true},
+  {"query": "I need a new background job kind 'agent.warmup' in the server that pings the llm provider once an agent is created. where do I register the handler and how do I enqueue it from agents service?", "should_trigger": true},
+  {"query": "reviews/service.ts takes the whole Container in its constructor and it's impossible to unit test. refactor it so tests can pass fakes", "should_trigger": true},
+  {"query": "review my branch diff against main for the server changes — I want to know if anything breaks our layering rules before I open the PR", "should_trigger": true},
+  {"query": "pulls/routes.ts is 400 lines with drizzle calls everywhere, how should I split it? just tell me the target files, don't code yet", "should_trigger": true},
+  {"query": "add a ValidationError code 'repo_archived' that the API returns as 409 when someone tries to review an archived repo", "should_trigger": true},
+  {"query": "write a drizzle query in the server that lists the 5 most recent agent_runs per agent for a PR, I'll use it in the PR detail endpoint", "should_trigger": true},
+  {"query": "set up dependency-cruiser in server/ so CI fails when someone imports drizzle from a route file", "should_trigger": true},
+  {"query": "the PR list page in client/ re-renders on every poll, can you memoize the row component and move the fetch into a hook?", "should_trigger": false},
+  {"query": "reviewer-core: the prompt builder truncates diffs at 200 lines, make the limit configurable via the review options type", "should_trigger": false},
+  {"query": "write a new SQL migration that adds an index on agent_runs(pr_id, status) — just the migration via drizzle-kit generate, nothing else", "should_trigger": false},
+  {"query": "design the postgres tables for the M3 eval feature: eval_cases, eval_runs, scores. what types, constraints and indexes?", "should_trigger": false},
+  {"query": "e2e/specs: add a deterministic flow that adds a repo, imports PR #482 and asserts the findings column shows 3", "should_trigger": false},
+  {"query": "fastify keeps logging 'Reply already sent' warnings for /runs/:id/events SSE — what does that warning mean in fastify 5?", "should_trigger": false},
+  {"query": "explain the difference between onion architecture, hexagonal and clean architecture in general terms, with a short comparison table", "should_trigger": false},
+  {"query": "update the zod contract PrMeta in both vendor/shared copies to add an optional `draft: boolean` field", "should_trigger": false},
+  {"query": "client/src/features/agents: where should the agent-form validation helpers live, next to the component or in a shared lib folder?", "should_trigger": false},
+  {"query": "bump fastify-type-provider-zod to v5 in server/package.json and fix whatever the changelog says breaks", "should_trigger": false}
+]

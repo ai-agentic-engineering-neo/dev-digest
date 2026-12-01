@@ -1,0 +1,226 @@
+{
+  "$comment": "Which review skill looks at which changed file. A skill reviews a file if ANY rule matches: path in include, not in exclude, and (no contentMatch, or the regex hits the file's added lines). Every folder in .claude/skills must appear under skills or notReviewers; prepare.mjs warns otherwise. Skills with `\"tier\": \"blocking\"` run on every review (one reviewer per `area`) and are what the gate requires; all others run only with prepare.mjs --deep and never need to. Optional per-skill `model` (haiku|sonnet|opus) picks the reviewer model; prepare.mjs --model <m> overrides all of them.",
+  "exclude": [
+    "**/pnpm-lock.yaml",
+    "**/package-lock.json",
+    "server/clones/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.next/**",
+    "**/*.{png,jpg,jpeg,gif,svg,ico,webp,woff,woff2,pdf}",
+    "server/src/db/migrations/meta/**",
+    ".claude/pr-self-review/**",
+    ".claude/skills/*-workspace/**",
+    ".claude/skills/*/evals/**"
+  ],
+  "notReviewers": [
+    "engineering-insights",
+    "mermaid-diagram",
+    "pr-self-review"
+  ],
+  "skills": {
+    "frontend-architecture": {
+      "model": "haiku",
+      "rules": [
+        {
+          "include": [
+            "client/src/**/*.{ts,tsx}"
+          ],
+          "exclude": [
+            "client/src/vendor/**"
+          ]
+        }
+      ]
+    },
+    "react-best-practices": {
+      "model": "sonnet",
+      "rules": [
+        {
+          "include": [
+            "client/src/**/*.tsx"
+          ],
+          "exclude": [
+            "client/src/vendor/**",
+            "**/*.test.tsx"
+          ]
+        }
+      ]
+    },
+    "next-best-practices": {
+      "model": "haiku",
+      "rules": [
+        {
+          "include": [
+            "client/src/app/**/*.{ts,tsx}",
+            "client/src/middleware.ts",
+            "client/next.config.*",
+            "client/src/i18n/**"
+          ],
+          "exclude": [
+            "**/*.test.{ts,tsx}"
+          ]
+        }
+      ]
+    },
+    "react-testing-library": {
+      "model": "haiku",
+      "rules": [
+        {
+          "include": [
+            "client/**/*.test.{ts,tsx}",
+            "client/src/test/**",
+            "client/vitest.config.*"
+          ]
+        }
+      ]
+    },
+    "onion-architecture": {
+      "tier": "blocking",
+      "area": "backend",
+      "model": "sonnet",
+      "rules": [
+        {
+          "include": [
+            "server/src/modules/**/*.ts",
+            "server/src/kernel/**/*.ts",
+            "server/src/platform/**/*.ts",
+            "server/src/adapters/**/*.ts",
+            "server/src/http/**/*.ts",
+            "server/src/composition.ts",
+            "server/src/app.ts"
+          ],
+          "exclude": [
+            "server/src/modules/repo-intel/**/fixtures/**"
+          ]
+        }
+      ]
+    },
+    "fastify-best-practices": {
+      "model": "sonnet",
+      "rules": [
+        {
+          "include": [
+            "server/src/**/http/**/*.ts",
+            "server/src/**/routes.ts",
+            "server/src/**/routes/**/*.ts",
+            "server/src/**/plugins/**/*.ts",
+            "server/src/app.ts",
+            "server/src/server.ts",
+            "server/src/http/**/*.ts"
+          ]
+        },
+        {
+          "include": [
+            "server/src/**/*.ts"
+          ],
+          "contentMatch": "from ['\"]fastify['\"]|from ['\"]@fastify/|FastifyInstance|reply\\.(code|send|status)"
+        }
+      ]
+    },
+    "drizzle-orm-patterns": {
+      "tier": "blocking",
+      "area": "backend",
+      "model": "sonnet",
+      "rules": [
+        {
+          "include": [
+            "server/src/**/infrastructure/**/*.ts",
+            "server/src/**/repository*.ts",
+            "server/src/db/**/*.ts"
+          ]
+        },
+        {
+          "include": [
+            "server/src/**/*.ts"
+          ],
+          "contentMatch": "from ['\"]drizzle-orm|\\b(?:db|tx)\\.(?:select|insert|update|delete|transaction|execute)\\("
+        }
+      ]
+    },
+    "postgresql-table-design": {
+      "tier": "blocking",
+      "area": "backend",
+      "model": "sonnet",
+      "rules": [
+        {
+          "include": [
+            "server/src/db/schema.ts",
+            "server/src/db/schema/**/*.ts",
+            "server/src/db/migrations/*.sql"
+          ]
+        }
+      ]
+    },
+    "zod": {
+      "model": "haiku",
+      "rules": [
+        {
+          "include": [
+            "server/src/vendor/shared/**/*.ts",
+            "client/src/vendor/shared/**/*.ts"
+          ]
+        },
+        {
+          "include": [
+            "server/src/**/*.ts",
+            "client/src/**/*.{ts,tsx}",
+            "reviewer-core/src/**/*.ts"
+          ],
+          "contentMatch": "from ['\"]zod['\"]|\\bz\\.(?:object|string|number|enum|array|union|discriminatedUnion|infer|coerce)\\b|\\.safeParse\\("
+        }
+      ]
+    },
+    "typescript-expert": {
+      "model": "haiku",
+      "rules": [
+        {
+          "include": [
+            "**/tsconfig*.json",
+            "**/*.d.ts"
+          ]
+        },
+        {
+          "include": [
+            "server/src/**/*.ts",
+            "client/src/**/*.{ts,tsx}",
+            "reviewer-core/src/**/*.ts",
+            "e2e/**/*.ts"
+          ],
+          "contentMatch": "\\bas any\\b|:\\s*any\\b|<any>|@ts-ignore|@ts-expect-error|@ts-nocheck|\\binfer\\s+\\w+|extends\\s+keyof|satisfies\\s"
+        }
+      ]
+    },
+    "security": {
+      "tier": "blocking",
+      "area": "security",
+      "model": "sonnet",
+      "rules": [
+        {
+          "include": [
+            "server/src/**/http/**/*.ts",
+            "server/src/**/routes.ts",
+            "server/src/**/routes/**/*.ts",
+            "server/src/adapters/**/*.ts",
+            "server/src/platform/**/*.ts",
+            "server/src/app.ts",
+            "reviewer-core/src/**/*prompt*.ts",
+            ".github/workflows/**",
+            "scripts/**",
+            "docker-compose*.yml",
+            "**/Dockerfile*",
+            ".claude/settings.json"
+          ]
+        },
+        {
+          "include": [
+            "server/src/**/*.ts",
+            "client/src/**/*.{ts,tsx}",
+            "reviewer-core/src/**/*.ts",
+            "e2e/**/*.ts"
+          ],
+          "contentMatch": "child_process|\\bexec(?:Sync|File)?\\(|\\bspawn\\(|\\beval\\(|new Function\\(|dangerouslySetInnerHTML|innerHTML\\s*=|process\\.env|sql\\.raw|\\bsql`|readFile|writeFile|createReadStream|path\\.join\\(.*req\\.|fetch\\(|redirect\\(|cookie|token|secret|password|jwt|auth"
+        }
+      ]
+    }
+  }
+}

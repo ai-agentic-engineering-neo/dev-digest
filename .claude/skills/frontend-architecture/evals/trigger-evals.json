@@ -1,0 +1,22 @@
+[
+  {"query": "in client/ I need a small helper that turns a run's token counts into a short label like '12k in / 3k out' — it'll be used on the PR page and on the agents page. where should it live and can you add it with a test?", "should_trigger": true},
+  {"query": "где положить хелпер для группировки findings по файлу? сейчас он нужен только в FindingsPanel, но скоро понадобится и в DiffTab", "should_trigger": true},
+  {"query": "add a new AgentStatsCard component to the agents page in the client, it shows run count and avg cost per agent. follow how the other components there are organized", "should_trigger": true},
+  {"query": "can you clean up client/src/lib? feels like format.ts and model-label.ts and feature-models.ts overlap, maybe merge into a utils.ts?", "should_trigger": true},
+  {"query": "review my diff in client/ for structure — I added a components/severity-legend folder and a lib/colors.ts, not sure the imports go the right way", "should_trigger": true},
+  {"query": "should we use feature-sliced design or bulletproof-react style features/ folders for the next.js client? we're about to add M2 blast-radius screens", "should_trigger": true},
+  {"query": "the PR detail page.tsx is 300 lines with filtering logic, sorting, and three useState for tabs. refactor it so the page is thin like the rest of the app", "should_trigger": true},
+  {"query": "do we want index.ts barrel files in client/src/components? someone added export * in a few and I heard it slows next dev", "should_trigger": true},
+  {"query": "в клиенте нужна константа с лимитом строк диффа для автораскрытия, и ещё текст подсказки рядом — куда что положить?", "should_trigger": true},
+  {"query": "pulls/[number]/_components/RunStatus needs the same elapsed-time logic as RunHistory. extract it so both use one implementation", "should_trigger": true},
+  {"query": "the FindingCard border color doesn't update when I toggle it in the browser, but the jsdom test passes. why?", "should_trigger": false},
+  {"query": "add a GET /agents/:id/stats endpoint in server/src/modules/agents that returns run count and average cost", "should_trigger": false},
+  {"query": "my useEffect in RunStatus runs twice and opens two EventSource connections in dev — how do I fix it?", "should_trigger": false},
+  {"query": "write a vitest + testing-library test for the RunReviewDropdown that checks the dropdown opens and calls useRunReview with the agent id", "should_trigger": false},
+  {"query": "how do I add generateMetadata to the PR detail page so the tab title shows the PR number?", "should_trigger": false},
+  {"query": "the next.js build fails with 'Module not found: Can't resolve ./contracts/findings.js' after I imported Severity from @devdigest/shared", "should_trigger": false},
+  {"query": "design a postgres table for storing per-agent eval scores with history, we'll query it by workspace and date", "should_trigger": false},
+  {"query": "convert the inline style objects in FindingCard/styles.ts to tailwind classes", "should_trigger": false},
+  {"query": "move server/src/modules/polling into domain/application/infrastructure/http folders like the other migrated modules", "should_trigger": false},
+  {"query": "explain what useMemo does and when the react compiler makes it unnecessary", "should_trigger": false}
+]

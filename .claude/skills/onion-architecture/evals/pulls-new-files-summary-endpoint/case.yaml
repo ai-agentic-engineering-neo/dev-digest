@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: pulls-new-files-summary-endpoint
+expected_outcome: |
+  New endpoint built in onion rings inside modules/pulls (domain rollup, application use case with a repository port, Drizzle in infrastructure, thin http route with a response schema); legacy routes.ts gains no new DB access; typecheck and unit tests pass.

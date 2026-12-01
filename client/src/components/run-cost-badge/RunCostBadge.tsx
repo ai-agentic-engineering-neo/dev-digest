@@ -9,7 +9,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import type { PrCost } from "@devdigest/shared";
-import { EMPTY, formatTokenFlow, formatTokensTotal, formatUsd } from "@/lib/format";
+import { EMPTY, formatTokenFlow, formatTokensTotal, formatUsd, formatDateTime } from "@/lib/format";
 import { AnchoredPopover } from "@/components/anchored-popover";
 import { s } from "./styles";
 
@@ -114,7 +114,7 @@ function CompactCost({ cost }: CompactProps) {
                   </span>
                 )}
               </span>
-              <span style={s.tipTime}>{r.ran_at ? new Date(r.ran_at).toLocaleString() : ""}</span>
+              <span style={s.tipTime}>{r.ran_at ? formatDateTime(r.ran_at) : ""}</span>
               <span
                 className="mono"
                 style={r.cost_usd == null ? s.tipCostUnknown : s.tipCost}

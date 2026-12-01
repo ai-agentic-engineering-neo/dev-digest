@@ -1,11 +1,21 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
+import {
+  Agent,
+  AgentSkillLink,
+  AgentVersion,
+  CiFailOn,
+  ModelInfo,
+  Provider,
+  ReviewStrategy,
+} from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
 import { AgentsService } from './service.js';
+import { withSkillCounts } from './helpers.js';
+import type { CountAgentSkills, PrepareSkillLinks } from './application/skill-links.js';
 
 /** `/providers/:id` addresses a provider by name, not a uuid. */
 const ProviderParams = z.object({ id: Provider });
@@ -67,23 +77,37 @@ const SetSkillsBody = z
     message: 'Provide skill_ids (set/reorder) or skill_id (link one)',
   });
 
-export default async function agentsRoutes(appBase: FastifyInstance) {
+const OkResponse = z.object({ ok: z.literal(true) });
+
+export default async function agentsRoutes(
+  appBase: FastifyInstance,
+  deps: { prepareSkillLinks: PrepareSkillLinks; countSkills: CountAgentSkills },
+) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const service = new AgentsService(app.container);
+  const withCounts = async (workspaceId: string, agents: Agent[]) =>
+    withSkillCounts(
+      agents,
+      await deps.countSkills.execute(
+        workspaceId,
+        agents.map((a) => a.id),
+      ),
+    );
 
-  app.get('/agents', async (req) => {
+  app.get('/agents', { schema: { response: { 200: z.array(Agent) } } }, async (req) => {
     const { workspaceId } = await getContext(app.container, req);
-    return service.list(workspaceId);
+    return withCounts(workspaceId, await service.list(workspaceId));
   });
 
-  app.get('/agents/:id', { schema: { params: IdParams } }, async (req) => {
+  app.get('/agents/:id', { schema: { params: IdParams, response: { 200: Agent } } }, async (req) => {
     const { workspaceId } = await getContext(app.container, req);
     const agent = await service.get(workspaceId, req.params.id);
     if (!agent) throw new NotFoundError('Agent not found');
-    return agent;
+    const [dto] = await withCounts(workspaceId, [agent]);
+    return dto!;
   });
 
-  app.post('/agents', { schema: { body: CreateAgentBody } }, async (req, reply) => {
+  app.post('/agents', { schema: { body: CreateAgentBody, response: { 201: Agent } } }, async (req, reply) => {
     const { workspaceId, userId } = await getContext(app.container, req);
     const body = req.body;
     const agent = await service.create(
@@ -103,28 +127,30 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
       userId,
     );
     reply.status(201);
-    return agent;
+    const [dto] = await withCounts(workspaceId, [agent]);
+    return dto!;
   });
 
   app.put(
     '/agents/:id',
-    { schema: { params: IdParams, body: UpdateAgentBody } },
+    { schema: { params: IdParams, body: UpdateAgentBody, response: { 200: Agent } } },
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
       const agent = await service.update(workspaceId, req.params.id, req.body);
       if (!agent) throw new NotFoundError('Agent not found');
-      return agent;
+      const [dto] = await withCounts(workspaceId, [agent]);
+      return dto!;
     },
   );
 
-  app.delete('/agents/:id', { schema: { params: IdParams } }, async (req) => {
+  app.delete('/agents/:id', { schema: { params: IdParams, response: { 200: OkResponse } } }, async (req) => {
     const { workspaceId } = await getContext(app.container, req);
     const ok = await service.delete(workspaceId, req.params.id);
     if (!ok) throw new NotFoundError('Agent not found');
-    return { ok: true };
+    return { ok: true as const };
   });
 
-  app.get('/agents/:id/versions', { schema: { params: IdParams } }, async (req) => {
+  app.get('/agents/:id/versions', { schema: { params: IdParams, response: { 200: z.array(AgentVersion) } } }, async (req) => {
     const { workspaceId } = await getContext(app.container, req);
     const versions = await service.listVersions(workspaceId, req.params.id);
     if (!versions) throw new NotFoundError('Agent not found');
@@ -133,7 +159,7 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
 
   app.get(
     '/agents/:id/versions/:version',
-    { schema: { params: VersionParams } },
+    { schema: { params: VersionParams, response: { 200: AgentVersion } } },
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
       const version = await service.getVersion(workspaceId, req.params.id, req.params.version);
@@ -142,7 +168,7 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
     },
   );
 
-  app.get('/agents/:id/skills', { schema: { params: IdParams } }, async (req) => {
+  app.get('/agents/:id/skills', { schema: { params: IdParams, response: { 200: z.array(AgentSkillLink) } } }, async (req) => {
     const { workspaceId } = await getContext(app.container, req);
     const agent = await service.get(workspaceId, req.params.id);
     if (!agent) throw new NotFoundError('Agent not found');
@@ -151,27 +177,38 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
 
   app.post(
     '/agents/:id/skills',
-    { schema: { params: IdParams, body: SetSkillsBody } },
+    {
+      schema: {
+        params: IdParams,
+        body: SetSkillsBody,
+        response: { 200: z.array(AgentSkillLink) },
+      },
+    },
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
       const body = req.body;
+      // Both shapes: dedupe, and reject skills outside the workspace.
+      const skillIds = await deps.prepareSkillLinks.execute(
+        workspaceId,
+        body.skill_ids ?? [body.skill_id!],
+      );
       const links =
         body.skill_ids !== undefined
-          ? await service.setSkills(workspaceId, req.params.id, body.skill_ids)
-          : await service.linkSkill(workspaceId, req.params.id, body.skill_id!, body.order);
+          ? await service.setSkills(workspaceId, req.params.id, skillIds)
+          : await service.linkSkill(workspaceId, req.params.id, skillIds[0]!, body.order);
       if (!links) throw new NotFoundError('Agent not found');
       return links;
     },
   );
 
-  app.get('/agents/:id/models', { schema: { params: IdParams } }, async (req) => {
+  app.get('/agents/:id/models', { schema: { params: IdParams, response: { 200: z.array(ModelInfo) } } }, async (req) => {
     const { workspaceId } = await getContext(app.container, req);
     const agent = await service.get(workspaceId, req.params.id);
     if (!agent) throw new NotFoundError('Agent not found');
     return service.listModels(agent.provider);
   });
 
-  app.get('/providers/:id/models', { schema: { params: ProviderParams } }, async (req) => {
+  app.get('/providers/:id/models', { schema: { params: ProviderParams, response: { 200: z.array(ModelInfo) } } }, async (req) => {
     await getContext(app.container, req);
     return service.listModels(req.params.id);
   });

@@ -65,6 +65,11 @@ jobs:
 
       - run: pnpm typecheck
 
+      # Onion layer rules (server/.dependency-cruiser.cjs). Only violations NOT in
+      # .dependency-cruiser-known-violations.json fail; the baseline only shrinks.
+      - name: arch
+        run: pnpm arch:check
+
   unit:
     name: tests
     runs-on: ubuntu-latest

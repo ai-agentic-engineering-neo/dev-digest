@@ -11,6 +11,48 @@ import { MockGitHubClient, MockLLMProvider } from '../src/adapters/mocks.js';
 const config = loadConfig({ ...process.env, NODE_ENV: 'test' } as NodeJS.ProcessEnv);
 
 describe('routes (no DB)', () => {
+  it('unexpected 5xx errors hide their message; 4xx keep it', async () => {
+    const app = await buildApp({ config });
+    app.get('/__boom', async () => {
+      throw new Error('relation "secret_table" at /home/x does not exist');
+    });
+    app.get('/__too-large', async () => {
+      throw Object.assign(new Error('Body too large'), { statusCode: 413 });
+    });
+    const boom = await app.inject({ method: 'GET', url: '/__boom' });
+    expect(boom.statusCode).toBe(500);
+    expect(boom.json()).toEqual({ error: { code: 'internal_error', message: 'Internal error' } });
+    const large = await app.inject({ method: 'GET', url: '/__too-large' });
+    expect(large.statusCode).toBe(413);
+    expect(large.json().error).toEqual({ code: 'payload_too_large', message: 'Body too large' });
+    await app.close();
+  });
+
+  it('Fastify 4xx errors carry a client error code', async () => {
+    const app = await buildApp({ config });
+    app.get('/__limited', async () => {
+      throw Object.assign(new Error('Slow down'), { statusCode: 429 });
+    });
+    const limited = await app.inject({ method: 'GET', url: '/__limited' });
+    expect(limited.statusCode).toBe(429);
+    expect(limited.json().error.code).toBe('rate_limited');
+
+    const post = (payload: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/settings/test-connection',
+        headers: { 'content-type': 'application/json' },
+        payload,
+      });
+    const malformed = await post('{ nope');
+    expect(malformed.statusCode).toBe(400);
+    expect(malformed.json().error.code).toBe('bad_request');
+    const oversized = await post(JSON.stringify({ provider: 'x'.repeat(1_100_000) }));
+    expect(oversized.statusCode).toBe(413);
+    expect(oversized.json().error.code).toBe('payload_too_large');
+    await app.close();
+  });
+
   it('GET /health → ok', async () => {
     const app = await buildApp({ config });
     const res = await app.inject({ method: 'GET', url: '/health' });

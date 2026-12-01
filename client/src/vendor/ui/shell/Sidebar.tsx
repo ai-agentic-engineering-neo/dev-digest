@@ -41,17 +41,18 @@ export function Sidebar({ ctx }: { ctx: ShellContext }) {
         </div>
       </Link>
       <RepoSwitcher ctx={ctx} />
-      <div style={{ overflowY: "auto", flex: 1, margin: "5px -5px 0", padding: "0 5px" }}>
+      {/* The side padding keeps the active item's accent bar (left: -8) inside the clipping box. */}
+      <div style={{ overflowY: "auto", flex: 1, margin: "5px -8px 0", padding: "0 8px" }}>
         {NAV.map((grp, gi) => (
-          <div key={gi} style={{ marginBottom: 16 }}>
+          <div key={gi} style={{ marginBottom: 14 }}>
             <div
               style={{
-                fontSize: 12,
+                fontSize: 10,
                 fontWeight: 700,
                 letterSpacing: "0.08em",
                 color: "var(--text-muted)",
-                padding: "0 14px",
-                marginBottom: 8,
+                padding: "0 9px",
+                marginBottom: 6,
               }}
             >
               {grp.section}
@@ -68,7 +69,7 @@ export function Sidebar({ ctx }: { ctx: ShellContext }) {
           </div>
         ))}
       </div>
-      <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginTop: 2 }}>
+      <div style={{ borderTop: "1px solid var(--border)", paddingTop: 8, marginTop: 2 }}>
         <NavItem item={SETTINGS_ITEM} active={ctx.activeKey === "settings"} repoId={ctx.repoId} Link={Link} />
       </div>
     </aside>

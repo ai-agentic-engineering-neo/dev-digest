@@ -8,15 +8,18 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 |-------|-------|-------------|
 | [fastify-best-practices](fastify-best-practices/SKILL.md) | Backend | Fastify routes, plugins, JSON-schema validation, error handling |
 | [drizzle-orm-patterns](drizzle-orm-patterns/SKILL.md) | Backend | Drizzle schema, queries, relations, transactions, migrations |
+| [onion-architecture](onion-architecture/SKILL.md) | Backend | Where `server/src` code goes (kernel, module domain/application/infrastructure/http, composition roots), allowed imports, transition rules for flat modules, layer review; bundled dependency-cruiser rules + `scripts/check-layers.mjs` (changed files only); evals in `evals/` |
 | [postgresql-table-design](postgresql-table-design/SKILL.md) | Backend | Postgres schema design, data types, indexing, constraints |
 | [next-best-practices](next-best-practices/SKILL.md) | Frontend | Next.js App Router, RSC boundaries, data fetching, optimization |
 | [react-best-practices](react-best-practices/SKILL.md) | Frontend | React anti-patterns, state management, hooks rules |
 | [react-testing-library](react-testing-library/SKILL.md) | Frontend | General-purpose React Testing Library guide with Vitest |
+| [frontend-architecture](frontend-architecture/SKILL.md) | Frontend | Where `client/src` code goes (route `_components`, shared `components/`, `lib/` topic modules, `vendor/ui`), helpers vs utils, business-logic layers, naming, barrel policy; enforced by `client/src/lib/architecture.test.ts`; evals in `evals/`; ADR 0002 |
 | [zod](zod/SKILL.md) | Full-stack | Zod schema validation, parsing, error handling, type inference |
 | [typescript-expert](typescript-expert/SKILL.md) | Full-stack | Type-level programming, performance, tooling, migrations |
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
 | [engineering-insights](engineering-insights/SKILL.md) | Shared | Reads and appends non-obvious lessons to the module's `insights.md` (7 sections, no duplicates) |
+| [pr-self-review](pr-self-review/SKILL.md) | Shared | Pre-PR gate: routes every changed file to the skills above (`references/routing.json`), runs them as parallel reviewers + deterministic checks, blocks `git push` / `gh pr create|merge` on critical findings via a hook and a `devdigest/self-review` commit status; tests in `scripts/*.test.mjs`, evals in `evals/` |
 
 ## What Are Skills?
 

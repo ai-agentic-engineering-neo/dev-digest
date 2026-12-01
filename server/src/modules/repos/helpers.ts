@@ -29,7 +29,6 @@ function invalidRepoUrl(url: string): AppError {
   return new AppError(
     'invalid_repo_url',
     `Not a GitHub repository URL: '${url.slice(0, 200)}' (expected https://github.com/<owner>/<repo>)`,
-    400,
   );
 }
 

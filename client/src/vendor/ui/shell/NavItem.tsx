@@ -25,10 +25,10 @@ export function NavItem({
         style={{
           display: "flex",
           alignItems: "center",
-          gap: 12,
-          padding: "10px 14px",
+          gap: 10,
+          padding: "6px 9px",
           borderRadius: 6,
-          fontSize: 14,
+          fontSize: 13,
           fontWeight: active ? 600 : 500,
           cursor: "pointer",
           position: "relative",
@@ -56,13 +56,13 @@ export function NavItem({
           <span
             className="tnum"
             style={{
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: 600,
               color: "var(--text-muted)",
               background: "var(--bg-surface)",
               border: "1px solid var(--border)",
               borderRadius: 99,
-              padding: "0 8px",
+              padding: "0 6px",
               minWidth: 18,
               textAlign: "center",
             }}

@@ -4,16 +4,11 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Badge } from "@devdigest/ui";
+import { Badge, SEV } from "@devdigest/ui";
 import type { FindingRecord } from "@devdigest/shared";
+import { lineLabel } from "@/app/repos/[repoId]/pulls/[number]/finding-location";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
-
-const SEV_COLOR: Record<string, string> = {
-  CRITICAL: "var(--crit)",
-  WARNING: "var(--warn)",
-  SUGGESTION: "var(--accent)",
-};
 
 export function FindingsSection({ findings }: { findings: FindingRecord[] }) {
   const t = useTranslations("runs");
@@ -38,14 +33,13 @@ export function FindingsSection({ findings }: { findings: FindingRecord[] }) {
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                <Badge color={SEV_COLOR[f.severity] ?? "var(--text-muted)"} bg="transparent">
+                <Badge color={SEV[f.severity as keyof typeof SEV]?.c ?? "var(--text-muted)"} bg="transparent">
                   {f.severity}
                 </Badge>
                 <span style={{ fontSize: 13, fontWeight: 600 }}>{f.title}</span>
               </div>
               <div className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)", marginBottom: 6 }}>
-                {f.file}:{f.start_line}
-                {f.end_line !== f.start_line ? `-${f.end_line}` : ""}
+                {f.file}:{lineLabel(f)}
               </div>
               <div style={{ fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.5 }}>
                 {f.rationale}

@@ -375,7 +375,6 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
         throw new AppError(
           'github_unavailable',
           'Connect a GitHub token to post comments.',
-          400,
         );
       }
       try {
@@ -390,7 +389,7 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       } catch (err) {
         // GitHub rejects comments on lines outside the diff / on closed PRs (422).
         const msg = err instanceof Error ? err.message : 'Failed to post the comment to GitHub.';
-        throw new AppError('github_comment_failed', msg, 400, { cause: String(err) });
+        throw new AppError('github_comment_failed', msg, { cause: String(err) });
       }
     },
   );

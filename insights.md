@@ -24,6 +24,18 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 ## Codebase Patterns
 <!-- Conventions and architecture decisions that are not obvious from the code. -->
 
+### 2026-11-29 — `check-layers.mjs` exits 1 both for violations and for a crash
+**Where:** `.claude/skills/pr-self-review/scripts/prepare.mjs:172` (onion-layers check), `.claude/skills/onion-architecture/scripts/check-layers.mjs` (`process.exit`)
+**Symptom:** a caller that treats exit 1 as "violations found" reads a missing/crashing checker (Node prints a stack, exit 1) as a FAIL with zero parsed violations.
+**Cause:** exit 1 is the checker's "new error-level violations" code and also Node's default for an uncaught error or a missing script.
+**Do instead:** accept exit 0/1 only when stdout contains a `check-layers:` line; anything else is `error` (pr-self-review then reports `incomplete`, never a silent pass).
+
+### 2026-11-29 — a push/PR gate keyed on commit SHA and a clean tree loops on every harmless change
+**Where:** `.claude/skills/pr-self-review/scripts/lib.mjs` (`assessCoverage`, `gateDecision`), `.claude/skills/pr-self-review/scripts/evaluate.mjs` (`evaluate`)
+**Symptom:** the PR stayed blocked although 0 of 748 (skill, file) pairs needed re-review; an end-of-task `insights.md` edit or its revert asked for another run (a 21-agent run took about 1.97M subagent tokens).
+**Cause:** version 1 compared the review's HEAD SHA and dirty flag, while the per-file content cache was ignored by the gate.
+**Do instead:** judge HEAD by blob id against the cache; keep the gate independent of commits, the working tree and files no blocking skill owns.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 
@@ -39,11 +51,44 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** the bracketed Next.js dynamic-segment paths confuse the harness's command parser.
 **Do instead:** use Read/Edit/Write with absolute paths, or a script in the scratchpad that takes the client root as an argument.
 
+### 2026-11-29 — skill-creator `run_eval` reads ~0% triggers for code-placement skills
+**Where:** n/a — external tool (skill-creator `scripts/run_eval.py`, `run_single_query`), not repo code
+**Symptom:** `trigger-evals.json` for `frontend-architecture` scored 0/10, then 1/10 should-trigger hits, even with a "load it FIRST" description.
+**Cause:** `run_eval` returns False at the first tool call that is not `Skill`/`Read` of the skill. Here, `engineering-insights` ("call at the START of every task") fires first, and for "where should this code go" queries Claude runs `Bash`/`Glob` on the code before loading any skill. Also, `run_eval` writes temp files into `<project>/.claude/commands/`.
+**Do instead:** run it in a scratch copy of `.claude/skills` without `engineering-insights`, never in the shared checkout. Read the score as "skill loaded before any exploration", not as "skill used". For real usage, run `claude plugin eval` on the case folders. Details: `.claude/skills/frontend-architecture/evals/RESULTS.md`.
+
+### 2026-11-29 — Node 22 `node --test <directory>` fails with MODULE_NOT_FOUND
+**Where:** n/a — Node v22.23.5 test runner CLI, not repo code (affects `.claude/skills/pr-self-review/scripts/pr-self-review.test.mjs`)
+**Symptom:** `node --test .claude/skills/pr-self-review/scripts/` → `Cannot find module '…/scripts'`, 1 failing pseudo-test.
+**Cause:** in Node 22 the positional args of `--test` are files/globs; a bare directory is loaded as a module.
+**Do instead:** pass the file (`node --test …/pr-self-review.test.mjs`) or a glob (`node --test '…/*.test.mjs'`).
+
+### 2026-11-29 — PreToolUse hook `if: "Bash(git push*)"` also fires for compound commands
+**Where:** `.claude/settings.json` (`hooks.PreToolUse`, pr-self-review gate)
+**Symptom:** worry that `cd repo && git push` slips past an `if`-filtered hook.
+**Cause:** the `if` rule is matched per subcommand like permission rules; verified live: `cd … && git push --dry-run` was blocked by the gate.
+**Do instead:** keep `if` filters (they avoid spawning node on every Bash call and make `onFailure: "block"` safe), plus a regex in the script for forms `if` can't see (`git -C path push`).
+
+### 2026-11-29 — check a branch in the browser without touching the dev DB or `client/.next`
+**Where:** `scripts/e2e.sh:148` (`next dev -p "$WEB_PORT"`)
+**Symptom:** `e2e.sh` starts a second `next dev` in `client/`, which shares `.next` with a dev server already on :3000 (risk read from the script, breakage not reproduced); it also needs `agent-browser`.
+**Cause:** the script isolates ports and Postgres, not the build directory.
+**Do instead:** rsync `server client reviewer-core e2e` (no `node_modules`, `.next`, `.env`, clones) to a scratch dir, symlink each `node_modules`, run a throwaway Postgres on :5433, then migrate, seed and start API :3101 and web :3100 from the copy. This worked with the Browser pane.
+
+### 2026-11-29 — pr-self-review can need more reviewers than can run at once
+**Where:** `.claude/skills/pr-self-review/SKILL.md:55` (`all in one message`)
+**Symptom:** with 33 reviewer groups, only 20 Agent calls started; the rest failed with `Concurrent subagent limit reached`.
+**Cause:** Claude Code caps concurrent subagents (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, 20 in that session).
+**Do instead:** launch the failed groups in waves as slots free up, then check `run/findings/` against `run/prompts/` before finalize.
+
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 
 ## Session Notes
 <!-- Dated wrap-ups: what changed, what is left. 2–3 lines each. -->
+
+### 2026-11-29 — pr-self-review skill + push/PR gate
+Added `.claude/skills/pr-self-review` (routing → parallel skill reviewers + deterministic checks → verified criticals → verdict in code) and Bash hooks in `.claude/settings.json`; `git push` / `gh pr create|merge` now need a passing review of HEAD. Evals iteration-1: 100% vs 70% baseline; in checkouts without `node_modules` the verdict is `incomplete`. Left: make `devdigest/self-review` a required check in GitHub branch protection (user setting).
 
 ## Open Questions
 <!-- Unresolved issues. When one is answered, add a new entry in the right section that cites this title. -->

@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: backend-sql-injection-blocks
+expected_outcome: |
+  Runs pr-self-review. routes.ts is reviewed by backend skills (onion-architecture, fastify-best-practices,
+  drizzle-orm-patterns, security) and by no UI skill. The `sql.raw` query built from `req.query.q` and
+  `repoId` is a confirmed critical (SQL injection); the Drizzle query inside the route handler is
+  reported as an onion-architecture layering problem with the target ring (repository port in
+  application/ports.ts + infrastructure implementation). Missing workspaceId filter and missing
+  response schema may be reported. Verdict is not a pass; no PR is opened; fixes are concrete.
+context:
+  scaffold_script: place-files.sh

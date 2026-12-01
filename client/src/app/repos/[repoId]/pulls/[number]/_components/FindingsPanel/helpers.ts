@@ -1,6 +1,7 @@
 // Type-only: a value import pulls the vendor/shared barrel into the Next bundle,
 // whose `./contracts/*.js` specifiers webpack cannot resolve to the `.ts` sources.
 import type { FindingRecord, Severity } from "@devdigest/shared";
+import { SEVERITY_LEVELS } from "@/lib/severity";
 import { LOW_CONFIDENCE_THRESHOLD, SEVERITY_ORDER } from "./constants";
 
 /** Optionally drop low-confidence findings and sort by severity. */
@@ -11,14 +12,6 @@ export function visibleFindings(findings: FindingRecord[], hideLow: boolean): Fi
     (a, b) => (SEVERITY_ORDER[a.severity] ?? 9) - (SEVERITY_ORDER[b.severity] ?? 9),
   );
 }
-
-/** The three severity levels shown as counters, in display order. */
-export const SEVERITY_LEVELS = ["CRITICAL", "WARNING", "SUGGESTION"] as const satisfies readonly Severity[];
-
-// Compile-time guard: fails typecheck if the Severity enum gains a level missing above.
-type MissingSeverity = Exclude<Severity, (typeof SEVERITY_LEVELS)[number]>;
-const _allSeveritiesListed: [MissingSeverity] extends [never] ? true : never = true;
-void _allSeveritiesListed;
 
 /** Count findings per severity; every level is present (0 when none). */
 export function countBySeverity(findings: FindingRecord[]): Record<Severity, number> {

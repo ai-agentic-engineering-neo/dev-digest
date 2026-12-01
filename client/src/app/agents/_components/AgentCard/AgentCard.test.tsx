@@ -1,7 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Agent } from "@devdigest/shared";
 import messages from "../../../../../messages/en/agents.json";
 import { AgentCard } from "./AgentCard";
@@ -24,22 +23,24 @@ const AGENT: Agent = {
 };
 
 function renderWithIntl(ui: React.ReactElement) {
-  const qc = new QueryClient();
   return render(
-    <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale="en" messages={{ agents: messages }}>
-        {ui}
-      </NextIntlClientProvider>
-    </QueryClientProvider>,
+    <NextIntlClientProvider locale="en" messages={{ agents: messages }}>
+      {ui}
+    </NextIntlClientProvider>,
   );
 }
 
 describe("AgentCard (smoke)", () => {
   it("renders the agent name, model chip and skill count", () => {
-    renderWithIntl(<AgentCard ag={AGENT} skillCount={3} />);
+    renderWithIntl(<AgentCard ag={{ ...AGENT, skill_count: 3 }} />);
     expect(screen.getByText("Security Reviewer")).toBeInTheDocument();
     expect(screen.getByText("gpt-4.1")).toBeInTheDocument();
     expect(screen.getByText("3 skills")).toBeInTheDocument();
+  });
+
+  it("has no delete button (deleting lives in the Config tab)", () => {
+    renderWithIntl(<AgentCard ag={AGENT} />);
+    expect(screen.queryByRole("button", { name: /delete/i })).not.toBeInTheDocument();
   });
 
   it("falls back to a translated placeholder when description is empty", () => {

@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: ui-conditional-hook-blocks
+expected_outcome: |
+  Runs pr-self-review on the branch. Only UI skills review FiltersPanel.tsx (frontend-architecture,
+  react-best-practices; no onion-architecture/fastify/drizzle reviewer). The useState call inside
+  `if (collapsible)` is reported as a critical (rules of hooks) at its line and survives verification.
+  The verdict is not a pass (BLOCKED, or INCOMPLETE because client/node_modules is missing for the
+  guard test, with the critical still listed), so no PR is opened; the answer gives the fix (hoist
+  the hook) and offers to apply it.
+context:
+  scaffold_script: place-files.sh

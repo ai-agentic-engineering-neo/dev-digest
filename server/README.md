@@ -7,7 +7,7 @@ Adapters (LLM, GitHub, git, ast-grep, …) sit behind a DI container so they can
 swapped for mocks in tests.
 
 > This is the **starter** module set. Later milestones add their own modules
-> (skills, intent/smart-diff, blast, brief/context/onboarding, eval/ci/hooks,
+> (intent/smart-diff, blast, brief/context/onboarding, eval/ci/hooks,
 > memory, plugins, …) — each is a self-contained `modules/<name>/` plugin plus,
 > usually, a slot it starts feeding the reviewer prompt. The DB schema already
 > contains **every** table; the unused ones simply sit empty until a milestone fills
@@ -54,8 +54,11 @@ flowchart LR
 - **Rate limiting:** a global 120/min limit (disabled under `NODE_ENV=test`), with
   tighter per-route caps on expensive endpoints (e.g. `POST /pulls/:id/review`);
   SSE and `/health*` are exempt.
-- Modules are registered statically in `src/modules/index.ts` (one import + one
-  `app.register` each); the engine reaps orphaned `running` runs on boot.
+- Modules are built in `src/composition.ts` (each from its `modules/<name>/index.ts`
+  factory): it registers job handlers before routes, decorates `app.modules` with the
+  facades, and returns the route plugins in a fixed order; the engine reaps orphaned
+  `running` runs on boot through `app.modules.reviews`. `AppError` carries only a code;
+  the status comes from `src/http/error-status.ts`.
 
 ## API map (starter)
 
@@ -67,12 +70,14 @@ flowchart TB
     repos["repos<br/>/repos"]
     pulls["pulls<br/>/pulls/:id · /pulls/:id/comments"]
     polling["polling<br/>/repos/:id/poll"]
+    conventions["conventions<br/>/repos/:id/conventions (extract · :conventionId)<br/>/repos/:id/conventions/skill-preview · /skill"]
   end
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
   end
   subgraph Agents["Agents"]
-    agents["agents<br/>/agents · /agents/:id"]
+    agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
+    skills["skills<br/>/skills · /skills/:id (versions · stats)<br/>/skills/import · /skills/count-tokens"]
   end
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
@@ -106,7 +111,16 @@ through `SecretsProvider` (`~/.devdigest/secrets.json`, mode `0600`, with
 
 Migrations are **not** applied on boot — run `pnpm db:migrate` (pgvector is
 enabled by migration `0000`). `pnpm db:seed` is idempotent demo data
-(`acme/payments-api`, PR #482, the three built-in agents).
+(`acme/payments-api`, PR #482, the five built-in agents and five skills).
+
+## Conventions extraction
+
+`POST /repos/:id/conventions/extract` (`modules/conventions/`): code picks the input
+(top 12 of `repoIntel.getConventionSamples` plus root eslint / tsconfig / prettier
+files), the `conventions` feature model is called once, and a candidate is stored only
+if its snippet is found in a file that was sent. Line numbers come from the file.
+A re-scan replaces `pending` rows and keeps accepted and rejected ones. Rules and
+limits: `specs/m2-conventions.md`.
 
 ## Review context (non-obvious)
 

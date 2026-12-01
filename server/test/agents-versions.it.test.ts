@@ -5,7 +5,7 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
 import * as t from '../src/db/schema.js';
-import { MockGitClient, MockGitHubClient } from '../src/adapters/mocks.js';
+import { MockGitClient, MockGitHubClient, MockLLMProvider } from '../src/adapters/mocks.js';
 import { AgentsService } from '../src/modules/agents/service.js';
 import { AgentsRepository } from '../src/modules/agents/repository.js';
 import type { Container } from '../src/platform/container.js';
@@ -174,5 +174,77 @@ d('GET /agents/:id/versions', () => {
     expect(await service.listVersions(otherWs!.id, foreign.id)).toHaveLength(1);
     expect(await service.listVersions(defaultWs!, foreign.id)).toBeUndefined();
     expect(await service.getVersion(defaultWs!, foreign.id, 1)).toBeUndefined();
+  });
+});
+
+d('agent route responses', () => {
+  let pg: PgFixture;
+
+  beforeAll(async () => {
+    pg = await startPg();
+    await seed(pg.handle.db);
+  });
+  afterAll(async () => {
+    await pg?.stop();
+  });
+
+  const models = [
+    {
+      id: 'gpt-4.1',
+      provider: 'openai' as const,
+      label: 'GPT',
+      created: 1,
+      pricing: { promptPerM: 1, completionPerM: 2 },
+      contextLength: 1000,
+    },
+  ];
+  const makeApp = () =>
+    buildApp({
+      config: loadConfig({ ...process.env, NODE_ENV: 'test' } as NodeJS.ProcessEnv),
+      db: pg.handle.db,
+      overrides: {
+        git: new MockGitClient(),
+        github: new MockGitHubClient(),
+        llm: { openai: new MockLLMProvider('openai', { models }) },
+      },
+    });
+
+  it('lists agents in creation order, also after an update, with every contract field', async () => {
+    const app = await makeApp();
+    const list = async () =>
+      (await app.inject({ method: 'GET', url: '/agents' })).json() as { id: string; name: string }[];
+    const before = await list();
+    const updated = await app.inject({
+      method: 'PUT',
+      url: `/agents/${before[0]!.id}`,
+      payload: { description: 'edited', output_schema: { type: 'object' } },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(Object.keys(updated.json()).sort()).toEqual([
+      'ci_fail_on',
+      'description',
+      'enabled',
+      'id',
+      'model',
+      'name',
+      'output_schema',
+      'provider',
+      'repo_intel',
+      'skill_count',
+      'strategy',
+      'system_prompt',
+      'version',
+    ]);
+    expect(updated.json().output_schema).toEqual({ type: 'object' });
+    expect((await list()).map((a) => a.id)).toEqual(before.map((a) => a.id));
+    await app.close();
+  });
+
+  it('returns every model field', async () => {
+    const app = await makeApp();
+    const res = await app.inject({ method: 'GET', url: '/providers/openai/models' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(models);
+    await app.close();
   });
 });

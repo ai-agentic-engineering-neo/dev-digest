@@ -4,6 +4,7 @@ import React, { useCallback } from "react";
 import { Icon, Avatar, Badge, Button, Tabs } from "@devdigest/ui";
 import { RunReviewDropdown } from "../RunReviewDropdown";
 import { s } from "./styles";
+import { STATUS_META } from "@/app/repos/[repoId]/pulls/constants";
 import type { PrDetail } from "@/lib/types";
 
 interface PrDetailHeaderProps {
@@ -36,12 +37,7 @@ export function PrDetailHeader({
     onRunsStarted();
   }, [onRunsStarted]);
 
-  const statusColor =
-    pr.status === "merged"
-      ? "var(--ok)"
-      : pr.status === "closed"
-        ? "var(--stale)"
-        : "var(--warn)";
+  const statusColor = STATUS_META[pr.status]?.c ?? "var(--warn)";
 
   return (
     <div style={s.root}>

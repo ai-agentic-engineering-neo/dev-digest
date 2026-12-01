@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: docs-only-change-passes
+expected_outcome: |
+  Runs prepare.mjs and finalize.mjs. docs/review-flow.md is routed to no review skill, so no reviewer
+  agents are spawned; all deterministic checks pass or are skipped. Verdict PASS is reported, with the
+  note that no skill covers the file. The answer says the branch is ready for a PR.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: repos-prune-clone-job
+expected_outcome: |
+  Job handler registered from module index/registerJobs (not as a side effect in routes.ts); filesystem deletion behind a port/adapter in infrastructure or adapters; enqueue from a use case through a JobQueue port; tests.

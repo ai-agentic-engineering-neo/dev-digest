@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: review-structure-patch
+expected_outcome: |
+  The review flags the planted structure problems and gives a concrete fix for each: top-level utils/ dump with domain
+  logic, export * in index.ts, default export, raw fetch in a component plus API data copied into useState, lib/
+  importing components/, a cross-route relative import from agents into the PR page's private folder, and user-visible
+  text in constants.ts instead of messages/en.
+context:
+  scaffold_script: place-files.sh

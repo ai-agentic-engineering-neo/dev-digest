@@ -24,6 +24,7 @@ vitest 2 + Testing Library + jsdom
 - User-visible text goes in `messages/en/<area>.json`, not inline in components.
 - Style through the CSS variables of `@devdigest/ui`, not hard-coded colors.
 - New component = folder `_components/<Name>/` with the component and its `*.test.tsx`.
+- Import direction, cross-route imports, `@/` alias, `export *` and default exports are checked by `src/lib/architecture.test.ts`.
 
 ## Gotchas
 - `src/vendor/shared` is a **copy** of the server's contracts and has drifted (for example, no `'openrouter'` provider id).
@@ -39,3 +40,4 @@ vitest 2 + Testing Library + jsdom
 - Design system usage and layers → `src/vendor/ui/README.md`
 - Browser journeys that cover the UI → `../e2e/README.md`
 - Deep dives → `docs/` · Feature specs → `specs/` · Known pitfalls → `insights.md`
+- Where new code goes (promotion, import direction, helpers vs utils, barrels) → `frontend-architecture` skill

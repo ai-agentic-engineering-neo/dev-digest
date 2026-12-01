@@ -11,7 +11,7 @@ import { Icon, SEV, SeverityBadge } from "@devdigest/ui";
 import type { PrFindings } from "@devdigest/shared";
 import { EMPTY } from "@/lib/format";
 import { AnchoredPopover } from "@/components/anchored-popover";
-import { SEVERITY_LEVELS } from "../../[number]/_components/FindingsPanel/helpers";
+import { SEVERITY_LEVELS } from "@/lib/severity";
 import { s } from "./styles";
 
 export function FindingsCell({ findings }: { findings: PrFindings | null | undefined }) {

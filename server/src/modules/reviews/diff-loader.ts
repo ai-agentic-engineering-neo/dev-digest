@@ -1,4 +1,4 @@
-import type { Container } from '../../platform/container.js';
+import type { ReviewsRuntime } from './runtime.js';
 import type { UnifiedDiff } from '@devdigest/shared';
 import { parseUnifiedDiff } from '../../adapters/git/diff-parser.js';
 import * as schema from '../../db/schema.js';
@@ -10,7 +10,7 @@ import type { ReviewRepository, PullRow } from './repository.js';
  * patches (so the reviewer works even before a clone completes / in tests).
  */
 export async function loadDiff(
-  container: Container,
+  container: ReviewsRuntime,
   repo: ReviewRepository,
   workspaceId: string,
   pull: PullRow,

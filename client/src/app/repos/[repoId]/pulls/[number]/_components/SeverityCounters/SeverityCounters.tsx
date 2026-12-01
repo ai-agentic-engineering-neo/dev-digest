@@ -8,7 +8,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { SEV, SeverityBadge } from "@devdigest/ui";
 import type { Severity } from "@devdigest/shared";
-import { SEVERITY_LEVELS } from "../FindingsPanel/helpers";
+import { SEVERITY_LEVELS } from "@/lib/severity";
 import { s } from "./styles";
 
 export function SeverityCounters({

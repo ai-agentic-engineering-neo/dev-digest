@@ -3,6 +3,9 @@
 /** Drawer width (px). */
 export const DRAWER_WIDTH = 720;
 
+/** Width (px) of a prompt block's dialog. */
+export const DIALOG_WIDTH = 900;
+
 /** Live-log stream viewport height (px). */
 export const LOG_HEIGHT = 420;
 

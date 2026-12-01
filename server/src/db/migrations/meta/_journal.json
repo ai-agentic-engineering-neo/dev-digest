@@ -78,6 +78,27 @@
       "when": 1795248300480,
       "tag": "0010_regular_blue_blade",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795960426227,
+      "tag": "0011_worthless_ben_grimm",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795963147553,
+      "tag": "0012_low_ronan",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795969296870,
+      "tag": "0013_bizarre_sunspot",
+      "breakpoints": true
     }
   ]
 }

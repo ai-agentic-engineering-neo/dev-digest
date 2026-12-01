@@ -1,29 +1,29 @@
-import type { LogLine } from "@devdigest/ui";
-import type { RunTrace } from "@devdigest/shared";
-import { formatTokenFlow } from "@/lib/format";
-
-interface RawEvent {
-  t: string;
-  kind: string;
-  msg: string;
-}
-
-/** Map run-bus events to the LiveLogStream LogLine shape. */
-export function eventsToLog(events: RawEvent[]): LogLine[] {
-  return events.map((e) => ({ t: e.t, k: e.kind as LogLine["k"], m: e.msg }));
-}
-
-/** Map a persisted trace's log to the LiveLogStream LogLine shape. */
-export function traceLog(trace: RunTrace | undefined): LogLine[] {
-  return trace?.log.map((l) => ({ t: l.t, k: l.kind as LogLine["k"], m: l.msg })) ?? [];
-}
-
 /** Seconds-formatted duration. */
 export function formatSeconds(ms: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
-/** Token in→out summary (e.g. "15K→1.2K"); shared with RunCostBadge. */
-export function formatTokens(tokensIn: number, tokensOut: number): string {
-  return formatTokenFlow(tokensIn, tokensOut);
+/** The lines containing `query` (case-insensitive), numbered from 1 as in `text`; every line for an
+ *  empty query. */
+export function matchingLines(text: string, query: string): { number: number; text: string }[] {
+  const lines = text.split("\n").map((line, i) => ({ number: i + 1, text: line }));
+  if (!query) return lines;
+  const q = query.toLowerCase();
+  return lines.filter((line) => line.text.toLowerCase().includes(q));
+}
+
+/** A line cut into plain and matching parts, for highlighting. */
+export function splitMatches(line: string, query: string): { text: string; match: boolean }[] {
+  if (!query) return [{ text: line, match: false }];
+  const lower = line.toLowerCase();
+  const q = query.toLowerCase();
+  const parts: { text: string; match: boolean }[] = [];
+  let from = 0;
+  for (let at = lower.indexOf(q); at !== -1; at = lower.indexOf(q, from)) {
+    if (at > from) parts.push({ text: line.slice(from, at), match: false });
+    parts.push({ text: line.slice(at, at + q.length), match: true });
+    from = at + q.length;
+  }
+  if (from < line.length) parts.push({ text: line.slice(from), match: false });
+  return parts;
 }

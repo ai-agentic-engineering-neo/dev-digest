@@ -14,22 +14,24 @@ import { z } from 'zod';
 import { loadConfig, type AppConfig } from './platform/config.js';
 import { createDb, type Db } from './db/client.js';
 import { Container, type ContainerOverrides } from './platform/container.js';
-import { AppError } from './platform/errors.js';
+import { AppError } from './kernel/errors.js';
+import { codeForClientStatus, statusForErrorCode } from './http/error-status.js';
 import { isAllowedHost, isAllowedOrigin } from './platform/local-only.js';
-import { modules } from './modules/index.js';
-import { ReviewService } from './modules/reviews/service.js';
+import { composeModules, type AppModules, type ModuleOverrides } from './composition.js';
 
-// Attach the DI container to every request/instance.
+// Attach the adapter/runtime container and the module facades to the instance.
 declare module 'fastify' {
   interface FastifyInstance {
     container: Container;
+    modules: AppModules;
   }
 }
 
 export interface BuildAppOptions {
   config?: AppConfig;
   db?: Db;
-  overrides?: ContainerOverrides;
+  /** Adapter doubles (Container) plus module doubles (`repoIntel`, see composition.ts). */
+  overrides?: ContainerOverrides & ModuleOverrides;
 }
 
 /**
@@ -68,6 +70,12 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   const container = new Container(config, db, opts.overrides);
   app.decorate('container', container);
 
+  // Module composition root: builds facades, registers job handlers (clone,
+  // repo-intel index/refresh/resync) BEFORE any route can enqueue a job.
+  const composed = composeModules(container, app.log, opts.overrides);
+  app.decorate('modules', composed.modules);
+  composed.registerJobs();
+
   // Reap runs left 'running' by a previous (now-dead) process — otherwise they
   // show as perpetually "running" in the UI and can't be cancelled (no runner).
   //
@@ -79,7 +87,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   // NOTE: assumes a SINGLE API instance per DB. With multiple replicas this
   // would need per-instance scoping / heartbeats (not this app's deployment).
   try {
-    const reaped = await new ReviewService(container).reapStaleRuns();
+    const reaped = await composed.modules.reviews.reapStaleRuns();
     if (reaped > 0) app.log.info({ reaped }, 'reaped stale running agent_runs on boot');
   } catch (err) {
     app.log.warn({ err: (err as Error).message }, 'stale-run reaping failed (non-fatal)');
@@ -126,7 +134,8 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   });
 
   // Structured error handler. Registered BEFORE modules so encapsulated
-  // module plugins inherit it. Validation → 422; AppError → its status.
+  // module plugins inherit it. Validation → 422; AppError → status mapped from
+  // its code in src/http/error-status.ts.
   app.setErrorHandler((err: unknown, _req, reply) => {
     // Request validation failure from the zod type provider (schema.body/params).
     if (hasZodFastifySchemaValidationErrors(err)) {
@@ -165,21 +174,26 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
       return;
     }
     if (err instanceof AppError) {
-      reply.status(err.statusCode).send({
+      reply.status(statusForErrorCode(err.code)).send({
         error: { code: err.code, message: err.message, details: err.details },
       });
       return;
     }
     app.log.error(err);
     const e = err as { statusCode?: number; message?: string };
-    reply.status(e.statusCode ?? 500).send({
-      error: { code: 'internal_error', message: e.message ?? 'Internal error' },
+    const status = e.statusCode ?? 500;
+    // 4xx (Fastify parse/limit errors) keep their message; a 5xx message can
+    // carry SQL fragments, paths or hostnames, so it stays in the log only.
+    reply.status(status).send({
+      error:
+        status < 500
+          ? { code: codeForClientStatus(status), message: e.message ?? 'Bad request' }
+          : { code: 'internal_error', message: 'Internal error' },
     });
   });
 
-  // Register feature modules from the static registry (src/modules/index.ts).
-  // Each module is a Fastify plugin in modules/<name>/routes.ts.
-  for (const plugin of Object.values(modules)) {
+  // Register feature module routes (built by src/composition.ts, fixed order).
+  for (const plugin of composed.routes) {
     await app.register(plugin);
   }
 

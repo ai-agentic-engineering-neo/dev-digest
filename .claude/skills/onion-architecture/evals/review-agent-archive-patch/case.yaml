@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-agent-archive-patch
+expected_outcome: |
+  review.md flags: drizzle query in the route, Container passed to use case, domain importing @devdigest/shared and zod, missing response schema, route calling two services, AppError with HTTP status, row type in application; gives target rings.
+context:
+  scaffold_script: place-files.sh

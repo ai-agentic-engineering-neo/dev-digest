@@ -20,7 +20,7 @@ agent-browser CLI (global install) · TypeScript runner `run.ts` executed with t
 - Each step is `{ "cmd": [...], "label": "..." }`. `{BASE}` is substituted with the base URL.
 - Assertions are `wait --text` / `wait --url` (non-zero exit = failure), plus optional `assert.stdoutIncludes`.
 - Locators are deterministic only: `--url`, `--text`, `find role|text|label`.
-- Flows use **read-only seeded data**: repo `acme/payments-api`, PR `#482`, the three built-in agents.
+- Flows use **read-only seeded data**: repo `acme/payments-api`, PR `#482`, the five built-in agents.
 - New flow = next `NN-` number. Keep it independent of model output.
 
 ## Gotchas

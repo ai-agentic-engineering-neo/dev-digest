@@ -51,7 +51,7 @@ export class RepoService {
     // validated owner/name instead. Auth is the GitClient adapter's concern —
     // the token is never embedded in the URL (it would land in .git/config).
     if (!isValidRepoRef(owner, name)) {
-      throw new AppError('invalid_repo_url', `Refusing to clone invalid repo '${owner}/${name}'`, 400);
+      throw new AppError('invalid_repo_url', `Refusing to clone invalid repo '${owner}/${name}'`);
     }
     const { path } = await this.container.git.clone({ owner, name }, canonicalCloneUrl(owner, name), {
       depth: CLONE_DEPTH,

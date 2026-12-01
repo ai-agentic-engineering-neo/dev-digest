@@ -6,23 +6,23 @@ import {
   GENERAL_REVIEWER_PROMPT,
   SECURITY_REVIEWER_PROMPT,
   PERFORMANCE_REVIEWER_PROMPT,
+  TEST_QUALITY_REVIEWER_PROMPT,
+  API_CONTRACT_REVIEWER_PROMPT,
 } from './seed-prompts.js';
+import { SEED_AGENT_SKILLS, type SeedSkill } from './seed-skills.js';
 
 /** Default provider/model for the built-in reviewer agents. */
 const DEFAULT_PROVIDER = 'openrouter' as const;
 const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
 
 /**
- * Seed the starter's demo data. Idempotent: re-running upserts the default
- * workspace/user and the demo fixtures.
+ * Seed demo data. Idempotent: creates what is missing, matched by name or key.
  *
- * Seeds: default workspace + system user + membership, default settings,
- * demo repo (acme/payments-api), PR #482 with files/commits, a sample review
- * with a few findings, and the three built-in agents (General + Security +
- * Performance), all on the default openrouter/deepseek-v4-flash provider+model.
- *
- * Later milestones populate the other tables (skills, conventions, memory, eval,
- * …) once their features are built — they start empty here.
+ * Seeds: default workspace + user + membership + settings, demo repo
+ * (acme/payments-api), PR #482 with files, commits and a sample review, five
+ * skills and five agents (General, Security, Performance, Test Quality, API
+ * Contract). An agent gets its skill links only when the seed creates it, so
+ * re-seeding never re-links an unlinked skill. Other tables start empty.
  */
 
 export const DEFAULT_WORKSPACE_NAME = 'default';
@@ -175,7 +175,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     ]);
   }
 
-  // ---- built-in agents (the three starter presets) ----
+  // ---- built-in agents ----
   // Prompt bodies live in ./seed-prompts.ts (mirrored in docs/agent-prompts/*.md).
   const seedAgents: Array<typeof t.agents.$inferInsert> = [
     {
@@ -211,16 +211,79 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       version: 1,
       createdBy: userId,
     },
+    {
+      workspaceId,
+      name: 'Test Quality Reviewer',
+      description: 'Checks that tests would catch a break in the changed behaviour.',
+      provider: DEFAULT_PROVIDER,
+      model: DEFAULT_MODEL,
+      systemPrompt: TEST_QUALITY_REVIEWER_PROMPT,
+      enabled: true,
+      version: 1,
+      createdBy: userId,
+    },
+    {
+      workspaceId,
+      name: 'API Contract Reviewer',
+      description: 'Checks API changes from the point of view of existing clients.',
+      provider: DEFAULT_PROVIDER,
+      model: DEFAULT_MODEL,
+      systemPrompt: API_CONTRACT_REVIEWER_PROMPT,
+      enabled: true,
+      version: 1,
+      createdBy: userId,
+    },
   ];
+
+  // ---- built-in skills (bodies in ./seed-skills.ts) ----
+  const skillIds = new Map<string, string>();
+  for (const skill of Object.values(SEED_AGENT_SKILLS).flat()) {
+    skillIds.set(skill.name, await ensureSkill(db, workspaceId, skill));
+  }
+
   for (const a of seedAgents) {
     const [existing] = await db
       .select()
       .from(t.agents)
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, a.name)));
-    if (!existing) await db.insert(t.agents).values(a);
+    if (existing) continue;
+    // One transaction: an interrupted seed never leaves an agent without its links.
+    await db.transaction(async (tx) => {
+      const [agent] = await tx.insert(t.agents).values(a).returning();
+      const links = (SEED_AGENT_SKILLS[a.name] ?? []).map((skill, order) => ({
+        agentId: agent!.id,
+        skillId: skillIds.get(skill.name)!,
+        order,
+      }));
+      if (links.length > 0) await tx.insert(t.agentSkills).values(links);
+    });
   }
 
   return { workspaceId, userId };
+}
+
+/**
+ * Id of the workspace's skill with this name, creating it (with its version 1
+ * snapshot) when missing. An existing skill is never modified.
+ */
+async function ensureSkill(db: Db, workspaceId: string, skill: SeedSkill): Promise<string> {
+  const [existing] = await db
+    .select({ id: t.skills.id })
+    .from(t.skills)
+    .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.name, skill.name)))
+    .orderBy(t.skills.createdAt)
+    .limit(1);
+  if (existing) return existing.id;
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(t.skills)
+      .values({ ...skill, workspaceId, source: 'manual', enabled: true, version: 1 })
+      .returning({ id: t.skills.id });
+    await tx
+      .insert(t.skillVersions)
+      .values({ skillId: row!.id, version: 1, body: skill.body, note: 'Initial version' });
+    return row!.id;
+  });
 }
 
 // CLI entrypoint

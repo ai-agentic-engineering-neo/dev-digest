@@ -21,6 +21,9 @@ Only Postgres runs in Docker; API and web run on the host.
 - Whole stack from zero: `./scripts/dev.sh` (`--no-seed`, `--no-client`, `--db-only`)
 - Isolated e2e stack (own ports, own DB): `./scripts/e2e.sh`
 - Tests and builds: per package, see that package's `CLAUDE.md`
+- A hook checks `git push` / `gh pr create|ready|merge` (secrets, layers, known criticals; a PR also needs
+  big or risky changes reviewed). Just run the command; if it blocks for review, ask the user to run
+  `/pr-self-review`. Never edit the gate or its `config.json` to get past it.
 
 ## Cross-package gotchas
 - Packages link through **tsconfig path aliases to source**, not published modules:
@@ -43,6 +46,7 @@ Only Postgres runs in Docker; API and web run on the host.
 - Product, roadmap, quick start, troubleshooting → `README.md`
 - Test strategy, suite map, CI workflows → `TESTING.md`
 - Writing or tuning agent system prompts → `docs/agent-prompts/`
+- Architecture decisions and their trade-offs (e.g. server onion layering) → `docs/adr/`
 - Every package has the same set:
   - `README.md`: what the package is and how it is wired (diagrams live here)
   - `docs/`: deep dives on how things work today

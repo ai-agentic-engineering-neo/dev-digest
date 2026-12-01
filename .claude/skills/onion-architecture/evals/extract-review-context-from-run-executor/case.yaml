@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: extract-review-context-from-run-executor
+expected_outcome: |
+  Context gathering extracted into application (use case/service) depending on a narrow RepoIntel-like port; pure formatting in domain; executor calls it; unit tests use in-memory fakes, no Container/Postgres.

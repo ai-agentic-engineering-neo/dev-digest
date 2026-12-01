@@ -1,0 +1,41 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  wrap: { maxWidth: 680 } satisfies CSSProperties,
+  loading: { maxWidth: 680, display: "flex", flexDirection: "column", gap: 6 } satisfies CSSProperties,
+  header: { display: "flex", alignItems: "center", gap: 10, marginBottom: 14 } satisfies CSSProperties,
+  h2: { fontSize: 16, fontWeight: 700 } satisfies CSSProperties,
+  filter: {
+    marginLeft: "auto",
+    display: "flex",
+    alignItems: "center",
+    gap: 7,
+    width: 200,
+    padding: "5px 10px",
+    borderRadius: 7,
+    border: "1px solid var(--border)",
+    background: "var(--bg-surface)",
+    color: "var(--text-muted)",
+  } satisfies CSSProperties,
+  filterInput: {
+    flex: 1,
+    minWidth: 0,
+    padding: 0,
+    fontSize: 12,
+    background: "transparent",
+    border: "none",
+    outline: "none",
+    color: "var(--text-primary)",
+  } satisfies CSSProperties,
+  hint: { fontSize: 12.5, color: "var(--text-muted)", marginBottom: 14 } satisfies CSSProperties,
+  empty: { fontSize: 13, color: "var(--text-muted)" } satisfies CSSProperties,
+  list: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 } satisfies CSSProperties,
+  srOnly: {
+    position: "absolute",
+    width: 1,
+    height: 1,
+    overflow: "hidden",
+    clipPath: "inset(50%)",
+    whiteSpace: "nowrap",
+  } satisfies CSSProperties,
+} as const;

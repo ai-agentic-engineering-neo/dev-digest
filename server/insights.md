@@ -11,6 +11,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 ## What Works
 <!-- Approaches and solutions that proved effective here. -->
 
+### 2026-11-29 — test a lock race deterministically by queueing both requests behind the lock
+**Where:** `server/test/conventions.it.test.ts:236` (`waitForLockQueue`)
+**Symptom:** firing PATCH and re-scan with `Promise.all` against real Postgres may not overlap, and one valid order answers `convention_not_found`.
+**Cause:** the order of two independent requests is not controlled.
+**Do instead:** hold the advisory lock in a test transaction, start request A, wait until `pg_locks` shows one ungranted `advisory` lock, start B, wait for two, then commit. `startPg` has a pool of 5 connections.
+
 ## What Doesn't Work
 <!-- Dead ends, rejected approaches, antipatterns: what was tried, why it failed, what to do instead. Most valuable section. -->
 
@@ -63,6 +69,18 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** `DELETE /reviews/:id` removes the review and its findings but leaves the `agent_runs` row `done`; a "latest done run" picked from `agent_runs` alone selects the now-empty run.
 **Do instead:** any run-based aggregate that reads review content must inner-join `reviews` on `reviews.run_id = agent_runs.id AND kind = 'review'` before picking the latest run. Cost stays run-based (the money was spent). Test: `server/test/pulls-findings.it.test.ts`.
 
+### 2026-11-28 — clone dirs are shared by every workspace that adds the same repo
+**Where:** `server/src/adapters/git/simple-git.ts:124` (`SimpleGitClient.clonePathFor`), `server/src/db/schema/repos.ts:22` (`repos_ws_fullname_uq`)
+**Symptom:** deleting a repo's clone on `DELETE /repos/:id` would break the same repo in another workspace.
+**Cause:** the clone path is `<cloneDir>/<owner>/<name>` with no workspace segment, while `repos` is unique only per `(workspace_id, full_name)`.
+**Do instead:** before removing or rewriting a clone, check that no other `repos` row (any workspace) still has that `owner/name`.
+
+### 2026-11-29 — a review of a PR whose base is not in the clone has an empty diff until the PR page was opened
+**Where:** `server/src/modules/reviews/diff-loader.ts:12` (`loadDiff`), `server/src/modules/pulls/routes.ts:233` (`/pulls/:id`)
+**Symptom:** a listed PR with a base such as `v5` has 0 rows in `pr_files`, so a run started before its page was opened would review nothing (read from the code and the dev DB, not reproduced).
+**Cause:** clones are shallow, `git diff base...head` fails or is empty, and the fallback rebuilds the diff from `pr_files`, which only `GET /pulls/:id` fills.
+**Do instead:** open the PR page (or call `GET /pulls/:id`) and check the file list before running a review on such a PR.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 
@@ -77,6 +95,60 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** `grep -n PromptCache platform/model-router.ts` prints nothing; `file` reports `data`.
 **Cause:** `hashKey` joins its parts with a raw NUL byte typed into the source (not the `'\0'` escape), so grep treats the file as binary.
 **Do instead:** use `grep -a` (or the Grep tool) for this file.
+
+### 2026-11-28 — dependency-cruiser `exclude` silently disables rules on excluded targets
+**Where:** `.claude/skills/onion-architecture/assets/dependency-cruiser.cjs:110` (`options.doNotFollow`)
+**Symptom:** a rule forbidding `domain/` → `@devdigest/shared` (or → `drizzle-orm` types) never fired, although such imports existed.
+**Cause:** modules matched by `options.exclude` (e.g. `^src/vendor/`, `\.d\.ts$`) are dropped from the graph, so no dependency points at them and `to:` rules cannot match.
+**Do instead:** put such paths in `doNotFollow`, keep `exclude` for things nothing should depend on (`src/db/migrations`). Verify a new rule with a fixture import before trusting a green run.
+
+### 2026-11-28 — `pnpm typecheck` does not type-check `server/test/**`
+**Where:** `server/tsconfig.json:28` (`include: ["src/**/*.ts"]`)
+**Symptom:** a test file with a type error passes `pnpm typecheck`; vitest (esbuild) runs it without type-checking too.
+**Cause:** the server tsconfig includes only `src/`.
+**Do instead:** when a change touches tests or test helpers, also run `pnpm exec tsc --noEmit -p tsconfig.json` with the test files added (e.g. a temporary `tsconfig.test.json` extending it with `"include": ["src", "test"]`), or rely on the tests actually executing the changed paths.
+
+### 2026-11-29 — a route plugin with a second parameter is not a `FastifyPluginAsync`
+**Where:** `server/src/modules/repos/index.ts:18` (`createReposModule` → `routes`)
+**Symptom:** `app.register(reposRoutes)` fails to type-check (`TS2322 … not assignable to FastifyPluginAsync`) once the plugin is `(app, service) => …`.
+**Cause:** Fastify passes plugin *options* as the second argument; a service parameter there is not options.
+**Do instead:** keep `routes(app, deps)` a plain function and expose `routes: async (app: FastifyInstance) => routes(app, service)` from the module factory; register that in `src/composition.ts`.
+
+### 2026-11-29 — `import type` cycles still fail `pnpm arch:check` (`no-circular`)
+**Where:** `server/.dependency-cruiser.cjs:126` (`tsPreCompilationDeps`), `server/src/modules/reviews/runtime.ts:8` (`ReviewsRuntime`)
+**Symptom:** a shared type exported from `reviews/service.ts` and imported by `run-executor.ts` (which `service.ts` imports) is a cycle for dependency-cruiser, although `tsc` accepts it and the JS has no import.
+**Cause:** `tsPreCompilationDeps: true` makes type-only imports edges of the graph.
+**Do instead:** put a type shared by two files that import each other in its own file (or in `application/ports.ts`), not in either of them.
+
+### 2026-11-29 — `fflate` `unzipSync` trusts the size the zip declares
+**Where:** `server/src/modules/skills/infrastructure/zip-archive.reader.ts:77` (`readEntry`)
+**Symptom:** a size limit checked on the declared `originalSize` does not protect against a zip bomb, and a false size truncates the output silently.
+**Cause:** fflate 0.8.3 `unzipSync` inflates into a buffer of the declared size.
+**Do instead:** for untrusted archives use the streaming `Inflate` with small input chunks, count the real output and stop at the limit, as `readEntry` does.
+
+### 2026-11-29 — `db:generate` does not clean data before a new unique index
+**Where:** `server/src/db/migrations/0012_low_ronan.sql:3` (`DO $$` dedupe block), `server/test/skills-name-migration.it.test.ts`
+**Symptom:** a generated `CREATE UNIQUE INDEX` fails to apply on any DB that already holds duplicates.
+**Cause:** drizzle-kit emits only the schema change.
+**Do instead:** hand-add the dedupe statement before the index in the new (not yet applied) SQL file, and test it by applying the earlier migrations, inserting duplicates, then applying the new one, as the test does.
+
+### 2026-11-29 — a zod response schema drops unknown fields and 500s on a type mismatch
+**Where:** `server/src/modules/agents/routes.ts:97` (`schema.response`)
+**Symptom:** after adding `schema.response`, a field disappears from the JSON, or the route answers 500.
+**Cause:** `fastify-type-provider-zod` `createSerializerCompiler` `safeParse`s the raw handler result.
+**Do instead:** make the schema cover every field the client reads, use `z.date()` for a `Date` value, and assert the fields in an integration test.
+
+### 2026-11-29 — the openai SDK `timeout` stops counting once response headers arrive
+**Where:** `reviewer-core/src/llm/openrouter.ts:78` (`OpenRouterProvider` constructor, `timeout`)
+**Symptom:** the 90 s limit does not bound a response whose headers came early and whose body is slow.
+**Cause:** openai 4.104.0 `fetchWithTimeout` (`core.js`) clears the timer as soon as `fetch` resolves. This narrows the reviewer-core insight "`OpenRouterProvider` ignores the per-request `timeoutMs`", which says a long generation is cut at 90 s.
+**Do instead:** do not rely on it as a total deadline; bound the answer with `maxTokens`, or pass an abort signal if a hard limit is needed.
+
+### 2026-11-29 — type-checking `server/test` shows errors that predate your change
+**Where:** `server/test/prompt-callers.test.ts:29`, `server/test/settings-test-connection.test.ts:4`, `server/test/repo-intel-facade-degraded.test.ts:112`
+**Symptom:** with `"include": ["src", "test"]`, `tsc` fails in five files (also `adapters.test.ts`, `agents-versions.it.test.ts`).
+**Cause:** tests are never type-checked (see "`pnpm typecheck` does not type-check `server/test/**`").
+**Do instead:** read the output for the files you touched; zero errors overall is not the baseline.
 
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
@@ -104,3 +176,9 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** (found by reading the code, not reproduced) a cancelled run keeps going and later shows `done`, with a review and findings.
 **Cause:** `cancelRun` sets the cancel flag, awaits `cancelRunIfRunning`, then immediately calls `runBus.complete`, which deletes the flag. The runner reads the flag only synchronously at chunk checkpoints, so it sees it only if a checkpoint lands inside that one-UPDATE window. Every later checkpoint (all map-reduce chunks, the single-pass one if not yet reached) sees `false`. When the runner finishes, `completeAgentRun` (no `status = 'running'` guard) overwrites `cancelled` with `done`.
 **Do instead:** open. Keep the flag until the runner exits (do not clear it in `complete`, or clear it from the executor's `finally`), and guard `completeAgentRun('done')` with `status = 'running'`. Documented in `server/docs/run-events-and-trace.md` (Pitfalls).
+
+### 2026-11-29 — a conventions scan can fail once and the cause is only in the API log
+**Where:** `server/src/modules/conventions/infrastructure/llm-convention.extractor.ts:64` (`LlmConventionExtractor.extract`, `maxTokens: 4000`)
+**Symptom:** on `pmndrs/zustand` with `deepseek/deepseek-v4-flash`, 1 of 3 scans ended in `conventions_extraction_failed` after tens of seconds; the other two succeeded with the same input.
+**Cause:** unknown (the log line was not read). Candidates: JSON truncated at `maxTokens`, the 90 s OpenRouter cut, or a schema miss with `maxRetries: 0`.
+**Do instead:** open. Read the `conventions: extraction failed` log line first; raise `maxTokens` to 6000 only if it shows truncated JSON (`specs/m2-conventions.md`).

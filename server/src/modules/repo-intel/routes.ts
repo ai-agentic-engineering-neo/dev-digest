@@ -1,66 +1,51 @@
 /**
  * repo-intel HTTP module.
  *
- *   GET  /repos/:id/index-state  → IndexState (always works; degraded on missing data)
+ *   GET  /repos/:id/index-state  → IndexState (degraded on missing data; 404 if the repo is not in the workspace)
  *   POST /repos/:id/resync       → enqueues a RESYNC_JOB_KIND job (202 + job id):
  *                                  fetch latest from origin + incremental reindex.
  *
- * Job-handler registration lives here: this plugin runs once at app boot and
- * calls `RepoIntelService.registerIndexJobHandlers()` so INDEX/REFRESH jobs
- * enqueued by `repos/service.ts` (after clone / on refresh) have a handler
- * to run against. Mirrors the `RepoService.registerCloneJobHandler()` shape.
+ * Job handlers (INDEX/REFRESH/RESYNC) are NOT registered here: the module's
+ * `registerJobs` (index.ts) does it, called once by `src/composition.ts`
+ * before any route is registered.
  */
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
-import { RepoIntelService } from './service.js';
-import { RESYNC_JOB_KIND } from './constants.js';
-import type { IndexState } from './types.js';
+import type { GetIndexState } from './application/get-index-state.js';
+import type { RequestResync } from './application/request-resync.js';
+import { IndexStateResponse, ResyncAcceptedResponse } from './http/schemas.js';
 
-export default async function repoIntelRoutes(appBase: FastifyInstance) {
+/** Both routes 404 when the repo is not in the caller's workspace. */
+export default async function repoIntelRoutes(
+  appBase: FastifyInstance,
+  useCases: { getIndexState: GetIndexState; requestResync: RequestResync },
+) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const { container } = app;
-  // Register the INDEX/REFRESH handlers exactly once at module load. Using a
-  // local service here (instead of `container.repoIntel`) is fine — the
-  // JobRunner stores the handler closure, not the service instance, and the
-  // lazy `container.repoIntel` getter constructs its own service for read
-  // calls. Both share the same DB, so behaviour is identical.
-  const service = new RepoIntelService(container);
-  service.registerIndexJobHandlers();
 
   app.get(
     '/repos/:id/index-state',
-    { schema: { params: IdParams } },
-    async (req): Promise<IndexState> => {
-      // Resolve tenancy so the request is workspace-scoped even though the
-      // facade itself is tenant-agnostic (consistent with blast routes).
-      await getContext(container, req);
-      return container.repoIntel.getIndexState(req.params.id);
+    { schema: { params: IdParams, response: { 200: IndexStateResponse } } },
+    async (req) => {
+      const { workspaceId } = await getContext(container, req);
+      return useCases.getIndexState.execute({ workspaceId, repoId: req.params.id });
     },
   );
 
   app.post(
     '/repos/:id/resync',
-    { schema: { params: IdParams } },
+    { schema: { params: IdParams, response: { 202: ResyncAcceptedResponse } } },
     async (req, reply) => {
       const { workspaceId } = await getContext(container, req);
-      // 202 even when enqueue fails (no handler / DB hiccup) so the UI can
-      // still poll /index-state without an inline error path. The actual
+      // 202 even when enqueue fails so the UI can still poll /index-state; the
       // outcome shows up in `repo_index_state` once the worker runs.
-      let jobId: string | null = null;
-      try {
-        const job = await container.jobs.enqueue(workspaceId, RESYNC_JOB_KIND, {
-          repoId: req.params.id,
-        });
-        jobId = job.id;
-      } catch {
-        // swallow — degraded path
-      }
+      const { jobId } = await useCases.requestResync.execute({ workspaceId, repoId: req.params.id });
       reply.code(202);
       return jobId
-        ? { status: 'accepted', jobId }
-        : { status: 'accepted', degraded: true, reason: 'no_handler' };
+        ? { status: 'accepted' as const, jobId }
+        : { status: 'accepted' as const, degraded: true as const, reason: 'no_handler' as const };
     },
   );
 }

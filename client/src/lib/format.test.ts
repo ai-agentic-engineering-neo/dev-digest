@@ -1,5 +1,16 @@
 import { describe, it, expect } from "vitest";
-import { formatUsd, formatTokensCompact, formatTokenFlow, formatTokensTotal } from "./format";
+import {
+  formatPercent,
+  formatUsd,
+  formatTokensCompact,
+  formatTokenFlow,
+  formatTokensTotal,
+  formatDateTime,
+  formatDay,
+  formatTime,
+  EMPTY,
+  relativeTime,
+} from "./format";
 
 describe("formatUsd", () => {
   it("null/undefined → em dash, never $0.00", () => {
@@ -28,5 +39,48 @@ describe("token formatters", () => {
     expect(formatTokenFlow(null, 1)).toBe("—");
     expect(formatTokensTotal(8000, 1119)).toBe("9,119 tok");
     expect(formatTokensTotal(null, null)).toBe("—");
+  });
+});
+
+describe("date formatters", () => {
+  const iso = "2026-11-29T15:04:05Z";
+  it("null/undefined → em dash", () => {
+    for (const f of [formatDateTime, formatTime, formatDay]) {
+      expect(f(null)).toBe(EMPTY);
+      expect(f(undefined)).toBe(EMPTY);
+    }
+  });
+  it("empty or unparseable input is returned unchanged", () => {
+    for (const f of [formatDateTime, formatTime, formatDay]) {
+      expect(f("")).toBe("");
+      expect(f("not a date")).toBe("not a date");
+    }
+  });
+  it("formats valid ISO with the locale formatters", () => {
+    expect(formatDateTime(iso)).toBe(new Date(iso).toLocaleString());
+    expect(formatTime(iso)).toBe(new Date(iso).toLocaleTimeString());
+  });
+  it("pads the local calendar day", () => {
+    expect(formatDay(new Date(2026, 0, 5, 12).toISOString())).toBe("2026-01-05");
+  });
+});
+
+describe("formatPercent", () => {
+  it("rounds a fraction and shows a dash for no data", () => {
+    expect(formatPercent(0.425)).toBe("43%");
+    expect(formatPercent(0)).toBe("0%");
+    expect(formatPercent(null)).toBe("—");
+  });
+});
+
+describe("relativeTime", () => {
+  it("rounds to minutes, hours and days", () => {
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    expect(relativeTime(ago(0))).toBe("now");
+    expect(relativeTime(ago(19))).toBe("19m");
+    expect(relativeTime(ago(180))).toBe("3h");
+    expect(relativeTime(ago(2880))).toBe("2d");
+    expect(relativeTime(null)).toBe("—");
+    expect(relativeTime("nonsense")).toBe("—");
   });
 });

@@ -9,17 +9,20 @@
     "menu": {
       "fromFile": "Import from file",
       "fromUrl": "Import from URL",
-      "community": "Search community skills…"
+      "community": "Search community skills…",
+      "fromScratch": "Create from scratch"
     },
     "empty": {
       "title": "No skills yet",
-      "body": "Import a skill from a file, a URL, or the community catalog.",
-      "cta": "Import from file"
+      "body": "A skill is a reusable instruction you attach to agents. Create one or import it from a file.",
+      "cta": "Create from scratch",
+      "import": "Import from file"
     },
     "selectPrompt": {
       "title": "Select a skill",
-      "body": "Pick a skill on the left to preview its body."
-    }
+      "body": "Pick a skill on the left to view and edit it."
+    },
+    "noMatch": "No skills match your search."
   },
   "detail": {
     "crumbSkill": "Skill",
@@ -28,6 +31,15 @@
     "notFound": {
       "title": "Skill not found",
       "body": "It may have been deleted."
+    },
+    "runOnEvals": "Run on evals",
+    "evalsSoon": "Coming with Evals",
+    "tabs": {
+      "config": "Config",
+      "preview": "Preview",
+      "evals": "Evals",
+      "stats": "Stats",
+      "versions": "Versions"
     }
   },
   "drawer": {
@@ -84,8 +96,14 @@
       "manual": "Manual",
       "extracted": "Extracted",
       "community": "Community",
-      "imported_url": "Imported"
-    }
+      "imported_url": "Imported",
+      "imported_file": "Imported"
+    },
+    "usedBy": "{count, plural, one {# agent} other {# agents}}",
+    "pull": "{value} pull",
+    "accept": "{value} accept",
+    "noDescription": "No description",
+    "enabledToggle": "Enable {name}"
   },
   "preview": {
     "untrustedBadge": "untrusted source",
@@ -97,5 +115,115 @@
     "bodyLabel": "Skill body (Markdown)",
     "bodyHint": "Saving a changed body creates a new immutable version.",
     "version": "v{version}"
+  },
+  "config": {
+    "title": "Configuration",
+    "newTitle": "New skill",
+    "enabled": "Enabled",
+    "name": "Name",
+    "namePlaceholder": "uncovered-branch-gate",
+    "nameTaken": "A skill with this name already exists.",
+    "description": "Description",
+    "descriptionHint": "The description is the skill’s interface — write it as a directive: “Flag X when Y”.",
+    "descriptionPlaceholder": "Flag X when Y",
+    "type": "Type",
+    "body": "Skill body",
+    "bodyHint": "Sent to the model together with the name, type and description. The body is where the instructions go.",
+    "note": "Change note",
+    "noteHint": "Optional — shown in the version history.",
+    "notePlaceholder": "What changed and why",
+    "save": "Save skill",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "saved": "Skill saved (v{version})",
+    "snapshotNote": "Saving snapshots the body as <version>v{next}</version>",
+    "delete": "Delete skill",
+    "deleteHint": "Removes it from all agents. This can’t be undone.",
+    "deleteAction": "Delete",
+    "deleteTitle": "Delete skill?",
+    "deleteBody": "“{name}” and its version history will be deleted, and it will be detached from every agent. This cannot be undone.",
+    "deleteConfirm": "Delete",
+    "deleted": "Skill deleted"
+  },
+  "editor": {
+    "untitled": "untitled",
+    "unsaved": "unsaved",
+    "tokens": "{count, plural, one {# token} other {# tokens}}",
+    "tokensPending": "counting tokens…",
+    "placeholder": "# Rule\nDescribe the rule…",
+    "tooLong": "The body is limited to {max, number} characters ({count, number} now)."
+  },
+  "previewTab": {
+    "title": "Preview",
+    "caption": "Rendered as the reviewing agent receives it.",
+    "unsaved": "Showing the saved version — you have unsaved edits in Config."
+  },
+  "evals": {
+    "title": "Evals",
+    "body": "Running a skill against eval cases is coming with Evals."
+  },
+  "stats": {
+    "loadError": "Could not load skill stats.",
+    "usedBy": "Used by",
+    "usedByUnit": "{count, plural, one {agent} other {agents}}",
+    "pullRate": "Pull frequency",
+    "acceptRate": "Accept rate",
+    "findings": "Findings (30d)",
+    "inRuns": "in runs with this skill",
+    "agentsTitle": "Agents using this skill",
+    "empty": {
+      "title": "No usage yet",
+      "body": "This skill isn’t enabled on any agent. Add it to an agent to start collecting stats."
+    },
+    "open": "Open",
+    "openAgent": "Open {name}",
+    "categoryTitle": "Findings by category",
+    "noFindings": "No findings yet."
+  },
+  "versions": {
+    "loadError": "Could not load the version history.",
+    "title": "Version history",
+    "count": "{count, plural, one {# version} other {# versions}}",
+    "explain": "Every body change is snapshotted so eval runs stay reproducible against the exact text they scored.",
+    "current": "Current",
+    "noNote": "No note",
+    "diff": "Diff",
+    "restore": "Restore",
+    "diffVersion": "Diff v{version}",
+    "restoreVersion": "Restore v{version}",
+    "diffTitle": "Changes from v{from} to v{to} (current)",
+    "identical": "No differences in the body.",
+    "restoreTitle": "Restore v{version}?",
+    "restoreBody": "A new version will be created with the body of v{version}. The history is kept.",
+    "restoreDraft": "You have unsaved edits to this skill’s body. They are kept in Config and would overwrite the restored body if you save them.",
+    "restoreConfirm": "Restore",
+    "cancel": "Cancel",
+    "restored": "Restored v{version} as a new version"
+  },
+  "import": {
+    "title": "Import a skill",
+    "pickSubtitle": "Choose a Markdown file or a .zip archive",
+    "previewSubtitle": "Check what will be saved from {filename}",
+    "fileLabel": "Skill file",
+    "fileHint": ".md or .zip, up to 2 MB. Nothing is saved until you confirm.",
+    "reading": "Reading file…",
+    "tooLarge": "The file is larger than 2 MB.",
+    "emptyFile": "The file is empty.",
+    "badType": "Only .md and .zip files can be imported.",
+    "readFailed": "Could not read the file.",
+    "trustTitle": "Review before saving",
+    "trustBody": "Someone else’s skill is someone else’s instructions in your agent’s prompt. Read the body before you save it.",
+    "bodyLabel": "Body",
+    "ignoredTitle": "Ignored files — not extracted, never executed",
+    "reason": {
+      "executable": "executable",
+      "unsupported": "unsupported"
+    },
+    "invalid": "A name (1–80 characters), a description of up to 500 and a body of 1–32,000 characters are required.",
+    "back": "Back",
+    "cancel": "Cancel",
+    "save": "Save skill",
+    "saving": "Saving…",
+    "saved": "Imported “{name}”"
   }
 }

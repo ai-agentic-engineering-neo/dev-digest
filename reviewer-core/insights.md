@@ -42,6 +42,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** no workspace; the zod pin avoids two zod instances (which breaks `instanceof ZodError`).
 **Fix / status:** by design. The client copy of contracts is not what this package sees.
 
+### 2026-11-29 — `OpenRouterProvider` ignores the per-request `timeoutMs`
+**Where:** `reviewer-core/src/llm/openrouter.ts:54` (`OpenRouterProvider` constructor), `reviewer-core/src/llm/openrouter.ts:59` (`completeStructured`)
+**Symptom:** a longer `timeoutMs` on a `StructuredRequest` has no effect; a long generation is cut at 90 s and retried (read from the code, not reproduced).
+**Cause:** only the constructor option sets the SDK timeout and transport retries (default 2); `completeStructured` reads `maxRetries` (schema reprompts) but never `req.timeoutMs`, and `Container.buildLlm` passes neither.
+**Do instead:** bound the answer (`maxTokens`, a cap on items in the prompt) so it fits in 90 s, or change the provider; `maxRetries: 0` does not turn off the transport retries.
+
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 

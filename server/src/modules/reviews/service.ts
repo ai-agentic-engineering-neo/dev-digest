@@ -1,7 +1,9 @@
-import type { Container } from '../../platform/container.js';
+import type { ReviewsRuntime } from './runtime.js';
 import type { FindingActionKind, RunEventKind, RunTrace } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import type { AgentRow } from '../../db/rows.js';
+import type { ReviewAgents, ReviewRepoIntel } from './application/ports.js';
+import type { RunSkills } from './application/run-skills.js';
 import { ReviewRepository } from './repository.js';
 import { type ReviewDto, type ReviewDtoFinding } from './helpers.js';
 import { ReviewRunExecutor, type Logger } from './run-executor.js';
@@ -27,13 +29,23 @@ export type { ReviewDto, ReviewDtoFinding } from './helpers.js';
  */
 export class ReviewService {
   private repo: ReviewRepository;
-  private agents: Container['agentsRepo'];
+  private agents: ReviewAgents<AgentRow>;
   private executor: ReviewRunExecutor;
 
-  constructor(private container: Container) {
+  /** `deps` are other modules' facades, passed in by `src/composition.ts`. */
+  constructor(
+    private container: ReviewsRuntime,
+    deps: { agents: ReviewAgents<AgentRow>; repoIntel: ReviewRepoIntel; runSkills: RunSkills },
+  ) {
     this.repo = new ReviewRepository(container.db);
-    this.agents = container.agentsRepo;
-    this.executor = new ReviewRunExecutor(container, this.repo, this.agents);
+    this.agents = deps.agents;
+    this.executor = new ReviewRunExecutor(
+      container,
+      this.repo,
+      this.agents,
+      deps.repoIntel,
+      deps.runSkills,
+    );
   }
 
   // ===========================================================================
@@ -53,7 +65,7 @@ export class ReviewService {
       if (!agent) throw new NotFoundError('Agent not found');
       return [agent];
     }
-    throw new AppError('invalid_run_request', 'Provide agentId or all:true', 400);
+    throw new AppError('invalid_run_request', 'Provide agentId or all:true');
   }
 
   /** Delete a whole review run (one agent's pass) + its findings (cascade). */

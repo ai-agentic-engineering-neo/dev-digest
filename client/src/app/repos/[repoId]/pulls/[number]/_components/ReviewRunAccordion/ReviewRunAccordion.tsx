@@ -6,22 +6,16 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import { Icon, Badge } from "@devdigest/ui";
 import type { ReviewRecord, RunSummary, Verdict } from "@devdigest/shared";
 import { FindingsPanel } from "../FindingsPanel";
 import { VerdictBanner } from "../VerdictBanner";
-import { useDeleteReview } from "../../../../../../../lib/hooks/reviews";
+import { useDeleteReview } from "@/lib/hooks/reviews";
+import { formatDateTime } from "@/lib/format";
+import { VERDICT_META } from "@/app/repos/[repoId]/pulls/[number]/constants";
+import { countBlockers } from "./helpers";
 
-const VERDICT_COLOR: Record<string, string> = {
-  request_changes: "var(--crit)",
-  comment: "var(--warn)",
-  approve: "var(--ok)",
-};
-
-function formatWhen(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
-}
 
 export function ReviewRunAccordion({
   review,
@@ -45,6 +39,7 @@ export function ReviewRunAccordion({
   /** The agent run behind this review (matched by run_id) — source of the cost line. */
   run?: RunSummary | null;
 }) {
+  const t = useTranslations("prReview");
   const [open, setOpen] = React.useState(defaultOpen);
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   React.useEffect(() => {
@@ -56,8 +51,9 @@ export function ReviewRunAccordion({
   }, [targetRunId, targetNonce, review.run_id]);
   const del = useDeleteReview(prId);
   const findings = review.findings;
-  const blockers = findings.filter((f) => f.severity === "CRITICAL" && !f.dismissed_at).length;
-  const verdictColor = review.verdict ? VERDICT_COLOR[review.verdict] ?? "var(--text-muted)" : "var(--text-muted)";
+  const blockers = run?.blockers ?? countBlockers(findings);
+  const verdictMeta = review.verdict ? VERDICT_META[review.verdict as Verdict] : undefined;
+  const verdictColor = verdictMeta?.c ?? "var(--text-muted)";
 
   return (
     <div
@@ -93,7 +89,7 @@ export function ReviewRunAccordion({
         <span style={{ fontWeight: 600, fontSize: 14 }}>{review.agent_name ?? "Agent"}</span>
         {review.verdict && (
           <Badge color={verdictColor} bg="transparent">
-            {review.verdict.replace("_", " ")}
+            {verdictMeta ? t(`verdict.${verdictMeta.labelKey}`) : review.verdict}
           </Badge>
         )}
         <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
@@ -107,7 +103,7 @@ export function ReviewRunAccordion({
           </Badge>
         )}
         <span className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
-          {formatWhen(review.created_at)}
+          {formatDateTime(review.created_at)}
         </span>
         <button
           onClick={(e) => {
@@ -163,4 +159,3 @@ export function ReviewRunAccordion({
   );
 }
 
-export default ReviewRunAccordion;

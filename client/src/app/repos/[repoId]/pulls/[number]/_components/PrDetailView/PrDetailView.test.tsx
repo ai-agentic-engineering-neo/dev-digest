@@ -34,6 +34,7 @@ vi.mock("@/lib/hooks/reviews", () => ({
   useDeleteRun: () => ({ mutate: vi.fn() }),
   useInvalidatePrRuns: () => ({ invalidateActiveRuns: vi.fn(), invalidateRunHistory: vi.fn() }),
 }));
+vi.mock("@/lib/hooks/intent", () => ({ useInvalidatePrIntent: () => vi.fn() }));
 vi.mock("@/lib/repo-context", () => ({
   useActiveRepo: () => ({ activeRepo: { full_name: "acme/payments-api" } }),
   useRepoNotFound: () => false,

@@ -26,6 +26,7 @@ import {
   useDeleteRun,
   useInvalidatePrRuns,
 } from "@/lib/hooks/reviews";
+import { useInvalidatePrIntent } from "@/lib/hooks/intent";
 import { useActiveRepo, useRepoNotFound } from "@/lib/repo-context";
 import { ApiError } from "@/lib/api";
 import { githubPrUrl } from "@/lib/github-urls";
@@ -66,6 +67,8 @@ export function PrDetailView() {
   // When a run settles (done OR failed) refresh the run history too, so a
   // just-failed run shows up in "Run history" immediately — no page reload.
   const { invalidateActiveRuns, invalidateRunHistory } = useInvalidatePrRuns(prId);
+  // A run derives/refreshes the PR intent first; refetch the Overview card when it settles.
+  const invalidateIntent = useInvalidatePrIntent(prId);
 
   const tab = search.get("tab") ?? "overview";
   // ?trace= comes from a (possibly shared) URL and lands in an API path: uuid only.
@@ -194,6 +197,7 @@ export function PrDetailView() {
             onRunDone={() => {
               invalidateActiveRuns();
               invalidateRunHistory();
+              invalidateIntent();
               refetchReviews();
             }}
           />

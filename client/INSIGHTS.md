@@ -165,6 +165,11 @@ actionable cold.
 **Rule:** ALWAYS read a picked / dropped file through `FileReader.readAsText` — because it works in browsers and in jsdom, so the same code path is tested.
 **Evidence:** `client/src/app/skills/_components/CreateSkillModal/helpers.ts` → `readAsText()`, `readSkillFile()` | test `helpers.test.ts` "readSkillFile reads a Markdown file"
 
+### 2026-12-01 — PR bodies mix markdown with raw HTML; `<Markdown>` shows the tags literally
+**Insight:** Dependabot bodies use `<details>/<h2>/<li>/<code>`; react-markdown without rehype-raw prints them as text, and the old `pre-wrap` div printed everything raw.
+**Rule:** ALWAYS run a PR body through `descriptionToMarkdown` (linear regexes, no raw HTML kept) and render it with the shared `<Markdown>` — because enabling raw HTML would open an XSS path from untrusted PR text.
+**Evidence:** `OverviewTab/helpers.ts` + `helpers.test.ts` (incl. a linear-time test on unclosed tags)
+
 ## Recurring Errors & Fixes
 
 ### 2026-11-22 — "borderColor … conflicting borderLeftColor" warning in FindingsPanel tests is pre-existing

@@ -7,7 +7,7 @@ import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
 import { REVIEW_STRATEGY } from './constants.js';
 import { skillPromptBlocks, skillsLogLine, taskLine } from './helpers.js';
-import type { PromptSkillsSource } from './ports.js';
+import type { PromptSkillsSource, PrIntentProvider } from './ports.js';
 import { loadDiff } from './diff-loader.js';
 import { makePromptLogHook } from './prompt-log.js';
 
@@ -48,6 +48,7 @@ export class ReviewRunExecutor {
     private repo: ReviewRepository,
     private agents: Container['agentsRepo'],
     private skills: PromptSkillsSource,
+    private intent?: PrIntentProvider,
   ) {}
 
   /**
@@ -108,6 +109,21 @@ export class ReviewRunExecutor {
     }
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
+    // Intent Layer: derive (or reuse the cached) PR intent ONCE for all agents.
+    // Never fatal — without it the prompt is identical to the pre-intent one.
+    let intent: Awaited<ReturnType<PrIntentProvider['ensure']>> | null = null;
+    if (this.intent) {
+      try {
+        intent = await this.intent.ensure(workspaceId, pull.id, { diff, log: runLog });
+      } catch (err) {
+        runLog.info('Intent unavailable — continuing without it');
+        logger?.info(
+          { prId: pull.id, err: (err as Error).message },
+          'review: intent unavailable, continuing without it',
+        );
+      }
+    }
+
     for (const { agent, runId } of jobs) {
       const agentStart = Date.now();
       logger?.info(
@@ -115,7 +131,7 @@ export class ReviewRunExecutor {
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, logger);
+        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, intent, logger);
         logger?.info(
           {
             runId,
@@ -147,6 +163,7 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     runId: string,
     parentLog: RunLogger,
+    intent: Awaited<ReturnType<PrIntentProvider['ensure']>> | null,
     logger?: Logger,
   ): Promise<RunOutcome> {
     const start = Date.now();
@@ -216,6 +233,9 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        // Intent Layer — derived by a separate model from untrusted text; the
+        // prompt builder wraps it as untrusted. Omitted when unavailable.
+        ...(intent ? { intent: intent.prompt } : {}),
         task,
         // Content-free prompt metadata → allowlisted structured log (verbose
         // only on a local dev server; see config.promptLogVerbose).
@@ -299,6 +319,7 @@ export class ReviewRunExecutor {
         raw_output: outcome.raw,
         memory_pulled: [],
         specs_read: [],
+        intent: intent?.trace ?? null,
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),

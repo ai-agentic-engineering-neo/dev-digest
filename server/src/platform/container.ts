@@ -33,6 +33,14 @@ import { TiktokenTokenizer } from '../adapters/tokenizer/index.js';
 import type { DepGraph, Tokenizer } from '../modules/repo-intel/ports.js';
 import type { RemoteTextFetcher } from '../modules/skills/ports.js';
 import { SafeHttpTextFetcher } from '../adapters/http/safe-fetch.js';
+import { SafeDocUrlFetcher } from '../adapters/http/safe-fetcher.js';
+import { GitRefDocReader } from '../adapters/git/ref-doc-reader.js';
+import { IntentService } from '../modules/intent/service.js';
+import { IntentRepository } from '../modules/intent/repository.js';
+import type { DocUrlFetcher, RepoDocReader } from '../modules/intent/ports.js';
+import { SettingsRepository } from '../modules/settings/repository.js';
+import { rowsToSettings } from '../modules/settings/helpers.js';
+import { pickAvailableLLM, resolveFeatureModel } from '../modules/settings/feature-models.js';
 
 /**
  * DI container. One per app instance. Holds config, db, the JobRunner,
@@ -57,6 +65,9 @@ export interface ContainerOverrides {
   tokenizer?: Tokenizer;
   /** "Import skill from URL" fetcher — tests inject a mock (no network). */
   textFetcher?: RemoteTextFetcher;
+  /** Intent Layer doc adapters — tests inject mocks (no git, no network). */
+  docReader?: RepoDocReader;
+  docUrlFetcher?: DocUrlFetcher;
 }
 
 export class Container {
@@ -84,6 +95,7 @@ export class Container {
   private _tokenizer?: Tokenizer;
   private _priceBook?: PriceBook;
   private _textFetcher?: RemoteTextFetcher;
+  private _intentService?: IntentService;
 
   constructor(config: AppConfig, db: Db, private overrides: ContainerOverrides = {}) {
     this.config = config;
@@ -120,6 +132,27 @@ export class Container {
     if (this.overrides.textFetcher) return this.overrides.textFetcher;
     this._textFetcher ??= new SafeHttpTextFetcher();
     return this._textFetcher;
+  }
+
+  /** Intent Layer (M3): derives and caches WHY a PR exists. */
+  get intentService(): IntentService {
+    this._intentService ??= new IntentService({
+      store: new IntentRepository(this.db),
+      github: () => this.github(),
+      docReader: this.overrides.docReader ?? new GitRefDocReader(this.git),
+      urlFetcher: this.overrides.docUrlFetcher ?? new SafeDocUrlFetcher(),
+      allowlist: async (workspaceId) => {
+        const rows = await new SettingsRepository(this.db).listForWorkspace(workspaceId);
+        const known = rowsToSettings(rows) as { intent_url_allowlist?: string[] };
+        return known.intent_url_allowlist ?? [];
+      },
+      classifier: async (workspaceId) => {
+        const choice = await resolveFeatureModel(this, workspaceId, 'review_intent');
+        const { llm, choice: picked } = await pickAvailableLLM(choice, (p) => this.llm(p));
+        return { llm, provider: picked.provider, model: picked.model };
+      },
+    });
+    return this._intentService;
   }
 
   /** A skills repository bound to an open transaction (for a module's UnitOfWork). */

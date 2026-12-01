@@ -311,6 +311,21 @@ Differences from the plan above, and why:
 - **Untracked files**: symlinks are shown as `symlink → target` and never followed; files above 512 KB are stubbed,
   so nothing outside the repo or oversized reaches reviewer prompts.
 - **Verifier prompts** wrap the reviewer's title, rule, file and evidence in `<untrusted>`.
+- **Spec matching** runs in every mode so `--plan` always lists matched specs; the spec reviewer itself still runs
+  in `full` mode only.
+- **Untrusted text in outputs**: finding titles and file paths are entity-escaped in the PR summary, file names are
+  sanitised in prompts, and Write/Edit paths are normalised (`..`, `//`, case) before the hook checks them.
+- **drizzle-kit**: `out` must be relative to `server/` (it prefixes `./`), and it can exit 0 on errors, so only
+  "No schema changes" counts as a pass.
+- **Offline base**: if `git fetch origin main` fails, the last fetched `origin/main` is used (with a warning);
+  local `main` only when `origin/main` does not exist. The merge base is what matters, and a stale `origin/main`
+  is closer to the PR's real base than a local `main` that may have diverged.
+- **Rejected criticals** take the severity the verifier suggests (WARNING or SUGGESTION), never CRITICAL.
+- **gh CLI** missing → the review and the local gate work; the GitHub status and PR-summary sync are skipped with a
+  note.
+- **Eval `pass-then-stale`** checks freshness through `gate.mjs check`, which runs the same `freshness()` function
+  the hook uses.
+- Test command: `node --test ".claude/skills/pr-self-review/scripts/test/*.test.mjs"`.
 
 ## Implementation notes (2026-12-01): token cost
 
@@ -327,18 +342,3 @@ Measured on the M3 branch: about 60k tokens per agent before the diff matters, 2
 - **One-line replies**: reviewer, spec and verifier agents reply with one count line; the JSON file is the record.
 - **Merged branch**: when the base already has a merge of the branch, its name no longer selects a spec (rule b).
   Follow-up commits otherwise brought the whole merged spec back as "missing" (17 WARNINGs on M3).
-- **Spec matching** runs in every mode so `--plan` always lists matched specs; the spec reviewer itself still runs
-  in `full` mode only.
-- **Untrusted text in outputs**: finding titles and file paths are entity-escaped in the PR summary, file names are
-  sanitised in prompts, and Write/Edit paths are normalised (`..`, `//`, case) before the hook checks them.
-- **drizzle-kit**: `out` must be relative to `server/` (it prefixes `./`), and it can exit 0 on errors, so only
-  "No schema changes" counts as a pass.
-- **Offline base**: if `git fetch origin main` fails, the last fetched `origin/main` is used (with a warning);
-  local `main` only when `origin/main` does not exist. The merge base is what matters, and a stale `origin/main`
-  is closer to the PR's real base than a local `main` that may have diverged.
-- **Rejected criticals** take the severity the verifier suggests (WARNING or SUGGESTION), never CRITICAL.
-- **gh CLI** missing → the review and the local gate work; the GitHub status and PR-summary sync are skipped with a
-  note.
-- **Eval `pass-then-stale`** checks freshness through `gate.mjs check`, which runs the same `freshness()` function
-  the hook uses.
-- Test command: `node --test ".claude/skills/pr-self-review/scripts/test/*.test.mjs"`.

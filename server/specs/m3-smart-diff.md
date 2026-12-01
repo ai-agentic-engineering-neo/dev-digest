@@ -38,6 +38,9 @@ Rules are checked in the order boilerplate, tests, wiring, docs; the first match
 that matches nothing is core. Patterns and order live in one file,
 `modules/reviews/domain/constants.ts`. The pattern table is in
 [`../docs/smart-diff.md`](../docs/smart-diff.md#roles).
+The task wording suggested `modules/reviews/smart-diff/`; `classifyFile` is in
+`modules/reviews/domain/smart-diff.ts` instead, because it is a pure rule and the onion layout
+(ADR 0001) puts such rules in the domain ring.
 
 Two deliberate additions to the patterns of the original task wording, which would leave both in
 core:

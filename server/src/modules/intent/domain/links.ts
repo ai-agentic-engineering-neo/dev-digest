@@ -5,7 +5,13 @@ import type { RepoCoords } from './intent.js';
  * number, path, ref) leave this file: the URL itself is never requested.
  */
 
-export const LINK_LIMITS = { docs: 3, issues: 3, parsed: 20 } as const;
+export const LINK_LIMITS = {
+  docs: 3,
+  issues: 3,
+  parsed: 20,
+  /** Characters of one text that are searched (GitHub's limit for a PR body). */
+  textChars: 65_536,
+} as const;
 
 const MAX_PATH_CHARS = 300;
 const MAX_EXTERNAL_CHARS = 200;
@@ -45,8 +51,9 @@ const REPO_NAME = /^[A-Za-z0-9._-]+$/;
 
 const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 /** An opening fence; a backtick fence has no further backtick on its line. */
-const FENCE = /^[ \t]*(?:(`{3,})[^`]*|(~{3,}).*)$/;
-const IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)|<img\b[^>]*>/gi;
+const FENCE = /^[ \t]*(?:(`{3,})[^`]*$|(~{3,}))/;
+/** No part runs past the next image opening, so unclosed openings cost linear time. */
+const IMAGE = /!\[(?:(?!!\[)[^\]\n])*\]\((?:(?!!\[)[^)\n])*\)|<img\b(?:(?!<img\b)[^>])*>/gi;
 const MARKDOWN_LINK = /\[((?:[^[\]\n]|\[[^[\]\n]*\])*)\]\(\s*([^()\s]+)(?:\s+"[^"\n]*")?\s*\)/g;
 const URL_IN_TEXT = /https?:\/\/[^\s<>()[\]"'`]+/gi;
 const CROSS_REPO_ISSUE =
@@ -135,9 +142,27 @@ function issueLink(repo: RepoCoords, number: number, ctx: Context): IssueLink | 
   return { type: 'issue', repo, number };
 }
 
+const TRAILING_PUNCTUATION = '.,;:!?*_';
+
+/** A loop, not `/[…]+$/`: that pattern is quadratic on a run that a letter ends. */
+function trimTrailingPunctuation(url: string): string {
+  let end = url.length;
+  while (end > 0 && TRAILING_PUNCTUATION.includes(url[end - 1]!)) end -= 1;
+  return url.slice(0, end);
+}
+
+/** The searched part of a text; a word cut in two by the limit is dropped. */
+function searchedPart(text: string): string {
+  const max = LINK_LIMITS.textChars;
+  if (text.length <= max) return text;
+  let end: number = max;
+  while (end > 0 && !/\s/.test(text[end]!)) end -= 1;
+  return text.slice(0, end);
+}
+
 /** A link for an absolute http(s) URL; null when it points at nothing worth listing. */
 function parseUrl(raw: string, text: string, ctx: Context): ParsedLink | null {
-  const url = raw.replace(/[.,;:!?*_]+$/, '');
+  const url = trimTrailingPunctuation(raw);
   const github = /^https?:\/\/(?:www\.)?github\.com\/([^?#]*)/i.exec(url);
   if (!github) return externalLink(url);
 
@@ -185,7 +210,7 @@ function relativeDoc(target: string, text: string, ctx: Context): DocLink | null
 /**
  * Links of one author-written text. `repo` is the repository the text belongs to
  * (relative paths and `#N` resolve there). HTML comments, fenced code blocks and
- * images are ignored.
+ * images are ignored, as is everything after `LINK_LIMITS.textChars`.
  */
 export function parseLinks(
   body: string,
@@ -199,7 +224,8 @@ export function parseLinks(
     if (link) found.push(link);
   };
 
-  let text = stripFencedBlocks(body.replace(HTML_COMMENT, ' ')).replace(IMAGE, ' ');
+  const searched = searchedPart(body).replace(HTML_COMMENT, ' ');
+  let text = stripFencedBlocks(searched).replace(IMAGE, ' ');
 
   // Each form is removed once read, so a later pattern cannot read part of it again.
   text = text.replace(MARKDOWN_LINK, (_all, label: string, target: string) => {

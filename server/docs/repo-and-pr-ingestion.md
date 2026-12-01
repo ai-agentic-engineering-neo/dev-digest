@@ -55,14 +55,14 @@ module's `registerJobs`, which `app.ts` runs before any route is registered:
 There is no separate "import PRs" step. `GET /repos/:id/pulls` does the sync itself:
 
 1. Tries to get a GitHub client. No token or offline → log a warning and serve what is stored:
-   `server/src/modules/pulls/routes.ts:36` (`GitHubClient`).
+   `server/src/modules/pulls/routes.ts:40` (`GitHubClient`).
 2. Upserts every PR from `listPullRequests` on the unique `(repo_id, number)` index. On conflict
    only `title`, `head_sha`, `status`, `updated_at` are updated:
-   `server/src/modules/pulls/routes.ts:47` (`listPullRequests`), index at
+   `server/src/modules/pulls/routes.ts:51` (`listPullRequests`), index at
    `server/src/db/schema/pulls.ts:31` (`pr_repo_number_uq`).
 3. Backfills diff stats for up to `BACKFILL_LIMIT = 10` PRs per request whose
    `additions`, `deletions` and `files_count` are all 0, because the list payload from GitHub has
-   no stats: `server/src/modules/pulls/routes.ts:91` (`BACKFILL_LIMIT`).
+   no stats: `server/src/modules/pulls/routes.ts:95` (`BACKFILL_LIMIT`).
 4. Computes the per-row score, cost, findings and status. That logic is documented in
    [pr-list-aggregates.md](pr-list-aggregates.md).
 
@@ -77,14 +77,15 @@ review: `server/src/modules/polling/routes.ts:65` (`reviewTriggered: false`).
 
 `GET /pulls/:id` is local-first:
 
-- With a GitHub client, it fetches the detail, **replaces** `pr_files` and `pr_commits`
-  (delete, then insert): `server/src/modules/pulls/routes.ts:253` (`getPullRequest`).
-- It then updates `title`, `head_sha`, `branch`, `body` and the diff stats on the PR row:
-  `server/src/modules/pulls/routes.ts:279` (`update`). Title, head SHA and branch are kept current
-  here so that a stored PR intent can be marked stale (see
-  [data-model.md](data-model.md#pr_intent-columns)). `base` and `status` are not written.
-- Any failure (no token, offline, API error) falls back to the stored rows, so seeded or
-  previously imported PRs stay readable: `server/src/modules/pulls/routes.ts:297` (`catch`).
+- With a GitHub client, it fetches the detail: `server/src/modules/pulls/routes.ts:257` (`getPullRequest`).
+- It then writes it in one transaction: **replaces** `pr_files` and `pr_commits` (delete, then
+  insert) and updates `title`, `head_sha`, `branch`, `body` and the diff stats on the PR row:
+  `server/src/modules/pulls/infrastructure/drizzle-pull-detail.repository.ts:9` (`replaceDetail`). Title, head SHA and branch are kept current here so that a
+  stored PR intent can be marked stale (see [data-model.md](data-model.md#pr_intent-columns)).
+  `base` and `status` are not written. The PR row is updated first, so its lock makes overlapping
+  refreshes of one PR run one after the other.
+- Any failure (no token, offline, API error, failed write) falls back to the stored rows, so seeded or
+  previously imported PRs stay readable: `server/src/modules/pulls/routes.ts:262` (`catch`).
 
 `pr_files.patch` matters beyond the UI: it is the fallback diff source for a review when
 `git diff` against the clone fails or is empty (`diffFromPrFiles`, see
@@ -93,10 +94,10 @@ review: `server/src/modules/polling/routes.ts:65` (`reviewTriggered: false`).
 ## Inline comments: proxied, never stored
 
 - `GET /pulls/:id/comments` returns GitHub review comments live. No client or any error →
-  `[]`: `server/src/modules/pulls/routes.ts:348` (`/pulls/:id/comments`).
+  `[]`: `server/src/modules/pulls/routes.ts:313` (`/pulls/:id/comments`).
 - `POST /pulls/:id/comments` posts against `pr.headSha`. Without a token it returns
   `github_unavailable` (400); a GitHub rejection becomes `github_comment_failed` (400):
-  `server/src/modules/pulls/routes.ts:370` (`/pulls/:id/comments`).
+  `server/src/modules/pulls/routes.ts:335` (`/pulls/:id/comments`).
 
 No table holds these comments; the Files changed tab always shows the GitHub state.
 

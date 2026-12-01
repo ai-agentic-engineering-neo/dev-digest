@@ -20,6 +20,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 ## What Doesn't Work
 <!-- Dead ends, rejected approaches, antipatterns: what was tried, why it failed, what to do instead. Most valuable section. -->
 
+### 2026-12-01 — delete + insert in one transaction still duplicates rows when two requests overlap
+**Where:** `server/src/modules/pulls/infrastructure/drizzle-pull-detail.repository.ts:18` (`replaceDetail`), `server/test/pulls-detail-refresh.it.test.ts:171` (overlap test)
+**Symptom:** two parallel `GET /pulls/:id` left every `pr_files` row twice; `pr_files` and `pr_commits` have no unique constraint.
+**Cause:** under READ COMMITTED the second `DELETE` does not see the rows the first transaction inserted.
+**Do instead:** make the first statement of the transaction lock the parent row (here the `pull_requests` update). To test it, hold the row `FOR UPDATE` in a test transaction, start both requests, wait for two `wait_event_type = 'Lock'` rows in `pg_stat_activity`, then commit.
+
 ## Codebase Patterns
 <!-- Conventions and architecture decisions that are not obvious from the code. -->
 
@@ -201,6 +207,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** resolved paths become `../../…/node_modules/…`, so they no longer match the entries `--ignore-known` hides.
 **Do instead:** in a copy used for layer checks, `cp -a server/node_modules` instead of linking it (about 250 MB).
 
+### 2026-12-01 — a pattern that looks linear stalls the event loop on 64 KB of author text
+**Where:** `server/src/modules/intent/domain/links.ts:54` (`FENCE`), `server/src/modules/intent/domain/links.ts:56` (`IMAGE`)
+**Symptom:** 0.3-1.9 s of synchronous matching for `x+$` after a long run, repeated `![` or `<img `, and `~~~~…` followed by U+2028 (the last one was not in the review report).
+**Cause:** a part that can run to the end of the text is retried from every position; `.` does not match U+2028, so `.*$` fails there and backtracks even on one line split by `\n`.
+**Do instead:** time each pattern on 64 KB of its own opening repeated, with tails `a` and `\u2028`; stop a repeated part at the next opening (`(?:(?!!\[)[^\]\n])*`) or write a loop.
+
 ## Session Notes
 <!-- Dated wrap-ups: what changed, what is left. 2–3 lines each. -->
 
@@ -224,3 +236,9 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** on `pmndrs/zustand` with `deepseek/deepseek-v4-flash`, 1 of 3 scans ended in `conventions_extraction_failed` after tens of seconds; the other two succeeded with the same input.
 **Cause:** unknown (the log line was not read). Candidates: JSON truncated at `maxTokens`, the 90 s OpenRouter cut, or a schema miss with `maxRetries: 0`.
 **Do instead:** open. Read the `conventions: extraction failed` log line first; raise `maxTokens` to 6000 only if it shows truncated JSON (`specs/m2-conventions.md`).
+
+### 2026-12-01 — the intent evidence reader can mix two PR refreshes
+**Where:** `server/src/modules/intent/infrastructure/drizzle-pull-evidence.reader.ts:11` (`DrizzlePullEvidenceReader.load`)
+**Symptom:** (read from the code, not reproduced) the PR row and its commits and files may come from different refreshes.
+**Cause:** `load` runs three separate statements; the atomic write (`replaceDetail`) only guarantees that each statement sees a whole refresh.
+**Fix / status:** open. Read all three in one `repeatable read` transaction.

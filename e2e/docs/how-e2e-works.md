@@ -103,7 +103,7 @@ What flow 08 additionally depends on (see
   reviews without an agent form a group of their own in the "latest review" rule.
 - **No GitHub comments**, so the button counts the two findings only and starts as "Hide
   comments". The flow is written for a run without a GitHub token, where the comments route
-  answers an empty list: `server/src/modules/pulls/routes.ts:357` (`serving no PR comments`).
+  answers an empty list: `server/src/modules/pulls/routes.ts:322` (`serving no PR comments`).
 - **CSS upper case.** `wait --text` must use the text as rendered: the heading has
   `textTransform: "uppercase"` (`client/src/components/diff-viewer/comments.ts:166`,
   `outdatedTitle`), so the flow asserts it in capitals.

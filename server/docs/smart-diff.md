@@ -109,7 +109,7 @@ The contract is `SmartDiff`: `server/src/vendor/shared/contracts/brief.ts:105` (
 ## Pitfalls
 
 - The file list is whatever `pr_files` holds. `GET /pulls/:id` replaces those rows from GitHub
-  (`server/src/modules/pulls/routes.ts:255`, `prFiles`), so a PR whose page was never opened can
+  (`server/src/modules/pulls/infrastructure/drizzle-pull-detail.repository.ts:36`, `prFiles`), so a PR whose page was never opened can
   answer with five empty groups.
 - GitHub is asked for one page of 100 files, without pagination
   (`server/src/adapters/github/octokit.ts:80`, `listFiles`). Smart Diff does not see the rest of a

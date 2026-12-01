@@ -65,7 +65,7 @@ Design decisions:
 | Review step | `server/src/modules/reviews/run-executor.ts:168` (`deriveIntent`) |
 | Prompt slot | `reviewer-core/src/prompt.ts:130` |
 | Contract | `server/src/vendor/shared/contracts/review-api.ts:96` (`PrIntentRecord`) |
-| PR detail refresh of title, head SHA, branch | `server/src/modules/pulls/routes.ts:279` |
+| PR detail refresh of title, head SHA, branch | `server/src/modules/pulls/infrastructure/drizzle-pull-detail.repository.ts:18` |
 
 How it works today: `server/docs/review-execution.md`, `run-events-and-trace.md`, `data-model.md`,
 `llm-providers-and-cost.md`, `reviewer-core/docs/review-engine.md`.
@@ -158,7 +158,7 @@ review run, which passes the diff files, has another `base_hash` and recomputes.
 
 ### Link parsing (domain)
 - Links are searched in the PR body and commit messages, ignoring HTML comments, fenced code blocks, Markdown
-  images and `<img>` tags. From the text of fetched issues / PRs only links to doc files are taken (second level:
+  images and `<img>` tags. Only the first 65,536 characters of each text are searched. From the text of fetched issues / PRs only links to doc files are taken (second level:
   task → plan). Nothing is followed from fetched documents or further down.
 - A bare single file name with a doc extension, such as `README.md`, counts as a relative doc link.
 - Order under the limit of 3 documents: first links with `plan`, `spec`, `rfc` or `design` in the path or link

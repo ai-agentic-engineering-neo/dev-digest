@@ -87,7 +87,7 @@ export function composeModules(
     routes: [
       settings.routes,
       repos.routes,
-      createPullsModule().routes,
+      createPullsModule({ db: container.db }).routes,
       createPollingModule().routes,
       createWorkspaceModule().routes,
       agents.routes,

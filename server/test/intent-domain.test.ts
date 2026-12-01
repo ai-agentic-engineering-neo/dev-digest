@@ -21,6 +21,7 @@ import type {
 import {
   docRef,
   issueRef,
+  LINK_LIMITS,
   parseLinks,
   planLinks,
   type DocLink,
@@ -198,6 +199,52 @@ describe('parseLinks', () => {
     const plan = planLinks(parseLinks(text, REPO, 7));
     expect(plan.issues).toHaveLength(3);
     expect(plan.skippedIssues).toHaveLength(17);
+  });
+});
+
+/** Texts of one author that cost seconds with a backtracking pattern. */
+describe('parseLinks on hostile text', () => {
+  const SIZE = LINK_LIMITS.textChars;
+  const fill = (unit: string, head = '', tail = '') =>
+    head +
+    unit.repeat(Math.ceil(SIZE / unit.length)).slice(0, SIZE - head.length - tail.length) +
+    tail;
+
+  // Quadratic matching takes 250 ms or more on these; linear matching a few ms.
+  it.each([
+    ['punctuation inside a URL', fill('.', 'https://example.com/', 'a')],
+    ['unclosed image openings', fill('![')],
+    ['images with an unclosed target', fill('![](')],
+    ['unclosed img tags', fill('<img ')],
+    ['a tilde run before a line separator', fill('~', '~~~', ' ')],
+  ])('stays fast on %s', (_name, text) => {
+    const started = performance.now();
+    parseLinks(text, REPO, 7);
+    expect(performance.now() - started).toBeLessThan(150);
+  });
+
+  it('reads no further than the text limit', () => {
+    const text = `#1 ${'x '.repeat(SIZE / 2)}#2`;
+    expect(parseLinks(text, REPO, 7)).toEqual([{ type: 'issue', repo: REPO, number: 1 }]);
+  });
+
+  it('drops a reference cut in two by the limit instead of reading half of it', () => {
+    const head = '#1 ';
+    // The limit falls between "#12" and "34".
+    const text = `${head}${' '.repeat(SIZE - head.length - 3)}#1234`;
+    expect(parseLinks(text, REPO, 7)).toEqual([{ type: 'issue', repo: REPO, number: 1 }]);
+  });
+
+  it('keeps a reference that ends exactly at the limit', () => {
+    const text = `${' '.repeat(SIZE - 3)}#12 and #13`;
+    expect(parseLinks(text, REPO, 7)).toEqual([{ type: 'issue', repo: REPO, number: 12 }]);
+  });
+
+  it('ignores images and trailing punctuation as before', () => {
+    const text =
+      '![a](docs/a.md) <img src="docs/b.md"> ![![c](docs/c.md) ' +
+      'https://github.com/acme/api/issues/12.,;:!?*_';
+    expect(parseLinks(text, REPO, 7)).toEqual([{ type: 'issue', repo: REPO, number: 12 }]);
   });
 });
 

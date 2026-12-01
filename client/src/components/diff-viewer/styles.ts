@@ -64,7 +64,52 @@ export const s = {
     color: "var(--text-primary)",
     paddingRight: 12,
   } satisfies CSSProperties,
+  /** Inline finding cards under a line, aligned under the code (past the gutter). */
+  findingRail: {
+    margin: "6px 14px 8px 58px",
+    display: "flex",
+    flexDirection: "column",
+    gap: 8,
+  } satisfies CSSProperties,
+  /** Findings whose line is not in the rendered diff, at the top of the file body. */
+  unmappedWrap: {
+    margin: "4px 14px 8px 58px",
+    paddingBottom: 10,
+    borderBottom: "1px solid var(--border)",
+    display: "flex",
+    flexDirection: "column",
+    gap: 8,
+  } satisfies CSSProperties,
+  unmappedTitle: {
+    fontSize: 11,
+    fontWeight: 700,
+    textTransform: "uppercase",
+    letterSpacing: "0.06em",
+    color: "var(--text-muted)",
+  } satisfies CSSProperties,
 } as const;
+
+/** Dot next to a file path when the file has findings, in its most severe colour. */
+export function findingDotFor(color: string): CSSProperties {
+  return { width: 8, height: 8, borderRadius: "50%", background: color, flexShrink: 0 };
+}
+
+/** Left stripe on a line that carries findings (inset, so the code does not shift). */
+export function findingStripeFor(color: string): CSSProperties {
+  return { boxShadow: `inset 3px 0 0 ${color}` };
+}
+
+/** Right-hand severity label on a line that carries findings. */
+export function findingLabelFor(color: string): CSSProperties {
+  return {
+    fontSize: 11,
+    fontWeight: 600,
+    color,
+    padding: "0 12px 0 8px",
+    flexShrink: 0,
+    userSelect: "none",
+  };
+}
 
 /** Chevron rotates 90deg when the file card is open. */
 export function chevronFor(open: boolean): CSSProperties {

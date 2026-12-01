@@ -1,11 +1,18 @@
 /* CodeLine — one rendered diff line: gutter number, +/- sign, text, plus the
-   hover "+" affordance, any anchored comment threads, and an inline composer. */
+   hover "+" affordance, any anchored comment threads, an inline composer and
+   the agent findings anchored to the line (stripe, label and cards). */
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
+import { SEV } from "@devdigest/ui";
+import type { FindingRecord } from "@devdigest/shared";
+import { FindingCard } from "@/components/findings/FindingCard";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
 import { type Line } from "../helpers";
-import { s, lineRowFor, lineSignFor } from "../styles";
+import { s, lineRowFor, lineSignFor, findingStripeFor, findingLabelFor } from "../styles";
+import { SEVERITY_LINE_LABEL } from "../constants";
+import { mostSevere, openFindings, type DiffFindingApi } from "../findings";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
 
@@ -14,12 +21,18 @@ export function CodeLine({
   path,
   threads,
   commenting,
+  findings,
+  findingApi,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
   commenting?: DiffCommentApi;
+  /** Findings anchored to this line; dismissed ones render muted and do not mark the line. */
+  findings?: FindingRecord[];
+  findingApi?: DiffFindingApi;
 }) {
+  const t = useTranslations("shell");
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
 
@@ -34,6 +47,9 @@ export function CodeLine({
   const sign = ln.kind === "add" ? "+" : ln.kind === "del" ? "−" : "";
   const target = commenting?.canComment ? commentTargetFor(ln) : null;
   const showAdd = hover && !!target && !composing;
+  const lineFindings = findingApi ? (findings ?? []) : [];
+  const severity = mostSevere(openFindings(lineFindings));
+  const sevColor = severity ? SEV[severity].c : null;
 
   return (
     <div
@@ -41,7 +57,7 @@ export function CodeLine({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div style={lineRowFor(ln.kind)}>
+      <div style={sevColor ? { ...lineRowFor(ln.kind), ...findingStripeFor(sevColor) } : lineRowFor(ln.kind)}>
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button
@@ -62,7 +78,26 @@ export function CodeLine({
         <span className="mono" style={s.lineText}>
           {ln.text || " "}
         </span>
+        {severity && sevColor && (
+          <span style={findingLabelFor(sevColor)}>{t(`diffViewer.findingLabel.${SEVERITY_LINE_LABEL[severity]}`)}</span>
+        )}
       </div>
+
+      {findingApi && lineFindings.length > 0 && (
+        <div style={s.findingRail}>
+          {lineFindings.map((f) => (
+            <FindingCard
+              key={f.id}
+              f={f}
+              defaultExpanded
+              onAction={(action) => findingApi.onAction(f, action)}
+              pending={findingApi.isPending(f.id)}
+              repoFullName={findingApi.repoFullName}
+              headSha={findingApi.headSha}
+            />
+          ))}
+        </div>
+      )}
 
       {commenting &&
         commenting.showComments &&

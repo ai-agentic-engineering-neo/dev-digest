@@ -40,6 +40,14 @@
     "reply": "Reply",
     "viewOnGitHub": "View on GitHub",
     "postedToGitHub": "Posts to GitHub immediately",
-    "outdatedTitle": "{count} comment(s) on older revisions"
+    "outdatedTitle": "{count} comment(s) on older revisions",
+    "findingLabel": {
+      "blocker": "blocker",
+      "warning": "warning",
+      "suggestion": "suggestion"
+    },
+    "hasFindings": "Has review findings",
+    "commentCount": "{count, plural, one {# comment} other {# comments}}",
+    "unmappedTitle": "{count, plural, one {# finding} other {# findings}} outside the visible diff"
   }
 }

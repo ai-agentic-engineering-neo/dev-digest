@@ -19,6 +19,7 @@ import { usePullDetail, usePulls } from "../../../../../lib/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePrReviews, useCancelRun, usePrActiveRuns, usePrRuns, useDeleteRun } from "../../../../../lib/hooks/reviews";
 import { intentKeys } from "@/lib/hooks/intent";
+import { smartDiffKeys } from "@/lib/hooks/smart-diff";
 import { useActiveRepo, useRepoNotFound } from "../../../../../lib/repo-context";
 import { ApiError } from "../../../../../lib/api";
 import { githubPrUrl } from "../../../../../lib/github-urls";
@@ -60,6 +61,10 @@ export default function PRDetailPage() {
   // A review derives the PR intent when none is stored (R3), so refresh the Overview card.
   const invalidateIntent = () => {
     if (prId) qc.invalidateQueries({ queryKey: intentKeys.pr(prId) });
+  };
+  // New findings change the Smart Diff finding lines on the Files tab.
+  const invalidateSmartDiff = () => {
+    if (prId) qc.invalidateQueries({ queryKey: smartDiffKeys.pr(prId) });
   };
 
   const tab = search.get("tab") ?? "overview";
@@ -162,6 +167,7 @@ export default function PRDetailPage() {
               invalidateActiveRuns();
               invalidateRunHistory();
               invalidateIntent();
+              invalidateSmartDiff();
               refetchReviews();
             }}
           />
@@ -173,6 +179,8 @@ export default function PRDetailPage() {
             filesCount={pr.files_count}
             files={pr.files}
             canComment={pr.status === "open"}
+            repoFullName={repoFullName}
+            headSha={pr.head_sha}
           />
         )}
       </div>

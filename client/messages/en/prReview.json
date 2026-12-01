@@ -63,7 +63,22 @@
     "largeBody": "Consider splitting it into smaller, focused PRs for easier review:",
     "filesCount": "{count} files",
     "findingLines": "{count} finding-lines",
-    "groupedByRole": "Smart Diff · grouped by role"
+    "groupedByRole": "Smart Diff · grouped by role",
+    "testsLabel": "Tests",
+    "docsLabel": "Docs",
+    "coreDescription": "The substance of the change — review closely",
+    "testsDescription": "Proves the change works — check what is covered",
+    "wiringDescription": "Hooks the core into the app",
+    "docsDescription": "Explains the change — read for context",
+    "boilerplateDescription": "Generated / mechanical — skim",
+    "header": "Reviewer-ordered diff",
+    "summary": "{files} files · +{additions} −{deletions}",
+    "smartOrder": "Smart order",
+    "originalOrder": "Original order",
+    "orderLabel": "File order",
+    "filesWithFindings": "{count, plural, one {# file} other {# files}} with findings",
+    "showComments": "Show comments ({count})",
+    "hideComments": "Hide comments ({count})"
   },
   "list": {
     "breadcrumb": "Pull Requests",

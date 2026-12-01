@@ -1,6 +1,6 @@
 {
   "name": "Files changed groups the seeded PR by role and toggles its findings (Smart Diff)",
-  "description": "From PR #482, open Files changed: the four seeded files sit in the Core group, the findings of the seeded agent-less review are drawn as cards (the seeded files have no patch, so under 'Findings outside this diff', which CSS renders in upper case), the comments button hides them, and the order switch swaps the groups for the flat list and back. Read-only seeded data; nothing is accepted, dismissed or posted. Assumes a freshly-seeded DB where acme/payments-api (PR #482) is the first repo, and no GitHub token (so there are no GitHub comments to count) — run via the hermetic stack with an empty HOME, since opening a PR requests its intent from the configured model.",
+  "description": "From PR #482, open Files changed: the four seeded files sit in the Core group, the findings of the seeded agent-less review are drawn as cards (the seeded files have no patch, so under 'Findings outside this diff', which CSS renders in upper case), the group button collapses and expands all four files (their rows keep the severity counters, and the collapsed state survives the order switch), the comments button hides the cards, and the order switch swaps the groups for the flat list and back. Read-only seeded data; nothing is accepted, dismissed or posted. Assumes a freshly-seeded DB where acme/payments-api (PR #482) is the first repo, and no GitHub token (so there are no GitHub comments to count) — run via the hermetic stack with an empty HOME, since opening a PR requests its intent from the configured model.",
   "steps": [
     { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
     { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
@@ -20,6 +20,13 @@
     { "cmd": ["wait", "--text", "FINDINGS OUTSIDE THIS DIFF"], "label": "cards of files without a patch sit under 'Findings outside this diff'" },
     { "cmd": ["wait", "--text", "The substance of the change — review closely"], "label": "Core group shows its hint" },
 
+    { "cmd": ["wait", "--fn", "(() => { const labelled = (name) => document.querySelectorAll('button[aria-label=\"' + name + '\"]'); const noDiff = document.body.innerText.split('No diff text available (binary or unfetched patch).').length - 1; return noDiff === 4 && labelled('Collapse all files').length === 1 && labelled('Expand all files').length === 0 && !labelled('Collapse all files')[0].hasAttribute('aria-expanded'); })()"], "label": "the four seeded files start open and only the non-empty Core group offers to collapse them" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Collapse all files"], "label": "collapse the files of Core" },
+    { "cmd": ["wait", "--fn", "(() => { const text = document.body.innerText; const core = [...document.querySelectorAll('button[aria-expanded]')].find((b) => b.textContent.includes('Core') && b.textContent.includes('4 files')); return core?.getAttribute('aria-expanded') === 'true' && !!document.querySelector('button[aria-label=\"Expand all files\"]') && ['src/middleware/ratelimit.ts', 'src/api/public/webhooks.ts', 'src/config.ts', 'src/api/users.ts'].every((p) => text.includes(p)) && ['No diff text available', 'Hardcoded Stripe secret key in commit', 'N+1 query in user list endpoint', 'FINDINGS OUTSIDE THIS DIFF'].every((t) => !text.includes(t)); })()"], "label": "all four files are collapsed and the group stays open" },
+    { "cmd": ["wait", "--fn", "['Blocker findings: 1', 'Warning findings: 1'].every((name) => { const badges = document.querySelectorAll('[role=\"img\"][aria-label=\"' + name + '\"]'); return badges.length === 1 && badges[0].textContent.trim() === '1'; })"], "label": "collapsed file rows keep their severity counters" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Expand all files"], "label": "expand the files of Core" },
+    { "cmd": ["wait", "--fn", "(() => { const text = document.body.innerText; return text.split('No diff text available (binary or unfetched patch).').length - 1 === 4 && !!document.querySelector('button[aria-label=\"Collapse all files\"]') && ['Hardcoded Stripe secret key in commit', 'N+1 query in user list endpoint'].every((t) => text.includes(t)); })()"], "label": "all four files and their finding cards are open again" },
+
     { "cmd": ["wait", "--text", "Hide comments (2)"], "label": "the button counts both findings and offers to hide them" },
     { "cmd": ["find", "role", "button", "click", "--name", "Hide comments (2)"], "label": "hide the findings" },
     { "cmd": ["wait", "--text", "Show comments (2)"], "label": "the button now offers to show them" },
@@ -30,6 +37,13 @@
 
     { "cmd": ["find", "role", "button", "click", "--name", "Smart order"], "label": "switch back to Smart order" },
     { "cmd": ["wait", "--fn", "(() => { const buttons = [...document.querySelectorAll('button[aria-pressed]')]; const pressed = (name) => buttons.find((b) => b.textContent.trim() === name)?.getAttribute('aria-pressed'); return pressed('Smart order') === 'true' && pressed('Original order') === 'false' && [...document.querySelectorAll('button[aria-expanded]')].some((b) => b.textContent.includes('Core') && b.textContent.includes('4 files')); })()"], "label": "Smart order is pressed and the groups are back" },
-    { "cmd": ["wait", "--text", "Show comments (2)"], "label": "findings stay hidden across the order switch" }
+    { "cmd": ["wait", "--text", "Show comments (2)"], "label": "findings stay hidden across the order switch" },
+
+    { "cmd": ["find", "role", "button", "click", "--name", "Collapse all files"], "label": "collapse the files of Core again" },
+    { "cmd": ["wait", "--fn", "!document.body.innerText.includes('No diff text available') && !!document.querySelector('button[aria-label=\"Expand all files\"]')"], "label": "the files are collapsed before the order switch" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Original order"], "label": "switch to Original order with collapsed files" },
+    { "cmd": ["wait", "--fn", "document.querySelectorAll('button[aria-expanded]').length === 0 && document.body.innerText.includes('src/config.ts') && !document.body.innerText.includes('No diff text available')"], "label": "the files stay collapsed in Original order" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Smart order"], "label": "return to Smart order" },
+    { "cmd": ["wait", "--fn", "!!document.querySelector('button[aria-label=\"Expand all files\"]') && !document.body.innerText.includes('No diff text available')"], "label": "the files are still collapsed back in Smart order" }
   ]
 }

@@ -36,7 +36,7 @@ export function RoleGroup({
         <span style={s.label}>{t(meta.labelKey)}</span>
         <span style={s.description}>{t(meta.descriptionKey)}</span>
         {filesWithFindings > 0 && (
-          <span style={s.findings} aria-label={t("smartDiff.filesWithFindings", { count: filesWithFindings })}>
+          <span role="img" style={s.findings} aria-label={t("smartDiff.filesWithFindings", { count: filesWithFindings })}>
             ● {filesWithFindings}
           </span>
         )}

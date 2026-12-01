@@ -66,8 +66,9 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
     headSha,
   };
 
-  // While smart-diff loads or on error, show Original order (D7): the diff is never blocked.
-  const smart = smartDiff.isError ? undefined : smartDiff.data;
+  // Without smart-diff data (loading, or the first fetch failed) show Original order (D7): the diff is
+  // never blocked. A failed refetch keeps the last data, so the grouped view does not flip to flat.
+  const smart = smartDiff.data;
   const groups = order === "smart" ? orderBySmartDiff(files, smart) : null;
   const totals = diffTotals(files);
 

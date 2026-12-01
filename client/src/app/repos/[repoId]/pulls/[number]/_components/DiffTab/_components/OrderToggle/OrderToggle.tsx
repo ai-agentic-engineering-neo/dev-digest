@@ -6,13 +6,12 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
 import type { DiffOrder } from "../../constants";
-
-const GROUP_STYLE: React.CSSProperties = { display: "inline-flex", gap: 4 };
+import { s } from "./styles";
 
 export function OrderToggle({ value, onChange }: { value: DiffOrder; onChange: (order: DiffOrder) => void }) {
   const t = useTranslations("prReview");
   return (
-    <div role="group" aria-label={t("smartDiff.orderLabel")} style={GROUP_STYLE}>
+    <div role="group" aria-label={t("smartDiff.orderLabel")} style={s.group}>
       <Button
         kind="tertiary"
         size="sm"

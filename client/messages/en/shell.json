@@ -47,6 +47,7 @@
       "suggestion": "suggestion"
     },
     "hasFindings": "Has review findings",
+    "commentCount": "{count, plural, one {# comment} other {# comments}}",
     "unmappedTitle": "{count, plural, one {# finding} other {# findings}} outside the visible diff"
   }
 }

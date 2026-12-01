@@ -101,7 +101,7 @@ function renderTab() {
 const PATHS = FILES.map((f) => f.path);
 /** File paths rendered as file-card headers, in DOM order. */
 const renderedPaths = () =>
-  screen.getAllByText((_, el) => el?.tagName === "SPAN" && PATHS.includes(el.textContent ?? "")).map((el) => el.textContent);
+  screen.getAllByText((content) => PATHS.includes(content)).map((el) => el.textContent);
 const groupHeaders = () => screen.getAllByRole("button").filter((b) => b.hasAttribute("aria-expanded"));
 const dots = () => screen.queryAllByRole("img", { name: "Has review findings" });
 
@@ -151,7 +151,7 @@ describe("DiffTab Smart Diff", () => {
   it("falls back to the flat diff while smart-diff loads or when it fails", () => {
     for (const state of [
       { data: undefined, isLoading: true, isError: false },
-      { data: SMART, isLoading: false, isError: true },
+      { data: undefined, isLoading: false, isError: true },
     ]) {
       smartState = state;
       renderTab();
@@ -160,5 +160,11 @@ describe("DiffTab Smart Diff", () => {
       expect(dots()).toHaveLength(1);
       cleanup();
     }
+  });
+
+  it("keeps the grouped view when a refetch fails after data was loaded", () => {
+    smartState = { data: SMART, isLoading: false, isError: true };
+    renderTab();
+    expect(groupHeaders()).toHaveLength(5);
   });
 });

@@ -108,6 +108,8 @@ export function FileCard({
         </span>
         {commentCount > 0 && (
           <span
+            role="img"
+            aria-label={t("diffViewer.commentCount", { count: commentCount })}
             style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--text-muted)" }}
           >
             <Icon.MessageSquare size={12} />

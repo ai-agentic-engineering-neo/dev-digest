@@ -79,9 +79,8 @@ describe("FileCard findings", () => {
     renderCard({ findings: api([f, finding({ id: "other", file: "src/other.ts" })], onAction), commenting });
 
     // The dot sits next to the path, separate from the GitHub comment counter.
-    const header = screen.getByText("src/config.ts").parentElement!;
-    expect(within(header).getByRole("img", { name: "Has review findings" })).toBeInTheDocument();
-    expect(within(header).getByText("1")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Has review findings" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "1 comment" })).toHaveTextContent("1");
 
     // CRITICAL → "blocker" label on the line, and the expanded card under it.
     expect(screen.getByText("blocker")).toBeInTheDocument();
@@ -91,7 +90,7 @@ describe("FileCard findings", () => {
     // Only this file's findings are shown.
     expect(screen.getAllByText("Hardcoded Stripe secret key")).toHaveLength(1);
 
-    fireEvent.click(screen.getByText("Accept"));
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     expect(onAction).toHaveBeenCalledWith(f, "accept");
   });
 

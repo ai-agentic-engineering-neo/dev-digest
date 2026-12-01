@@ -116,6 +116,9 @@ Implemented 2026-12-01.
   and the server's `finding_lines`).
 - Tests use `fireEvent`: `@testing-library/user-event` is not installed.
 - `selectDiffFindings` breaks `created_at` ties by review id descending, like the server.
+- After pr-self-review: the flat fallback applies only when there is no smart-diff data (loading, or the first fetch
+  failed); a failed refetch keeps the last data and the grouped view. The "● K" counter and the file card's comment
+  counter are `role="img"` with an `aria-label` (`diffViewer.commentCount`), and tests query them by role.
 
 ## Risks
 - Toggling order resets per-file open state (remount).

@@ -1,11 +1,18 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import { SectionLabel, Button } from "@devdigest/ui";
-import { DiffViewer, type DiffCommentApi } from "@/components/diff-viewer";
-import { usePrComments, useCreatePrComment } from "@/lib/hooks/reviews";
+import { DiffViewer, pathsWithFindings, type DiffCommentApi, type DiffFindingApi } from "@/components/diff-viewer";
+import { usePrComments, useCreatePrComment, usePrReviews, useFindingAction } from "@/lib/hooks/reviews";
+import { useSmartDiff } from "@/lib/hooks/smart-diff";
 import { notify } from "@/lib/toast";
 import type { PrFile } from "@devdigest/shared";
+import type { DiffOrder } from "./constants";
+import { diffTotals, filesWithFindings, orderBySmartDiff, selectDiffFindings } from "./helpers";
+import { RoleGroup } from "./_components/RoleGroup";
+import { OrderToggle } from "./_components/OrderToggle";
+import { s } from "./styles";
 
 interface DiffTabProps {
   prId: string | null;
@@ -13,13 +20,21 @@ interface DiffTabProps {
   files: PrFile[];
   /** Inline commenting is offered only on open PRs (GitHub rejects otherwise). */
   canComment?: boolean;
+  /** "owner/repo" and head SHA, for github.com links on finding cards. */
+  repoFullName?: string | null;
+  headSha?: string | null;
 }
 
-export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
+export function DiffTab({ prId, filesCount, files, canComment, repoFullName, headSha }: DiffTabProps) {
+  const t = useTranslations("prReview");
   const { data: comments } = usePrComments(prId);
   const create = useCreatePrComment(prId);
+  const { data: reviews } = usePrReviews(prId);
+  const smartDiff = useSmartDiff(prId);
+  const findingAction = useFindingAction();
   // Comments start hidden so the diff is clean by default — toggle to reveal.
   const [showComments, setShowComments] = React.useState(false);
+  const [order, setOrder] = React.useState<DiffOrder>("smart");
 
   const commentCount = comments?.length ?? 0;
 
@@ -40,26 +55,63 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
     },
   };
 
+  // Rule L, computed once here so dots, "● K" and inline cards agree in both orders (D5).
+  const diffFindings = React.useMemo(() => selectDiffFindings(reviews ?? []), [reviews]);
+  const flaggedPaths = React.useMemo(() => pathsWithFindings(diffFindings), [diffFindings]);
+  const findings: DiffFindingApi = {
+    findings: diffFindings,
+    onAction: (f, action) => findingAction.mutate({ findingId: f.id, action, prId: prId ?? undefined }),
+    isPending: (id) => findingAction.isPending && findingAction.variables?.findingId === id,
+    repoFullName,
+    headSha,
+  };
+
+  // While smart-diff loads or on error, show Original order (D7): the diff is never blocked.
+  const smart = smartDiff.isError ? undefined : smartDiff.data;
+  const groups = order === "smart" ? orderBySmartDiff(files, smart) : null;
+  const totals = diffTotals(files);
+
   return (
     <section>
       <SectionLabel
         icon="Code"
         right={
-          commentCount > 0 ? (
-            <Button
-              kind="ghost"
-              size="sm"
-              icon={showComments ? "EyeOff" : "Eye"}
-              onClick={() => setShowComments((v) => !v)}
-            >
-              {showComments ? "Hide comments" : "Show comments"} ({commentCount})
-            </Button>
-          ) : undefined
+          <div style={s.headerRight}>
+            <span className="tnum" style={s.summary}>
+              {t("smartDiff.summary", { files: filesCount, additions: totals.additions, deletions: totals.deletions })}
+            </span>
+            <OrderToggle value={order} onChange={setOrder} />
+            {commentCount > 0 && (
+              <Button
+                kind="ghost"
+                size="sm"
+                icon={showComments ? "EyeOff" : "Eye"}
+                onClick={() => setShowComments((v) => !v)}
+              >
+                {t(showComments ? "smartDiff.hideComments" : "smartDiff.showComments", { count: commentCount })}
+              </Button>
+            )}
+          </div>
         }
       >
-        Files changed · {filesCount} files
+        {t("smartDiff.header")}
       </SectionLabel>
-      <DiffViewer files={files} commenting={commenting} />
+      {groups && groups.length > 0 ? (
+        <div style={s.groups}>
+          {groups.map((g) => (
+            <RoleGroup
+              key={g.role}
+              role={g.role}
+              files={g.files}
+              filesWithFindings={filesWithFindings(g.files, flaggedPaths)}
+              commenting={commenting}
+              findings={findings}
+            />
+          ))}
+        </div>
+      ) : (
+        <DiffViewer files={files} commenting={commenting} findings={findings} />
+      )}
     </section>
   );
 }

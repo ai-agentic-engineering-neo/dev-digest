@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Toggle, EmptyState } from "@devdigest/ui";
 import type { FindingRecord, Severity } from "@devdigest/shared";
 import { countBySeverity } from "@/lib/severity";
-import { FindingCard } from "../FindingCard";
+import { FindingCard } from "@/components/findings/FindingCard";
 import { SeverityFilter } from "../SeverityFilter";
 import { useFindingAction } from "../../../../../../../lib/hooks/reviews";
 import { PANEL_ATTR } from "./constants";

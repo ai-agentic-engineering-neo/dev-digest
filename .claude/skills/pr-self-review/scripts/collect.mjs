@@ -78,8 +78,9 @@ function bucketInsights(texts, bucketPaths) {
     dropped += r.dropped;
     if (r.kept.length) sections.push(`From \`${rel}\`:\n\n${r.kept.join('\n')}`);
   }
-  // The prompt wraps this text in <recorded-pitfalls>; a closing tag inside it must not end the block early.
-  return { text: sections.join('\n\n').replace(/<\/?recorded-pitfalls>/gi, ''), dropped };
+  // The prompt wraps this text in <recorded-pitfalls>; a tag inside it must not end the block early. Escape the
+  // `<` of anything tag-like (any case, spaces, no `>` needed): escaping only removes `<`, so it cannot build a tag.
+  return { text: sections.join('\n\n').replace(/<(\s*\/?\s*recorded-pitfalls)/gi, '&lt;$1'), dropped };
 }
 
 export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = true, stateDir, routingPath } = {}) {

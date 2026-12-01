@@ -6,10 +6,11 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { git, repoRoot, stateDirFor, commitMessages, untrackedFiles } from './lib/git.mjs';
+import { git, repoRoot, stateDirFor, commitMessages, mergeSubjects, untrackedFiles } from './lib/git.mjs';
 import { matchAny } from './lib/glob.mjs';
 import { takeSnapshot } from './lib/snapshot.mjs';
-import { routeFile, checkCoverage, matchSpecs, specCandidates } from './lib/routing.mjs';
+import { routeFile, checkCoverage, matchSpecs, specCandidates, branchAlreadyMerged } from './lib/routing.mjs';
+import { insightsForBucket } from './lib/insights.mjs';
 import {
   SKILL_DIR,
   paths,
@@ -32,6 +33,48 @@ const MODES = ['auto', 'quick', 'full'];
 /** File names go into prompts inside backticks: they must not be able to close them or add lines. */
 export function promptSafe(p) {
   return String(p).replace(/[`\r\n\t\u0000-\u001f]/g, '?');
+}
+
+/**
+ * Split one skill's files into buckets. With `splitBy: "module"` files of different modules never share a
+ * bucket (each bucket keeps one module's context); within a group, a bucket closes at `maxLines` diff lines.
+ */
+export function chunkFiles(files, { maxLines, splitBy } = {}) {
+  const groups = new Map();
+  for (const f of files) {
+    const key = splitBy === 'module' ? (f.module ?? '') : '';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(f);
+  }
+  const chunks = [];
+  for (const group of groups.values()) {
+    let cur = [];
+    let curLines = 0;
+    for (const f of group) {
+      const n = f.added + f.removed;
+      if (cur.length && curLines + n > maxLines) {
+        chunks.push(cur);
+        cur = [];
+        curLines = 0;
+      }
+      cur.push(f);
+      curLines += n;
+    }
+    if (cur.length) chunks.push(cur);
+  }
+  return chunks;
+}
+
+/** INSIGHTS entries for one bucket, inlined into its prompt, grouped by source file. */
+function bucketInsights(root, paths, bucketPaths) {
+  let dropped = 0;
+  const sections = [];
+  for (const p of paths) {
+    const r = insightsForBucket(readText(p), bucketPaths);
+    dropped += r.dropped;
+    if (r.kept.length) sections.push(`From \`${p.replace(`${root}/`, '')}\`:\n\n${r.kept.join('\n')}`);
+  }
+  return { text: sections.join('\n\n'), dropped };
 }
 
 export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = true, stateDir, routingPath } = {}) {
@@ -88,20 +131,8 @@ export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = t
   for (const skill of Object.keys(cfg.skills ?? {})) {
     const own = files.filter((f) => f.skills.includes(skill));
     if (!own.length) continue;
-    const chunks = [];
-    let cur = [];
-    let curLines = 0;
-    for (const f of own) {
-      const n = f.added + f.removed;
-      if (cur.length && curLines + n > cfg.bucketMaxDiffLines) {
-        chunks.push(cur);
-        cur = [];
-        curLines = 0;
-      }
-      cur.push(f);
-      curLines += n;
-    }
-    if (cur.length) chunks.push(cur);
+    const rule = cfg.skills[skill];
+    const chunks = chunkFiles(own, { maxLines: rule.bucketMaxDiffLines ?? cfg.bucketMaxDiffLines, splitBy: rule.splitBy });
 
     const skillDir = join(root, '.claude', 'skills', skill);
     const skillPath = join(skillDir, 'SKILL.md');
@@ -118,7 +149,7 @@ export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = t
 
       const mods = [...new Set(chunk.map((f) => f.module).filter(Boolean))].sort();
       const insights = [...mods.map((m) => join(root, m, 'INSIGHTS.md')), join(root, 'INSIGHTS.md')].filter((p) => existsSync(p));
-      const insightsText = insights.map((p) => readText(p)).join('\n');
+      const { text: insightsText, dropped: insightsDropped } = bucketInsights(root, insights, chunk.map((f) => f.path));
 
       const cacheKey = sha256(skillText, examplesText, severityText, reviewerTpl, insightsText, diffText);
       const cachePath = join(P.cache, `review-${cacheKey}.json`);
@@ -135,7 +166,7 @@ export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = t
           SKILL_PATH: skillPath,
           EXTRA_SKILL_FILES: examplesText ? ` and its examples: \`${examplesPath}\`` : '',
           SEVERITY_PATH: join(SKILL_DIR, 'severity.md'),
-          INSIGHTS: insights.length ? insights.map((p) => `   - \`${p}\``).join('\n') : '   - (none)',
+          INSIGHTS: insightsText || '(none recorded for these files)',
           BASE: `${snap.base.ref} @ ${snap.base.mergeBase.slice(0, 7)}`,
           DIFF_PATH: diffPath,
           FILES: chunk.map((f) => `   - \`${promptSafe(f.path)}\`${f.untracked ? ' (new, untracked)' : ''}`).join('\n'),
@@ -150,7 +181,9 @@ export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = t
         diffLines: chunk.reduce((n, f) => n + f.added + f.removed, 0),
         approxTokens: Math.round((diffText.length + skillText.length + examplesText.length + insightsText.length) / 4),
         skillPath: existsSync(skillPath) ? skillPath : null,
+        model: rule.model ?? null,
         insights,
+        insightsDropped,
         diffPath,
         promptPath,
         outputPath,
@@ -169,6 +202,7 @@ export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = t
     changedPaths: files.map((f) => f.path),
     branch: snap.branch,
     commitText: commitMessages(root, snap.base.mergeBase),
+    branchMerged: branchAlreadyMerged(mergeSubjects(root, snap.base.ref), snap.branch),
   });
   let specs = [];
   if (resolved === 'full') {
@@ -193,7 +227,16 @@ export function collect({ cwd = process.cwd(), mode = 'auto', baseRef, fetch = t
         }),
       );
       const cachedOut = readJson(cachePath);
-      return { ...s, id: sid, promptPath, outputPath, cacheKey, cachePath, cached: Boolean(cachedOut && cachedOut.status === 'ok') };
+      return {
+        ...s,
+        id: sid,
+        model: cfg.specModel ?? null,
+        promptPath,
+        outputPath,
+        cacheKey,
+        cachePath,
+        cached: Boolean(cachedOut && cachedOut.status === 'ok'),
+      };
     });
   }
 
@@ -260,6 +303,7 @@ export function formatPlan(plan, { dryRun = false } = {}) {
   for (const x of plan.buckets) {
     out.push(
       `  ${x.cached ? '✓ cached ' : '• '}${x.id}  files=${x.files.length} lines=${x.diffLines} ~${Math.round(x.approxTokens / 1000)}k tokens` +
+        (x.model ? ` model=${x.model}` : '') +
         (dryRun ? '' : `\n      prompt: ${x.promptPath}\n      output: ${x.outputPath}`),
     );
   }

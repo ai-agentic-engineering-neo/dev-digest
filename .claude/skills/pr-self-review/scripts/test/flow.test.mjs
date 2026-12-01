@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { makeRepo, stubRunner } from './helpers.mjs';
+import { makeRepo, stubRunner, sh } from './helpers.mjs';
 import { collect } from '../collect.mjs';
 import { runChecks, contractDrift } from '../checks.mjs';
 import { merge, finalize, freshness } from '../lib/core.mjs';
@@ -243,8 +243,19 @@ test('waivers: user waiver unblocks a waivable CRITICAL; typecheck failures cann
   assert.throws(() => addWaiver(P, { id: tc.id, reason: 'I know what I am doing', by: 'u' }), /cannot be waived/);
 });
 
+const SERVER_INSIGHTS = '# server insights\n\nIntro.\n\n- **[Mistake] Repos must scope by workspace.** x → y. (2026-11-30, src/db/repo.ts)\n';
+const ROOT_INSIGHTS = [
+  '# root',
+  '',
+  '- **[Context] Implementer guard blocks plans outside the repo.** a → b. (2026-11-30, .claude/agents/hooks/implementer-guard.mjs)',
+  '- **Duplicated Zod contracts drift.** Two copies',
+  '  differ. → Update both.',
+  '  - 2026-11-21 confirmed: still true.',
+  '',
+].join('\n');
+
 test('collect: untracked symlinks are not followed; big files are stubbed; INSIGHTS attached per module', (t) => {
-  const { repo } = setup({ base: { ...BASE, 'server/INSIGHTS.md': '# server insights\n', 'INSIGHTS.md': '# root\n' } });
+  const { repo } = setup({ base: { ...BASE, 'server/INSIGHTS.md': SERVER_INSIGHTS, 'INSIGHTS.md': ROOT_INSIGHTS } });
   t.after(repo.cleanup);
   const outside = join(tmpdir(), `pr-self-review-secret-${process.pid}.txt`);
   writeFileSync(outside, 'TOP-SECRET-CONTENT\n');
@@ -260,7 +271,45 @@ test('collect: untracked symlinks are not followed; big files are stubbed; INSIG
   assert.ok(full.includes('too large to inline'));
   const onion = plan.buckets.find((b) => b.skill === 'onion-architecture');
   assert.deepEqual(onion.insights.map((p) => p.replace(`${plan.repoRoot}/`, '')), ['server/INSIGHTS.md', 'INSIGHTS.md']);
-  assert.ok(readFileSync(onion.promptPath, 'utf8').includes(join(plan.repoRoot, 'server/INSIGHTS.md')));
+  // Entries are inlined, filtered: the agent-tooling entry is left out of a server bucket, everything else stays.
+  const prompt = readFileSync(onion.promptPath, 'utf8');
+  assert.ok(prompt.includes('Repos must scope by workspace'));
+  assert.ok(prompt.includes('Duplicated Zod contracts drift.** Two copies\n  differ. → Update both.\n  - 2026-11-21 confirmed'));
+  assert.ok(!prompt.includes('Implementer guard blocks plans'));
+  assert.equal(onion.insightsDropped, 1);
+  assert.ok(!prompt.includes('Intro.'), 'file intro is not an entry');
+});
+
+test('collect: security splits by module; checklist skills carry their model; specs use specModel', (t) => {
+  const { repo } = setup();
+  t.after(repo.cleanup);
+  repo.write('server/src/modules/repos/routes.ts', 'export const routes = 3;\n');
+  repo.write('client/src/app/page.tsx', 'export default function Page() { return 1; }\n');
+  const plan = collect({ cwd: repo.root, mode: 'full', fetch: false, stateDir: repo.stateDir });
+  const security = plan.buckets.filter((b) => b.skill === 'security');
+  assert.deepEqual(security.map((b) => b.files), [['client/src/app/page.tsx'], ['server/src/modules/repos/routes.ts']]);
+  assert.equal(security[0].model, null, 'security keeps the session model');
+  assert.equal(plan.buckets.find((b) => b.skill === 'fastify-best-practices').model, 'sonnet');
+  assert.equal(plan.buckets.find((b) => b.skill === 'onion-architecture').model, null);
+  assert.equal(plan.specs[0].model, routing.config.specModel);
+});
+
+test('collect: after the branch was merged, its name no longer selects a spec', (t) => {
+  const { repo } = setup();
+  t.after(repo.cleanup);
+  repo.write('server/src/modules/repos/routes.ts', 'export const routes = 4;\n');
+  repo.commit('feat: stats');
+  sh(repo.root, 'checkout', '-q', 'main');
+  sh(repo.root, 'merge', '--no-ff', '-q', '-m', 'Merge pull request #1 from someone/feat/repo-stats', 'feat/repo-stats');
+  sh(repo.root, 'checkout', '-q', 'feat/repo-stats');
+  repo.write('server/src/modules/repos/routes.ts', 'export const routes = 5;\n');
+  repo.commit('fix: follow-up');
+
+  const plan = collect({ cwd: repo.root, mode: 'full', fetch: false, stateDir: repo.stateDir, baseRef: 'main' });
+  assert.deepEqual(plan.specs, [], 'follow-up diff is not reviewed against the merged feature spec');
+  repo.write('client/specs/M3-repo-stats.md', '# Repo stats v2\n');
+  const again = collect({ cwd: repo.root, mode: 'full', fetch: false, stateDir: repo.stateDir, baseRef: 'main' });
+  assert.deepEqual(again.specs.map((s) => s.reasons), [['changed in this diff']], 'a changed spec is still reviewed');
 });
 
 test('collect: file names cannot inject lines into reviewer prompts', (t) => {

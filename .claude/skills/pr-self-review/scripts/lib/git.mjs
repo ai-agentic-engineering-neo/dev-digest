@@ -74,6 +74,11 @@ export function resolveBase(root, { baseRef, fetch = true } = {}) {
   return { ref, mergeBase, warnings };
 }
 
+/** Subjects of merge commits on `ref` (most recent first), for "was this branch merged already?". */
+export function mergeSubjects(root, ref) {
+  return git(['log', '--merges', '--format=%s', '-n', '500', ref], { cwd: root, allowFail: true }) ?? '';
+}
+
 export function commitMessages(root, mergeBase) {
   return git(['log', '--format=%s%n%b', `${mergeBase}..HEAD`], { cwd: root, allowFail: true }) ?? '';
 }

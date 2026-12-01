@@ -1,8 +1,9 @@
 {
   "version": 1,
   "autoQuickMaxLines": 150,
-  "bucketMaxDiffLines": 800,
+  "bucketMaxDiffLines": 2000,
   "maxParallelAgents": 6,
+  "specModel": "sonnet",
   "modules": ["server", "client", "reviewer-core", "e2e"],
   "ignore": [".claude/worktrees/**"],
   "skip": [
@@ -26,23 +27,28 @@
     },
     "fastify-best-practices": {
       "review": true,
+      "model": "sonnet",
       "include": ["server/src/**/routes.ts", "server/src/**/routes/**/*.ts", "server/src/app.ts", "server/src/platform/**/*.ts"]
     },
     "drizzle-orm-patterns": {
       "review": true,
+      "model": "sonnet",
       "include": ["server/src/**/repository.ts", "server/src/**/repository/**/*.ts", "server/src/**/*.repo.ts", "server/src/db/**/*.ts"]
     },
     "postgresql-table-design": {
       "review": true,
+      "model": "sonnet",
       "include": ["server/src/db/schema.ts", "server/src/db/schema/**/*.ts", "server/src/db/migrations/*.sql"]
     },
     "zod": {
       "review": true,
+      "model": "sonnet",
       "include": ["**/vendor/shared/**/*.ts"],
       "contentRegex": "^\\s*import\\b[^\\n]*from\\s+['\"]zod['\"]"
     },
     "frontend-ui-architecture": {
       "review": true,
+      "model": "sonnet",
       "quick": true,
       "include": ["client/src/**/*.{ts,tsx}"]
     },
@@ -52,15 +58,18 @@
     },
     "next-best-practices": {
       "review": true,
+      "model": "sonnet",
       "include": ["client/src/app/**/*.{ts,tsx}", "client/next.config.*", "client/src/middleware.ts"]
     },
     "react-testing-library": {
       "review": true,
+      "model": "sonnet",
       "include": ["client/**/*.test.{ts,tsx}"]
     },
     "security": {
       "review": true,
       "quick": true,
+      "splitBy": "module",
       "include": [
         "server/src/**/*.ts",
         "client/src/**/*.{ts,tsx}",
@@ -74,6 +83,7 @@
     },
     "typescript-expert": {
       "review": true,
+      "model": "sonnet",
       "include": ["reviewer-core/src/**/*.ts", "**/tsconfig*.json"]
     },
     "mermaid-diagram": { "review": false },

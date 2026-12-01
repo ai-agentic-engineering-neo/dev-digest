@@ -45,4 +45,7 @@ Write exactly this JSON to `{{OUTPUT_PATH}}`:
 }
 ```
 
-Then reply with one line: `{{FINDING_ID}}: CONFIRMED|REJECTED`.
+The JSON file is the record; the orchestrator reads nothing else from your reply. Reply with exactly one line and
+nothing before or after it (no summary, no list of what you checked):
+
+`{{FINDING_ID}}: CONFIRMED|REJECTED`

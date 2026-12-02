@@ -56,9 +56,63 @@ export const ReviewRunResponse = z.object({
 });
 export type ReviewRunResponse = z.infer<typeof ReviewRunResponse>;
 
-/** Intent persisted for a PR (the Intent plus the pr_id it scopes). */
-export const PrIntentRecord = Intent.extend({ pr_id: z.string() });
+/**
+ * How reliable a derived intent is. Computed by the server from the sources it
+ * actually obtained, never from the model's self-assessment.
+ */
+export const IntentConfidence = z.enum(['high', 'medium', 'low']);
+export type IntentConfidence = z.infer<typeof IntentConfidence>;
+
+/** One input the intent was (or could not be) derived from. */
+export const IntentSource = z.object({
+  kind: z.enum([
+    'title',
+    'description',
+    'branch',
+    'commits',
+    'paths',
+    'diff',
+    'issue',
+    'doc',
+    'external',
+  ]),
+  ref: z.string().nullable(),
+  /** `description` is `used` only when it is substantive; a short one is `empty`. */
+  status: z.enum([
+    'used',
+    'empty',
+    'not_fetched',
+    'not_found',
+    'unavailable',
+    'too_large',
+    'unsupported',
+    'skipped_limit',
+  ]),
+  truncated: z.boolean(),
+});
+export type IntentSource = z.infer<typeof IntentSource>;
+
+/** Intent persisted for a PR (the Intent plus how and from what it was derived). */
+export const PrIntentRecord = Intent.extend({
+  pr_id: z.string(),
+  confidence: IntentConfidence,
+  sources: z.array(IntentSource),
+  conflicts: z.array(z.string()),
+  head_sha: z.string(),
+  provider: z.string(),
+  model: z.string(),
+  tokens_in: z.number().int(),
+  tokens_out: z.number().int(),
+  cost_usd: z.number().nullable(),
+  computed_at: z.string(),
+  /** The PR (head SHA, title, body or branch) changed after the intent was created. */
+  stale: z.boolean(),
+});
 export type PrIntentRecord = z.infer<typeof PrIntentRecord>;
+
+/** Response of the `/pulls/:id/intent` routes; `null` = never computed. */
+export const PrIntentResponse = z.object({ intent: PrIntentRecord.nullable() });
+export type PrIntentResponse = z.infer<typeof PrIntentResponse>;
 
 /** Smart-diff response for a PR (the SmartDiff). */
 export const SmartDiffResponse = SmartDiff;

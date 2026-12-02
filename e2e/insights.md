@@ -34,8 +34,20 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** `SecretsProvider` reads the developer's secrets file. The PR list and detail routes try GitHub, fail, and fall back to the seeded rows.
 **Do instead:** expected; flows still pass. Do not "fix" it by stubbing GitHub in the seed.
 
+### 2026-12-01 — flow 08 reads an open file card from the "No diff text available" text
+**Where:** `e2e/specs/08-smart-diff.flow.json:28` (`wait --fn`), `server/src/db/seed.ts:120` (`prFiles`)
+**Symptom:** after a seed change, the group-button steps of flow 08 fail although the UI works.
+**Cause:** the seeded PR files have no patch, so an open card shows only that text and a collapsed one nothing; the steps also assume every seeded file is at most 200 lines and only Core has files.
+**Do instead:** when you add a patch, a file over `AUTO_EXPAND_MAX_LINES` or a second non-empty group to the seed, rewrite those steps (and the flow 08 rows in `e2e/docs/how-e2e-works.md`) in the same change.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
+
+### 2026-11-30 — `wait --text` sees CSS-transformed text
+**Where:** `client/src/components/diff-viewer/comments.ts:169` (`textTransform`), `e2e/specs/08-smart-diff.flow.json:20` (`wait --text`)
+**Symptom:** waiting for the heading as written in `messages/en` does not match.
+**Cause:** agent-browser 0.45.0 checks `document.body.innerText`, which applies `text-transform: uppercase` (checked on a static page).
+**Do instead:** assert such headings in upper case.
 
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
@@ -50,6 +62,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** CI `browser flows` fails with `agent-browser wait --text request changes`; client unit tests and typecheck are green.
 **Cause:** moving the verdict to i18n changed the rendered text from `request changes` (`verdict.replace("_", " ")`) to `Request changes`; `wait --text` did not match the new casing.
 **Do instead:** when changing visible text or `client/messages/en/*.json`, grep `e2e/specs/` for the old string and update the flow and the table in `e2e/docs/how-e2e-works.md`.
+
+### 2026-11-30 — opening seeded PR #482 asks for a paid intent computation
+**Where:** `client/src/lib/hooks/intent.ts:66` (`useEnsureIntent`), `scripts/e2e.sh:40` (`DATABASE_URL` export)
+**Symptom:** a flow or a browser check on an isolated stack can spend money; without keys the API log shows `POST /pulls/:id/intent` answered 500.
+**Cause:** the isolated stack reads the developer's `~/.devdigest/secrets.json` and environment keys.
+**Do instead:** run the stack from a copy without `.env` under `env -i HOME=<empty dir>`.
 
 ## Session Notes
 <!-- Dated wrap-ups: what changed, what is left. 2–3 lines each. -->

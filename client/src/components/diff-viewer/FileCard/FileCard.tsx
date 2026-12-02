@@ -1,23 +1,27 @@
-/* FileCard — one collapsible file in the diff: header (path, +/- stat, comment
-   count) and, when open, its parsed lines plus any outdated comments. */
+/* FileCard — one collapsible file in the diff: header (path, finding counters,
+   +/- stat, comment count) and, when open, its parsed lines plus any outdated
+   comments. */
 "use client";
 
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
 import type { PrFile } from "@/lib/types";
-import { AUTO_EXPAND_MAX_LINES } from "../constants";
 import { parsePatch, type Line } from "../helpers";
 import {
   buildThreads,
+  cs,
   keysForLine,
   partitionThreads,
   type CommentThread,
   type DiffCommentApi,
 } from "../comments";
+import { findingsForLine, findingsOutsidePatch, type DiffFindingsApi } from "../findings";
+import { opensByDefault } from "../open-state";
 import { s, chevronFor } from "../styles";
 import { CodeLine } from "../CodeLine";
 import { OutdatedComments } from "../OutdatedComments";
+import { SeverityCounts } from "../SeverityCounts";
 
 /** Threads anchored to a given parsed line (RIGHT=new, LEFT=old). */
 function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): CommentThread[] {
@@ -30,11 +34,24 @@ function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): Commen
   return out;
 }
 
-export function FileCard({ file, commenting }: { file: PrFile; commenting?: DiffCommentApi }) {
+export function FileCard({
+  file,
+  commenting,
+  findings,
+  open: controlledOpen,
+  onToggle,
+}: {
+  file: PrFile;
+  commenting?: DiffCommentApi;
+  findings?: DiffFindingsApi;
+  /** Pass `open` together with `onToggle` to control the card from outside. */
+  open?: boolean;
+  onToggle?: () => void;
+}) {
   const t = useTranslations("shell");
-  const [open, setOpen] = React.useState(
-    (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
-  );
+  const [ownOpen, setOwnOpen] = React.useState(() => opensByDefault(file));
+  const open = controlledOpen ?? ownOpen;
+  const toggle = onToggle ?? (() => setOwnOpen((o) => !o));
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
 
   // Group this file's comments into threads, then split into ones we can anchor
@@ -48,21 +65,36 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
     return partitionThreads(fileThreads, renderedKeys);
   }, [comments, file.path, lines]);
 
+  const fileFindings = (findings?.items ?? []).filter((x) => x.file === file.path);
+  const hasFindings = fileFindings.some((x) => !x.dismissed_at);
+  const outside = findingsOutsidePatch(lines, fileFindings);
+
   const commentCount = commenting
     ? commenting.comments.filter((c) => c.path === file.path).length
     : 0;
 
   return (
     <div style={s.fileCard}>
-      <div onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
+      <div onClick={toggle} style={s.fileHeader}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <Icon.FileText size={14} style={s.fileIcon} />
         <span className="mono" style={s.filePath}>
           {file.path}
         </span>
-        <span className="mono tnum" style={s.fileStat}>
-          <span style={s.addText}>+{file.additions}</span>{" "}
-          <span style={s.delText}>−{file.deletions}</span>
+        {hasFindings && (
+          <span
+            role="img"
+            aria-label={t("diffViewer.hasFindings")}
+            title={t("diffViewer.hasFindings")}
+            style={s.findingDot}
+          />
+        )}
+        <span style={s.fileMeta}>
+          <SeverityCounts findings={fileFindings} />
+          <span className="mono tnum" style={s.fileStat}>
+            <span style={s.addText}>+{file.additions}</span>{" "}
+            <span style={s.delText}>−{file.deletions}</span>
+          </span>
         </span>
         {commentCount > 0 && (
           <span
@@ -85,8 +117,18 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
                 path={file.path}
                 threads={threadsForLine(ln, matched)}
                 commenting={commenting}
+                findings={findings}
+                lineFindings={findingsForLine(ln, fileFindings)}
               />
             ))
+          )}
+          {findings?.showCards && outside.length > 0 && (
+            <div style={cs.outdatedWrap}>
+              <span style={cs.outdatedTitle}>{t("diffViewer.findingsOutsideDiff")}</span>
+              {outside.map((x) => (
+                <React.Fragment key={x.id}>{findings.renderCard(x)}</React.Fragment>
+              ))}
+            </div>
           )}
           {commenting && commenting.showComments && <OutdatedComments threads={outdated} />}
         </div>

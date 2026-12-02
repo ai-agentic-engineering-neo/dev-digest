@@ -3,6 +3,10 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
+import { SEV } from "@devdigest/ui";
+import type { FindingRecord } from "@devdigest/shared";
+import { topSeverity, type DiffFindingsApi } from "../findings";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
 import { type Line } from "../helpers";
 import { s, lineRowFor, lineSignFor } from "../styles";
@@ -14,12 +18,17 @@ export function CodeLine({
   path,
   threads,
   commenting,
+  findings,
+  lineFindings,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
   commenting?: DiffCommentApi;
+  findings?: DiffFindingsApi;
+  lineFindings: FindingRecord[];
 }) {
+  const t = useTranslations("shell");
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
 
@@ -34,6 +43,8 @@ export function CodeLine({
   const sign = ln.kind === "add" ? "+" : ln.kind === "del" ? "−" : "";
   const target = commenting?.canComment ? commentTargetFor(ln) : null;
   const showAdd = hover && !!target && !composing;
+  const severity = topSeverity(lineFindings);
+  const rowStyle = lineRowFor(ln.kind);
 
   return (
     <div
@@ -41,7 +52,7 @@ export function CodeLine({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div style={lineRowFor(ln.kind)}>
+      <div style={severity ? { ...rowStyle, boxShadow: `inset 3px 0 0 ${SEV[severity].c}` } : rowStyle}>
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button
@@ -62,7 +73,20 @@ export function CodeLine({
         <span className="mono" style={s.lineText}>
           {ln.text || " "}
         </span>
+        {severity && (
+          <span style={{ ...s.severityLabel, color: SEV[severity].c }}>
+            {t(`diffViewer.severity.${severity}`)}
+          </span>
+        )}
       </div>
+
+      {findings?.showCards && lineFindings.length > 0 && (
+        <div style={cs.thread}>
+          {lineFindings.map((f) => (
+            <React.Fragment key={f.id}>{findings.renderCard(f)}</React.Fragment>
+          ))}
+        </div>
+      )}
 
       {commenting &&
         commenting.showComments &&

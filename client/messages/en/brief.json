@@ -5,6 +5,64 @@
     "risks": "Risks",
     "history": "PR history"
   },
+  "intentCard": {
+    "title": "Intent",
+    "inScope": "In scope",
+    "outOfScope": "Out of scope",
+    "none": "None stated.",
+    "confidence": {
+      "high": "High confidence",
+      "medium": "Medium confidence",
+      "low": "Low confidence"
+    },
+    "reason": {
+      "full": "Based on the description and the linked documentation.",
+      "descriptionOnly": "Based on the description. No linked document or issue was read.",
+      "linkedOnly": "Based on linked documentation. The description is missing or too short.",
+      "lowered": "Lowered because some linked sources were not read.",
+      "indirect": "Neither documentation nor a detailed description was available.",
+      "indirectNote": "Inferred from indirect data: {sources}."
+    },
+    "source": {
+      "title": "Title",
+      "description": "Description",
+      "branch": "Branch name",
+      "commits": "Commit messages",
+      "paths": "Changed files",
+      "diff": "Diff fragments",
+      "issue": "Issue",
+      "doc": "Document",
+      "external": "External link"
+    },
+    "status": {
+      "used": "used",
+      "empty": "empty or too short",
+      "not_fetched": "not fetched",
+      "not_found": "not found",
+      "unavailable": "unavailable",
+      "too_large": "too large",
+      "unsupported": "unsupported file type",
+      "skipped_limit": "skipped: limit reached"
+    },
+    "group": {
+      "used": "Used sources",
+      "missing": "Missing sources",
+      "notFetched": "Not fetched"
+    },
+    "truncated": "truncated",
+    "stale": "Outdated",
+    "staleNotice": "Changes were made to this pull request after the intent was created.",
+    "recompute": "Recompute",
+    "recomputing": "Recomputing…",
+    "retry": "Retry",
+    "computing": "Deriving the intent of this pull request…",
+    "empty": "No intent yet.",
+    "emptyHint": "It is derived once the pull request has loaded.",
+    "error": "Could not get the intent.",
+    "rateLimited": "Too many recomputes. Wait a minute and try again.",
+    "conflicts": "Conflicting sources",
+    "footer": "{model} · {tokens} tokens · {cost}"
+  },
   "noRisks": "No notable risks flagged.",
   "noHistory": "No prior PRs overlap these files.",
   "overlap": "{count} overlap",

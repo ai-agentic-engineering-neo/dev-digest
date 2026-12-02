@@ -20,6 +20,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 ## What Doesn't Work
 <!-- Dead ends, rejected approaches, antipatterns: what was tried, why it failed, what to do instead. Most valuable section. -->
 
+### 2026-12-01 — delete + insert in one transaction still duplicates rows when two requests overlap
+**Where:** `server/src/modules/pulls/infrastructure/drizzle-pull-detail.repository.ts:18` (`replaceDetail`), `server/test/pulls-detail-refresh.it.test.ts:171` (overlap test)
+**Symptom:** two parallel `GET /pulls/:id` left every `pr_files` row twice; `pr_files` and `pr_commits` have no unique constraint.
+**Cause:** under READ COMMITTED the second `DELETE` does not see the rows the first transaction inserted.
+**Do instead:** make the first statement of the transaction lock the parent row (here the `pull_requests` update). To test it, hold the row `FOR UPDATE` in a test transaction, start both requests, wait for two `wait_event_type = 'Lock'` rows in `pg_stat_activity`, then commit.
+
 ## Codebase Patterns
 <!-- Conventions and architecture decisions that are not obvious from the code. -->
 
@@ -80,6 +86,30 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** a listed PR with a base such as `v5` has 0 rows in `pr_files`, so a run started before its page was opened would review nothing (read from the code and the dev DB, not reproduced).
 **Cause:** clones are shallow, `git diff base...head` fails or is empty, and the fallback rebuilds the diff from `pr_files`, which only `GET /pulls/:id` fills.
 **Do instead:** open the PR page (or call `GET /pulls/:id`) and check the file list before running a review on such a PR.
+
+### 2026-11-29 — a new LLM step in the review run makes integration suites use the developer's real keys
+**Where:** `server/test/reviews.it.test.ts:130` (`appWith`), `server/test/skills.it.test.ts:95`, `server/src/adapters/secrets/local.ts:37` (`LocalSecretsProvider.get`)
+**Symptom:** suites that override only `llm.openai` stay green while the intent step resolves `openrouter` with the key from `~/.devdigest/secrets.json` or the environment (read from the code; both suites now override it).
+**Cause:** an adapter without an override is built from real secrets, and the step swallows its own errors, so no test fails.
+**Do instead:** every `buildApp` in a suite that starts a run passes `secrets: new MockSecretsProvider()` and `github: new MockGitHubClient()`.
+
+### 2026-11-29 — `adapters/mocks.ts` must not import npm-dependent server files
+**Where:** `server/src/adapters/mocks.ts:36` (`GitHubFileError` import), `.github/workflows/reviewer-core.yml:45` (`npm ci`)
+**Symptom:** a value import from `github/octokit.js` would make reviewer-core tests need `octokit`, which its CI job does not install (read from the workflow, not reproduced).
+**Cause:** `reviewer-core/test/run.test.ts` imports the server mocks, and that job installs only `reviewer-core/`.
+**Do instead:** put anything the mocks share with a real adapter in a dependency-free file, as `github/file-error.ts` does.
+
+### 2026-11-29 — a run is `done` before its trace row is saved
+**Where:** `server/src/modules/reviews/run-executor.ts:324` (`completeAgentRun`), `server/src/modules/reviews/run-executor.ts:370` (`saveRunTrace`), `server/test/intent.it.test.ts:579` (`vi.waitFor`)
+**Symptom:** a test that reads `run_traces` right after `waitForPrRuns` found no row in one full integration run, then passed.
+**Cause:** `runOneAgent` marks the run `done` first and writes the trace afterwards.
+**Do instead:** wait for the `run_traces` row itself, not only for the run status.
+
+### 2026-11-30 — a review without an agent disappears from "per agent" aggregates
+**Where:** `server/src/db/schema/reviews.ts:19` (`reviews.agentId`), `server/src/db/seed.ts:137` (seed review), `server/src/modules/reviews/domain/latest-reviews.ts:7` (`pickLatestReviews`)
+**Symptom:** the seeded PR showed no findings in Smart Diff, although its Findings tab did.
+**Cause:** the seed review has no `agent_id`, and code that grouped by agent skipped it. `reviews.agent_id` has no foreign key, so a deleted agent's review keeps its id (unlike `agent_runs.agent_id`; read from the schema).
+**Do instead:** group agent-less reviews explicitly (or reuse `pickLatestReviews`) and test with the seed shape.
 
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
@@ -150,6 +180,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** tests are never type-checked (see "`pnpm typecheck` does not type-check `server/test/**`").
 **Do instead:** read the output for the files you touched; zero errors overall is not the baseline.
 
+### 2026-11-29 — a failed Drizzle query puts its parameters into the error message
+**Where:** `server/src/modules/intent/index.ts:102` (`forReview` catch)
+**Symptom:** logging `err.message` after a failed write would print stored author or model text.
+**Cause:** drizzle-orm 0.45 `DrizzleQueryError` builds the message as `Failed query: <sql>` plus `params: <values>`.
+**Do instead:** where logs must stay free of content, log `err.name` (or an `AppError` message) for unknown errors.
+
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 
@@ -158,6 +194,24 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** UI shows "Cannot reach the DevDigest engine at http://localhost:3001"; the last request fails with `ERR_EMPTY_RESPONSE`; the dev terminal ends with simple-git `fatal: repository 'https://github.com/acme/payments-api.git/' not found` and `Node.js v22…`. `tsx watch` stays alive but restarts the API only when a source file's content changes.
 **Cause:** a failed job re-throws into its `done` promise, and fire-and-forget callers (`refresh`, `add`) never handle `done`, so Node 22 exits on the unhandled rejection. The seeded `acme/payments-api` is not on GitHub, so its clone always fails; a real repo with a network or auth error failed the same way.
 **Do instead:** fixed: `enqueue` now attaches `done.catch(onError)` (default `console.error`), the `jobs` row still records `failed` + error, and `done` still rejects for callers that await it. Never return a rejecting promise from a fire-and-forget API without handling it inside.
+
+### 2026-11-29 — server unit tests that call `buildApp` write to the dev database
+**Where:** `server/src/app.ts:90` (`reapStaleRuns`), `server/test/routes-smoke.test.ts:15` (`buildApp`)
+**Symptom:** a "hermetic" `pnpm exec vitest run --exclude '**/*.it.test.ts'` can mark running `agent_runs` in the dev DB as failed.
+**Cause:** `buildApp` reaps stale runs on boot, and without a `db` override it connects to `DATABASE_URL` or the default dev Postgres.
+**Do instead:** run server vitest with `DATABASE_URL=postgres://devdigest:devdigest@127.0.0.1:1/devdigest` when the dev DB must not change (an agent's trial run reported all 269 unit tests passing that way).
+
+### 2026-11-29 — `pnpm arch:check` reports false errors when `node_modules` is a symlink
+**Where:** `server/package.json:16` (`arch:check`), `server/.dependency-cruiser-known-violations.json`
+**Symptom:** in a scratch copy with `server/node_modules` symlinked to the real folder, a clean tree gave 4 `legacy-routes-no-new-persistence` errors (exit 4); with a real copy of `node_modules` it gave 0 errors.
+**Cause:** resolved paths become `../../…/node_modules/…`, so they no longer match the entries `--ignore-known` hides.
+**Do instead:** in a copy used for layer checks, `cp -a server/node_modules` instead of linking it (about 250 MB).
+
+### 2026-12-01 — a pattern that looks linear stalls the event loop on 64 KB of author text
+**Where:** `server/src/modules/intent/domain/links.ts:54` (`FENCE`), `server/src/modules/intent/domain/links.ts:56` (`IMAGE`)
+**Symptom:** 0.3-1.9 s of synchronous matching for `x+$` after a long run, repeated `![` or `<img `, and `~~~~…` followed by U+2028 (the last one was not in the review report).
+**Cause:** a part that can run to the end of the text is retried from every position; `.` does not match U+2028, so `.*$` fails there and backtracks even on one line split by `\n`.
+**Do instead:** time each pattern on 64 KB of its own opening repeated, with tails `a` and `\u2028`; stop a repeated part at the next opening (`(?:(?!!\[)[^\]\n])*`) or write a loop.
 
 ## Session Notes
 <!-- Dated wrap-ups: what changed, what is left. 2–3 lines each. -->
@@ -182,3 +236,9 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** on `pmndrs/zustand` with `deepseek/deepseek-v4-flash`, 1 of 3 scans ended in `conventions_extraction_failed` after tens of seconds; the other two succeeded with the same input.
 **Cause:** unknown (the log line was not read). Candidates: JSON truncated at `maxTokens`, the 90 s OpenRouter cut, or a schema miss with `maxRetries: 0`.
 **Do instead:** open. Read the `conventions: extraction failed` log line first; raise `maxTokens` to 6000 only if it shows truncated JSON (`specs/m2-conventions.md`).
+
+### 2026-12-01 — the intent evidence reader can mix two PR refreshes
+**Where:** `server/src/modules/intent/infrastructure/drizzle-pull-evidence.reader.ts:11` (`DrizzlePullEvidenceReader.load`)
+**Symptom:** (read from the code, not reproduced) the PR row and its commits and files may come from different refreshes.
+**Cause:** `load` runs three separate statements; the atomic write (`replaceDetail`) only guarantees that each statement sees a whole refresh.
+**Fix / status:** open. Read all three in one `repeatable read` transaction.

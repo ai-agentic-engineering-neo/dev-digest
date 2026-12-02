@@ -9,10 +9,13 @@ on:
     branches: [main]
     paths:
       - 'client/**'
+      # Case table the client tests import (the "latest review" rule).
+      - 'server/test/fixtures/latest-review-cases.ts'
       - '.github/workflows/client.yml'
   pull_request:
     paths:
       - 'client/**'
+      - 'server/test/fixtures/latest-review-cases.ts'
       - '.github/workflows/client.yml'
 
 permissions:

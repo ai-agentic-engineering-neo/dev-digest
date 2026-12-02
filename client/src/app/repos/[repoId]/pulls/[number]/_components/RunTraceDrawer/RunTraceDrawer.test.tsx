@@ -121,6 +121,25 @@ describe("A5 Run Trace drawer (smoke)", async () => {
     expect(screen.getByText("~1,234 tokens")).toBeInTheDocument();
   });
 
+  it("shows the derived intent slot of the prompt and copies it", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { userAgent: navigator.userAgent, clipboard: { writeText } });
+    const trace = makeTrace();
+    trace.prompt_assembly.intent = "Intent: rate limit the API";
+    await renderDrawer(trace);
+
+    const row = screen.getByText("Stated intent — derived (dynamic)").closest("div")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Copy block" }));
+
+    expect(writeText).toHaveBeenCalledWith("Intent: rate limit the API");
+  });
+
+  it("omits the intent block for a run without an intent", async () => {
+    await renderDrawer();
+    expect(screen.getByText("System")).toBeInTheDocument();
+    expect(screen.queryByText("Stated intent — derived (dynamic)")).not.toBeInTheDocument();
+  });
+
   it("switches to the live log tab", async () => {
     await renderDrawer();
     fireEvent.click(screen.getByText("log"));

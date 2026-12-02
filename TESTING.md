@@ -46,14 +46,15 @@ fails there if the win32 prebuilt is missing).
 **server-integration** — the `*.it.test.ts` files. Each starts a real Postgres
 (pgvector) via testcontainers, builds the Fastify app, migrates + seeds, and
 drives routes end-to-end: reviews + run lifecycle (incl. grounding), agents CRUD,
-repo-intel symbol clamping, pulls comments, settings models. They self-skip when
+repo-intel symbol clamping, pulls comments, Smart Diff grouping, settings models. They self-skip when
 Docker is unavailable.
 
 **reviewer-core** — the pure engine: `toReview` selection, prompt construction,
 and a `run` with a stubbed model → grounded findings. No DB / GitHub / FS.
 
 **e2e web** — see `e2e/README.md`. Deterministic agent-browser flows over the
-main journeys (boot → PR list → PR detail; agents) against a real seeded stack.
+main journeys (boot → PR list → PR detail, including Files changed with Smart Diff;
+agents) against a real seeded stack.
 No `chat`, no model key.
 
 ## Running locally
@@ -87,9 +88,12 @@ cd e2e && npm install && npm test
 - **Hermetic by default.** Reach for `src/adapters/mocks.ts` (MockLLMProvider,
   MockGitClient) rather than real network/keys.
 - **E2E specs are deterministic batch JSON** (`e2e/specs/*.flow.json`) using
-  only `--url` / `--text` / `find` locators — never the AI `chat` command.
+  only `--url` / `--text` / `find` locators, plus `wait --fn` for page state those
+  cannot express — never the AI `chat` command.
 - **CI is path-filtered per package.** Cross-package source aliases are encoded
   in each workflow's `paths:` (e.g. `reviewer-core/**` triggers `server-unit`
-  because the server type-checks against `../reviewer-core/src`).
+  because the server type-checks against `../reviewer-core/src`;
+  `server/test/fixtures/latest-review-cases.ts` also triggers `client`, whose tests
+  import that case table).
 - **`server/clones/**` is runtime data** (git-ignored) and never collected by
   any suite.

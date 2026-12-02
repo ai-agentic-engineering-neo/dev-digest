@@ -33,6 +33,7 @@ import type {
   SecretKey,
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './git/diff-parser.js';
+import { GitHubFileError, MAX_FILE_BYTES } from './github/file-error.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -125,13 +126,32 @@ export interface MockGitHubOptions {
   login?: string;
   /** Existing inline review comments returned by listReviewComments. */
   comments?: PrReviewComment[];
+  /**
+   * File contents for getFileAtRef, keyed `owner/name@ref:path` (one ref) or
+   * `owner/name:path` (any ref). A missing key is a 404 (`null`).
+   */
+  files?: Record<string, string>;
+  /**
+   * Issues keyed `owner/name#N`. When given, a missing key is a 404; when
+   * omitted, getIssue answers every number with a stub issue.
+   */
+  issues?: Record<string, IssueMeta>;
+  /** Repositories (`owner/name`) that are public; all others are private. */
+  publicRepos?: string[];
 }
+
+/** One recorded read of linked content. */
+export type MockGitHubRead =
+  | { method: 'getIssue'; repo: string; number: number }
+  | { method: 'getFileAtRef'; repo: string; path: string; ref: string }
+  | { method: 'isRepoPublic'; repo: string };
 
 export class MockGitHubClient implements GitHubClient {
   public posted: { n: number; review: GitHubReviewPayload }[] = [];
   public openedPrs: OpenPrPayload[] = [];
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
+  public reads: MockGitHubRead[] = [];
 
   constructor(private opts: MockGitHubOptions = {}) {}
 
@@ -230,8 +250,37 @@ export class MockGitHubClient implements GitHubClient {
     return pr ? { url: 'https://github.com/mock/mock/pull/1' } : null;
   }
 
-  async getIssue(_repo: RepoRef, n: number): Promise<IssueMeta> {
-    return { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
+  async getIssue(repo: RepoRef, n: number): Promise<IssueMeta> {
+    const name = `${repo.owner}/${repo.name}`;
+    this.reads.push({ method: 'getIssue', repo: name, number: n });
+    if (!this.opts.issues) {
+      return { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
+    }
+    const issue = this.opts.issues[`${name}#${n}`];
+    if (!issue) throw Object.assign(new Error('Not Found'), { status: 404 });
+    return issue;
+  }
+
+  async getFileAtRef(
+    repo: RepoRef,
+    path: string,
+    ref: string,
+  ): Promise<{ content: string; size: number } | null> {
+    const name = `${repo.owner}/${repo.name}`;
+    this.reads.push({ method: 'getFileAtRef', repo: name, path, ref });
+    const content =
+      this.opts.files?.[`${name}@${ref}:${path}`] ?? this.opts.files?.[`${name}:${path}`];
+    if (content === undefined) return null;
+    const size = Buffer.byteLength(content, 'utf8');
+    if (size > MAX_FILE_BYTES) throw new GitHubFileError('too_large');
+    if (content.includes('\0')) throw new GitHubFileError('unsupported');
+    return { content, size };
+  }
+
+  async isRepoPublic(repo: RepoRef): Promise<boolean> {
+    const name = `${repo.owner}/${repo.name}`;
+    this.reads.push({ method: 'isRepoPublic', repo: name });
+    return this.opts.publicRepos?.includes(name) ?? false;
   }
 
   async currentLogin(): Promise<string> {

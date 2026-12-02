@@ -7,7 +7,7 @@ their rules are written down; other docs link here. How the list is synced from 
 [`../specs/m1-findings-column.md`](../specs/m1-findings-column.md).
 
 Everything is computed **on read**, with no denormalised columns: one `IN (prIds)` query per field
-plus grouping in JS. The route: `server/src/modules/pulls/routes.ts:28` (`/repos/:id/pulls`).
+plus grouping in JS. The route: `server/src/modules/pulls/routes.ts:32` (`/repos/:id/pulls`).
 Contracts: `server/src/vendor/shared/contracts/platform.ts:173` (`PrCost`),
 `server/src/vendor/shared/contracts/platform.ts:196` (`PrFindings`).
 
@@ -23,13 +23,13 @@ Contracts: `server/src/vendor/shared/contracts/platform.ts:173` (`PrCost`),
 ## score
 
 Reviews are fetched newest-first; the first seen per PR wins:
-`server/src/modules/pulls/routes.ts:121` (`latestReviewByPr`). It is the engine's recomputed
+`server/src/modules/pulls/routes.ts:125` (`latestReviewByPr`). It is the engine's recomputed
 score stored on `reviews.score`, so it can come from a review that has **no run** (the seed).
 
 ## cost
 
 `rollupRunCosts` receives finished runs newest-first, joined with the agent name:
-`server/src/modules/pulls/routes.ts:136` (`costByPr`), `server/src/modules/pulls/cost.ts:22` (`rollupRunCosts`).
+`server/src/modules/pulls/routes.ts:140` (`costByPr`), `server/src/modules/pulls/cost.ts:22` (`rollupRunCosts`).
 
 - `runs_count` counts every finished run: done, failed and cancelled.
 - `total_usd` sums only runs with a known `cost_usd`. All unknown → `total_usd: null`, never 0.
@@ -50,7 +50,7 @@ flowchart LR
   hide the agent's previous result, because only `done` runs are candidates. Runs of deleted agents
   (`agent_id` null) are skipped: `server/src/modules/pulls/findings.ts:39` (`pickLatestRunPerAgent`).
 - Only runs that still have a `kind='review'` row are candidates (inner join on
-  `reviews.run_id = agent_runs.id`): `server/src/modules/pulls/routes.ts:167` (`innerJoin`). After
+  `reviews.run_id = agent_runs.id`): `server/src/modules/pulls/routes.ts:171` (`innerJoin`). After
   `DELETE /reviews/:id` the agent falls back to its previous reviewed run, and a PR whose only review
   was deleted gets `findings: null` («—»), not `total: 0`. Covered by `server/test/pulls-findings.it.test.ts`.
 - `rollupFindings` gives every chosen PR an entry, with `total: 0` when nothing was found. Unknown

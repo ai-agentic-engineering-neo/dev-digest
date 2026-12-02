@@ -40,6 +40,18 @@
     "reply": "Reply",
     "viewOnGitHub": "View on GitHub",
     "postedToGitHub": "Posts to GitHub immediately",
-    "outdatedTitle": "{count} comment(s) on older revisions"
+    "outdatedTitle": "{count} comment(s) on older revisions",
+    "hasFindings": "Has review findings",
+    "findingsOutsideDiff": "Findings outside this diff",
+    "severity": {
+      "CRITICAL": "blocker",
+      "WARNING": "warning",
+      "SUGGESTION": "suggestion"
+    },
+    "severityCount": {
+      "CRITICAL": "Blocker findings: {count}",
+      "WARNING": "Warning findings: {count}",
+      "SUGGESTION": "Suggestion findings: {count}"
+    }
   }
 }

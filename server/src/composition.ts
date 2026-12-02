@@ -12,6 +12,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { Container } from './platform/container.js';
 import type { Logger } from './kernel/ports.js';
 import { createConventionsModule } from './modules/conventions/index.js';
+import { createIntentModule } from './modules/intent/index.js';
 import { createSettingsModule } from './modules/settings/index.js';
 import { createSkillsModule } from './modules/skills/index.js';
 import { createReposModule } from './modules/repos/index.js';
@@ -65,11 +66,19 @@ export function composeModules(
     llm: (provider) => container.llm(provider),
     logger,
   });
+  const intent = createIntentModule({
+    db: container.db,
+    models: settings.facade,
+    github: () => container.github(),
+    llm: (provider) => container.llm(provider),
+    logger,
+  });
   const reviews = createReviewsModule({
     runtime: container,
     agents: agents.facade,
     repoIntel: repoIntel.facade,
     tokenizer: container.tokenizer,
+    intent: intent.facade,
   });
 
   return {
@@ -78,12 +87,13 @@ export function composeModules(
     routes: [
       settings.routes,
       repos.routes,
-      createPullsModule().routes,
+      createPullsModule({ db: container.db }).routes,
       createPollingModule().routes,
       createWorkspaceModule().routes,
       agents.routes,
       skills.routes,
       reviews.routes,
+      intent.routes,
       repoIntel.routes,
       conventions.routes,
     ],

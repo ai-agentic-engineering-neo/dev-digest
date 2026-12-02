@@ -13,6 +13,7 @@ import type {
   IssueMeta,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
+import { GitHubFileError, MAX_FILE_BYTES } from './file-error.js';
 
 const TIMEOUT = 30_000;
 
@@ -361,6 +362,42 @@ export class OctokitGitHubClient implements GitHubClient {
       body: res.data.body,
       state: res.data.state,
     };
+  }
+
+  async getFileAtRef(
+    repo: RepoRef,
+    path: string,
+    ref: string,
+  ): Promise<{ content: string; size: number } | null> {
+    let data;
+    try {
+      const res = await withRetry(() =>
+        withTimeout(
+          this.octokit.rest.repos.getContent({ owner: repo.owner, repo: repo.name, path, ref }),
+          TIMEOUT,
+        ),
+      );
+      data = res.data;
+    } catch (err) {
+      if ((err as { status?: number }).status === 404) return null;
+      throw err;
+    }
+    // A directory comes back as an array; symlinks and submodules have their own type.
+    if (Array.isArray(data) || data.type !== 'file') throw new GitHubFileError('unsupported');
+    if (data.size > MAX_FILE_BYTES) throw new GitHubFileError('too_large');
+    const content = Buffer.from(data.content, 'base64').toString('utf8');
+    if (content.includes('\0')) throw new GitHubFileError('unsupported');
+    return { content, size: data.size };
+  }
+
+  async isRepoPublic(repo: RepoRef): Promise<boolean> {
+    const res = await withRetry(() =>
+      withTimeout(
+        this.octokit.rest.repos.get({ owner: repo.owner, repo: repo.name }),
+        TIMEOUT,
+      ),
+    );
+    return res.data.private === false;
   }
 
   async currentLogin(): Promise<string> {

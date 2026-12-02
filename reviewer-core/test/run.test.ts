@@ -135,4 +135,34 @@ describe('reviewPullRequest (engine)', () => {
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((s) => s === 'sess-abc')).toBe(true);
   });
+
+  it('map-reduce: every chunk prompt carries the intent slot', async () => {
+    const llm = new MockLLMProvider('openai', {
+      structured: { verdict: 'approve', summary: 'ok', score: 100, findings: [] },
+    });
+    const diff = await new MockGitClient({
+      diff: [
+        'diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1,1 +1,2 @@\n a\n+b',
+        'diff --git a/c.ts b/c.ts\n--- a/c.ts\n+++ b/c.ts\n@@ -1,1 +1,2 @@\n c\n+d',
+      ].join('\n'),
+    }).diff();
+
+    const outcome = await reviewPullRequest({
+      systemPrompt: 's',
+      model: 'm',
+      diff,
+      llm,
+      strategy: 'map-reduce',
+      intent: 'Intent: tidy two files',
+    });
+
+    expect(outcome.mode).toBe('map-reduce');
+    expect(llm.calls).toHaveLength(2);
+    for (const call of llm.calls) {
+      const req = call.req as { messages: { content: string }[] };
+      expect(req.messages[1]!.content).toContain('<untrusted source="derived-intent">');
+      expect(req.messages[1]!.content).toContain('Intent: tidy two files');
+    }
+    expect(outcome.assembly.intent).toBe('Intent: tidy two files');
+  });
 });

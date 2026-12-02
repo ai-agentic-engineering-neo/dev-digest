@@ -19,13 +19,15 @@ agent-browser CLI (global install) · TypeScript runner `run.ts` executed with t
 ## Conventions (non-default)
 - Each step is `{ "cmd": [...], "label": "..." }`. `{BASE}` is substituted with the base URL.
 - Assertions are `wait --text` / `wait --url` (non-zero exit = failure), plus optional `assert.stdoutIncludes`.
+  `wait --fn` only for state text cannot express (absence, attributes).
 - Locators are deterministic only: `--url`, `--text`, `find role|text|label`.
 - Flows use **read-only seeded data**: repo `acme/payments-api`, PR `#482`, the five built-in agents.
 - New flow = next `NN-` number. Keep it independent of model output.
 
 ## Gotchas
-- Flows 02/04/05 assume the seeded demo repo is the **only** repo. On a dev DB with other imported repos they fail.
-  That is why `./scripts/e2e.sh` exists.
+- Flows 02/04/05/08 assume the seeded demo repo is the **only** repo. On a dev DB with other imported repos they
+  fail. That is why `./scripts/e2e.sh` exists.
+- Opening PR #482 requests its intent: if the API has a model key, that is a paid call. Run flows without keys.
 - CI (`e2e-web.yml`) brings up its own stack and calls `npm test` directly. It does not use `scripts/e2e.sh`.
 
 ## Do not touch

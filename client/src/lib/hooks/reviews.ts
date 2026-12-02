@@ -11,6 +11,7 @@ import type {
   PrReviewComment,
   ReviewRecord,
   ReviewRunResponse,
+  SmartDiffResponse,
   RunEvent,
   RunSummary,
 } from "@devdigest/shared";
@@ -54,6 +55,34 @@ export function usePrReviews(prId: string | null | undefined) {
     queryFn: () => api.get<ReviewRecord[]>(`/pulls/${prId}/reviews`),
     enabled: !!prId,
   });
+}
+
+/**
+ * PR files grouped by role (path rules on the server, no model call).
+ * `filesKey` identifies the PR's file paths: when they change, the grouping is
+ * read again and the same PR's previous groups stay on screen meanwhile.
+ */
+export function useSmartDiff(prId: string | null | undefined, filesKey: string) {
+  return useQuery({
+    queryKey: ["smart-diff", prId, filesKey],
+    queryFn: () => api.get<SmartDiffResponse>(`/pulls/${prId}/smart-diff`),
+    enabled: !!prId,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === prId ? previous : undefined,
+  });
+}
+
+/** Calls `onSettled` when a run leaves the in-flight list, whatever tab is open. */
+export function useOnRunSettled(runIds: string[], onSettled: () => void) {
+  const previous = React.useRef<string[]>([]);
+  const key = runIds.join(",");
+
+  React.useEffect(() => {
+    const settled = previous.current.some((id) => !runIds.includes(id));
+    previous.current = runIds;
+    if (settled) onSettled();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 }
 
 /** Delete one run from the PR's run history (+ its trace). */
@@ -155,7 +184,9 @@ export function useFindingAction() {
         reply ? { reply } : undefined,
       ),
     onSuccess: (_d, { prId }) => {
-      if (prId) qc.invalidateQueries({ queryKey: ["reviews", prId] });
+      if (!prId) return;
+      qc.invalidateQueries({ queryKey: ["reviews", prId] });
+      qc.invalidateQueries({ queryKey: ["smart-diff", prId] });
     },
   });
 }

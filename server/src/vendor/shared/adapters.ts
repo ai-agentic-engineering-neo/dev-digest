@@ -162,6 +162,18 @@ export interface GitHubClient {
   /** The open PR whose head is `branch`, if any (so re-publish reuses it). */
   findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null>;
   getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
+  /**
+   * A text file at a commit SHA or branch (contents API); `null` when it does not
+   * exist. Throws an error carrying a `fileProblem` of `'too_large'` or
+   * `'unsupported'` for oversized, binary or non-file entries.
+   */
+  getFileAtRef(
+    repo: RepoRef,
+    path: string,
+    ref: string,
+  ): Promise<{ content: string; size: number } | null>;
+  /** Whether the repository is public. */
+  isRepoPublic(repo: RepoRef): Promise<boolean>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }

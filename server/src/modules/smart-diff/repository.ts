@@ -13,7 +13,7 @@ import type { Db } from '../../db/client.js';
  * open finding = finding of the LATEST review per agent whose `head_sha` equals
  * the row's `files_head_sha` (NULL never matches), not accepted, not dismissed.
  * "Latest" (mirrored by the client): only `kind = 'review'` (a summary never
- * supersedes a review); one bucket per `agent_id` (NULL = its own bucket);
+ * supersedes a review); one bucket per `agent_id` (all NULL agents share ONE bucket);
  * `created_at DESC, id DESC`; chosen BEFORE the SHA filter, so a newer review
  * of another revision hides older ones instead of resurrecting them.
  */

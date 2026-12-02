@@ -131,6 +131,8 @@ actionable cold.
 **Insight:** inline findings, stripes, file dots and group counters come from `usePrReviews`, not from the server's `finding_lines`, so the client must reproduce the server's "latest review per agent" rule exactly or counters disagree with the API.
 **Rule:** ALWAYS keep only `kind === "review"`, bucket by `agent_id` (null = own bucket), take `created_at` desc then `id` desc, and only then require `head_sha === pr.head_sha` — because the server SQL does the same (server/INSIGHTS.md) and an older SHA-matched review must not reappear.
 **Evidence:** server `server/src/modules/smart-diff/repository.ts` → `findFiles()` | plan §2 "Latest" | client `DiffTab/helpers.ts` → `selectRelevantFindings()` (Stage 2)
+> **Update 2026-12-02:** NULL keys diverge from the server: Postgres `DISTINCT ON (r.agent_id)` puts all NULL agent_ids in ONE bucket, but `latestReviewPerAgent()` in `DiffTab/helpers.ts` gives each NULL-agent review its own bucket (`own:${id}`). Latent (NULL-agent reviews are legacy with `head_sha` NULL, never inline); align with the server and pin with a test before relying on NULL agents (server/INSIGHTS.md, same date).
+> **Update 2026-12-02:** resolved — client now uses one shared `NULL_AGENT_BUCKET` (user-approved semantics), pinned by helpers.test "all NULL-agent reviews share ONE bucket" and server it-test "NULL-agent reviews share ONE bucket".
 
 ### 2026-12-02 — [REVIEW NEEDED] Group-level expand-all needs FileCard, not DiffViewer
 **Insight:** `DiffViewer` exposes only `annotationsFor` / `headerExtraFor`, no per-file `open`, so a parent cannot drive expand/collapse of its cards; Smart Diff's ⇕ therefore renders `FileCard` (controlled `open`/`onOpenChange`) itself and deep-imports `AUTO_EXPAND_MAX_LINES` and `parsePatch`.
@@ -141,6 +143,11 @@ actionable cold.
 **Insight:** On a smart-diff SHA mismatch `DiffTab` rendered Original order but `OrderToggle` received `ui.order` ("smart") and the eyebrow stayed "Reviewer-ordered diff"; unit tests only checked the content, so only browser acceptance caught it. The same pass found `"{count} files"` strings rendering "1 files" because they skipped ICU plural.
 **Rule:** ALWAYS derive a toggle's pressed state and its heading from the effective mode (`shownOrder = smartUnavailable ? "original" : ui.order`), disable the unavailable option, and assert `aria-pressed` / `disabled` in the fallback test; write every count string as `{count, plural, one {# x} other {# xs}}` — because a toggle that disagrees with the content reads as a broken feature.
 **Evidence:** `DiffTab/DiffTab.tsx` → `shownOrder`, `OrderToggle` `smartDisabled`; `DiffTab.test.tsx` "on a revision mismatch the toggle and eyebrow show Original order…"; `messages/en/prReview.json` `smartDiff.filesCount|stats|openFindingsCount`
+
+### 2026-12-02 — Refresh after a run in ONE place: the PrDetailView running → idle effect
+**Insight:** `RunStatus` (Findings tab only) fires `onRunDone` from SSE, and the AD8 effect in `PrDetailView` fires on `activeRuns` → empty; when both refetched reviews / history / intent, every run on the Findings tab cost double requests, and Overview never refreshed intent. `RunStatus` only mounts for ids from `usePrActiveRuns`, so the effect is guaranteed to follow `onRunDone`.
+**Rule:** ALWAYS put post-run refreshes in the `PrDetailView` effect and keep `onRunDone` to `invalidateActiveRuns` only — because that effect runs on every tab, while a second refresh path duplicates requests.
+**Evidence:** `PrDetailView.tsx` → AD8 effect; test "FindingsTab's onRunDone only flips active runs; the effect does the single refresh"
 
 ## Tool & Library Notes
 

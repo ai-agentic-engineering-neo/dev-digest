@@ -6,8 +6,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
 import type { PrFile } from "@/lib/types";
-import { AUTO_EXPAND_MAX_LINES } from "../constants";
-import { parsePatch, type Line } from "../helpers";
+import { isAutoExpanded, parsePatch, type Line } from "../helpers";
 import {
   buildThreads,
   keysForLine,
@@ -49,9 +48,7 @@ export function FileCard({
   annotations?: FileAnnotations;
 }) {
   const t = useTranslations("shell");
-  const [innerOpen, setInnerOpen] = React.useState(
-    (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
-  );
+  const [innerOpen, setInnerOpen] = React.useState(() => isAutoExpanded(file));
   const open = openProp ?? innerOpen;
   const toggle = () => {
     const next = !open;

@@ -190,6 +190,8 @@ actionable cold.
 **Insight:** `reviews.kind` is `'summary' | 'review'`; a plain `DISTINCT ON (agent_id) … ORDER BY created_at DESC` lets a newer summary hide that agent's findings, and filtering by SHA first would resurrect an older review's findings.
 **Rule:** ALWAYS select "latest per agent" with `kind = 'review'`, NULL `agent_id` as its own bucket, `created_at DESC, id DESC`, then apply the `head_sha` gate — because the client (`selectRelevantFindings`, client/INSIGHTS.md) mirrors this exact rule and the two must not diverge.
 **Evidence:** `server/src/modules/smart-diff/repository.ts` → `findFiles()` | test `smart-diff.it.test.ts` → "finding_lines: only open findings of the latest SHA-matched review per agent"
+> **Update 2026-12-02:** "NULL as its own bucket" is ambiguous and the two sides diverged: `DISTINCT ON (r.agent_id)` (smart-diff `repository.ts` → `findFiles()`) groups ALL NULL agent_ids into ONE bucket, while client `latestReviewPerAgent()` keys `agent_id ?? own:${id}` (one bucket per review). Latent today (every new review has `agent.id`; NULL-agent rows are legacy with `head_sha` NULL), but test NULL keys on both sides whenever a mirrored DISTINCT ON is written. Found by Stage 3 plan-verifier + architecture-reviewer.
+> **Update 2026-12-02:** resolved — semantics = all NULL agents share ONE bucket (`DISTINCT ON` behaviour, approved); client aligned, pinned by smart-diff.it.test "NULL-agent reviews share ONE bucket".
 
 ## Tool & Library Notes
 

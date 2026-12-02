@@ -1,11 +1,17 @@
 /** Pure helpers for the DiffViewer. */
-import { HUNK_HEADER_RE } from "./constants";
+import type { PrFile } from "@/lib/types";
+import { AUTO_EXPAND_MAX_LINES, HUNK_HEADER_RE } from "./constants";
 
 export interface Line {
   kind: "add" | "del" | "ctx" | "hunk";
   text: string;
   oldNo?: number;
   newNo?: number;
+}
+
+/** A file starts expanded when its churn is at most `AUTO_EXPAND_MAX_LINES`. */
+export function isAutoExpanded(file: Pick<PrFile, "additions" | "deletions">): boolean {
+  return (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES;
 }
 
 /** Parse unified-diff patch text into renderable lines with old/new line numbers. */

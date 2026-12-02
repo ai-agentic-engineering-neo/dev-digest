@@ -175,6 +175,25 @@ d('GET /pulls/:id/smart-diff (Testcontainers pg)', () => {
     await a.close();
   });
 
+  it('NULL-agent reviews share ONE bucket: only the newest one contributes (client mirrors this)', async () => {
+    const { pr } = await createPr(pg.handle.db, workspaceId, { filesHeadSha: 'rev-1', files: FILES });
+    const ids = { workspaceId, prId: pr.id, agentId: null, headSha: 'rev-1' };
+    await createReviewWithFindings(pg.handle.db, {
+      ...ids, createdAt: new Date('2026-01-01T00:00:00Z'),
+      findings: [{ file: 'src/app.ts', startLine: 4 }],
+    });
+    await createReviewWithFindings(pg.handle.db, {
+      ...ids, createdAt: new Date('2026-01-02T00:00:00Z'),
+      findings: [{ file: 'src/app.ts', startLine: 8 }],
+    });
+    const a = await app();
+    const body = SmartDiff.parse(
+      (await a.inject({ method: 'GET', url: `/pulls/${pr.id}/smart-diff` })).json(),
+    );
+    expect(body.groups[0]!.files[0]!.finding_lines).toEqual([8]);
+    await a.close();
+  });
+
   it('a review of another workspace on the same PR id never leaks into finding_lines', async () => {
     const { pr } = await createPr(pg.handle.db, workspaceId, { filesHeadSha: 'rev-1', files: FILES });
     const foreign = await createWorkspace(pg.handle.db);

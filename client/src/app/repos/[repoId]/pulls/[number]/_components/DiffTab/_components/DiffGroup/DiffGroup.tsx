@@ -5,13 +5,9 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
 import type { SmartDiffRole } from "@devdigest/shared";
 import type { PrFile } from "@/lib/types";
-import type { DiffCommentApi, FileAnnotations } from "@/components/diff-viewer";
-import { FileCard } from "@/components/diff-viewer/FileCard";
-import { AUTO_EXPAND_MAX_LINES } from "@/components/diff-viewer/constants";
+import { FileCard, isAutoExpanded, type DiffCommentApi, type FileAnnotations } from "@/components/diff-viewer";
 import { ROLE_COLOR } from "../../constants";
 import { s } from "./styles";
-
-const isAutoOpen = (f: PrFile) => (f.additions ?? 0) + (f.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES;
 
 export function DiffGroup({
   role,
@@ -43,7 +39,7 @@ export function DiffGroup({
   const t = useTranslations("prReview.smartDiff");
   const label = t(`${role}Label`);
   const empty = files.length === 0;
-  const allOpen = files.every((f) => fileOpen[f.path] ?? isAutoOpen(f));
+  const allOpen = files.every((f) => fileOpen[f.path] ?? isAutoExpanded(f));
   const color = ROLE_COLOR[role];
 
   return (

@@ -1,6 +1,6 @@
 /* Pure rules of the Smart Diff tab (plan §2 definitions). The UI derives every
    finding indicator from `usePrReviews` data — it never reads `finding_lines` (AD1). */
-import { parsePatch } from "@/components/diff-viewer/helpers";
+import { parsePatch } from "@/components/diff-viewer";
 import type { FindingRecord, ReviewRecord, SmartDiffGroup, SmartDiffRole } from "@devdigest/shared";
 import type { PrFile } from "@/lib/types";
 import { SEVERITY_RANK } from "./constants";
@@ -13,12 +13,15 @@ export function revisionMatches(
   return smartDiffHeadSha != null && prHeadSha != null && smartDiffHeadSha === prHeadSha;
 }
 
+const NULL_AGENT_BUCKET = "\u0000null-agent";
+
 /** Latest `kind==='review'` per agent (created_at desc, id desc) — the server's rule. */
 function latestReviewPerAgent(reviews: readonly ReviewRecord[]): ReviewRecord[] {
   const latest = new Map<string, ReviewRecord>();
   for (const r of reviews) {
     if (r.kind !== "review") continue;
-    const bucket = r.agent_id ?? `\u0000own:${r.id}`;
+    // Postgres `DISTINCT ON (agent_id)` treats every NULL agent as ONE bucket — mirror that.
+    const bucket = r.agent_id ?? NULL_AGENT_BUCKET;
     const cur = latest.get(bucket);
     if (!cur || r.created_at > cur.created_at || (r.created_at === cur.created_at && r.id > cur.id)) {
       latest.set(bucket, r);

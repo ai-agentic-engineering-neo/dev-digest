@@ -210,6 +210,31 @@ describe("DiffTab", () => {
     expect(screen.queryByRole("region", { name: "Core" })).not.toBeInTheDocument();
     const paths = screen.getAllByText(/^(README\.md|src\/a\.test\.ts|src\/a\.ts)$/).map((e) => e.textContent);
     expect(paths).toEqual(["README.md", "src/a.test.ts", "src/a.ts"]);
+
+    // Back to Smart order: groups return with their default open state.
+    fireEvent.click(screen.getByRole("button", { name: "Smart order" }));
+    expect(screen.getByRole("button", { name: "Smart order" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("region", { name: "Core" })).toBeInTheDocument();
+    expect(screen.queryByText("README.md")).not.toBeInTheDocument();
+  });
+
+  it("⇕ collapses and re-expands every file of one group only", async () => {
+    mockFetch({
+      "GET /pulls/p1/smart-diff": smartDiff(),
+      "GET /pulls/p1/comments": [],
+      "GET /pulls/p1/reviews": [],
+    });
+    renderTab(<Harness />);
+    const core = await screen.findByRole("region", { name: "Core" });
+    const tests = screen.getByRole("region", { name: "Tests" });
+    expect(within(core).getByText("added line")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Collapse all files in Core" }));
+    expect(within(core).queryByText("added line")).not.toBeInTheDocument();
+    expect(within(tests).getByText("added line")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand all files in Core" }));
+    expect(within(core).getByText("added line")).toBeInTheDocument();
   });
 
   it("falls back to Original order with a notice and no inline findings when the revision differs", async () => {

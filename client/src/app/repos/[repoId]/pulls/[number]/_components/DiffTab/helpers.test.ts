@@ -74,6 +74,14 @@ describe("selectRelevantFindings", () => {
     expect(selectRelevantFindings(reviews, SHA, paths).map((f) => f.id)).toEqual(["fb"]);
   });
 
+  it("all NULL-agent reviews share ONE bucket, like the server's DISTINCT ON", () => {
+    const reviews = [
+      review({ id: "n-old", agent_id: null, created_at: "2026-01-01T00:00:00Z", findings: [finding({ id: "n-old-f" })] }),
+      review({ id: "n-new", agent_id: null, created_at: "2026-01-03T00:00:00Z", findings: [finding({ id: "n-new-f" })] }),
+    ];
+    expect(selectRelevantFindings(reviews, SHA, paths).map((f) => f.id)).toEqual(["n-new-f"]);
+  });
+
   it("dismissed is hidden inline; accepted is visible but not open", () => {
     const dismissed = finding({ id: "d", dismissed_at: "x" });
     const accepted = finding({ id: "a", accepted_at: "x", file: "src/b.ts" });

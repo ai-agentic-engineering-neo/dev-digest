@@ -6,15 +6,23 @@ import { parseTraceRunId } from "./helpers";
 
 const RUN_ID = "3f2b8c1e-9a4d-4e6f-8b2a-1c3d5e7f9a0b";
 
-const { state, refetchPulls, refetchDetail, replace } = vi.hoisted(() => ({
+const { state, refetchPulls, refetchDetail, replace, run } = vi.hoisted(() => ({
   state: {
     search: new URLSearchParams(),
+    activeRuns: [] as { run_id: string }[],
+    onRunDone: undefined as (() => void) | undefined,
     pulls: { data: undefined as unknown, isLoading: false, isError: false, error: null as unknown },
     detail: { data: undefined as unknown, isLoading: false, isError: false, error: null as unknown },
   },
   refetchPulls: vi.fn(),
   refetchDetail: vi.fn(),
   replace: vi.fn(),
+  run: {
+    refetchReviews: vi.fn(),
+    invalidateActiveRuns: vi.fn(),
+    invalidateRunHistory: vi.fn(),
+    invalidateIntent: vi.fn(),
+  },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -27,14 +35,17 @@ vi.mock("@/lib/hooks/core", () => ({
   usePullDetail: () => ({ ...state.detail, refetch: refetchDetail }),
 }));
 vi.mock("@/lib/hooks/reviews", () => ({
-  usePrReviews: () => ({ data: [], refetch: vi.fn() }),
+  usePrReviews: () => ({ data: [], refetch: run.refetchReviews }),
   useCancelRun: () => ({ mutate: vi.fn(), isPending: false }),
-  usePrActiveRuns: () => ({ data: [] }),
+  usePrActiveRuns: () => ({ data: state.activeRuns }),
   usePrRuns: () => ({ data: [] }),
   useDeleteRun: () => ({ mutate: vi.fn() }),
-  useInvalidatePrRuns: () => ({ invalidateActiveRuns: vi.fn(), invalidateRunHistory: vi.fn() }),
+  useInvalidatePrRuns: () => ({
+    invalidateActiveRuns: run.invalidateActiveRuns,
+    invalidateRunHistory: run.invalidateRunHistory,
+  }),
 }));
-vi.mock("@/lib/hooks/intent", () => ({ useInvalidatePrIntent: () => vi.fn() }));
+vi.mock("@/lib/hooks/intent", () => ({ useInvalidatePrIntent: () => run.invalidateIntent }));
 vi.mock("@/lib/repo-context", () => ({
   useActiveRepo: () => ({ activeRepo: { full_name: "acme/payments-api" } }),
   useRepoNotFound: () => false,
@@ -45,7 +56,12 @@ vi.mock("@/components/app-shell", () => ({
 // Child views are covered by their own tests; stub them to keep this one about the view's states.
 vi.mock("../PrDetailHeader", () => ({ PrDetailHeader: () => <div>header</div> }));
 vi.mock("../OverviewTab", () => ({ OverviewTab: () => <div>overview</div> }));
-vi.mock("../FindingsTab", () => ({ FindingsTab: () => <div>findings</div> }));
+vi.mock("../FindingsTab", () => ({
+  FindingsTab: ({ onRunDone }: { onRunDone: () => void }) => {
+    state.onRunDone = onRunDone;
+    return <div>findings</div>;
+  },
+}));
 vi.mock("../DiffTab", () => ({ DiffTab: () => <div>diff</div> }));
 vi.mock("../RunTraceDrawer", () => ({
   default: ({ runId }: { runId: string }) => <div data-testid="drawer">{runId}</div>,
@@ -59,17 +75,22 @@ afterEach(() => {
   cleanup();
   refetchPulls.mockReset();
   refetchDetail.mockReset();
+  Object.values(run).forEach((fn) => fn.mockReset());
+  state.activeRuns = [];
+  state.onRunDone = undefined;
   state.search = new URLSearchParams();
   state.pulls = { data: undefined, isLoading: false, isError: false, error: null };
   state.detail = { data: undefined, isLoading: false, isError: false, error: null };
 });
 
+const view = () => (
+  <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+    <PrDetailView />
+  </NextIntlClientProvider>
+);
+
 function renderView() {
-  render(
-    <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
-      <PrDetailView />
-    </NextIntlClientProvider>,
-  );
+  return render(view());
 }
 
 describe("parseTraceRunId", () => {
@@ -110,5 +131,43 @@ describe("PrDetailView states", () => {
     state.search = new URLSearchParams("trace=../repos/x/refresh?");
     renderView();
     expect(screen.queryByTestId("drawer")).toBeNull();
+  });
+});
+
+describe("PrDetailView live updates after a run (AD8)", () => {
+  function loaded(tab: string) {
+    state.pulls = { data: [PR], isLoading: false, isError: false, error: null };
+    state.detail = { data: { ...PR, files: [], commits: [] }, isLoading: false, isError: false, error: null };
+    state.search = new URLSearchParams(`tab=${tab}`);
+  }
+
+  it.each(["diff", "overview"])("on the %s tab, running → idle refreshes reviews, history and intent exactly once", (tab) => {
+    loaded(tab);
+    state.activeRuns = [{ run_id: RUN_ID }];
+    const { rerender } = renderView();
+    expect(run.refetchReviews).not.toHaveBeenCalled();
+
+    state.activeRuns = [];
+    rerender(view());
+    rerender(view()); // a later render must not refresh again
+    expect(run.refetchReviews).toHaveBeenCalledTimes(1);
+    expect(run.invalidateRunHistory).toHaveBeenCalledTimes(1);
+    expect(run.invalidateIntent).toHaveBeenCalledTimes(1);
+  });
+
+  it("FindingsTab's onRunDone only flips active runs; the effect does the single refresh", () => {
+    loaded("findings");
+    state.activeRuns = [{ run_id: RUN_ID }];
+    const { rerender } = renderView();
+    state.onRunDone?.();
+    expect(run.invalidateActiveRuns).toHaveBeenCalledTimes(1);
+    expect(run.refetchReviews).not.toHaveBeenCalled();
+    expect(run.invalidateRunHistory).not.toHaveBeenCalled();
+    expect(run.invalidateIntent).not.toHaveBeenCalled();
+
+    state.activeRuns = [];
+    rerender(view());
+    expect(run.refetchReviews).toHaveBeenCalledTimes(1);
+    expect(run.invalidateRunHistory).toHaveBeenCalledTimes(1);
   });
 });

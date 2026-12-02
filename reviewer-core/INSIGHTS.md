@@ -46,10 +46,17 @@ actionable cold.
 **Rule:** ALWAYS keep reviewer-core to content-free prompt-assembly metadata via an injected, synchronous callback (`onPromptBuilt`) — it stays pure and never logs raw prompt text or sensitive data; put per-request retries, reprompts, actual token usage and latency in the provider adapters, not in `review/run.ts`.
 **Evidence:** `reviewer-core/src/review/run.ts` → `onPromptBuilt`; `reviewer-core/src/llm/openrouter.ts` → retry loop
 
+### 2026-12-02 — Smart Diff rules are the homework table with restored globs; conflicts are pinned
+**Insight:** The M3 homework rule list lost its `*` / `__` to markdown, so `classifyFile()` implements the interpreted globs (`*.lock`, `__snapshots__/`, `**/*.test.ts`); three paths match two roles and only the match order boilerplate → tests → wiring → docs → core decides them.
+**Rule:** ALWAYS add a new rule to the role whose match position gives the intended result and extend the pinned-conflict test — because reordering a role or "fixing" a rule back to the literal homework text silently reclassifies `tests/__snapshots__/x.snap`, `.claude/skills/*/SKILL.md` and `e2e/README.md`.
+**Evidence:** `reviewer-core/src/smart-diff/classify.ts` → `classifyFile()`; test `smart-diff.test.ts` "pinned conflict cases"
+
 ## Tool & Library Notes
 
 ## Recurring Errors & Fixes
 
 ## Session Notes
+
+- 2026-12-02 — Smart Diff (M3) classifier `classifyFile` / `buildSmartDiff` in `src/smart-diff/` (pure, path-only, exported from `src/index.ts`, 162 unit tests green); see "Smart Diff rules are the homework table with restored globs; conflicts are pinned"
 
 ## Open Questions

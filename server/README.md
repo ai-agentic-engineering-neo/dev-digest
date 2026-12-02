@@ -67,6 +67,7 @@ flowchart TB
     repos["repos<br/>/repos"]
     pulls["pulls<br/>/pulls/:id · /pulls/:id/comments"]
     polling["polling<br/>/repos/:id/poll"]
+    smartDiff["smart-diff<br/>/pulls/:id/smart-diff"]
   end
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
@@ -103,6 +104,17 @@ failures return `422` (app-wide Zod handler).
 | GET | `/skills/:id/versions` | → `SkillVersion[]` (newest first) | 404 |
 | GET | `/skills/:id/versions/:version` | → `SkillVersion` | 404 |
 | POST | `/skills/:id/versions/:version/restore` | → `Skill` (new version `Restored from vN`) | 404, 409 if current |
+
+### Smart Diff route (M3, `modules/smart-diff/`)
+
+Workspace-scoped: a PR from another workspace, or an unknown PR, is `404`. Reads
+persisted data only (no LLM, no GitHub call). The layers are `routes.ts` →
+`SmartDiffService` → `SmartDiffRepository` (one SQL statement over `pull_requests`
+LEFT JOIN `pr_files`, with a findings CTE) → reviewer-core `buildSmartDiff`.
+
+| Method | Path | Body → Response | Errors |
+|---|---|---|---|
+| GET | `/pulls/:id/smart-diff` | → `SmartDiff`: 5 `groups` (core → tests → wiring → docs → boilerplate; files by churn desc, then path asc), `head_sha` (`files_head_sha`, nullable), `finding_lines` per file, `split_suggestion` | 404 |
 
 ## Environment
 

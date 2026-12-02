@@ -59,6 +59,11 @@ actionable cold.
 **Rule:** ALWAYS invalidate a list that an open dialog iterates with `refetchType: "none"` and mock it as a stateful function that drops linked items like the server — because a normal invalidate refetches active observers at once and a static mock cannot reveal it.
 **Evidence:** `client/src/lib/hooks/agents.ts` → `useLinkAgentSkill()` | test `AgentSuggestionsDialog.test.tsx` "a failed link keeps the dialog…" (fails without `refetchType: "none"`)
 
+### 2026-12-02 — In DiffTab tests, waiting on a file name doesn't prove reviews loaded
+**Insight:** File names in the Files changed tab render from `useSmartDiff` alone, so `waitFor(getByText("src/a.ts"))` settles before `GET /pulls/:id/reviews` is applied; a following `queryByText(...).not.toBeInTheDocument()` passes even with the head_sha filter removed (pr-self-review W1).
+**Rule:** ALWAYS pair a "finding is hidden" assertion with a positive control in the same render (a second, SHA-matched review whose finding must appear) and `await findByText` on it first — because only a visible finding proves `usePrReviews` data was loaded and filtered.
+**Evidence:** `DiffTab.test.tsx` → "never shows findings of a review whose head_sha is NULL"; mutant `.filter(() => true)` in `helpers.ts` → `selectRelevantFindings()` makes it fail
+
 ## Codebase Patterns
 
 ### 2026-11-21 — Keep shared src/components free of their own i18n namespace

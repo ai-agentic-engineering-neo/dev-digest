@@ -297,11 +297,19 @@ describe("DiffTab", () => {
     mockFetch({
       "GET /pulls/p1/smart-diff": smartDiff(),
       "GET /pulls/p1/comments": [],
-      "GET /pulls/p1/reviews": [review([finding()], null)],
+      "GET /pulls/p1/reviews": [
+        review([finding()], null),
+        // Positive control: another agent's SHA-matched review. Its finding showing
+        // proves the reviews response is loaded and filtered before the negative check.
+        {
+          ...review([finding({ id: "f2", title: "Matched control", start_line: 12, end_line: 12 })]),
+          id: "rv2",
+          agent_id: "a2",
+        },
+      ],
     });
     renderTab(<Harness />);
-    await screen.findByRole("region", { name: "Core" });
-    await waitFor(() => expect(screen.getByText("src/a.ts")).toBeInTheDocument());
+    expect(await screen.findByText("Matched control")).toBeInTheDocument();
     expect(screen.queryByText("Unchecked input")).not.toBeInTheDocument();
   });
 });

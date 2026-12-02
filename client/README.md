@@ -32,12 +32,21 @@ flowchart TD
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
-  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
+  PR -->|"GET /pulls/:id · /pulls/:id/smart-diff · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
   AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
   SKILLS -->|"GET/POST /skills · GET/PUT/DELETE /skills/:id"| API
   SKILL -->|"/skills/:id/agents · /stats · /versions · /versions/:v/restore"| API
   SETTINGS -->|"/settings · /providers"| API
 ```
+
+The **Files changed** tab (`src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/`)
+has two orders behind one toggle: **Smart** (default; files grouped core → tests →
+wiring → docs → boilerplate, with Core, Tests and Wiring open and Docs and Boilerplate
+collapsed) and **Original** (the flat API order). Smart order and inline findings are
+shown only when `smartDiff.head_sha` equals `pr.head_sha`; on a mismatch the client
+refetches once, then falls back to Original order with a notice. Finding state comes
+from `usePrReviews` only, never from `finding_lines`. The shared `src/components/diff-viewer`
+renders the inline annotations, and one toggle hides or shows comments and findings.
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts: `g p` pull requests, `g s` skills, `g a` agents). The

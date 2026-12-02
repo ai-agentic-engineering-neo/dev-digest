@@ -17,6 +17,9 @@ Before editing files in a package, read that package's AGENTS.md and its `INSIGH
 - Full stack from zero: `./scripts/dev.sh` (flags: `--no-seed` `--no-client` `--db-only`)
 - Per package: `pnpm test` / `pnpm typecheck` in server, client · `npm test` / `npm run typecheck` in reviewer-core, e2e
 
+## Before opening a PR
+Run `/pr-self-review` ([skill](.claude/skills/pr-self-review/SKILL.md)). Any critical finding = BLOCKED: do not open the PR or merge. A hook blocks `gh pr create` without a fresh passing report.
+
 ## Gotchas
 - NOT a monorepo: no workspace, each package has its own lockfile. **pnpm** in server/client, **npm** in reviewer-core/e2e.
 - Cross-package imports go through tsconfig path aliases (`@devdigest/shared`, `@devdigest/reviewer-core`, `@devdigest/ui`), never relative `../../other-package`.

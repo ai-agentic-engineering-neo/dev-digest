@@ -27,6 +27,11 @@ actionable cold.
 **Rule:** ALWAYS make `api.get` after the first load return a never-resolving promise in rollback tests — because otherwise the refetch masks a broken `onError`.
 **Evidence:** `AgentEditor/_components/SkillsTab/SkillsTab.test.tsx` → "rolls back the optimistic attach…" | `client/src/lib/hooks/agents.ts` → `useSetAgentSkills()`
 
+### 2026-12-02 — Wrap diff-viewer tests via render's wrapper option
+**Insight:** diff-viewer components read only the `shell` messages namespace; wrapping `NextIntlClientProvider` inline in the JSX loses the provider on `rerender`, while RTL's `wrapper` option keeps it.
+**Rule:** ALWAYS use `client/src/components/diff-viewer/test-utils.tsx` (`wrapper`-based) for diff-viewer tests, and hover the row wrapper (parent of the line-row div) to reveal the composer "+" — because inline providers break `rerender` and `mouseEnter` on the inner row shows nothing.
+**Evidence:** `client/src/components/diff-viewer/test-utils.tsx` | test `InlineComposer/InlineComposer.test.tsx`, `slots.test.tsx`
+
 ## What Doesn't Work
 
 ### 2026-11-21 — toFixed after 2-significant-digit rounding pads the design's USD values
@@ -122,6 +127,11 @@ actionable cold.
 **Rule:** ALWAYS serialise read-modify-write mutations with a `useRef` in-flight flag set before `mutateAsync` (released in `finally`) — because `disabled={isPending}` cannot stop two calls inside one render; clear the draft only after success.
 **Evidence:** `client/src/app/settings/[section]/_components/SettingsView/_components/SettingsIntentSources/SettingsIntentSources.tsx` → `commit`; sibling `.test.tsx`
 
+### 2026-12-02 — Mirror the server's latest-review rule in Smart Diff finding selection
+**Insight:** inline findings, stripes, file dots and group counters come from `usePrReviews`, not from the server's `finding_lines`, so the client must reproduce the server's "latest review per agent" rule exactly or counters disagree with the API.
+**Rule:** ALWAYS keep only `kind === "review"`, bucket by `agent_id` (null = own bucket), take `created_at` desc then `id` desc, and only then require `head_sha === pr.head_sha` — because the server SQL does the same (server/INSIGHTS.md) and an older SHA-matched review must not reappear.
+**Evidence:** server `server/src/modules/smart-diff/repository.ts` → `findFiles()` | plan §2 "Latest" | client `DiffTab/helpers.ts` → `selectRelevantFindings()` (Stage 2)
+
 ## Tool & Library Notes
 
 ### 2026-11-22 — @testing-library/user-event is not installed in client
@@ -214,6 +224,8 @@ actionable cold.
 - 2026-11-26 — Conventions Extractor stage 3 client (AgentSuggestionsDialog after create / merge via ?suggest=1, after MergeConflictsDialog; useLinkAgentSkill; skill delete/rename invalidate conventions): 262 tests green; see "Invalidating the suggestions list after each link empties the open dialog"
 
 - 2026-11-27 — Skills safety UI + import tabs (card delete, rejected conventions hidden, SkillSafety banner/yellow highlight/Save gating, Add skill dialog Create · From file · Import from URL, agent suggestions act per row): client 299 green; see "jsdom has no Blob.text(): read files with FileReader"
+
+- 2026-12-02 — Smart Diff Stage 1 client (19 diff-viewer characterization tests green on unchanged code, AD6 wordless slots + 6 tests): client 331 tests green; see "Wrap diff-viewer tests via render's wrapper option"
 
 ## Open Questions
 

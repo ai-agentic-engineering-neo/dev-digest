@@ -34,6 +34,31 @@ export async function getPrFiles(
 }
 
 /**
+ * Persisted files together with the revision they belong to, read in ONE
+ * statement (one snapshot): pull_requests ⟕ pr_files. Reading the SHA and the
+ * rows separately could pair a new SHA with old rows under READ COMMITTED.
+ * `filesHeadSha` NULL = revision unproven. Workspace-scoped.
+ */
+export async function getPrFilesWithRevision(
+  db: Db,
+  workspaceId: string,
+  prId: string,
+): Promise<{ filesHeadSha: string | null; files: (typeof t.prFiles.$inferSelect)[] }> {
+  const rows = await db
+    .select({
+      filesHeadSha: t.pullRequests.filesHeadSha,
+      file: t.prFiles,
+    })
+    .from(t.pullRequests)
+    .leftJoin(t.prFiles, eq(t.prFiles.prId, t.pullRequests.id))
+    .where(and(eq(t.pullRequests.id, prId), eq(t.pullRequests.workspaceId, workspaceId)));
+  return {
+    filesHeadSha: rows[0]?.filesHeadSha ?? null,
+    files: rows.flatMap((r) => (r.file ? [r.file] : [])),
+  };
+}
+
+/**
  * Record the commit a review just ran against, so the PR list can derive
  * `reviewed` vs `needs_review` (head moved since the last review) vs `stale`.
  */

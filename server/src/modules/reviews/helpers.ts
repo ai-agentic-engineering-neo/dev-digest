@@ -28,6 +28,8 @@ export interface ReviewDto {
   score: number | null;
   model: string | null;
   grounding?: string | null;
+  /** Revision the review analysed; null = legacy / unproven. */
+  head_sha?: string | null;
   created_at: string;
   /** Cost + tokens of the review's run (M1); null when unknown. */
   cost_usd?: number | null;
@@ -74,6 +76,7 @@ export function reviewToDto(
     summary: review.summary,
     score: review.score,
     model: review.model,
+    head_sha: review.headSha ?? null,
     created_at: review.createdAt.toISOString(),
     cost_usd: run?.costUsd ?? null,
     tokens_in: run?.tokensIn ?? null,

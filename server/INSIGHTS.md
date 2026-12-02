@@ -54,6 +54,11 @@ actionable cold.
 **Rule:** ALWAYS keep an agent's system prompt role-only and put review rules in skills when you measure skill impact — because the prompt is sent on every run, so rules in it make the without-skills baseline already contain the skills.
 **Evidence:** `reviewer-core/src/prompt.ts` → `assemblePrompt()` (system + `## Skills / rules`) | experiment CookBook_fool#22, agent "API Contract Reviewer (lite)"
 
+### 2026-12-02 — Make test wait helpers throw on timeout
+**Insight:** a polling helper that just returns when its deadline passes turns "too slow" into a misleading assertion failure later (`reviews[0]` undefined), which looks like a race in production code.
+**Rule:** ALWAYS make integration wait helpers throw with the last observed state on timeout, with a budget above cold-container run time (runs take 8–9s) — because a silent return hides the real cause and sends debugging toward the wrong layer.
+**Evidence:** `server/test/helpers/runs.ts` → `waitForPrRuns()` | test `reviews.it.test.ts` → "finding actions: accept, dismiss"
+
 ## Codebase Patterns
 
 ### 2026-11-21 — [REVIEW NEEDED] Run cost is computed per LLM call but never persisted
@@ -181,6 +186,11 @@ actionable cold.
 **Evidence:** `server/src/db/schema/reviews.ts` → `reviews`, `prIntent` | `server/src/modules/reviews/run-executor.ts` → `markReviewed(pull.id, pull.headSha)`
 > **Update 2026-12-02:** Grounding is not a substitute for a SHA gate. Inline findings need both: `review.head_sha` equal to the rendered revision (the SHA actually diffed, including the persisted-patch fallback in `loadDiff()`; NULL = never inline), plus anchor grounding against the current patch as an extra check.
 
+### 2026-12-02 — Pick the latest review per agent among kind='review' only, before the SHA filter
+**Insight:** `reviews.kind` is `'summary' | 'review'`; a plain `DISTINCT ON (agent_id) … ORDER BY created_at DESC` lets a newer summary hide that agent's findings, and filtering by SHA first would resurrect an older review's findings.
+**Rule:** ALWAYS select "latest per agent" with `kind = 'review'`, NULL `agent_id` as its own bucket, `created_at DESC, id DESC`, then apply the `head_sha` gate — because the client (`selectRelevantFindings`, client/INSIGHTS.md) mirrors this exact rule and the two must not diverge.
+**Evidence:** `server/src/modules/smart-diff/repository.ts` → `findFiles()` | test `smart-diff.it.test.ts` → "finding_lines: only open findings of the latest SHA-matched review per agent"
+
 ## Tool & Library Notes
 
 ### 2026-11-25 — Keep dependency-cruiser rule regexes flat and unanchored for pnpm
@@ -234,6 +244,7 @@ actionable cold.
 **Insight:** `finding actions: accept, dismiss` failed once with `reviews[0]` undefined and passed 2/2 on re-run; `POST /pulls/:id/review` is fire-and-forget and the test waits only for `waitForPrRuns` (run status), so the review insert can land after the wait returns.
 **Rule:** ALWAYS re-run a lone `reviews.it.test.ts` failure once before blaming the change, and when touching this test wait for the review row, not only the run status — because run status can settle before `insertReviewWithFindings` commits.
 **Evidence:** test `reviews.it.test.ts` → "finding actions: accept, dismiss" | helper `waitForPrRuns()` | `verify.py run --checks integration` (stage0b, 1 failed / 85 passed)
+> **Superseded 2026-12-02:** root cause was NOT a late review insert (the review row always commits before the run turns `done`). `waitForPrRuns()` returned silently after its 10s timeout while the run was still `running` (5/72 runs under 6× parallel load; cold Testcontainers runs take 8–9s). Fixed in `server/test/helpers/runs.ts` → `waitForPrRuns()`: 60s and throws on timeout; assertions unchanged. See "Make test wait helpers throw on timeout".
 
 ## Session Notes
 
@@ -260,6 +271,8 @@ actionable cold.
 - 2026-11-30 — Merged main into homework-02: both branches had a migration 0012 (main: pr_intent; ours: conventions). Kept main's 0012, dropped our 0012/0013 and regenerated one `0013_nappy_jack_power.sql` (skills.safety + conventions.details/rejected_at); references above to "migration 0012/0013" for conventions/safety now mean 0013. A dev DB that applied the old ones needs a reset
 
 - 2026-12-01 — Smart Diff (M3) analysis + plan only (~/.claude/plans/smart-diff-implementation-plan.md), no code; see "Findings are not tied to the commit they reviewed"
+
+- 2026-12-02 — Smart Diff Stage 1 server (reviewer-core classifier, smart-diff module, `replaceDetailAtRevision` + SHA proof, review head_sha stamp, flaky fix): typecheck/unit 400/integration 100 green; see "Make test wait helpers throw on timeout"
 
 ## Open Questions
 

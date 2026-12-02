@@ -16,6 +16,7 @@ import {
   type DiffCommentApi,
 } from "../comments";
 import { s, chevronFor } from "../styles";
+import type { FileAnnotations } from "../types";
 import { CodeLine } from "../CodeLine";
 import { OutdatedComments } from "../OutdatedComments";
 
@@ -30,11 +31,33 @@ function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): Commen
   return out;
 }
 
-export function FileCard({ file, commenting }: { file: PrFile; commenting?: DiffCommentApi }) {
+export function FileCard({
+  file,
+  commenting,
+  open: openProp,
+  onOpenChange,
+  headerExtra,
+  annotations,
+}: {
+  file: PrFile;
+  commenting?: DiffCommentApi;
+  /** Controlled open state; omit for the built-in auto-expand behaviour. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Caller-supplied node appended to the header (AD6). */
+  headerExtra?: React.ReactNode;
+  annotations?: FileAnnotations;
+}) {
   const t = useTranslations("shell");
-  const [open, setOpen] = React.useState(
+  const [innerOpen, setInnerOpen] = React.useState(
     (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
+  const open = openProp ?? innerOpen;
+  const toggle = () => {
+    const next = !open;
+    if (openProp === undefined) setInnerOpen(next);
+    onOpenChange?.(next);
+  };
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
 
   // Group this file's comments into threads, then split into ones we can anchor
@@ -54,7 +77,7 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
 
   return (
     <div style={s.fileCard}>
-      <div onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
+      <div onClick={toggle} style={s.fileHeader}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <Icon.FileText size={14} style={s.fileIcon} />
         <span className="mono" style={s.filePath}>
@@ -72,6 +95,7 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
             {commentCount}
           </span>
         )}
+        {headerExtra}
       </div>
       {open && (
         <div style={s.fileBody}>
@@ -85,10 +109,14 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
                 path={file.path}
                 threads={threadsForLine(ln, matched)}
                 commenting={commenting}
+                tone={annotations?.lineTone?.(ln)}
+                badge={annotations?.lineBadge?.(ln)}
+                after={annotations?.afterLine?.(ln)}
               />
             ))
           )}
           {commenting && commenting.showComments && <OutdatedComments threads={outdated} />}
+          {annotations?.bottom}
         </div>
       )}
     </div>

@@ -48,6 +48,15 @@ export {
   INTENT_PROMPT_VERSION,
 } from './intent/evidence.js';
 
+// Smart Diff (M3): deterministic file classifier + grouping.
+export {
+  classifyFile,
+  buildSmartDiff,
+  normalizePath,
+  type SmartDiffInputFile,
+  type BuildSmartDiffOptions,
+} from './smart-diff/classify.js';
+
 // Citation grounding — the mandatory mechanical gate for diff findings.
 export { groundFindings, groundingSummary, type GroundingResult } from './grounding.js';
 

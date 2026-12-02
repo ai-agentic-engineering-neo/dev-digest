@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import { waitForPrRuns } from './helpers/runs.js';
+import { createPr, createReviewWithFindings, createWorkspace } from './helpers/pr-fixtures.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
@@ -260,6 +261,28 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(dismissed.finding.dismissed_at).not.toBeNull();
     expect(dismissed.finding.accepted_at).toBeNull();
 
+    await app.close();
+  });
+
+  it('finding actions on a foreign-workspace finding -> 404 and the row is untouched', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const foreign = await createWorkspace(pg.handle.db);
+    const { pr } = await createPr(pg.handle.db, foreign.id, { files: [{ path: 'src/config.ts' }] });
+    const { findings } = await createReviewWithFindings(pg.handle.db, {
+      workspaceId: foreign.id,
+      prId: pr.id,
+      agentId: null,
+      headSha: null,
+      findings: [{ file: 'src/config.ts', startLine: 11 }],
+    });
+    const findingId = findings[0]!.id;
+    for (const action of ['accept', 'dismiss'] as const) {
+      const res = await app.inject({ method: 'POST', url: `/findings/${findingId}/${action}` });
+      expect(res.statusCode).toBe(404);
+    }
+    const [row] = await pg.handle.db.select().from(t.findings).where(eq(t.findings.id, findingId));
+    expect(row!.acceptedAt).toBeNull();
+    expect(row!.dismissedAt).toBeNull();
     await app.close();
   });
 

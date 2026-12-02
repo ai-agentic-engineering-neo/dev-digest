@@ -51,6 +51,7 @@ async function runWith(skills: PromptSkill[]) {
   const traces: RunTrace[] = [];
   const repo = {
     getPrFiles: async () => [],
+    getPrFilesWithRevision: async () => ({ filesHeadSha: null, files: [] }),
     insertReviewWithFindings: async () => ({ review: { id: 'rv-1' }, findings: [] }),
     markReviewed: async () => undefined,
     completeAgentRun: async () => undefined,

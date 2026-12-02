@@ -33,6 +33,8 @@ export const ReviewRecord = z.object({
   score: z.number().int().nullable(),
   model: z.string().nullable(),
   grounding: z.string().nullish(),
+  /** Head SHA of the diff this review actually analysed; null for legacy reviews or an unproven revision. */
+  head_sha: z.string().nullish(),
   created_at: z.string(),
   // Cost + tokens of the run that produced this review (M1); null when unknown.
   cost_usd: z.number().nullish(),

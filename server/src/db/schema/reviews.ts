@@ -22,6 +22,8 @@ export const reviews = pgTable('reviews', {
   summary: text('summary'),
   score: integer('score'),
   model: text('model'),
+  /** Head SHA of the diff this review analysed (git path: diffed SHA; fallback: pull_requests.files_head_sha). NULL = legacy/unknown. */
+  headSha: text('head_sha'),
   createdAt: now(),
 });
 

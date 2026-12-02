@@ -78,7 +78,8 @@ export const PrHistory = z.object({
 export type PrHistory = z.infer<typeof PrHistory>;
 
 // ---- Smart Diff ----
-export const SmartDiffRole = z.enum(['core', 'wiring', 'boilerplate']);
+/** Classification order: boilerplate → tests → wiring → docs → core; display order: core → tests → wiring → docs → boilerplate. */
+export const SmartDiffRole = z.enum(['core', 'tests', 'wiring', 'docs', 'boilerplate']);
 export type SmartDiffRole = z.infer<typeof SmartDiffRole>;
 
 export const SmartDiffFile = z.object({
@@ -86,6 +87,7 @@ export const SmartDiffFile = z.object({
   pseudocode_summary: z.string().nullish(),
   additions: z.number().int(),
   deletions: z.number().int(),
+  /** Distinct ascending `start_line`s of open findings from reviews of the same revision (`SmartDiff.head_sha`). */
   finding_lines: z.array(z.number().int()),
 });
 export type SmartDiffFile = z.infer<typeof SmartDiffFile>;
@@ -103,6 +105,9 @@ export const ProposedSplit = z.object({
 export type ProposedSplit = z.infer<typeof ProposedSplit>;
 
 export const SmartDiff = z.object({
+  /** Revision the classified files belong to; null/absent when it can't be proven (then no inline findings).
+   *  Optional to stay compatible with the reference DIFF shape; the server always sends it. */
+  head_sha: z.string().nullish(),
   groups: z.array(SmartDiffGroup),
   split_suggestion: z.object({
     too_big: z.boolean(),

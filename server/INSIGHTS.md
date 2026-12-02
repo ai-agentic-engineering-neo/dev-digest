@@ -169,6 +169,18 @@ actionable cold.
 **Rule:** NEVER pass prompt/diff/spec text, errors or whole objects to the logger — add fields to the allowlist builders only, with numbers or closed unions; tokens are `chars/4` estimates, labelled as such.
 **Evidence:** `server/src/modules/reviews/prompt-log.ts`; `server/src/platform/config.ts` → `promptLogVerbose`; `reviewer-core/src/prompt-meta.ts`
 
+### 2026-12-01 — Derive PR-file read endpoints from persisted rows, not GitHub
+**Insight:** `PullsService.get()` refetches the PR from GitHub and calls `store.replaceFiles` / `replaceCommits` on every detail request (falling back to `listFiles` offline), so the persisted `pr_files` are already fresh whenever the client has the detail loaded.
+**Rule:** ALWAYS build secondary per-PR read endpoints (e.g. smart-diff) on `store.findPull(ws, id)` + `store.listFiles(prId)` — because a second GitHub call doubles latency and rate-limit use for no fresher data.
+**Evidence:** `server/src/modules/pulls/service.ts` → `PullsService.get()`
+> **Update 2026-12-02:** The ALWAYS above is too broad. Reuse persisted `pr_files` only when their revision is guaranteed: `replaceFiles` (delete + insert, no transaction) and `updateDetail` (does not touch `head_sha`) leave `pr_files` possibly newer than `pull_requests.head_sha`. Stamp the files' revision atomically with the rows and read both in one transaction before relying on them (evidence: `pulls/repository.ts` → `replaceFiles()`, `updateDetail()`; `reviews/diff-loader.ts` → `diffFromPrFiles()`).
+
+### 2026-12-01 — Findings are not tied to the commit they reviewed
+**Insight:** `reviews` and `findings` have no `head_sha` (only `pull_requests.head_sha` and `pr_intent.head_sha` exist; `agent_runs` has none), and `GET /pulls/:id/reviews` returns every historical run, so after a push old findings can't be told apart from current ones.
+**Rule:** ALWAYS gate or ground findings against the current patch before anchoring them to diff lines (or add an additive `reviews.head_sha` written in `insertReviewWithFindings`) — because line numbers from an older commit silently point at the wrong code.
+**Evidence:** `server/src/db/schema/reviews.ts` → `reviews`, `prIntent` | `server/src/modules/reviews/run-executor.ts` → `markReviewed(pull.id, pull.headSha)`
+> **Update 2026-12-02:** Grounding is not a substitute for a SHA gate. Inline findings need both: `review.head_sha` equal to the rendered revision (the SHA actually diffed, including the persisted-patch fallback in `loadDiff()`; NULL = never inline), plus anchor grounding against the current patch as an extra check.
+
 ## Tool & Library Notes
 
 ### 2026-11-25 — Keep dependency-cruiser rule regexes flat and unanchored for pnpm
@@ -218,6 +230,11 @@ actionable cold.
 
 ## Recurring Errors & Fixes
 
+### 2026-12-02 — [REVIEW NEEDED] reviews.it.test "finding actions" flakes with empty reviews
+**Insight:** `finding actions: accept, dismiss` failed once with `reviews[0]` undefined and passed 2/2 on re-run; `POST /pulls/:id/review` is fire-and-forget and the test waits only for `waitForPrRuns` (run status), so the review insert can land after the wait returns.
+**Rule:** ALWAYS re-run a lone `reviews.it.test.ts` failure once before blaming the change, and when touching this test wait for the review row, not only the run status — because run status can settle before `insertReviewWithFindings` commits.
+**Evidence:** test `reviews.it.test.ts` → "finding actions: accept, dismiss" | helper `waitForPrRuns()` | `verify.py run --checks integration` (stage0b, 1 failed / 85 passed)
+
 ## Session Notes
 
 - 2026-11-21 — M1 run cost (server: column + 4 read paths): done, unit + integration green; see "Read run cost from agent_runs.cost_usd, never re-price"
@@ -241,6 +258,8 @@ actionable cold.
 - 2026-11-30 — Reviewer re-run fixes: guard `git branch/tag` now a strict flag allowlist (exact flags only; `-v name` creates a branch, `-dr`/`--del` bypassed the old deny-set); `extractIssueRefs` ignores negated closing keywords (lists: only the first ref is direct); `renderIntentBlock` drops blank items
 
 - 2026-11-30 — Merged main into homework-02: both branches had a migration 0012 (main: pr_intent; ours: conventions). Kept main's 0012, dropped our 0012/0013 and regenerated one `0013_nappy_jack_power.sql` (skills.safety + conventions.details/rejected_at); references above to "migration 0012/0013" for conventions/safety now mean 0013. A dev DB that applied the old ones needs a reset
+
+- 2026-12-01 — Smart Diff (M3) analysis + plan only (~/.claude/plans/smart-diff-implementation-plan.md), no code; see "Findings are not tied to the commit they reviewed"
 
 ## Open Questions
 

@@ -70,6 +70,17 @@ export function PrDetailView() {
   // A run derives/refreshes the PR intent first; refetch the Overview card when it settles.
   const invalidateIntent = useInvalidatePrIntent(prId);
 
+  // AD8: a run settling must refresh reviews on ANY tab (RunStatus only mounts on
+  // Findings), so the Files tab's inline findings update without a reload.
+  const wasRunning = React.useRef(false);
+  React.useEffect(() => {
+    if (wasRunning.current && !reviewRunning) {
+      invalidateRunHistory();
+      refetchReviews();
+    }
+    wasRunning.current = reviewRunning;
+  }, [reviewRunning, invalidateRunHistory, refetchReviews]);
+
   const tab = search.get("tab") ?? "overview";
   // ?trace= comes from a (possibly shared) URL and lands in an API path: uuid only.
   const traceRunId = parseTraceRunId(search.get("trace"));
@@ -209,6 +220,9 @@ export function PrDetailView() {
             filesCount={pr.files_count}
             files={pr.files}
             canComment={pr.status === "open"}
+            runs={runs}
+            headSha={pr.head_sha}
+            repoFullName={repoFullName}
           />
         )}
       </div>

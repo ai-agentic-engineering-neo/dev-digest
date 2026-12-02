@@ -132,6 +132,16 @@ actionable cold.
 **Rule:** ALWAYS keep only `kind === "review"`, bucket by `agent_id` (null = own bucket), take `created_at` desc then `id` desc, and only then require `head_sha === pr.head_sha` — because the server SQL does the same (server/INSIGHTS.md) and an older SHA-matched review must not reappear.
 **Evidence:** server `server/src/modules/smart-diff/repository.ts` → `findFiles()` | plan §2 "Latest" | client `DiffTab/helpers.ts` → `selectRelevantFindings()` (Stage 2)
 
+### 2026-12-02 — [REVIEW NEEDED] Group-level expand-all needs FileCard, not DiffViewer
+**Insight:** `DiffViewer` exposes only `annotationsFor` / `headerExtraFor`, no per-file `open`, so a parent cannot drive expand/collapse of its cards; Smart Diff's ⇕ therefore renders `FileCard` (controlled `open`/`onOpenChange`) itself and deep-imports `AUTO_EXPAND_MAX_LINES` and `parsePatch`.
+**Rule:** ALWAYS render `FileCard` directly (or add an `openFor` slot to `DiffViewer`) when a parent must control file open state — because `DiffViewer` keeps open state inside each card.
+**Evidence:** `client/src/components/diff-viewer/DiffViewer/DiffViewer.tsx` → `DiffViewer` props | `DiffTab/_components/DiffGroup/DiffGroup.tsx` → imports of `FileCard`, `AUTO_EXPAND_MAX_LINES`
+
+### 2026-12-02 — A view toggle must show the order actually rendered, not the stored preference
+**Insight:** On a smart-diff SHA mismatch `DiffTab` rendered Original order but `OrderToggle` received `ui.order` ("smart") and the eyebrow stayed "Reviewer-ordered diff"; unit tests only checked the content, so only browser acceptance caught it. The same pass found `"{count} files"` strings rendering "1 files" because they skipped ICU plural.
+**Rule:** ALWAYS derive a toggle's pressed state and its heading from the effective mode (`shownOrder = smartUnavailable ? "original" : ui.order`), disable the unavailable option, and assert `aria-pressed` / `disabled` in the fallback test; write every count string as `{count, plural, one {# x} other {# xs}}` — because a toggle that disagrees with the content reads as a broken feature.
+**Evidence:** `DiffTab/DiffTab.tsx` → `shownOrder`, `OrderToggle` `smartDisabled`; `DiffTab.test.tsx` "on a revision mismatch the toggle and eyebrow show Original order…"; `messages/en/prReview.json` `smartDiff.filesCount|stats|openFindingsCount`
+
 ## Tool & Library Notes
 
 ### 2026-11-22 — @testing-library/user-event is not installed in client
@@ -180,6 +190,11 @@ actionable cold.
 **Rule:** ALWAYS run a PR body through `descriptionToMarkdown` (linear regexes, no raw HTML kept) and render it with the shared `<Markdown>` — because enabling raw HTML would open an XSS path from untrusted PR text.
 **Evidence:** `OverviewTab/helpers.ts` + `helpers.test.ts` (incl. a linear-time test on unclosed tags)
 
+### 2026-12-02 — SeverityBadge compact drops the severity word
+**Insight:** `<SeverityBadge compact />` renders the icon only; `FindingCard` uses it compact, so a row badge that must read "⚠ warning" needs the non-compact variant.
+**Rule:** ALWAYS use the non-compact `SeverityBadge` where the severity word must be visible (diff row badges) — because compact is icon-only and tests asserting the word fail.
+**Evidence:** `FindingCard/FindingCard.tsx` → `<SeverityBadge … compact />` | test `DiffTab.test.tsx` severity-word assertion
+
 ## Recurring Errors & Fixes
 
 ### 2026-11-22 — "borderColor … conflicting borderLeftColor" warning in FindingsPanel tests is pre-existing
@@ -226,6 +241,8 @@ actionable cold.
 - 2026-11-27 — Skills safety UI + import tabs (card delete, rejected conventions hidden, SkillSafety banner/yellow highlight/Save gating, Add skill dialog Create · From file · Import from URL, agent suggestions act per row): client 299 green; see "jsdom has no Blob.text(): read files with FileReader"
 
 - 2026-12-02 — Smart Diff Stage 1 client (19 diff-viewer characterization tests green on unchanged code, AD6 wordless slots + 6 tests): client 331 tests green; see "Wrap diff-viewer tests via render's wrapper option"
+
+- 2026-12-02 — Smart Diff Stage 2 client (S3: smart/original order, 5 groups, counters from usePrReviews, inline FindingCard, shared toggle, SHA gate; 342 unit tests green): done; see "Group-level expand-all needs FileCard, not DiffViewer"
 
 ## Open Questions
 

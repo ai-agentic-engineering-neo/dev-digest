@@ -246,6 +246,11 @@ actionable cold.
 **Evidence:** test `reviews.it.test.ts` → "finding actions: accept, dismiss" | helper `waitForPrRuns()` | `verify.py run --checks integration` (stage0b, 1 failed / 85 passed)
 > **Superseded 2026-12-02:** root cause was NOT a late review insert (the review row always commits before the run turns `done`). `waitForPrRuns()` returned silently after its 10s timeout while the run was still `running` (5/72 runs under 6× parallel load; cold Testcontainers runs take 8–9s). Fixed in `server/test/helpers/runs.ts` → `waitForPrRuns()`: 60s and throws on timeout; assertions unchanged. See "Make test wait helpers throw on timeout".
 
+### 2026-12-02 — Dev DB after the 0012/0013 merge: record 0013 instead of resetting
+**Insight:** a dev DB that ran the pre-merge 0012/0013 already has `skills.safety`, `conventions.details/rejected_at`, but `drizzle.__drizzle_migrations` lacks `0013_nappy_jack_power`; the migrator applies every journal entry newer than the last `created_at`, so `pnpm db:migrate` fails on 0013 "column already exists" and rolls back.
+**Rule:** ALWAYS back up (`pg_dump -Fc`), confirm the 0013 columns exist with matching types, then insert the 0013 row (hash = `shasum -a 256` of the .sql file, `created_at` = journal `when`) and run `pnpm db:migrate` — because this keeps local data, while a reset loses it.
+**Evidence:** `server/src/db/migrations/meta/_journal.json` → `0013_nappy_jack_power` `when` 1796067070480 | `pnpm db:migrate` then applied only `0014_black_randall_flagg`
+
 ## Session Notes
 
 - 2026-11-21 — M1 run cost (server: column + 4 read paths): done, unit + integration green; see "Read run cost from agent_runs.cost_usd, never re-price"

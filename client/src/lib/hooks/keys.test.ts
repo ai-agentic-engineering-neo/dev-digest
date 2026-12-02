@@ -32,6 +32,13 @@ describe("queryKeys", () => {
     expect(queryKeys.runTrace("t1")).toEqual(["run-trace", "t1"]);
   });
 
+  it("keys smart-diff by PR and rendered revision; a missing SHA is null", () => {
+    expect(queryKeys.smartDiff("p1", "abc")).toEqual(["smart-diff", "p1", "abc"]);
+    expect(queryKeys.smartDiff("p1")).toEqual(["smart-diff", "p1", null]);
+    // a new head SHA must produce a different cache entry (AD5.5 refetch)
+    expect(queryKeys.smartDiff("p1", "abc")).not.toEqual(queryKeys.smartDiff("p1", "def"));
+  });
+
   it("keeps the provider-models prefix a prefix of every provider key", () => {
     expect(queryKeys.providerModels("openai").slice(0, 1)).toEqual(queryKeys.providerModelsAll());
   });

@@ -46,6 +46,8 @@ export const queryKeys = {
   prRuns: (prId: Id) => ["pr-runs", prId] as const,
   reviews: (prId: Id) => ["reviews", prId] as const,
   prIntent: (prId: Id) => ["pr-intent", prId] as const,
+  /** Smart Diff of a PR; `headSha` only drives refetch when the revision changes. */
+  smartDiff: (prId: Id, headSha?: Id) => ["smart-diff", prId, headSha ?? null] as const,
   prComments: (prId: Id) => ["pr-comments", prId] as const,
   runTrace: (runId: Id) => ["run-trace", runId] as const,
 };

@@ -1,0 +1,48 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  group: (empty: boolean): CSSProperties => ({ opacity: empty ? 0.5 : 1 }),
+  row: {
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    padding: "6px 10px",
+    border: "1px solid var(--border)",
+    borderRadius: 7,
+    background: "var(--bg-surface)",
+  } satisfies CSSProperties,
+  main: {
+    flex: 1,
+    minWidth: 0,
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    border: "none",
+    background: "transparent",
+    color: "var(--text-primary)",
+    cursor: "pointer",
+    padding: "4px 0",
+    textAlign: "left",
+  } satisfies CSSProperties,
+  square: (color: string): CSSProperties => ({ width: 10, height: 10, borderRadius: 2, background: color, flexShrink: 0 }),
+  label: { fontSize: 14, fontWeight: 700 } satisfies CSSProperties,
+  desc: {
+    fontSize: 12,
+    color: "var(--text-muted)",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  } satisfies CSSProperties,
+  findings: { display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 600 } satisfies CSSProperties,
+  dot: { width: 8, height: 8, borderRadius: "50%", background: "var(--crit)" } satisfies CSSProperties,
+  count: { fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
+  expandAll: {
+    border: "none",
+    background: "transparent",
+    color: "var(--text-muted)",
+    cursor: "pointer",
+    display: "inline-flex",
+    padding: 4,
+  } satisfies CSSProperties,
+  body: { display: "flex", flexDirection: "column", gap: 10, padding: "10px 0 6px" } satisfies CSSProperties,
+};

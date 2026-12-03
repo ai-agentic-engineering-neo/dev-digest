@@ -1,0 +1,56 @@
+import type { CSSProperties } from "react";
+
+/** Styles for a single skill row in the left-hand list (not the grid). */
+export const s = {
+  card: (active: boolean, enabled: boolean): CSSProperties => ({
+    padding: 12,
+    borderRadius: 8,
+    cursor: "pointer",
+    border: "1px solid " + (active ? "var(--border-strong)" : "var(--border)"),
+    background: active ? "var(--bg-hover)" : "var(--bg-elevated)",
+    opacity: enabled ? 1 : 0.6,
+    display: "flex",
+    flexDirection: "column",
+    gap: 8,
+  }),
+  headerRow: { display: "flex", alignItems: "center", gap: 10 } satisfies CSSProperties,
+  iconBox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    background: "var(--accent-bg)",
+    color: "var(--accent)",
+    display: "grid",
+    placeItems: "center",
+    flexShrink: 0,
+  } satisfies CSSProperties,
+  name: {
+    fontSize: 13,
+    fontWeight: 600,
+    flex: 1,
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    fontFamily: "var(--font-mono, ui-monospace)",
+  } satisfies CSSProperties,
+  description: {
+    fontSize: 12,
+    color: "var(--text-muted)",
+    lineHeight: 1.45,
+    display: "-webkit-box",
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: "vertical",
+    overflow: "hidden",
+  } satisfies CSSProperties,
+  badges: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" } satisfies CSSProperties,
+  statsRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    fontSize: 11,
+    color: "var(--text-muted)",
+    borderTop: "1px solid var(--border)",
+    paddingTop: 8,
+    marginTop: 2,
+  } satisfies CSSProperties,
+} as const;

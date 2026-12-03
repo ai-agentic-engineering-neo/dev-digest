@@ -26,7 +26,8 @@
       "Bash(pnpm typecheck *)",
       "Bash(pnpm lint *)",
       "Bash(echo \"EXIT=$?\")",
-      "Read(//tmp/**)"
+      "Read(//tmp/**)",
+      "Bash(git restore *)"
     ]
   }
 }

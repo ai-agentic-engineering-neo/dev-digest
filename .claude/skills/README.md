@@ -19,6 +19,11 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
 | [pr-self-review](pr-self-review/SKILL.md) | Workflow | Pre-PR local check: routes UI/backend diffs through the right skills, enforces DevDigest invariants, blocks merge on any CRITICAL finding |
+| [uncovered-branches](uncovered-branches/SKILL.md) | Workflow / Testing | Pre-PR branch-coverage gate: enumerates decision points added by the diff, overlays v8 counters, reports uncovered gaps + test skeletons |
+| [edge-cases](edge-cases/SKILL.md) | Workflow / Testing | Pre-PR semantic-coverage gate: for test files in the diff, flags missing scenarios from a fixed taxonomy (nullish / empty / boundary / error / partial failure / timezone / idempotency / concurrency) with per-gap skeletons |
+| [over-mocking](over-mocking/SKILL.md) | Workflow / Testing | Pre-PR mock-sprawl gate: AST-walks test files for `vi.mock` / `vi.fn` / `vi.spyOn`, classifies assertions as behavioral vs tautological, blocks on domain-mocks-domain and repo-with-driver patterns |
+| [flaky-tests](flaky-tests/SKILL.md) | Workflow / Testing | Pre-PR determinism gate: flags real timers, wall-clock reads, un-awaited async, shared module state, real network, un-seeded randomness, and `buildApp()` without close; separates hermetic from `*.it.test.ts` suites |
+| [breaking-change](breaking-change/SKILL.md) | Workflow / Compatibility | Pre-PR cross-boundary contract gate: for HTTP routes, shared Zod/TS types, Drizzle schema + migrations, `Container` getters, `reviewer-core` exports, SSE events and agent prompts, grep-verifies in-repo consumers and blocks on CRITICAL breaks (live callers, destructive migration, error-envelope change) |
 
 ## What Are Skills?
 

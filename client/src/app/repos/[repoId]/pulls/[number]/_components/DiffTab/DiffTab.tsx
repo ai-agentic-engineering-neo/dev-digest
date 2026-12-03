@@ -115,7 +115,7 @@ export function DiffTab({ prId, filesCount, files, canComment, runs, headSha, re
       </SectionLabel>
       {outOfSync && (
         <div role="status" style={{ margin: "0 0 10px", fontSize: 13, color: "var(--text-secondary)" }}>
-          {t("outOfSync")}
+          {t(smartDiff.head_sha == null ? "unprovenRevision" : "outOfSync")}
         </div>
       )}
       {useSmartOrder ? (

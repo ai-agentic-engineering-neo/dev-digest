@@ -84,6 +84,7 @@
     "collapseAll": "Collapse all files in {group}",
     "toggleGroup": "Toggle {group}",
     "outOfSync": "This diff is out of sync with the latest commit, so it is shown in original order without inline findings.",
+    "unprovenRevision": "The revision of this diff could not be confirmed (for example, a very large PR), so it is shown in original order without inline findings.",
     "unmatchedFindings": "Findings without a matching diff line",
     "closeFinding": "Close finding",
     "openFindingsCount": "{count, plural, one {# open finding} other {# open findings}}",

@@ -250,6 +250,18 @@ describe("DiffTab", () => {
     expect(screen.queryByText("Unchecked input")).not.toBeInTheDocument();
   });
 
+  it("an unproven revision (smart-diff head_sha null) gets its own notice, not the out-of-sync one", async () => {
+    mockFetch({
+      "GET /pulls/p1/smart-diff": smartDiff(null),
+      "GET /pulls/p1/comments": [],
+      "GET /pulls/p1/reviews": [review([finding()])],
+    });
+    renderTab(<Harness />);
+    expect(await screen.findByText(/could not be confirmed/i)).toBeInTheDocument();
+    expect(screen.queryByText(/out of sync/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Unchecked input")).not.toBeInTheDocument();
+  });
+
   // Regression (Stage 2 acceptance step 21): toggle + eyebrow claimed Smart order while Original was rendered.
   it("on a revision mismatch the toggle and eyebrow show Original order and Smart is disabled", async () => {
     mockFetch({

@@ -253,6 +253,14 @@ actionable cold.
 **Rule:** ALWAYS back up (`pg_dump -Fc`), confirm the 0013 columns exist with matching types, then insert the 0013 row (hash = `shasum -a 256` of the .sql file, `created_at` = journal `when`) and run `pnpm db:migrate` — because this keeps local data, while a reset loses it.
 **Evidence:** `server/src/db/migrations/meta/_journal.json` → `0013_nappy_jack_power` `when` 1796067070480 | `pnpm db:migrate` then applied only `0014_black_randall_flagg`
 
+### 2026-12-03 — Seeded PR needs `files_head_sha` / `reviews.head_sha`, or Smart Diff never shows
+
+**Insight:** The Smart Diff gate shows Smart order and inline findings only when `smart-diff.head_sha` (= `pull_requests.files_head_sha`) equals the PR head. `db/seed.ts` PR #482 is never refreshed from GitHub (offline demo repo), so without the proof the demo PR showed "Original order" + a notice. A single slow LLM call (observed: one `deepseek-v4-flash` pass, 134k output tokens, 15 min, run still `done`) can look like a hung run — the run trace (`run_traces.trace.log` / `stats`) tells them apart.
+
+**Rule:** ALWAYS give every seeded PR a `files_head_sha` equal to its `head_sha` (and its seeded review a `head_sha`) — because an unproven revision fails safe to Original order. Before calling a run "stuck", read `agent_runs` + `run_traces` for that run id.
+
+**Evidence:** `server/src/db/seed.ts` (PR #482); run `4616f417…` `duration_ms=914171`, `tokens_out=134876`, log "Reviewing all files in one pass" 23:56:35 → 00:11:47.
+
 ## Session Notes
 
 - 2026-11-21 — M1 run cost (server: column + 4 read paths): done, unit + integration green; see "Read run cost from agent_runs.cost_usd, never re-price"
@@ -284,3 +292,4 @@ actionable cold.
 ## Open Questions
 
 - 2026-11-25 — The onion template rule `routes-no-data-access` flags `new XRepository(container.db)` wiring in `routes.ts`, which onion-architecture §6 prescribes as the module composition root — change the rule or move wiring to a dedicated file? Blocks wiring depcruise into CI (context: `.claude/skills/onion-architecture/templates/dependency-cruiser.example.cjs` → `routes-no-data-access`; `src/modules/settings/routes.ts`)
+- 2026-12-03 — FOLLOW-UP (out of Smart Diff scope): one non-stream OpenRouter call (`deepseek-v4-flash`, `Reviewing all files in one pass`) ran 15 min / 134k output tokens although `adapters/llm/openai.ts` wraps it in `withTimeout(60s)` (+ `withRetry`); find why the timeout did not bound it and add an overall deadline / `AbortSignal` and a `max_tokens` cap. Evidence: `agent_runs` 4616f417… `duration_ms=914171`, `run_traces.trace.stats`.

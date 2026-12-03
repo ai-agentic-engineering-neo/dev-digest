@@ -21,7 +21,7 @@ type Action =
   | { type: "closeFinding"; id: string };
 
 const INITIAL: UiState = {
-  order: "smart",
+  order: "original",
   visible: true, // shared toggle default = visible (approved)
   openGroups: new Set(DEFAULT_OPEN_ROLES),
   fileOpen: {},

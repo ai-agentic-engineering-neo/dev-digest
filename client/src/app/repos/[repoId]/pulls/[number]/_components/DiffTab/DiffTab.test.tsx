@@ -107,6 +107,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Original order is the default; Smart is opt-in once the smart-diff has loaded. */
+async function switchToSmart() {
+  const btn = screen.getByRole("button", { name: "Smart order" });
+  await waitFor(() => expect(btn).toBeEnabled());
+  fireEvent.click(btn);
+}
+
 describe("DiffTab", () => {
   it("groups by role with default open state, shows the finding inline and updates after Accept", async () => {
     let accepted = false;
@@ -122,6 +129,7 @@ describe("DiffTab", () => {
       },
     });
     renderTab(<Harness />);
+    await switchToSmart();
 
     // 5 groups, Core/Tests open, Docs closed, empty Wiring disabled "0 files".
     await screen.findByRole("region", { name: "Core" });
@@ -198,24 +206,27 @@ describe("DiffTab", () => {
     expect(screen.queryByText("Second finding")).not.toBeInTheDocument();
   });
 
-  it("Original order is the flat API order without groups", async () => {
+  it("Original order is the default: flat API order without groups; Smart is opt-in", async () => {
     mockFetch({
       "GET /pulls/p1/smart-diff": smartDiff(),
       "GET /pulls/p1/comments": [],
       "GET /pulls/p1/reviews": [],
     });
     renderTab(<Harness />);
-    await screen.findByRole("region", { name: "Core" });
-    fireEvent.click(screen.getByRole("button", { name: "Original order" }));
+    expect(screen.getByRole("button", { name: "Original order" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("region", { name: "Core" })).not.toBeInTheDocument();
     const paths = screen.getAllByText(/^(README\.md|src\/a\.test\.ts|src\/a\.ts)$/).map((e) => e.textContent);
     expect(paths).toEqual(["README.md", "src/a.test.ts", "src/a.ts"]);
 
-    // Back to Smart order: groups return with their default open state.
-    fireEvent.click(screen.getByRole("button", { name: "Smart order" }));
+    // Manually switch to Smart order: groups appear with their default open state.
+    await switchToSmart();
     expect(screen.getByRole("button", { name: "Smart order" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("region", { name: "Core" })).toBeInTheDocument();
     expect(screen.queryByText("README.md")).not.toBeInTheDocument();
+
+    // And back to Original order.
+    fireEvent.click(screen.getByRole("button", { name: "Original order" }));
+    expect(screen.queryByRole("region", { name: "Core" })).not.toBeInTheDocument();
   });
 
   it("⇕ collapses and re-expands every file of one group only", async () => {
@@ -225,6 +236,7 @@ describe("DiffTab", () => {
       "GET /pulls/p1/reviews": [],
     });
     renderTab(<Harness />);
+    await switchToSmart();
     const core = await screen.findByRole("region", { name: "Core" });
     const tests = screen.getByRole("region", { name: "Tests" });
     expect(within(core).getByText("added line")).toBeInTheDocument();
@@ -298,6 +310,7 @@ describe("DiffTab", () => {
       "GET /pulls/p1/reviews": [],
     });
     renderTab(<Harness />);
+    await switchToSmart();
     const core = await screen.findByRole("region", { name: "Core" });
     expect(screen.getByRole("button", { name: "Smart order" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText(/Reviewer-ordered diff · 3 files/)).toBeInTheDocument();

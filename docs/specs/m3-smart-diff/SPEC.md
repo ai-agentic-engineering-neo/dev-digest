@@ -26,8 +26,8 @@ reliable fix:
 
 ## 2. Goal
 
-1. **Smart order** (default) on the Files changed tab: files grouped by role.
-   **Original order** keeps the flat API order.
+1. **Smart order** (opt-in) on the Files changed tab: files grouped by role.
+   **Original order** (default) keeps the flat API order.
 2. Inline findings of the latest review on the diff line they point to
    (`start_line`), with Accept / Dismiss from the existing finding actions.
 3. Show inline findings only when the diff and the PR head are the same
@@ -82,7 +82,7 @@ foreign-workspace PR returns 404. Reads persisted data only (no LLM, no GitHub c
 
 ### 3.4 Client gate
 
-- Toggle **Smart** (default) / **Original**.
+- Toggle **Smart** / **Original** (default); the user switches manually.
 - Groups: Core, Tests and Wiring open; Docs and Boilerplate collapsed; an empty
   group is disabled with "0 files"; ⇕ expands or collapses all files of one group.
 - Group counter and file dot count distinct files with at least one open finding.

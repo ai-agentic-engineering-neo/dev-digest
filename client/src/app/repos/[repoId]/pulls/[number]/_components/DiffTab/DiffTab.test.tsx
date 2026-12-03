@@ -114,6 +114,11 @@ async function switchToSmart() {
   fireEvent.click(btn);
 }
 
+/** Inline findings are opt-in: press "Show findings (N)" (Smart order only). */
+async function showFindings() {
+  fireEvent.click(await screen.findByRole("button", { name: /^Show findings \(\d+\)$/ }));
+}
+
 describe("DiffTab", () => {
   it("groups by role with default open state, shows the finding inline and updates after Accept", async () => {
     let accepted = false;
@@ -144,6 +149,10 @@ describe("DiffTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Toggle Docs" }));
     expect(screen.getByText("README.md")).toBeInTheDocument();
 
+    // Findings are hidden until "Show findings" is pressed.
+    expect(screen.queryByText("Unchecked input")).not.toBeInTheDocument();
+    await showFindings();
+
     // Inline finding: severity badge on the row, card with title + rationale, counter + file dot.
     expect(await screen.findByText("Unchecked input")).toBeInTheDocument();
     expect(screen.getByText("The value is never validated.")).toBeInTheDocument();
@@ -162,7 +171,7 @@ describe("DiffTab", () => {
     expect(screen.getByText("Unchecked input")).toBeInTheDocument();
   });
 
-  it("Dismiss removes the card; the shared toggle hides and shows comments and findings together", async () => {
+  it("Dismiss removes the card; the findings toggle shows and hides findings, comments stay", async () => {
     let dismissed = false;
     mockFetch({
       "GET /pulls/p1/smart-diff": smartDiff(),
@@ -181,20 +190,24 @@ describe("DiffTab", () => {
       },
     });
     renderTab(<Harness />);
+    await switchToSmart();
 
+    // Hidden by default; the comment is not part of the findings toggle.
+    expect(await screen.findByRole("button", { name: "Show findings (2)" })).toBeInTheDocument();
+    expect(screen.queryByText("Unchecked input")).not.toBeInTheDocument();
+    expect(screen.getByText("reviewer says hi")).toBeInTheDocument();
+    await showFindings();
     expect(await screen.findByText("Unchecked input")).toBeInTheDocument();
     // start_line 99 is not a rendered line → listed at the end of the file.
     expect(screen.getByText("Second finding")).toBeInTheDocument();
     expect(screen.getByText("Findings without a matching diff line")).toBeInTheDocument();
     expect(screen.getByText("reviewer says hi")).toBeInTheDocument();
 
-    // default visible; N = 1 comment + 2 findings
-    fireEvent.click(screen.getByRole("button", { name: "Hide comments & findings (3)" }));
-    expect(screen.queryByText("reviewer says hi")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hide findings (2)" }));
+    expect(screen.getByText("reviewer says hi")).toBeInTheDocument();
     expect(screen.queryByText("Unchecked input")).not.toBeInTheDocument();
     expect(screen.queryByText("Second finding")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show comments & findings (3)" }));
-    expect(screen.getByText("reviewer says hi")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show findings (2)" }));
 
     const card = screen.getByText("Unchecked input").closest("[data-finding-id]") as HTMLElement;
     fireEvent.click(within(card).getByRole("button", { name: "Dismiss" }));
@@ -334,7 +347,36 @@ describe("DiffTab", () => {
       ],
     });
     renderTab(<Harness />);
+    await switchToSmart();
+    await showFindings();
     expect(await screen.findByText("Matched control")).toBeInTheDocument();
     expect(screen.queryByText("Unchecked input")).not.toBeInTheDocument();
+  });
+
+  it("the findings toggle exists only in Smart order and only when there are findings", async () => {
+    mockFetch({
+      "GET /pulls/p1/smart-diff": smartDiff(),
+      "GET /pulls/p1/comments": [],
+      "GET /pulls/p1/reviews": [review([finding()])],
+    });
+    renderTab(<Harness />);
+    // Original order (default): no toggle, no inline findings.
+    expect(screen.queryByRole("button", { name: /findings \(/ })).not.toBeInTheDocument();
+    await switchToSmart();
+    expect(await screen.findByRole("button", { name: "Show findings (1)" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Original order" }));
+    expect(screen.queryByRole("button", { name: /findings \(/ })).not.toBeInTheDocument();
+  });
+
+  it("Smart order without findings has no findings toggle", async () => {
+    mockFetch({
+      "GET /pulls/p1/smart-diff": smartDiff(),
+      "GET /pulls/p1/comments": [],
+      "GET /pulls/p1/reviews": [],
+    });
+    renderTab(<Harness />);
+    await switchToSmart();
+    await screen.findByRole("region", { name: "Core" });
+    expect(screen.queryByRole("button", { name: /findings \(/ })).not.toBeInTheDocument();
   });
 });

@@ -57,11 +57,12 @@ export function DiffTab({ prId, filesCount, files, canComment, runs, headSha, re
     ? selectRelevantFindings(runs, headSha, new Set(files.map((f) => f.path)))
     : [];
   const visibleFindings = findings.filter(isVisibleInline);
-  const commentCount = comments?.length ?? 0;
-  const toggleCount = commentCount + visibleFindings.length;
+  const findingsCount = visibleFindings.length;
+  // The findings toggle exists only in Smart order, and only when there is something to show.
+  const showFindingsToggle = shownOrder === "smart" && findingsCount > 0;
 
   const { annotationsFor, headerExtraFor } = useFindingAnnotations({
-    findings: ui.visible ? visibleFindings : [],
+    findings: ui.findingsVisible ? visibleFindings : [],
     openPaths: openFindingPaths(findings),
     closedIds: ui.closedIds,
     onClose: ui.closeFinding,
@@ -73,13 +74,11 @@ export function DiffTab({ prId, filesCount, files, canComment, runs, headSha, re
   const commenting: DiffCommentApi = {
     comments: comments ?? [],
     canComment: !!canComment && !!prId,
-    showComments: ui.visible,
+    showComments: true,
     posting: create.isPending,
     onSubmit: async (input) => {
       try {
-        const res = await create.mutateAsync(input);
-        ui.setVisible(true); // a just-posted comment shouldn't stay hidden
-        return res;
+        return await create.mutateAsync(input);
       } catch (err) {
         notify.error(err instanceof Error ? err.message : "Couldn't post the comment to GitHub.");
         throw err;
@@ -98,14 +97,14 @@ export function DiffTab({ prId, filesCount, files, canComment, runs, headSha, re
         right={
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <OrderToggle value={shownOrder} onChange={ui.setOrder} smartDisabled={smartUnavailable} />
-            {toggleCount > 0 && (
+            {showFindingsToggle && (
               <Button
                 kind="ghost"
                 size="sm"
-                icon={ui.visible ? "EyeOff" : "Eye"}
-                onClick={() => ui.setVisible(!ui.visible)}
+                icon={ui.findingsVisible ? "EyeOff" : "Eye"}
+                onClick={() => ui.setFindingsVisible(!ui.findingsVisible)}
               >
-                {t(ui.visible ? "hideAll" : "showAll", { count: toggleCount })}
+                {t(ui.findingsVisible ? "hideFindings" : "showFindings", { count: findingsCount })}
               </Button>
             )}
           </div>

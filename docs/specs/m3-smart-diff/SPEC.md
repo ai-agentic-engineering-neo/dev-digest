@@ -89,7 +89,7 @@ foreign-workspace PR returns 404. Reads persisted data only (no LLM, no GitHub c
 - Inline findings: severity stripe and badge on the `start_line` row, `FindingCard`
   below it (Accept / Dismiss / ×). Unmatched findings go to "Findings without a
   matching diff line" at the end of the file.
-- One shared toggle "Hide/Show comments & findings (N)", visible by default.
+- Smart order only, and only when there are open findings: a toggle "Show findings (N)" / "Hide findings (N)". Inline findings are hidden by default; Show reveals them. PR comments are not part of it.
 - Gate: smart order and inline findings only when `smartDiff.head_sha === pr.head_sha`.
   One refetch on mismatch, then Original order plus notice. A finding is inline only
   if it belongs to the latest `kind='review'` review of its agent and that review's

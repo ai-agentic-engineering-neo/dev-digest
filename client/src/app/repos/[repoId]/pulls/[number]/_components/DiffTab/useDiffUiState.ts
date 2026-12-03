@@ -7,7 +7,7 @@ import { DEFAULT_OPEN_ROLES } from "./constants";
 
 interface UiState {
   order: DiffOrder;
-  visible: boolean;
+  findingsVisible: boolean;
   openGroups: ReadonlySet<SmartDiffRole>;
   fileOpen: Readonly<Record<string, boolean>>;
   closedIds: ReadonlySet<string>;
@@ -15,14 +15,14 @@ interface UiState {
 
 type Action =
   | { type: "order"; order: DiffOrder }
-  | { type: "visible"; visible: boolean }
+  | { type: "findingsVisible"; visible: boolean }
   | { type: "toggleGroup"; role: SmartDiffRole }
   | { type: "fileOpen"; paths: string[]; open: boolean }
   | { type: "closeFinding"; id: string };
 
 const INITIAL: UiState = {
   order: "original",
-  visible: true, // shared toggle default = visible (approved)
+  findingsVisible: false, // inline findings are opt-in: the user presses "Show findings"
   openGroups: new Set(DEFAULT_OPEN_ROLES),
   fileOpen: {},
   closedIds: new Set(),
@@ -32,8 +32,8 @@ function reducer(state: UiState, a: Action): UiState {
   switch (a.type) {
     case "order":
       return { ...state, order: a.order };
-    case "visible":
-      return { ...state, visible: a.visible };
+    case "findingsVisible":
+      return { ...state, findingsVisible: a.visible };
     case "toggleGroup": {
       const next = new Set(state.openGroups);
       if (!next.delete(a.role)) next.add(a.role);
@@ -52,7 +52,7 @@ export function useDiffUiState() {
   return {
     ...state,
     setOrder: (order: DiffOrder) => dispatch({ type: "order", order }),
-    setVisible: (visible: boolean) => dispatch({ type: "visible", visible }),
+    setFindingsVisible: (visible: boolean) => dispatch({ type: "findingsVisible", visible }),
     toggleGroup: (role: SmartDiffRole) => dispatch({ type: "toggleGroup", role }),
     setFilesOpen: (paths: string[], open: boolean) => dispatch({ type: "fileOpen", paths, open }),
     closeFinding: (id: string) => dispatch({ type: "closeFinding", id }),

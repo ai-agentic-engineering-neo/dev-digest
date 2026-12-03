@@ -2,7 +2,7 @@
  * Pure helpers for the review service (side-effect free; operate purely on
  * their arguments — no DB / network / `this`).
  */
-import type { Finding } from '@devdigest/shared';
+import { Verdict, type Finding, type ReviewRecord } from '@devdigest/shared';
 import type { FindingRow, PullRow, ReviewRow } from './repository.js';
 
 // reduceReviews + sliceDiff live in @devdigest/reviewer-core (pure engine logic
@@ -71,6 +71,12 @@ export function reviewToDto(
     created_at: review.createdAt.toISOString(),
     findings: findings.map(findingRowToDto),
   };
+}
+
+/** ReviewDto → shared ReviewRecord: an unknown legacy verdict becomes null. */
+export function toReviewRecord(dto: ReviewDto): ReviewRecord {
+  const verdict = Verdict.safeParse(dto.verdict);
+  return { ...dto, verdict: verdict.success ? verdict.data : null };
 }
 
 /**

@@ -160,6 +160,14 @@ export class PullsService {
     }
   }
 
+  /**
+   * Repo coordinates for other modules (conventions); never calls GitHub;
+   * NotFoundError outside the workspace.
+   */
+  async repoCoords(workspaceId: string, repoId: string): Promise<RepoCoords> {
+    return this.requireRepo(workspaceId, repoId);
+  }
+
   // ---- internals -------------------------------------------------------------
 
   private async requireRepo(workspaceId: string, repoId: string): Promise<RepoCoords> {

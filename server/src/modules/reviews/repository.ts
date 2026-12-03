@@ -1,6 +1,6 @@
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
-import type { Finding, RunSummary, RunTrace } from '@devdigest/shared';
+import type { Finding, ReviewRecord, RunSummary, RunTrace } from '@devdigest/shared';
 
 /**
  * A2 — review data-access. The ONLY layer touching the DB for the review
@@ -69,6 +69,15 @@ export class ReviewRepository {
     return reviewRepo.findingAnchorsForPull(this.db, prId);
   }
 
+  /** The newest `review`-kind review produced by a run, with its findings (workspace-scoped). */
+  reviewForRun(
+    workspaceId: string,
+    runId: string,
+    agentName: string | null,
+  ): Promise<ReviewRecord | undefined> {
+    return reviewRepo.reviewForRun(this.db, workspaceId, runId, agentName);
+  }
+
   getReview(reviewId: string): Promise<ReviewRow | undefined> {
     return reviewRepo.getReview(this.db, reviewId);
   }
@@ -85,6 +94,11 @@ export class ReviewRepository {
   /** All runs for a PR (any status), newest first — the PR run history. */
   listRunsForPull(workspaceId: string, prId: string): Promise<RunSummary[]> {
     return runRepo.listRunsForPull(this.db, workspaceId, prId);
+  }
+
+  /** One run (any status) with its PR id; undefined when unknown or in another workspace. */
+  getRunSummary(workspaceId: string, runId: string): Promise<(RunSummary & { pr_id: string | null }) | undefined> {
+    return runRepo.getRunSummary(this.db, workspaceId, runId);
   }
 
   /** Delete one agent run (+ its trace via FK cascade). Workspace-scoped. */

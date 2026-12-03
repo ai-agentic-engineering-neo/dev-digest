@@ -42,6 +42,8 @@ the rest are read or invoked per step. Change it here only — the agents read i
 | Existing component/hook tests (only when a plan changes asserted behaviour) | `react-testing-library` | `pnpm test` (client) |
 | New tests in `client/src/**/*.test.ts(x)` (test-writer) | `react-testing-library`, `frontend-ui-architecture` (P4 colocation, S3 every namespace) | `pnpm test` (client) |
 | New tests in `server/test/**`, `server/src/**/*.test.ts`, `reviewer-core/test/**` (test-writer) | `onion-architecture` (`references/testing.md`, OA-T1), `fastify-best-practices` (route tests via `inject`) | server unit / integration, `npm test` (reviewer-core) |
+| `mcp/src/**`: devdigest-mcp stdio server (thin HTTP client, layers `domain` ← `api` ← `tools` ← entry) | `typescript-expert`, `zod`, `security` (rules in `mcp/CLAUDE.md`) | `npm run typecheck`, `npm run arch`, `npm test` (mcp) |
+| New tests in `mcp/test/**`, `mcp/src/**/*.test.ts` (test-writer) | `typescript-expert` | `npm test` (mcp) |
 | New e2e flows `e2e/flows/*.flow.json` (test-writer) | — (rules in `e2e/CLAUDE.md`) | `./scripts/e2e.sh` |
 | Architecture review of a diff (architecture-reviewer) | `onion-architecture`, `frontend-ui-architecture` | depcruise, `pnpm arch` |
 | README, `docs/`, ADR, diagrams (doc-writer) | `mermaid-diagram` | manual render check |

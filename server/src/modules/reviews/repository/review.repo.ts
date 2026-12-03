@@ -1,8 +1,9 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
-import type { Finding } from '@devdigest/shared';
+import type { Finding, ReviewRecord } from '@devdigest/shared';
 import type { FindingRow, PullRow } from '../../../db/rows.js';
+import { reviewToDto, toReviewRecord } from '../helpers.js';
 
 export type ReviewRow = typeof t.reviews.$inferSelect;
 
@@ -87,6 +88,33 @@ export async function reviewsForPull(
     review,
     findings: findings.filter((f) => f.reviewId === review.id),
   }));
+}
+
+/**
+ * The newest `review`-kind review produced by a run, with its findings
+ * (workspace-scoped), mapped to the shared DTO — rows never leave the repository.
+ */
+export async function reviewForRun(
+  db: Db,
+  workspaceId: string,
+  runId: string,
+  agentName: string | null,
+): Promise<ReviewRecord | undefined> {
+  const [review] = await db
+    .select()
+    .from(t.reviews)
+    .where(
+      and(
+        eq(t.reviews.runId, runId),
+        eq(t.reviews.workspaceId, workspaceId),
+        eq(t.reviews.kind, 'review'),
+      ),
+    )
+    .orderBy(desc(t.reviews.createdAt))
+    .limit(1);
+  if (!review) return undefined;
+  const findings = await db.select().from(t.findings).where(eq(t.findings.reviewId, review.id));
+  return toReviewRecord(reviewToDto(review, findings, agentName));
 }
 
 export async function getReview(db: Db, reviewId: string): Promise<ReviewRow | undefined> {

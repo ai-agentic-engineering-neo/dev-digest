@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Finding, Verdict } from './findings.js';
-import { IntentDraft, IntentSource, SmartDiff } from './brief.js';
+import { BlastCaller, BlastRadius, DownstreamImpact, IntentDraft, IntentSource, PrHistory, SmartDiff } from './brief.js';
 
 /**
  * A2 — Review-Core API surface contracts. These extend the core
@@ -81,3 +81,57 @@ export type PrIntentResponse = z.infer<typeof PrIntentResponse>;
 /** Smart-diff response for a PR (the SmartDiff). */
 export const SmartDiffResponse = SmartDiff;
 export type SmartDiffResponse = z.infer<typeof SmartDiffResponse>;
+
+/** Why a blast radius is degraded (mirrors repo-intel's DegradedReason literals). */
+export const BlastDegradedReason = z.enum(['flag_off', 'index_failed', 'index_partial', 'repo_too_large', 'no_data']);
+export type BlastDegradedReason = z.infer<typeof BlastDegradedReason>;
+
+/** Headline numbers of a blast radius (distinct endpoints / crons across all symbols). */
+export const BlastStats = z.object({
+  symbols: z.number().int(),
+  callers: z.number().int(),
+  /** Callers at depth > 1 (callers of callers); already included in `callers`. */
+  indirect_callers: z.number().int(),
+  endpoints: z.number().int(),
+  crons: z.number().int(),
+});
+export type BlastStats = z.infer<typeof BlastStats>;
+
+/** Precomputed facts of one caller file (from the repo-intel index). */
+export const BlastFileFacts = z.object({ endpoints: z.array(z.string()), crons: z.array(z.string()) });
+export type BlastFileFacts = z.infer<typeof BlastFileFacts>;
+
+/** One changed symbol's downstream + its rank (max file_rank of its callers) for ordering. */
+/**
+ * A caller found at some BFS depth: depth 1 calls the changed symbol directly; depth N
+ * calls `via` (the name of a depth N-1 caller). A superset of BlastCaller.
+ */
+export const BlastCallerHop = BlastCaller.extend({ depth: z.number().int().min(1), via: z.string() });
+export type BlastCallerHop = z.infer<typeof BlastCallerHop>;
+
+export const BlastDownstream = DownstreamImpact.extend({ rank: z.number(), callers: z.array(BlastCallerHop) });
+export type BlastDownstream = z.infer<typeof BlastDownstream>;
+
+/**
+ * GET /pulls/:id/blast — the PR Brief BlastRadius plus honest degradation and the
+ * numbers the UI / MCP show. A superset of BlastRadius: BlastRadius.parse(body) succeeds too.
+ */
+export const BlastRadiusResponse = BlastRadius.extend({
+  downstream: z.array(BlastDownstream),
+  stats: BlastStats,
+  degraded: z.boolean(),
+  reason: BlastDegradedReason.nullable(),
+  /** Commit the index was built at; caller line numbers refer to it. null when unknown. */
+  ref: z.string().nullable(),
+  /** Server cap per symbol (repo-intel MAX_CALLERS_PER_SYMBOL). */
+  max_callers_per_symbol: z.number().int(),
+  /** Max BFS depth the server walked (repo-intel BFS_DEPTH); callers carry their own `depth`. */
+  max_depth: z.number().int(),
+  /** Facts of the returned callers' files (only files with an endpoint or cron) — graph edges. */
+  facts_by_file: z.record(z.string(), BlastFileFacts),
+});
+export type BlastRadiusResponse = z.infer<typeof BlastRadiusResponse>;
+
+/** GET /pulls/:id/history — merged PRs that touched the same files (from GitHub). */
+export const PriorPrsResponse = PrHistory;
+export type PriorPrsResponse = z.infer<typeof PriorPrsResponse>;

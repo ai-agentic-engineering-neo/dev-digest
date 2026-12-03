@@ -30,6 +30,7 @@ If a test wouldn't catch a class of regression we care about, we don't write it.
 | server-unit | `server/` | unit (hermetic) + architecture (dependency-cruiser) | vitest, depcruise | `server-unit.yml` | no |
 | server-integration | `server/` | integration (real Postgres) | vitest | `server-integration.yml` | **yes** |
 | reviewer-core | `reviewer-core/` | unit (engine) | vitest | `reviewer-core.yml` | no |
+| mcp | `mcp/` | hermetic (in-memory MCP transport + fake API) + architecture (dependency-cruiser) | vitest, depcruise | `mcp.yml` | no |
 | e2e web | `e2e/` | browser e2e (deterministic) | agent-browser + `run.ts` | `e2e-web.yml` | yes (stack) |
 
 ## What each suite covers
@@ -55,6 +56,14 @@ Docker is unavailable.
 **reviewer-core** — the pure engine: `toReview` selection, prompt construction,
 and a `run` with a stubbed model → grounded findings. No DB / GitHub / FS.
 
+**mcp** — the stdio MCP server (`devdigest-mcp`). Tests connect an SDK `Client`
+to the server over the in-memory transport; the API is a fake `fetch`, so there
+is no live API, DB, LLM or GitHub. They cover `tools/list`, each tool's outcome
+and error paths, polling/progress/abort, output wrapping, redaction and the
+output cap. CI (`mcp.yml`, Node 22, npm) runs `typecheck`, `arch`, `build`, then
+`test`. Path filters: `mcp/**`, `server/src/vendor/shared/**` (the alias target
+of `@devdigest/shared`) and the workflow file. See [`mcp/README.md`](mcp/README.md).
+
 **e2e web** — see `e2e/README.md`. Deterministic agent-browser flows over the
 main journeys (boot → PR list → PR detail; agents) against a real seeded stack.
 No `chat`, no model key.
@@ -65,6 +74,7 @@ No `chat`, no model key.
 # per package
 cd client        && pnpm test           # + pnpm typecheck, pnpm arch (architecture guard)
 cd reviewer-core && npm test
+cd mcp           && npm test            # + npm run typecheck, npm run arch, npm run build
 
 # server — the unit/integration split (see note below)
 cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'   # unit, no Docker

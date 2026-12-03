@@ -24,6 +24,7 @@ Never edit or delete entries in a session; supersede with a new dated entry. Pru
 ## Tool & Library Notes
 - **Component tests mock `fetch`** → a green `pnpm test` doesn't prove the API shape → the e2e suite covers real journeys.
 - **2026-11-29 · dependency-cruiser rejects nested-quantifier regexes** → a rule path like `^src/app/[^/]+/(.+/)?_components/` aborts the whole run with 'has an unsafe regular expression. Bailing out.' → ALWAYS write rule paths with flat quantifiers (e.g. `^src/app/.*/_components/`) and re-run `pnpm arch:imports` after editing the config. _(evidence: client/.dependency-cruiser.cjs `FUA-I3-no-cross-route-components`)_
+- **2026-12-03 · @testing-library/user-event is not installed in client/** → importing it fails the whole test file at vite import-analysis, and test-writer cannot install packages → ALWAYS use `fireEvent` from @testing-library/react (as FindingsPanel.test.tsx does) unless the dependency is added by the implementer. _(evidence: client/package.json, src/test/blast-harness.tsx)_
 
 ## Recurring Errors & Fixes
 

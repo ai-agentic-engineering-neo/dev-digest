@@ -35,7 +35,7 @@ hooks:
 
 | Що описуєш | Куди | Тип Diátaxis |
 |---|---|---|
-| Огляд модуля, команди, API/route map, env | `<module>/README.md` — оновлюй наявний розділ: server — Request & DI flow, API map, Environment, Review context, Testing; client — UI route map, Testing; reviewer-core — Pipeline, Public API, Testing; e2e — How a flow works, Run locally, Coverage | how-to + reference |
+| Огляд модуля, команди, API/route map, env | `<module>/README.md` — оновлюй наявний розділ: server — Request & DI flow, API map, Environment, Review context, Testing; client — UI route map, Testing; reviewer-core — Pipeline, Public API, Testing; mcp — Tools, Setup, Testing; e2e — How a flow works, Run locally, Coverage | how-to + reference |
 | Загальна архітектура, roadmap, quick start, troubleshooting | кореневий `README.md` — лише міжмодульні зміни | explanation + how-to |
 | Стратегія тестів, CI lanes, suite map | `TESTING.md` | reference |
 | Нетривіальне архітектурне рішення | `<module>/docs/adr/NNNN-<kebab-title>.md` + рядок в індексі `<module>/docs/README.md` | explanation |

@@ -2,6 +2,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
 import type { RunSummary, RunTrace } from '@devdigest/shared';
+import type { AgentRunRow } from '../../../db/rows.js';
 
 // ---- in-flight / history --------------------------------------------------
 
@@ -48,7 +49,12 @@ export async function listRunsForPull(
     .leftJoin(t.agents, eq(t.agents.id, t.agentRuns.agentId))
     .where(and(eq(t.agentRuns.workspaceId, workspaceId), eq(t.agentRuns.prId, prId)))
     .orderBy(desc(t.agentRuns.ranAt));
-  return rows.map(({ run, agentName }) => ({
+  return rows.map(({ run, agentName }) => toRunSummary(run, agentName));
+}
+
+/** agent_runs row (+ joined agent name) → RunSummary DTO. */
+function toRunSummary(run: AgentRunRow, agentName: string | null): RunSummary {
+  return {
     run_id: run.id,
     agent_id: run.agentId,
     agent_name: agentName ?? null,
@@ -65,7 +71,22 @@ export async function listRunsForPull(
     ran_at: run.ranAt ? run.ranAt.toISOString() : null,
     score: run.score,
     blockers: run.blockers,
-  }));
+  };
+}
+
+/** One run (any status) with its PR id (null if the PR was deleted), workspace-scoped; undefined when unknown or foreign. */
+export async function getRunSummary(
+  db: Db,
+  workspaceId: string,
+  runId: string,
+): Promise<(RunSummary & { pr_id: string | null }) | undefined> {
+  const [row] = await db
+    .select({ run: t.agentRuns, agentName: t.agents.name })
+    .from(t.agentRuns)
+    .leftJoin(t.agents, eq(t.agents.id, t.agentRuns.agentId))
+    .where(and(eq(t.agentRuns.workspaceId, workspaceId), eq(t.agentRuns.id, runId)));
+  if (!row) return undefined;
+  return { ...toRunSummary(row.run, row.agentName), pr_id: row.run.prId };
 }
 
 /**

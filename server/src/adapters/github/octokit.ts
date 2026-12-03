@@ -13,6 +13,7 @@ import type {
   CommitFilesPayload,
   IssueMeta,
   RepoFileContent,
+  PrFileTouch,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
 import { ExternalServiceError } from '../../platform/errors.js';
@@ -42,6 +43,46 @@ const ClosingIssuesResponse = z.object({
     })
     .nullable(),
 });
+
+/** Foreign payload of the prior-PRs GraphQL query (aliases f0..fN, one per path). */
+const PriorPrsResponseGql = z.object({
+  ref: z
+    .object({
+      target: z.record(
+        z.string(),
+        z.object({
+          nodes: z.array(
+            z.object({
+              associatedPullRequests: z.object({
+                nodes: z.array(
+                  z
+                    .object({
+                      number: z.number().int(),
+                      title: z.string(),
+                      mergedAt: z.string().nullable(),
+                      author: z.object({ login: z.string() }).nullable(),
+                    })
+                    .nullable(),
+                ),
+              }),
+            }),
+          ),
+        }),
+      ),
+    })
+    .nullable(),
+});
+
+/** Paths travel only as GraphQL variables ($p0..), never interpolated into the query text. */
+function priorPrsQuery(count: number): string {
+  const vars = Array.from({ length: count }, (_, i) => `$p${i}:String!`).join(',');
+  const aliases = Array.from(
+    { length: count },
+    (_, i) =>
+      `f${i}:history(first:$n,path:$p${i}){nodes{associatedPullRequests(first:1){nodes{number title mergedAt author{login}}}}}`,
+  ).join(' ');
+  return `query($owner:String!,$name:String!,$branch:String!,$n:Int!,${vars}){repository(owner:$owner,name:$name){ref(qualifiedName:$branch){target{... on Commit{${aliases}}}}}}`;
+}
 
 function mapStatus(state: string, merged: boolean | undefined): PrStatus {
   if (merged) return 'merged';
@@ -443,6 +484,51 @@ export class OctokitGitHubClient implements GitHubClient {
         .map((x) => x.number);
     } catch (err) {
       throw new ExternalServiceError('GitHub closing issues lookup failed', {
+        cause: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  async listMergedPullsTouching(
+    repo: RepoRef,
+    branch: string,
+    paths: string[],
+    perPath: number,
+  ): Promise<PrFileTouch[]> {
+    if (paths.length === 0) return [];
+    try {
+      const variables: Record<string, string | number> = {
+        owner: repo.owner,
+        name: repo.name,
+        branch,
+        n: perPath,
+      };
+      paths.forEach((p, i) => {
+        variables[`p${i}`] = p;
+      });
+      const raw = await withRetry(() =>
+        withTimeout(this.octokit.graphql(priorPrsQuery(paths.length), variables), TIMEOUT),
+      );
+      const parsed = PriorPrsResponseGql.parse((raw as { repository: unknown }).repository);
+      const target = parsed.ref?.target ?? {};
+      const out: PrFileTouch[] = [];
+      paths.forEach((path, i) => {
+        for (const commit of target[`f${i}`]?.nodes ?? []) {
+          for (const pr of commit.associatedPullRequests.nodes) {
+            if (!pr || pr.mergedAt === null) continue;
+            out.push({
+              number: pr.number,
+              title: pr.title,
+              mergedAt: pr.mergedAt,
+              author: pr.author?.login ?? '',
+              path,
+            });
+          }
+        }
+      });
+      return out;
+    } catch (err) {
+      throw new ExternalServiceError('GitHub prior PRs lookup failed', {
         cause: err instanceof Error ? err.message : String(err),
       });
     }

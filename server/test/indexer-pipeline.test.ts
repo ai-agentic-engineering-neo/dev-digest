@@ -273,7 +273,7 @@ describe('runIncremental', () => {
   function makeInitialState(overrides?: Partial<IndexState>): IndexState {
     return {
       repoId: 'r1',
-      status: 'partial',
+      status: 'full',
       filesIndexed: 5,
       filesSkipped: 0,
       durationMs: 100,
@@ -373,7 +373,7 @@ describe('runIncremental', () => {
     });
 
     const result = await runIncremental(container, stub.repo, { repoId: 'r1' });
-    expect(result.status).toBe('partial');
+    expect(result.status).toBe('full');
     expect(result.filesIndexed).toBe(1);
     const names = stub.symbols.map((s) => (s as { name: string }).name);
     expect(names).toContain('fresh');

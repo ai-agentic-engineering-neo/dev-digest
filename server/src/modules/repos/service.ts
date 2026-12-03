@@ -125,7 +125,9 @@ export class RepoService {
     // independent (p-queue doesn't FIFO across kinds), but `runIncremental` is
     // a no-op when `currentHead === lastIndexedSha`, so ordering is safe: if
     // refresh fires before the new clone settles, it cheaply exits; if after,
-    // it picks up the new HEAD.
+    // it picks up the new HEAD. An incomplete (partial/degraded) index is NOT
+    // healed here: only Resync passes `healIncomplete`, so this refresh never
+    // starts a second full pass beside the clone→index one.
     try {
       await this.container.jobs.enqueue(workspaceId, REFRESH_JOB_KIND, {
         repoId: repo.id,

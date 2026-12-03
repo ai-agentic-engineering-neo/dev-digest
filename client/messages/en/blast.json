@@ -1,18 +1,47 @@
 {
-  "stat": {
-    "symbols": "symbols",
-    "callers": "callers",
-    "endpoints": "endpoints",
-    "crons": "cron/jobs"
-  },
-  "view": {
-    "tree": "tree",
-    "graph": "graph"
-  },
+  "title": "Blast radius",
+  "stat": { "symbols": "symbols", "callers": "callers", "endpoints": "endpoints", "crons": "cron/jobs" },
+  "view": { "tree": "tree", "graph": "graph", "label": "Blast radius view" },
   "callerCount": "{count} callers",
+  "indirectCount": "{count} indirect",
+  "viaCaller": "via {name}",
   "noDownstream": "{count} changed symbol(s), no downstream callers found.",
+  "noSymbols": "No indexed symbols are declared in the files this PR changes.",
+  "symbolsWithoutCallers": "{count} more changed symbol(s) without callers",
+  "callersCapped": "Showing the top {max} callers by rank.",
+  "endpoints": "Endpoints",
+  "crons": "Cron jobs",
+  "openOnGitHub": "Open {location} on GitHub",
+  "loading": "Loading blast radius…",
+  "error": "Couldn't load the blast radius.",
+  "retry": "Retry",
+  "degraded": {
+    "badge": "Index incomplete",
+    "reason": {
+      "flag_off": "repo-intel is turned off (REPO_INTEL_ENABLED=false)",
+      "index_failed": "indexing failed",
+      "index_partial": "the index is partial, some callers may be missing",
+      "repo_too_large": "the repository is too large to index fully",
+      "no_data": "the repository has not been indexed yet"
+    },
+    "resync": "Resync",
+    "resyncing": "Resyncing…",
+    "resyncDone": "Index updated.",
+    "resyncFailed": "Resync could not be started.",
+    "resyncTimeout": "Resync is still running; reload later."
+  },
   "graph": {
     "empty": "No downstream callers to graph.",
-    "ariaLabel": "Blast radius graph"
+    "ariaLabel": "Blast radius graph",
+    "more": "+{count} more callers — switch to Tree to see all",
+    "legend": { "symbol": "changed symbol", "callers": "callers", "indirect": "indirect callers", "endpoints": "endpoints affected", "crons": "crons affected" }
+  },
+  "history": {
+    "title": "Prior PRs touching these files",
+    "empty": "No merged PRs touched these files.",
+    "unavailable": "Prior PRs are unavailable (GitHub token missing or GitHub unreachable).",
+    "loading": "Loading prior PRs…",
+    "overlap": "{count} shared file(s)",
+    "merged": "merged {date}"
   }
 }

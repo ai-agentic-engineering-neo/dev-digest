@@ -10,8 +10,8 @@
 |---|---|---|---|---|
 | [researcher](researcher.md) | активний | Знаходить і обґрунтовує відповідь на конкретне питання в репозиторії або в зовнішніх джерелах | `sonnet` | ні |
 | [planner](planner.md) | активний | Готує структурований Development Plan із прив'язкою до модулів, скілів, INSIGHTS.md та архітектурних обмежень | `opus` | ні |
-| [implementer](implementer.md) | активний | Виконує план у `client/`, `server/`, `reviewer-core/`, запускає наявні перевірки й звіряє свої зміни з планом | `sonnet` | так |
-| [test-writer](test-writer.md) | активний | Пише нові тести (client, server, reviewer-core, e2e-флоу) за вимогами плану чи spec, запускає suite і звітує «вимога → тест → доказ» | `sonnet` | лише тестові файли (хук) |
+| [implementer](implementer.md) | активний | Виконує план у `client/`, `server/`, `reviewer-core/`, `mcp/`, запускає наявні перевірки й звіряє свої зміни з планом | `sonnet` | так |
+| [test-writer](test-writer.md) | активний | Пише нові тести (client, server, reviewer-core, mcp, e2e-флоу) за вимогами плану чи spec, запускає suite і звітує «вимога → тест → доказ» | `sonnet` | лише тестові файли (хук) |
 | [architecture-reviewer](architecture-reviewer.md) | активний | Перевіряє архітектурні межі diff за правилами `OA-*`/`FUA-*`/depcruise і дві копії shared; сам запускає `pnpm arch` і depcruise | `opus` | ні |
 | [plan-verifier](plan-verifier.md) | активний | Звіряє код з усіма пунктами плану й spec, повертає матрицю PASS / PARTIAL / MISSING / UNVERIFIED і вердикт | `opus` | ні |
 | [doc-writer](doc-writer.md) | активний | Документує реалізоване в README, `<module>/docs/` (ADR, deep dives), `TESTING.md` зі схемами Mermaid, звіряючи твердження з кодом | `sonnet` | лише документацію (хук) |
@@ -58,6 +58,7 @@ Planner планує **лише** кроки цих типів, бо саме ї
 | `ADAPTER` | `server/src/adapters/*`, порт в `@devdigest/shared`, wiring у `src/platform/container.ts`, мок у `src/adapters/mocks.ts` | backend | depcruise, server unit |
 | `DB` | Drizzle-схема в `server/src/db/`, міграція через `pnpm db:generate`, `seed.ts` | backend | server integration (за наявності Docker). `db:migrate` на dev-DB не запускається |
 | `ENGINE` | `reviewer-core/src/**`, експорт у `src/index.ts`, промпт-слоти | backend | `pnpm typecheck` у `server/` |
+| `MCP` | `mcp/src/**`, `mcp/package.json` + `package-lock.json`, `mcp/tsconfig.json`, `mcp/tsup.config.ts`, `mcp/vitest.config.ts`, `mcp/.dependency-cruiser.cjs`, `scripts/mcp.sh`, `.github/workflows/mcp.yml` | backend | `npm run typecheck`, `npm run arch` (через `nvm exec --silent`), `npm run build`, `npm test` у `mcp/` |
 | `CONTRACT` | Zod-контракти `@devdigest/shared` в **обох** копіях: `server/src/vendor/shared` і `client/src/vendor/shared` | обидві | `diff` обох копій для змінених файлів, typecheck усіх споживачів, `pnpm build` у `client/` |
 | `CONFIG` | налаштування й моделі (settings), env через `SecretsProvider`, нова залежність **лише якщо план називає пакет і версію** | обидві | typecheck |
 | `SPEC` | запис `<module>/specs/M<N>-<feature>.md` з тексту, який дав план | — | — |

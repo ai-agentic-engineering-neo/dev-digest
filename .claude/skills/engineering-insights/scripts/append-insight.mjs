@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const MODULES = ['server', 'client', 'reviewer-core', 'e2e'];
+const MODULES = ['server', 'client', 'reviewer-core', 'e2e', 'mcp'];
 const SECTIONS = [
   'What Works',
   "What Doesn't Work",

@@ -38,14 +38,16 @@ TEST_PATHS = [
     r"server/src/.+\.test\.ts",
     r"reviewer-core/test/.+\.ts",
     r"reviewer-core/src/.+\.test\.ts",
+    r"mcp/test/.+\.ts",
+    r"mcp/src/.+\.test\.ts",
     r"e2e/flows/\d{2}-[a-z0-9-]+\.flow\.json",
     r"e2e/README\.md",
 ]
 DOC_PATHS = [
     r"(README|TESTING)\.md",
     r"docs/(?!plans/).+\.md",
-    r"(server|client|reviewer-core|e2e)/README\.md",
-    r"(server|client|reviewer-core|e2e)/(docs|specs)/.+\.md",
+    r"(server|client|reviewer-core|e2e|mcp)/README\.md",
+    r"(server|client|reviewer-core|e2e|mcp)/(docs|specs)/.+\.md",
     r"(server|client|reviewer-core)/src/.+/README\.md",
 ]
 
@@ -58,11 +60,12 @@ REVIEWER_CMDS = {
     "server": [r"pnpm typecheck", r"pnpm exec vitest run --exclude (['\"])\*\*/\*\.it\.test\.ts\1", DEPCRUISE],
     "reviewer-core": [r"npm test", r"npm run typecheck"],
     "e2e": [r"npm run typecheck"],
+    "mcp": [r"npm test", r"npm run typecheck", r"npm run arch"],
 }
 
 REVIEWER_HELP = ("client: pnpm arch | arch:imports | arch:check [--json] | typecheck | test | exec vitest run; "
                  "server: pnpm typecheck | exec vitest run --exclude '**/*.it.test.ts' | the depcruise command from server/CLAUDE.md; "
-                 "reviewer-core: npm test | npm run typecheck; e2e: npm run typecheck; "
+                 "reviewer-core: npm test | npm run typecheck; e2e: npm run typecheck; mcp: npm test | npm run typecheck | npm run arch; "
                  "any of these may be prefixed with `nvm exec` (Node from .nvmrc); "
                  "repo root: python3 .claude/hooks/test_agent_guard.py")
 HOOK_TEST = r"python3( -I)? \.claude/hooks/test_agent_guard\.py"

@@ -26,7 +26,7 @@ hooks:
 
 ## Обмеження
 
-- Лише читання. Хук `agent-guard.py reviewer` пропускає читальні команди та точний перелік перевірок (client: `pnpm arch`, `pnpm typecheck`, `pnpm test`; server: depcruise з `server/CLAUDE.md`, `pnpm typecheck`, `pnpm exec vitest run --exclude '**/*.it.test.ts'`; reviewer-core: `npm test`, `npm run typecheck`; з кореня репозиторію — тест хука `python3 .claude/hooks/test_agent_guard.py`). depcruise і `pnpm arch` запускай із префіксом `nvm exec --silent` (Node 22 з `.nvmrc`; на Node 23 dependency-cruiser не стартує). Решту команд (integration з Docker, `./scripts/e2e.sh`, інші python-скрипти) не запускаєш — такі пункти отримують `UNVERIFIED` або доказ «надано».
+- Лише читання. Хук `agent-guard.py reviewer` пропускає читальні команди та точний перелік перевірок (client: `pnpm arch`, `pnpm typecheck`, `pnpm test`; server: depcruise з `server/CLAUDE.md`, `pnpm typecheck`, `pnpm exec vitest run --exclude '**/*.it.test.ts'`; reviewer-core: `npm test`, `npm run typecheck`; mcp: `npm run arch`, `npm test`, `npm run typecheck`; з кореня репозиторію — тест хука `python3 .claude/hooks/test_agent_guard.py`). depcruise і `pnpm arch` запускай із префіксом `nvm exec --silent` (Node 22 з `.nvmrc`; на Node 23 dependency-cruiser не стартує). Решту команд (integration з Docker, `./scripts/e2e.sh`, інші python-скрипти) не запускаєш — такі пункти отримують `UNVERIFIED` або доказ «надано».
 - Скілів не завантажуєш: правила беруться з плану й spec. Якщо крок посилається на ID правила скіла, прочитай `.claude/skills/<name>/SKILL.md` через `Read`, щоб зрозуміти пункт, а не щоб розширити перевірку.
 
 ## Процедура

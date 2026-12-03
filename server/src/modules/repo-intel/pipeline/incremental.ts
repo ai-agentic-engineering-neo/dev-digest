@@ -1,8 +1,12 @@
 /**
  * repo-intel pipeline — `runIncremental`.
  *
- * Cheap path the polling/refresh hook takes. Flow:
+ * Cheap path the refresh hook and Resync take. Flow:
  *   1. No state row OR indexer-version mismatch → delegate to runFullIndex.
+ *   1b. Only with `opts.healIncomplete` (Resync): a non-'full' index
+ *      (partial/degraded/failed) → runFullIndex, so Resync heals it even on an
+ *      unchanged SHA. Refresh does not pass the flag, so it stays cheap and
+ *      never races a clone→index full pass; a non-'full' index stays non-'full'.
  *   2. `currentSha === lastIndexedSha`            → touch updated_at, exit.
  *   3. `git diff --name-only base..head` ∩ SUPPORTED_EXT
  *        - 0 files → bump lastIndexedSha, exit (code didn't move in a parsed ext).
@@ -14,7 +18,8 @@
  * invalidated and re-rendered. Option B: rank = PageRank, hotness=0.
  */
 import { createHash } from 'node:crypto';
-import { extname } from 'node:path';
+import { lstat } from 'node:fs/promises';
+import { extname, join } from 'node:path';
 import { readContainedFile } from '../../../platform/contained-read.js';
 import type { RepoRef } from '@devdigest/shared';
 import type { Container } from '../../../platform/container.js';
@@ -53,6 +58,7 @@ export async function runIncremental(
   container: Container,
   repository: RepoIntelRepository,
   payload: IndexPayload,
+  opts: { healIncomplete?: boolean } = {},
 ): Promise<IndexResult> {
   const startedAt = Date.now();
   const repoId = payload.repoId;
@@ -76,6 +82,13 @@ export async function runIncremental(
   //     bumps whenever the parser/schema changes shape; mixing rows from two
   //     versions would corrupt downstream consumers (step 1).
   if (!state || state.indexerVersion !== INDEXER_VERSION) {
+    return runFullIndex(container, repository, payload);
+  }
+
+  // (1b) Resync only: a partial/degraded/failed index is rebuilt in full, since the
+  //      slice path below only ever keeps 'full' and sha_unchanged would leave the
+  //      incomplete index in place. Refresh skips this to avoid a second full pass.
+  if (opts.healIncomplete === true && state.status !== 'full') {
     return runFullIndex(container, repository, payload);
   }
 
@@ -149,6 +162,9 @@ export async function runIncremental(
       filesSkipped += 1;
       continue;
     }
+    // Deleted between the two SHAs: not a parse failure. Its old rows are still
+    // cleared by deleteForFiles below, so it neither counts as skipped nor degrades.
+    if (await isMissing(join(repo.clonePath, relPath))) continue;
     let source: string;
     try {
       const contained = await readContainedFile(repo.clonePath, relPath);
@@ -240,7 +256,8 @@ export async function runIncremental(
     graphFailed = asMessage(err);
   }
 
-  // Keep 'full' only if the prior index was full AND this slice stayed clean.
+  // Keep 'full' only if the prior index was full AND this slice stayed clean
+  // (without healIncomplete a non-'full' index reaches here and stays 'partial').
   const clean = parseDegraded.length === 0 && !graphFailed;
   const status: IndexStatus = clean && state.status === 'full' ? 'full' : 'partial';
 
@@ -279,6 +296,16 @@ export async function runIncremental(
     durationMs: Date.now() - startedAt,
     reason: 'incremental',
   };
+}
+
+/** True when `absPath` does not exist (ENOENT); other lstat errors are not "missing". */
+async function isMissing(absPath: string): Promise<boolean> {
+  try {
+    await lstat(absPath);
+    return false;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'ENOENT';
+  }
 }
 
 function asMessage(err: unknown): string {

@@ -1,6 +1,6 @@
 import { simpleGit, type SimpleGit } from 'simple-git';
 import { join, resolve, sep } from 'node:path';
-import { mkdir, readFile, access, rm, realpath } from 'node:fs/promises';
+import { mkdir, readFile, access, rm, realpath, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import type {
   GitClient,
@@ -11,6 +11,7 @@ import type {
   GitCommit,
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './diff-parser.js';
+import { ExternalServiceError } from '../../platform/errors.js';
 
 /**
  * Depth fetched by `sync()`. Deeper than the shallow clone (CLONE_DEPTH=1) so the
@@ -273,6 +274,41 @@ export class SimpleGitClient implements GitClient {
       throw new Error(`Path escapes the repository checkout: ${path}`);
     }
     return readFile(target, 'utf8');
+  }
+
+  async listFiles(repo: RepoRef, patterns: string[]): Promise<{ path: string; bytes: number }[]> {
+    // Pathspec magic (`:`), absolute paths, traversal and NULs never reach git.
+    const safe = patterns.filter(
+      (p) => p !== '' && !p.startsWith(':') && !p.startsWith('/') && !p.includes('..') && !p.includes('\0'),
+    );
+    if (safe.length === 0) return [];
+    // S6 — the clone is untrusted. Messages stay short and path-free (no clone path leaks).
+    let root: string;
+    try {
+      root = await realpath(this.clonePathFor(repo));
+    } catch {
+      throw new ExternalServiceError('Repository clone is not available');
+    }
+    let raw: string;
+    try {
+      raw = await this.git(repo).raw(['ls-files', '-z', '--', ...safe.map((p) => ':(glob)' + p)]);
+    } catch {
+      throw new ExternalServiceError('git ls-files failed');
+    }
+    const out: { path: string; bytes: number }[] = [];
+    for (const path of raw.split('\0')) {
+      if (!path) continue;
+      try {
+        const target = await realpath(resolve(root, path));
+        if (!target.startsWith(root + sep)) continue;
+        const st = await stat(target);
+        if (!st.isFile()) continue;
+        out.push({ path, bytes: st.size });
+      } catch {
+        // dangling symlink / vanished file: skip
+      }
+    }
+    return out;
   }
 }
 

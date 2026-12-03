@@ -32,3 +32,5 @@ What we deliberately are not doing.
 - [M1 — Run Cost Badge](M1-run-cost-badge.md) — per-run / per-PR cost and tokens
 - [M2 — Skills in the product](M2-skills.md) — skills module, import preview, skills in the review prompt + trace
 - [M4 — Smart Diff](M4-smart-diff.md) — file-role classifier + `GET /pulls/:id/smart-diff` (groups, finding lines), never calls a model
+- [M4 — devdigest-mcp](../../mcp/specs/M4-devdigest-mcp.md) — spec lives in `mcp/`; adds `GET /runs/:id` and `GET /repos/:id/conventions` to the server
+- [M4 — Blast Radius](M4-blast-radius.md) — `GET /pulls/:id/blast` (impact map from the repo-intel index, honest degradation, no model) and `GET /pulls/:id/history` (prior PRs from GitHub)

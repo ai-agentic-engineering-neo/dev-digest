@@ -33,3 +33,4 @@ What we deliberately are not doing.
 - [M1 — Severity counters & filter](M1-severity-filter.md) — per-run findings counters with click-to-filter
 - [M2 — Skills in the product](M2-skills.md) — Skills page, editor, import modal, agent Skills tab, trace skills block
 - [M4 — Smart Diff](M4-smart-diff.md) — Files changed grouped by role, finding markers and inline finding comments
+- [M4 — Blast Radius](M4-blast-radius.md) — Overview block: impact summary, collapsible tree / SVG graph, degraded badge + Resync, prior PRs

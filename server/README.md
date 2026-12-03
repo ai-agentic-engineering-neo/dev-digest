@@ -73,7 +73,10 @@ flowchart TB
     pulls["pulls<br/>/repos/:id/pulls · /repos/:id/poll<br/>/pulls/:id · /pulls/:id/comments"]
   end
   subgraph Review["Review & runs"]
-    reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
+    reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id · /runs/:id/(events|trace)"]
+  end
+  subgraph ConventionsG["Conventions"]
+    conventions["conventions<br/>/repos/:id/conventions"]
   end
   subgraph SmartDiffG["Smart Diff"]
     smartDiff["smart-diff<br/>/pulls/:id/smart-diff"]
@@ -94,6 +97,21 @@ flowchart TB
 
 <!-- DRY-RUN: додано як тестовий прогін агента doc-writer (docs/plans/2026-11-29-review-test-doc-agents.md, крок 11.7), не як частина реальної документаційної роботи. -->
 **PR list cost.** In `GET /repos/:id/pulls`, each row's `costUsd` is the total of the known `cost_usd` of all agent runs on that PR (every review round, every agent), not the cost of the latest run. A PR whose runs have no known cost maps to `null` (the UI shows "—", not "$0.00"). The sum is `totalCostByPr` in `src/modules/pulls/helpers.ts`, called from `PullsService` in `src/modules/pulls/service.ts`.
+
+## Routes used by devdigest-mcp
+
+The [`mcp/`](../mcp/README.md) server polls and reads these two routes (shapes
+`RunResult` and `RepoConventions` in `src/vendor/shared/contracts/mcp-api.ts`).
+
+| Route | Returns | Errors | Rate limit |
+|---|---|---|---|
+| `GET /runs/:id` | One run of any status plus the review it produced (`review: null` while running or on failure). `run.pr_id` is `null` if the PR was deleted. | 404 `not_found` for an unknown run or one in another workspace; 422 for a non-uuid id | global limit |
+| `GET /repos/:id/conventions` | Repo-intel index status, up to 12 sample paths, and up to 20 convention files read from the clone (6,000 chars per file, 20,000 in total; the rest in `omitted_files`). A repo without a clone gives `clone_available: false` and `files: []`. | 404 `not_found` for an unknown repo; 422 for a non-uuid id | 30/min |
+
+`GET /runs/:id` is served by `ReviewService.getRunResult` (`src/modules/reviews/`).
+`GET /repos/:id/conventions` is the `conventions` module
+(`src/modules/conventions/`, wired as `container.conventions`); it never calls a
+model, and lists clone files through the `GitClient.listFiles` port.
 
 ## Smart Diff
 

@@ -7,12 +7,15 @@ import { PrBrief } from "../PrBrief";
 interface OverviewTabProps {
   prBody: string | null | undefined;
   prId: string | null;
+  repoId: string;
+  repoFullName: string | null;
+  baseRef: string;
 }
 
-export function OverviewTab({ prBody, prId }: OverviewTabProps) {
+export function OverviewTab({ prBody, prId, repoId, repoFullName, baseRef }: OverviewTabProps) {
   return (
     <>
-      {prId && <PrBrief prId={prId} />}
+      {prId && <PrBrief prId={prId} repoId={repoId} repoFullName={repoFullName} baseRef={baseRef} />}
       {prBody && (
         <section>
           <SectionLabel icon="MessageSquare">Description</SectionLabel>

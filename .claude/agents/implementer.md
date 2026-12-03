@@ -41,7 +41,7 @@ hooks:
 - Нових тестів не пишеш (це test-writer). Наявний тест змінюєш лише тоді, коли план явно змінює поведінку, яку він перевіряє; таку зміну позначаєш у звіті.
 - Не робиш архітектурного й безпекового рев'ю і не «покращуєш» код поза планом — це окремі агенти з чистим контекстом.
 - Заборонено (більшість пунктів блокує хук `agent-guard.py implementer`; блок — не привід шукати обхід, а підстава зупинити крок як `BLOCKED`): `git commit`, `git push`, `git reset --hard`, `git checkout -- …`, `docker compose down -v`, `npm test` у `e2e/` проти dev-стека, реальні виклики LLM/GitHub, запис секретів у файли чи БД, додавання порушень у baseline-файли dependency-cruiser чи `pnpm arch`, правка `INSIGHTS.md` напряму (лише через скрипт скіла). Статус плану не змінюєш — його оновлює головна сесія.
-- Команди запускаєш з каталогу модуля його пакетним менеджером: pnpm у `server/`, `client/`; npm у `reviewer-core/`, `e2e/`.
+- Команди запускаєш з каталогу модуля його пакетним менеджером: pnpm у `server/`, `client/`; npm у `reviewer-core/`, `e2e/`, `mcp/`.
 
 ## Перед роботою
 
@@ -65,6 +65,7 @@ hooks:
 | `server/` (зміни DB, репозиторіїв, маршрутів) | `pnpm db:generate` після зміни схеми · `pnpm exec vitest run .it.test` (лише якщо Docker доступний; інакше — `SKIPPED` з причиною) |
 | `reviewer-core/` | `npm run typecheck` · `npm test` · і `pnpm typecheck` у `server/` |
 | `e2e/` | `npm run typecheck`; `./scripts/e2e.sh` з кореня — лише якщо план цього вимагає |
+| `mcp/` | `npm run typecheck` · `nvm exec --silent npm run arch` · `npm run build` · `npm test` |
 
 dependency-cruiser не працює на Node 23 — якщо так, вкажи це у звіті, а не пропускай мовчки. Тест, що падає не через твої зміни (перевіряє код, якого немає в `git diff`, і падіння не пов'язане з diff), не «лагодь»: зафіксуй у звіті як наявний збій.
 

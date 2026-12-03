@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Container } from '../../platform/container.js';
-import type { FindingActionKind, RunEventKind, RunTrace } from '@devdigest/shared';
+import type { FindingActionKind, RunEventKind, RunResult, RunTrace } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import type { AgentRow } from '../../db/rows.js';
 import { ReviewRepository } from './repository.js';
@@ -175,6 +175,14 @@ export class ReviewService {
     return rows.map(({ review, findings }) =>
       reviewToDto(review, findings, review.agentId ? names.get(review.agentId) : null),
     );
+  }
+
+  /** One run (any status) + the review it produced (null while running / on failure). */
+  async getRunResult(workspaceId: string, runId: string): Promise<RunResult> {
+    const run = await this.repo.getRunSummary(workspaceId, runId);
+    if (!run) throw new NotFoundError('Run not found');
+    const review = (await this.repo.reviewForRun(workspaceId, runId, run.agent_name)) ?? null;
+    return { run, review };
   }
 
   async getRunTrace(runId: string): Promise<RunTrace | undefined> {

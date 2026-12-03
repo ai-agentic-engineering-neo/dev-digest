@@ -126,6 +126,8 @@ export interface FullSymbolRow {
 export interface ResolvedCallerRow {
   fromPath: string;
   toSymbol: string;
+  /** File the reference resolved to. */
+  declFile: string;
   line: number;
   rank: number;
 }
@@ -506,10 +508,11 @@ export class RepoIntelRepository {
     names: string[],
   ): Promise<ResolvedCallerRow[]> {
     if (declFiles.length === 0 || names.length === 0) return [];
-    return this.db
+    const rows = await this.db
       .select({
         fromPath: t.references.fromPath,
         toSymbol: t.references.toSymbol,
+        declFile: t.references.declFile,
         line: t.references.line,
         rank: t.fileRank.rank,
       })
@@ -528,6 +531,7 @@ export class RepoIntelRepository {
           inArray(t.references.toSymbol, names),
         ),
       );
+    return rows.map((r) => ({ ...r, declFile: r.declFile ?? '' }));
   }
 
   /** Per-file facts (endpoints/crons) for the given files. */

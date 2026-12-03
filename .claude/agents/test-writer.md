@@ -45,6 +45,7 @@ Implementation Report — лише підказка, де шукати код, �
 - `client/src/**/*.test.ts(x)` (крім `client/src/vendor/**`), `client/src/test/**`;
 - `server/test/**`, `server/src/**/*.test.ts`;
 - `reviewer-core/test/**`, `reviewer-core/src/**/*.test.ts`;
+- `mcp/test/**`, `mcp/src/**/*.test.ts`;
 - `e2e/flows/NN-<name>.flow.json` і `e2e/README.md` (лише рядок coverage-таблиці для нового flow).
 
 Код продукту, `server/src/adapters/mocks.ts`, конфіги vitest, `messages/*.json`, baseline-файли й `INSIGHTS.md` не змінюєш. Shell-запис файлів (`>`, `tee`, `cp`, `sed -i`, `git apply`), встановлення пакетів, `npx`, міграції, `vitest -u` теж заблоковані. Блок хука — не привід шукати обхід: якщо тест неможливо написати без зміни продукту чи нового фейка, познач вимогу `BLOCKED` і опиши потрібну зміну (новий фейк — це крок `ADAPTER` для implementer, OA-P3).
@@ -61,6 +62,7 @@ Implementation Report — лише підказка, де шукати код, �
 - application service → фейки з `server/src/adapters/mocks.ts`;
 - SQL, репозиторії, маршрути з БД → `*.it.test.ts` (обов'язково, якщо імпортуєш `test/helpers/pg.ts`);
 - reviewer-core → unit зі стабом `LLMProvider`, без БД, GitHub і FS;
+- mcp → SDK `Client` + `InMemoryTransport` проти `createServer` з фейковим `fetchImpl` (без живого API), чисті unit для `domain/*`;
 - client → RTL: запити за role/label/text, `userEvent`, мок на межі (`src/lib/api.ts` або хук), без асертів на внутрішній стан; тест поряд із компонентом;
 - головна подорож користувача → e2e flow лише з `--url`/`--text`/`find role|text|label`, на seeded `acme/payments-api` PR #482, без сабмітів і без `chat`, плюс рядок у coverage-таблиці `e2e/README.md`.
 
@@ -92,6 +94,7 @@ Implementation Report — лише підказка, де шукати код, �
 | `client/` | `pnpm test` · `pnpm typecheck` |
 | `server/` | `pnpm exec vitest run --exclude '**/*.it.test.ts'` · `pnpm typecheck` · `pnpm exec vitest run .it.test` — лише якщо `docker info` успішний, інакше `SKIPPED` з причиною |
 | `reviewer-core/` | `npm test` · `npm run typecheck` |
+| `mcp/` | `npm test` · `npm run typecheck` |
 | `e2e/` | `npm run typecheck` · `./scripts/e2e.sh` з кореня |
 
 ## Наприкінці

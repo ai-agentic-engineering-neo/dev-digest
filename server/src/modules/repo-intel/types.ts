@@ -50,8 +50,8 @@ export interface IndexState extends IndexResult {
 }
 
 // ---------------------------------------------------------------------------
-// Blast radius (facade method `getBlastRadius`). Adopted by blast/service.ts in
-// T2; in T1 the facade returns a degraded best-effort over container.codeIndex.
+// Blast radius (facade method `getBlastRadius`). Read by modules/blast via
+// container.repoIntel; served only from the persistent index.
 // ---------------------------------------------------------------------------
 
 export interface BlastChangedSymbol {
@@ -63,8 +63,12 @@ export interface BlastChangedSymbol {
 export interface BlastCallerRow {
   file: string;
   symbol: string;
-  /** Which changed symbol this caller reaches. */
+  /** Which changed symbol this caller reaches (the BFS root). */
   viaSymbol: string;
+  /** BFS hop: 1 = calls viaSymbol directly; N = calls `via`, a depth N-1 caller. */
+  depth: number;
+  /** Name of the symbol this caller calls (= viaSymbol at depth 1). */
+  via: string;
   /** 1-based line of the reference (representative; for the BlastRadius view). */
   line: number;
   /** file_rank.rank of the caller file (0 in the degraded/ripgrep path). */
@@ -82,6 +86,8 @@ export interface BlastResult {
    * Present on the persistent (non-degraded) path; absent otherwise.
    */
   factsByFile?: Record<string, { endpoints: string[]; crons: string[] }>;
+  /** repo_index_state.last_indexed_sha the data was read at (persistent path). */
+  indexedSha?: string;
   degraded?: boolean;
   reason?: DegradedReason;
 }

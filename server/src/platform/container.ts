@@ -32,6 +32,9 @@ import { IntentRepository } from '../modules/intent/repository.js';
 import { IntentService } from '../modules/intent/service.js';
 import { resolveFeatureModel } from '../modules/settings/feature-models.js';
 import { SmartDiffService } from '../modules/smart-diff/service.js';
+import { ConventionsService } from '../modules/conventions/service.js';
+import { BlastService } from '../modules/blast/service.js';
+import { BFS_DEPTH, MAX_CALLERS_PER_SYMBOL } from '../modules/repo-intel/constants.js';
 // onion:module-imports (new-module.mjs inserts above this line)
 
 /** Minimal logger the container hands to services (Fastify's pino satisfies it). */
@@ -101,6 +104,8 @@ export class Container {
   private _skills?: SkillsService;
   private _intent?: IntentService;
   private _smartDiff?: SmartDiffService;
+  private _conventions?: ConventionsService;
+  private _blast?: BlastService;
   // onion:module-fields (new-module.mjs inserts above this line)
 
   constructor(
@@ -170,6 +175,27 @@ export class Container {
   /** Smart Diff read model (file roles + finding lines), wired in the composition root (OA-C1). */
   get smartDiff(): SmartDiffService {
     return (this._smartDiff ??= new SmartDiffService({ prs: this.pulls, findings: this.reviewRepo }));
+  }
+
+  /** Repo conventions read model (repo-intel samples + clone convention files), wired in the composition root (OA-C1). */
+  get conventions(): ConventionsService {
+    return (this._conventions ??= new ConventionsService({
+      repos: this.pulls,
+      index: this.repoIntel,
+      files: this.git,
+      log: this.log,
+    }));
+  }
+
+  /** Blast radius + prior PRs read model, wired in the composition root (OA-C1); limits from repo-intel constants. */
+  get blast(): BlastService {
+    return (this._blast ??= new BlastService({
+      prs: this.pulls,
+      index: this.repoIntel,
+      github: () => this.github(),
+      limits: { maxCallersPerSymbol: MAX_CALLERS_PER_SYMBOL, maxDepth: BFS_DEPTH },
+      log: this.log,
+    }));
   }
 
   // onion:module-getters (new-module.mjs inserts above this line)

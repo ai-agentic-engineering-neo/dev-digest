@@ -68,7 +68,8 @@ CASES = [
         "/repo/client/src/test/fixtures.ts", "/repo/server/test/x.test.ts", "/repo/server/test/x.it.test.ts",
         "/repo/server/test/helpers/runs.ts", "/repo/server/src/modules/pulls/helpers.test.ts",
         "/repo/reviewer-core/test/x.test.ts", "/repo/e2e/flows/08-skills.flow.json", "/repo/e2e/README.md",
-        "client/src/lib/a.test.ts",
+        "client/src/lib/a.test.ts", "/repo/mcp/test/tools.test.ts", "/repo/mcp/test/fakes/api.ts",
+        "/repo/mcp/src/domain/format.test.ts",
     ]],
     *[("test-writer", "block", t, file(p), "/repo") for t in ("Edit", "Write") for p in [
         "/repo/client/src/lib/github-urls.ts", "/repo/server/src/adapters/mocks.ts",
@@ -77,6 +78,7 @@ CASES = [
         "/repo/server/vitest.config.ts", "/repo/e2e/run.ts", "/repo/server/INSIGHTS.md",
         "/repo/client/.fua-baseline.json", "/repo/server/test/../src/app.ts", "/etc/passwd",
         "/repo/.claude/agents/test-writer.md", "/repo/docs/plans/x.md",
+        "/repo/mcp/src/domain/format.ts", "/repo/mcp/vitest.config.ts", "/repo/mcp/INSIGHTS.md", "/repo/.mcp.json",
     ]],
     *[("test-writer", "allow", "Bash", bash(c), "/repo") for c in [
         "pnpm test", "pnpm exec vitest run --exclude '**/*.it.test.ts'", "pnpm exec vitest run .it.test",
@@ -104,6 +106,9 @@ CASES = [
         "pnpm typecheck",
     ]],
     *[("reviewer", "allow", "Bash", bash(c), "/repo/reviewer-core") for c in ["npm test", "npm run typecheck"]],
+    *[("reviewer", "allow", "Bash", bash(c), "/repo/mcp") for c in ["npm test", "npm run typecheck", "npm run arch", "nvm exec --silent npm run arch"]],
+    ("reviewer", "allow", "Bash", bash("cd mcp && nvm exec --silent npm run arch 2>&1 | tail -20"), "/repo"),
+    *[("reviewer", "block", "Bash", bash(c), "/repo/mcp") for c in ["npm run build", "npm install", "node dist/index.js", "npx depcruise src"]],
     *[("reviewer", "allow", "Bash", bash(c), "/repo") for c in [
         "cd client && pnpm arch 2>&1 | tail -20", "cd server && pnpm typecheck", "git diff main...HEAD --stat",
         "git diff --name-only HEAD~1...HEAD",
@@ -151,11 +156,13 @@ CASES = [
         "/repo/README.md", "/repo/TESTING.md", "/repo/docs/agent-prompts/README.md", "/repo/server/README.md",
         "/repo/server/docs/adr/0002-x.md", "/repo/client/docs/x.md", "/repo/server/specs/M1-run-cost-badge.md",
         "/repo/server/src/modules/repo-intel/README.md", "/repo/e2e/README.md",
+        "/repo/mcp/README.md", "/repo/mcp/docs/adr/0001-x.md", "/repo/mcp/specs/README.md",
     ]],
     *[("doc-writer", "block", t, file(p), "/repo") for t in ("Edit", "Write") for p in [
         "/repo/docs/plans/2026-11-29-x.md", "/repo/CLAUDE.md", "/repo/server/CLAUDE.md", "/repo/server/INSIGHTS.md",
         "/repo/.claude/agents/README.md", "/repo/.claude/skills/zod/README.md", "/repo/server/src/app.ts",
         "/repo/client/messages/en/common.json", "/repo/server/docs/x.png", "/outside/a.md",
+        "/repo/mcp/CLAUDE.md", "/repo/mcp/INSIGHTS.md", "/repo/mcp/src/index.ts",
     ]],
     *[("doc-writer", "allow", "Bash", bash(c), "/repo") for c in ["git log --oneline -5", 'rg "POST /repos" server/src', "ls"]],
     *[("doc-writer", "block", "Bash", bash(c), "/repo") for c in ["pnpm install", "npx mmdc -i a.mmd", "echo x > README.md"]],

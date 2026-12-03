@@ -10,6 +10,7 @@ import type {
   GitHubClient,
   RepoRef,
   PrMeta,
+  PrFileTouch,
   PrDetail,
   GitHubReviewPayload,
   CreateReviewCommentInput,
@@ -133,6 +134,8 @@ export interface MockGitHubOptions {
   files?: Record<string, string>;
   /** Issue numbers returned by listClosingIssueNumbers. */
   closingIssues?: number[];
+  /** Rows returned by listMergedPullsTouching. */
+  priorPrs?: PrFileTouch[];
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -141,6 +144,7 @@ export class MockGitHubClient implements GitHubClient {
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
   public fileReads: { path: string; ref: string }[] = [];
+  public priorPrQueries: { branch: string; paths: string[]; perPath: number }[] = [];
 
   constructor(private opts: MockGitHubOptions = {}) {}
 
@@ -265,6 +269,16 @@ export class MockGitHubClient implements GitHubClient {
     return this.opts.closingIssues ?? [];
   }
 
+  async listMergedPullsTouching(
+    _repo: RepoRef,
+    branch: string,
+    paths: string[],
+    perPath: number,
+  ): Promise<PrFileTouch[]> {
+    this.priorPrQueries.push({ branch, paths, perPath });
+    return (this.opts.priorPrs ?? []).filter((t) => paths.includes(t.path));
+  }
+
   async currentLogin(): Promise<string> {
     return this.opts.login ?? 'mock-user';
   }
@@ -324,6 +338,23 @@ export class MockGitClient implements GitClient {
   async readFile(_repo: RepoRef, path: string): Promise<string> {
     return this.opts.files?.[path] ?? '';
   }
+  async listFiles(_repo: RepoRef, patterns: string[]): Promise<{ path: string; bytes: number }[]> {
+    const res = patterns.map((p) => globToRegExp(p));
+    return Object.entries(this.opts.files ?? {})
+      .filter(([path]) => res.some((re) => re.test(path)))
+      .map(([path, content]) => ({ path, bytes: Buffer.byteLength(content) }));
+  }
+}
+
+/** git-style glob (`*` / `?` do not cross `/`) → anchored RegExp, other chars escaped. */
+function globToRegExp(glob: string): RegExp {
+  let re = '';
+  for (const ch of glob) {
+    if (ch === '*') re += '[^/]*';
+    else if (ch === '?') re += '[^/]';
+    else re += ch.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^${re}$`);
 }
 
 // ---------- Mock CodeIndex ----------

@@ -148,6 +148,15 @@ export interface RepoFileContent {
   truncated: boolean;
 }
 
+/** One (merged PR, path) pair: the PR merged a commit that touched `path`. */
+export interface PrFileTouch {
+  number: number;
+  title: string;
+  mergedAt: string;   // ISO
+  author: string;     // login, '' when unknown
+  path: string;
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
   getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
@@ -179,6 +188,12 @@ export interface GitHubClient {
   ): Promise<RepoFileContent | null>;
   /** Issue numbers GitHub links as closing this PR (GraphQL closingIssuesReferences), same repo only. */
   listClosingIssueNumbers(repo: RepoRef, n: number): Promise<number[]>;
+  /**
+   * Merged PRs whose commits touched each path on `branch`: the last `perPath` commits
+   * per path (GraphQL Commit.history(path:) → associatedPullRequests), newest first.
+   * Paths missing on the branch yield nothing. Unmerged PRs are skipped.
+   */
+  listMergedPullsTouching(repo: RepoRef, branch: string, paths: string[], perPath: number): Promise<PrFileTouch[]>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }
@@ -241,6 +256,12 @@ export interface GitClient {
   blame(repo: RepoRef, path: string): Promise<BlameLine[]>;
   log(repo: RepoRef, path?: string): Promise<GitCommit[]>;
   readFile(repo: RepoRef, path: string): Promise<string>;
+  /**
+   * Tracked files of the clone matching git glob pathspecs (`*` does not cross `/`),
+   * repo-relative, with their size in bytes. Paths whose real location escapes the
+   * clone, or that are not regular files, are skipped. Throws `ExternalServiceError` when the clone is absent or git fails.
+   */
+  listFiles(repo: RepoRef, patterns: string[]): Promise<{ path: string; bytes: number }[]>;
   clonePathFor(repo: RepoRef): string;
 }
 

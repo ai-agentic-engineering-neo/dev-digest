@@ -15,6 +15,7 @@ aliases, not published modules):
 | `client/`        | `@devdigest/web`            | Next.js 15 web app (the studio)                       | 3000 |
 | `reviewer-core/` | `@devdigest/reviewer-core`  | Pure review engine: diff → prompt → LLM → findings    | —    |
 | `e2e/`           | `@devdigest/e2e`            | Deterministic browser e2e (agent-browser)             | —    |
+| `mcp/`           | `@devdigest/mcp`            | Local stdio MCP server: thin client over the API      | —    |
 | `server/src/vendor/shared` | `@devdigest/shared` | Zod contracts shared across every package             | —    |
 
 `repo-intel` (the codebase indexer that powers the **Indexed** badge and feeds
@@ -34,6 +35,9 @@ flowchart LR
     API --> PG
   end
 
+  CC["Claude Code<br/>MCP Inspector"] -->|"stdio"| MCP["mcp/<br/>devdigest-mcp"]
+  MCP -->|"HTTP · DEVDIGEST_API_URL"| API
+
   CLONE["git clone (add repo)"] --> INDEX["repo-intel<br/>index symbols + import graph<br/>→ repo map"]
   API --> CLONE
   INDEX -->|"repo map = review context"| ENGINE
@@ -47,6 +51,7 @@ flowchart LR
   SHARED -.->|"one schema, every package"| WEB
   SHARED -.-> API
   SHARED -.-> ENGINE
+  SHARED -.-> MCP
 ```
 
 The review flow end to end: **add a repo** → server clones it and `repo-intel`
@@ -61,7 +66,17 @@ Each package has its own README with deeper diagrams:
 [`client`](client/README.md) (UI route map) ·
 [`server`](server/README.md) (API map) ·
 [`reviewer-core`](reviewer-core/README.md) (review pipeline) ·
-[`e2e`](e2e/README.md).
+[`e2e`](e2e/README.md) ·
+[`mcp`](mcp/README.md) (tools, setup).
+
+## Use DevDigest from Claude Code (MCP)
+
+`mcp/` is a local stdio MCP server with five tools (list reviewer agents, run one
+on a PR, read findings, fetch repo conventions, plus a blast-radius placeholder).
+It starts only on demand: with the API running (`./scripts/dev.sh --no-client`),
+run `./scripts/mcp.sh connect`, then `/mcp` in Claude Code; remove it with
+`./scripts/mcp.sh disconnect`. Setup, tools and troubleshooting:
+[`mcp/README.md`](mcp/README.md).
 
 ## What works on day 1
 
@@ -82,7 +97,7 @@ These are intentionally **not** in the starter — each milestone adds one back:
 | M1 | Run cost badge · severity filter on findings |
 | M2 | Skills in the product · Conventions extractor |
 | M3 | Intent layer · Smart Diff |
-| M4 | `devdigest-mcp` server · Blast Radius (reads `repo-intel`) |
+| M4 | `devdigest-mcp` server ([`mcp/`](mcp/README.md), blast radius is a placeholder) · Blast Radius (reads `repo-intel`) |
 | M5 | Project Context Folder · Onboarding generator · PR Brief card |
 | M6 | Eval pipeline · Secret/Phantom gates · Plan Verifier · Export to CI |
 | M7 | Multi-agent review · Run Trace / Live Log · Persistent memory · per-agent stats |
@@ -143,6 +158,7 @@ path filter — full strategy in **[`TESTING.md`](TESTING.md)**.
 | server unit (hermetic) | `server-unit.yml` | no |
 | server integration (real Postgres) | `server-integration.yml` | yes |
 | reviewer-core (engine) | `reviewer-core.yml` | no |
+| mcp (stdio server, fake API) | `mcp.yml` | no |
 | web e2e (agent-browser, real stack) | `e2e-web.yml` | yes |
 
 Server tests split by filename: `*.it.test.ts` are DB-backed (testcontainers

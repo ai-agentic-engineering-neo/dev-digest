@@ -146,6 +146,8 @@ export const ConventionCandidate = z.object({
   rule: z.string(),
   evidence_path: z.string(),
   evidence_snippet: z.string(),
+  start_line: z.number().int(),
+  end_line: z.number().int(),
   confidence: z.number().min(0).max(1),
   accepted: z.boolean(),
 });

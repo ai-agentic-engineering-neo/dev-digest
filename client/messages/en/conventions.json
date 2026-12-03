@@ -2,14 +2,23 @@
   "page": {
     "crumbLab": "Skills Lab",
     "crumbConventions": "Conventions",
+    "title": "Conventions in ",
     "headingPrefix": "Conventions in ",
     "repoFallback": "repo",
     "subtitle": "Scan the cloned repo to surface house-rules — each backed by evidence you can turn into a Skill.",
+    "subtitlePrefix": "Detected from ",
+    "subtitleFiles": "{count, plural, one {# sample file} other {# sample files}}",
+    "subtitleScanAt": " · last scan {time}",
+    "subtitleNeverScanned": "Not scanned yet.",
     "scanning": "Scanning…",
     "rescan": "Re-scan",
     "runExtraction": "Run extraction",
     "extractionFailed": "Extraction failed",
     "loadError": "Could not load conventions.",
+    "createSkillButton": "Create skill ({count} accepted)",
+    "acceptAll": "Accept all ({count})",
+    "rejectAll": "Reject all",
+    "undo": "Undo",
     "empty": {
       "title": "No conventions extracted yet",
       "body": "Scan the repo to surface house-rules — naming, error handling, structure — each backed by evidence you can turn into a Skill.",
@@ -21,6 +30,29 @@
     "confidence": "Confidence",
     "accepted": "Accepted",
     "accepting": "Accepting…",
-    "acceptAsSkill": "Accept as Skill"
+    "acceptAsSkill": "Accept as Skill",
+    "reject": "Reject",
+    "editFirst": "Edit first",
+    "evidenceCopy": "Copy path",
+    "rulePlaceholder": "Rule",
+    "saveRule": "Save",
+    "cancelRule": "Cancel"
+  },
+  "modal": {
+    "title": "Create skill from accepted conventions",
+    "name": "Name",
+    "description": "Description",
+    "body": "Body (Markdown)",
+    "cancel": "Cancel",
+    "create": "Create skill",
+    "nameRequired": "Name is required",
+    "descriptionRequired": "Description is required",
+    "created": "Skill \"{name}\" created"
+  },
+  "toasts": {
+    "ruleSaved": "Rule updated",
+    "rejectFailed": "Couldn't reject — try again",
+    "acceptFailed": "Couldn't accept — try again",
+    "bulkDone": "{action, select, acceptAll {Accepted {count}} rejectAll {Rejected {count}} other {Updated {count}}}"
   }
 }

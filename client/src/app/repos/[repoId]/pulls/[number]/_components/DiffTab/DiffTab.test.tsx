@@ -379,4 +379,18 @@ describe("DiffTab", () => {
     await screen.findByRole("region", { name: "Core" });
     expect(screen.queryByRole("button", { name: /findings \(/ })).not.toBeInTheDocument();
   });
+
+  it("shows '0 new tokens · built on N' and keeps it when switching order", async () => {
+    mockFetch({
+      "GET /pulls/p1/smart-diff": smartDiff(),
+      "GET /pulls/p1/comments": [],
+      "GET /pulls/p1/reviews": [{ ...review([]), tokens_in: 100000, tokens_out: 8089 }],
+    });
+    renderTab(<Harness />);
+    const line = await screen.findByTestId("review-tokens");
+    expect(line).toHaveTextContent("0 new tokens · built on 108089 from last review");
+    await switchToSmart();
+    fireEvent.click(screen.getByRole("button", { name: "Original order" }));
+    expect(screen.getByTestId("review-tokens")).toHaveTextContent("0 new tokens · built on 108089 from last review");
+  });
 });

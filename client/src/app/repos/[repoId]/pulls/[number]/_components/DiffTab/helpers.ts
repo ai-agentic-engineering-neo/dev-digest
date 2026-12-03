@@ -124,3 +124,25 @@ export function topSeverity(findings: readonly FindingRecord[]): FindingRecord["
   }
   return best;
 }
+
+const tokensOf = (r: ReviewRecord): number => (r.tokens_in ?? 0) + (r.tokens_out ?? 0);
+
+export interface TokenBaseline {
+  /** Review ids that already existed when the tab first loaded (cached results). */
+  ids: ReadonlySet<string>;
+  /** Tokens of the latest review per agent at that moment ("built on … from last review"). */
+  built: number;
+}
+
+/** Snapshot of the reviews present at first load: switching order never spends tokens. */
+export function tokenBaseline(reviews: readonly ReviewRecord[]): TokenBaseline {
+  return {
+    ids: new Set(reviews.map((r) => r.id)),
+    built: latestReviewPerAgent(reviews).reduce((n, r) => n + tokensOf(r), 0),
+  };
+}
+
+/** Tokens spent by reviews that appeared after the baseline (a new agent run / commit re-run). */
+export function newTokensSince(baseline: TokenBaseline, reviews: readonly ReviewRecord[]): number {
+  return reviews.filter((r) => !baseline.ids.has(r.id)).reduce((n, r) => n + tokensOf(r), 0);
+}

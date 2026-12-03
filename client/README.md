@@ -46,7 +46,7 @@ collapsed) and **Original** (the flat API order, the default). Smart order and i
 shown only when `smartDiff.head_sha` equals `pr.head_sha`; on a mismatch the client
 refetches once, then falls back to Original order with a notice. Finding state comes
 from `usePrReviews` only, never from `finding_lines`. The shared `src/components/diff-viewer`
-renders the inline annotations, and, in Smart order, a "Show findings (N)" / "Hide findings (N)" toggle reveals or hides the findings (hidden by default).
+renders the inline annotations, and, in Smart order, a "Show findings (N)" / "Hide findings (N)" toggle reveals or hides the findings (hidden by default). A token line ("N new tokens · built on M from last review") shows what the cached reviews cost; N stays 0 when only the order changes and grows when a new review run lands.
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts: `g p` pull requests, `g s` skills, `g a` agents). The

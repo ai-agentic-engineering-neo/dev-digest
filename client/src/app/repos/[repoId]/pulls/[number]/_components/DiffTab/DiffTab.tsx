@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { SectionLabel, Button } from "@devdigest/ui";
+import { SectionLabel, Button, Icon } from "@devdigest/ui";
 import { DiffViewer, type DiffCommentApi } from "@/components/diff-viewer";
 import { usePrComments, useCreatePrComment } from "@/lib/hooks/reviews";
 import { useSmartDiff } from "@/lib/hooks/core";
@@ -14,6 +14,7 @@ import { SmartDiffView } from "./_components/SmartDiffView";
 import { useFindingAnnotations } from "./_components/InlineFindings";
 import { useDiffUiState } from "./useDiffUiState";
 import { useRevisionRetry } from "./useRevisionRetry";
+import { useReviewTokens } from "./useReviewTokens";
 import {
   isVisibleInline,
   joinGroups,
@@ -43,6 +44,7 @@ export function DiffTab({ prId, filesCount, files, canComment, runs, headSha, re
   const ui = useDiffUiState();
   const smart = useSmartDiff(prId, headSha);
   const smartDiff = smart.data;
+  const tokens = useReviewTokens(runs);
 
   const inSync = revisionMatches(smartDiff?.head_sha, headSha);
   useRevisionRetry({ prId, loaded: !!smartDiff, inSync, refetchSmartDiff: smart.refetch });
@@ -112,6 +114,15 @@ export function DiffTab({ prId, filesCount, files, canComment, runs, headSha, re
       >
         {t(shownOrder === "smart" ? "eyebrow" : "originalEyebrow")} · {t("stats", { files: filesCount, additions, deletions })}
       </SectionLabel>
+      {tokens && (
+        <div
+          data-testid="review-tokens"
+          style={{ display: "flex", alignItems: "center", gap: 6, margin: "0 0 10px", fontSize: 12, color: "var(--text-secondary)" }}
+        >
+          <Icon.Zap size={14} aria-hidden />
+          {t("tokensLine", { fresh: tokens.fresh, built: tokens.built })}
+        </div>
+      )}
       {outOfSync && (
         <div role="status" style={{ margin: "0 0 10px", fontSize: 13, color: "var(--text-secondary)" }}>
           {t(smartDiff.head_sha == null ? "unprovenRevision" : "outOfSync")}

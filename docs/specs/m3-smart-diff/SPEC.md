@@ -90,6 +90,7 @@ foreign-workspace PR returns 404. Reads persisted data only (no LLM, no GitHub c
   below it (Accept / Dismiss / ×). Unmatched findings go to "Findings without a
   matching diff line" at the end of the file.
 - Smart order only, and only when there are open findings: a toggle "Show findings (N)" / "Hide findings (N)". Inline findings are hidden by default; Show reveals them. PR comments are not part of it.
+- Token line under the stats: "⚡ N new tokens · built on M from last review". M = tokens (in+out) of the latest review per agent present when the tab first loaded; N = tokens of reviews that landed after that (a new agent run or a re-run on a new commit). Switching Smart / Original order never spends tokens, so N stays 0. Hidden when no review reports tokens. Computed in the client from `usePrReviews`; no new endpoint.
 - Gate: smart order and inline findings only when `smartDiff.head_sha === pr.head_sha`.
   One refetch on mismatch, then Original order plus notice. A finding is inline only
   if it belongs to the latest `kind='review'` review of its agent and that review's

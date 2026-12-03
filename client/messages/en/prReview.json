@@ -78,6 +78,7 @@
     "orderLabel": "Diff order",
     "smartOrder": "Smart order",
     "originalOrder": "Original order",
+    "tokensLine": "{fresh} new tokens · built on {built} from last review",
     "hideFindings": "Hide findings ({count})",
     "showFindings": "Show findings ({count})",
     "expandAll": "Expand all files in {group}",

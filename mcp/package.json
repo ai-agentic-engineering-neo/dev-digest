@@ -20,7 +20,6 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
-    "@modelcontextprotocol/inspector": "^2.17.0",
     "@types/node": "^22.10.0",
     "dependency-cruiser": "^17.4.3",
     "tsup": "^8.5.1",

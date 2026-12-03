@@ -1,6 +1,6 @@
 # M4 — devdigest-mcp
 
-Status: in progress
+Status: done
 
 ## Goal
 Coding agents (Claude Code and other MCP clients) should use DevDigest without the
@@ -73,8 +73,8 @@ running DevDigest API.
 - [x] Unknown agent, unconnected repo, missing PR, 429, unreachable API, failed run and unknown run each give `isError: true` with a next-step hint.
 - [x] `get_findings` filters by minimum severity, honours `limit`, reports omitted and dismissed counts, and reports status for a running run.
 - [x] `get_conventions` returns the three labelled sections, bounded in size, with a hint when the repo is not indexed or not cloned.
-- [ ] `get_blast_radius` returns the blast map of a PR (same counts, symbols, callers, endpoints, crons as the UI) via `GET /pulls/:id/blast`, with `readOnlyHint: true`.
-- [ ] `get_blast_radius` gives `isError: true` with a next step for an unknown repo or PR, and reports a degraded index with its reason.
+- [x] `get_blast_radius` returns the blast map of a PR (same counts, symbols, callers, endpoints, crons as the UI) via `GET /pulls/:id/blast`, with `readOnlyHint: true`.
+- [x] `get_blast_radius` gives `isError: true` with a next step for an unknown repo or PR, and reports a degraded index with its reason.
 - [x] Untrusted text is wrapped and escaped; no home-directory or `.devdigest` path appears in any output.
 - [x] `GET /runs/:id` and `GET /repos/:id/conventions` are workspace-scoped and validate against their response schemas.
 - [x] Tests are hermetic: the MCP suite uses the SDK in-memory transport and a fake API; no real LLM or GitHub.

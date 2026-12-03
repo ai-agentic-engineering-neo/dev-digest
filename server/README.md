@@ -81,6 +81,9 @@ flowchart TB
   subgraph SmartDiffG["Smart Diff"]
     smartDiff["smart-diff<br/>/pulls/:id/smart-diff"]
   end
+  subgraph BlastG["Blast radius"]
+    blast["blast<br/>/pulls/:id/blast · /pulls/:id/history"]
+  end
   subgraph Agents["Agents & skills"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
     skills["skills<br/>/skills · /skills/:id · /skills/:id/versions<br/>/skills/import/preview"]
@@ -167,6 +170,51 @@ Order decides the overlaps (covered by `test/smart-diff-helpers.test.ts`):
 - `Readme.txt` is `core`: patterns are case-sensitive.
 
 Why this order: [docs/adr/0002-smart-diff-classifier-rule-order.md](docs/adr/0002-smart-diff-classifier-rule-order.md).
+
+## Blast radius
+
+The `blast` module (`src/modules/blast/`, wired as `container.blast` in
+`src/platform/container.ts`) answers "what else can this diff affect?". It owns
+no table and never calls a model. Why it reads only the persistent index:
+[docs/adr/0003-blast-radius-persistent-index-bfs.md](docs/adr/0003-blast-radius-persistent-index-bfs.md).
+Spec: [specs/M4-blast-radius.md](specs/M4-blast-radius.md).
+
+| Route | Returns | Errors | Rate limit |
+|---|---|---|---|
+| `GET /pulls/:id/blast` | `BlastRadiusResponse`: changed symbols, `downstream` groups (callers with `depth` and `via`, endpoints, crons, `rank`), `stats`, `degraded` + `reason`, `ref` (indexed commit), `max_callers_per_symbol`, `max_depth`, `facts_by_file`. The body also parses as `BlastRadius`. | 404 `not_found` for an unknown PR or one in another workspace; 422 for a non-uuid id | global limit |
+| `GET /pulls/:id/history` | `PriorPrsResponse` (`PrHistory`): up to 10 merged PRs that touched the same files, without the current PR. `notes` is empty. | 404; 422; 400 `github_unavailable` without a GitHub token; 502 on a GitHub failure | 30/min |
+
+`BlastService.forPull` (`src/modules/blast/service.ts`) reads the PR's persisted
+files and calls `repoIntel.getBlastRadius` once (skipped when the PR has no
+files). `toBlastRadius` (`helpers.ts`) then groups the flat callers by the
+changed symbol they reach. Each group drops callers from the file that declares
+the symbol, is capped at `max_callers_per_symbol`, and takes endpoints and crons
+from the caller files at every depth. Groups sort by rank, then caller count,
+then name. Each request writes one `info` log line with
+`source: 'repo-intel-index'`. The limits (`MAX_CALLERS_PER_SYMBOL`, `BFS_DEPTH`)
+come from `repo-intel/constants.ts` through the container getter.
+
+`BlastService.priorPrs` calls `GitHubClient.listMergedPullsTouching` for the top
+20 changed files by churn, 10 commits each, on the PR's base branch
+(`PRIOR_PRS_MAX_FILES`, `PRIOR_PRS_PER_FILE`, `PRIOR_PRS_MAX` in
+`blast/constants.ts`).
+
+Caller lines come from the index at `ref` (its last indexed commit), not from the
+PR head, and symbols the PR adds are not in the index yet. How the index is
+walked and which degraded reasons exist:
+[repo-intel README](src/modules/repo-intel/README.md#blast-radius-getblastradius).
+
+```mermaid
+flowchart LR
+  R["routes.ts<br/>GET /pulls/:id/blast"] --> S["service.ts<br/>BlastService.forPull"]
+  S -->|persistedDetail| P["pulls/service.ts<br/>PullsService"]
+  S -->|getBlastRadius| I["repo-intel/service.ts<br/>RepoIntelService"]
+  S --> H["helpers.ts<br/>toBlastRadius"]
+  R2["routes.ts<br/>GET /pulls/:id/history"] --> S2["service.ts<br/>BlastService.priorPrs"]
+  S2 -->|listMergedPullsTouching| G["adapters/github/octokit.ts<br/>OctokitGitHubClient"]
+```
+
+Diagram checked by hand against the Mermaid syntax, not rendered.
 
 ## Environment
 

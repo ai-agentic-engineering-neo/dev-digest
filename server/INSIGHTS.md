@@ -9,6 +9,7 @@ Never edit or delete entries in a session; supersede with a new dated entry. Pru
 
 ## What Doesn't Work
 - **2026-11-29 · Building a service + repository inside routes.ts** → fails depcruise oa-routes-thin (routes may not import a repository) → ALWAYS wire services as a Container getter (container.pulls); Container takes app.log as its 4th constructor arg for that. _(evidence: src/platform/container.ts `get pulls`, src/app.ts)_
+- **2026-12-03 · Refresh does not heal a partial repo-intel index; only Resync does** → incremental keeps 'full' only if the prior state was full and a same-SHA run just touches updated_at, so partial was sticky; runIncremental now rebuilds a non-full index only with opts.healIncomplete, which only resyncRepo passes (Refresh already runs clone→full index and must stay cheap) → ALWAYS use POST /repos/:id/resync to repair a partial/degraded index, NEVER pass healIncomplete from refresh/poll paths. _(evidence: src/modules/repo-intel/pipeline/incremental.ts `runIncremental`, src/modules/repo-intel/service.ts `resyncRepo`)_
 
 ## Codebase Patterns
 - **`@devdigest/shared` exists twice** (`server/src/vendor/shared` and `client/src/vendor/shared`) and the copies have drifted → reviewer-core reads the **server** copy → when you change a contract used by both sides, update both and diff them.
@@ -18,6 +19,7 @@ Never edit or delete entries in a session; supersede with a new dated entry. Pru
 - **2026-11-29 · Supersedes: "No db.transaction anywhere in the server"** → a UnitOfWork port now exists (container.uow, platform/unit-of-work.ts + db/tx.ts) and agents create/update/setSkills use it; run-executor review+findings is still non-atomic → ALWAYS wrap new multi-writes in uow.run and thread tx through every call in it, reads included. _(evidence: src/modules/agents/service.ts `setSkills`, test/agents-atomic.it.test.ts)_
 - **2026-11-29 · Supersedes: "PR sync from GitHub is implemented twice"** → the polling module was folded into pulls (POST /repos/:id/poll → PullsService.syncFromGitHub), so there is one sync → change PR import only in modules/pulls. _(evidence: src/modules/pulls/service.ts `syncFromGitHub`)_
 - **2026-11-29 · Skills are trusted instructions, not untrusted data** → linked skill bodies go to assemblePrompt as the plain `## Skills / rules` block (wrapping them in <untrusted> would make the model ignore them), so trust is enforced in UX: imports save with enabled=false and run-executor drops globally disabled skills → NEVER wrap skills as untrusted or let an import auto-enable. _(evidence: src/modules/reviews/domain/skills-prompt.ts `renderSkills`, src/modules/skills/service.ts `create`)_
+- **2026-12-03 · Blast radius endpoints come only from files that import the symbol** → routes.ts files reach services via container.* without importing them, so the import graph has no route→service edge and a service-level helper (e.g. reviews/helpers.ts) shows callers but 0 endpoints even at BFS depth 2 → ALWAYS demo/test blast endpoints with a symbol imported directly by routes.ts (e.g. _shared/context.ts getContext). _(evidence: src/modules/*/routes.ts imports, src/modules/blast/helpers.ts `toBlastRadius`)_
 
 ## Tool & Library Notes
 - **`server/package.json` is `skip-worktree`** → a local variant differs from the committed file → CI calls `pnpm exec vitest run …` directly. Don't rely on `test:unit` / `test:integration` scripts.
@@ -38,5 +40,6 @@ Never edit or delete entries in a session; supersede with a new dated entry. Pru
 - **2026-11-29** · onion-architecture v1.1: UnitOfWork + atomic agents (fixed lost-skills bug), pulls reference module (polling folded in), new-module.mjs generator, baseline ratchet, PostToolUse hook, Architecture Reviewer agent (seeded disabled). Baseline 19 → 15.
 - **2026-11-29** · M2 Skills: skills module (CRUD, versions, .md/.zip import preview via fflate), skills in run prompt + trace (skill_names, skills_tokens), Test Quality Reviewer + 3 seeded skills, import fixture in docs/skill-examples.
 - **2026-11-29** · Agent dry-runs (plan review-test-doc-agents step 11): added root .nvmrc + nvm exec path for depcruise.
+- **2026-12-03** · M4 Blast Radius: blast module (GET /pulls/:id/blast, /history), repo-intel BFS to BFS_DEPTH with per-symbol cap, no clone fallback, incremental indexer fixes (deleted files, Resync-only healing); full planner→implementer(A/B/14)→test-writer→reviewers pipeline.
 
 ## Open Questions

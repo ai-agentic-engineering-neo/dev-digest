@@ -31,7 +31,7 @@ flowchart TD
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
-  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments · /pulls/:id/smart-diff<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
+  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments · /pulls/:id/smart-diff · /pulls/:id/blast · /pulls/:id/history<br/>POST /repos/:id/resync · POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
   AGENTS -->|"/agents · /agents/:id"| API
   SETTINGS -->|"/settings · /providers"| API
 ```
@@ -82,6 +82,43 @@ place. Without `findings`, the viewer renders as before.
 run or review, and a run that finishes while the tab is open
 (`useReviewResultsSync` in `src/lib/hooks/reviews.ts`) invalidate the
 smart-diff and reviews queries.
+
+## Overview tab: Blast radius card
+
+`PrBrief` (`.../pulls/[number]/_components/PrBrief/PrBrief.tsx`) renders
+`BlastRadiusCard` in the right column, next to the Intent card. The card shows
+what else the diff can affect, read from the repo-intel index (no model call).
+Server side: [server/README.md](../server/README.md#blast-radius). Spec:
+[specs/M4-blast-radius.md](specs/M4-blast-radius.md).
+
+Hooks live in `src/lib/hooks/blast.ts`:
+
+| Hook | Does |
+|---|---|
+| `useBlastRadius(prId)` | `GET /pulls/:id/blast` |
+| `usePriorPrs(prId)` | `GET /pulls/:id/history`; `staleTime` 5 min, `retry: false` |
+| `useResyncBlast(repoId, prId)` | `POST /repos/:id/resync`, then polls `GET /repos/:id/index-state` (`useRepoIntelStatus`) until `updatedAt` is newer than the click, then refetches the blast map; gives up after `RESYNC_POLL_TIMEOUT_MS` (130 s) |
+
+Query keys come from `blastKeys` (`blast.ts`) and `repoIntelKeys` (`repo-intel.ts`).
+
+The card (`.../PrBrief/_components/BlastRadiusCard/`) shows:
+
+- A summary row: symbols, callers (with the indirect count), endpoints, cron/jobs.
+- A Tree / Graph switch, hidden when nothing is downstream. The choice is local
+  state, not in the URL. `BlastTree` has one collapsible row per symbol in rank
+  order (the first is open). Callers are `file:line` links built with
+  `githubBlobUrl(repoFullName, ref ?? baseRef, file, line)`. Indirect callers are
+  nested under their `via` caller. Endpoint chips and cron chips are separate rows.
+  `BlastGraph` is a dependency-free SVG.
+- `IndexDegradedNotice`: an "Index incomplete" badge with the reason and a Resync
+  button. There is no button for `flag_off` (`RESYNCABLE` in
+  `IndexDegradedNotice/constants.ts`).
+- Empty states `noSymbols` and `noDownstream`, and an error state with Retry.
+- `PriorPrs`: a collapsible "Prior PRs touching these files" list with a count.
+  It shows a message when GitHub is unavailable.
+
+All copy comes from `messages/en/blast.json`. Links use the index's `ref`
+(its last indexed commit), so line numbers may differ from the PR head.
 
 ## Testing
 

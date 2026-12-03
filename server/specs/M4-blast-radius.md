@@ -1,6 +1,6 @@
 # M4 — Blast Radius
 
-Status: draft
+Status: done
 
 ## Goal
 A reviewer sees the diff but not what else in the repository the change can hit.
@@ -55,22 +55,22 @@ never calls a model.
 - No DB tables, no migrations.
 
 ## Acceptance criteria
-- [ ] The flat → grouped mapping (grouping, depth / via, self-file exclusion, per-symbol cap,
+- [x] The flat → grouped mapping (grouping, depth / via, self-file exclusion, per-symbol cap,
       endpoints/crons attribution, rank order, stats, summary, degraded/reason) is
       covered by a unit test.
-- [ ] `GET /pulls/:id/blast` validates against `BlastRadiusResponse` and `BlastRadius`,
+- [x] `GET /pulls/:id/blast` validates against `BlastRadiusResponse` and `BlastRadius`,
       calls `getBlastRadius` once, and is workspace-scoped.
-- [ ] The facade reports `flag_off`, `no_data`, `index_failed` and `index_partial`
+- [x] The facade reports `flag_off`, `no_data`, `index_failed` and `index_partial`
       correctly, caps callers per symbol, never reads the clone, and walks to depth
       `BFS_DEPTH` without revisiting a caller (cycles) or listing the declaring file.
-- [ ] Against a real Postgres index the breadth-first walk returns depth-2 callers
+- [x] Against a real Postgres index the breadth-first walk returns depth-2 callers
       with `via`, stops at `BFS_DEPTH`, survives an import cycle, and attributes
       endpoints of depth-2 caller files.
-- [ ] The blast path has no LLM dependency; the request log shows the index read.
-- [ ] `GET /pulls/:id/history` returns grouped prior PRs from the GitHub port,
+- [x] The blast path has no LLM dependency; the request log shows the index read.
+- [x] `GET /pulls/:id/history` returns grouped prior PRs from the GitHub port,
       excludes the current PR, and fails with `github_unavailable` without a token.
-- [ ] The 30/min cap on `/pulls/:id/history` is tested with rate limiting on.
-- [ ] Tests are hermetic (mock GitHub client, injected repo-intel facade).
+- [x] The 30/min cap on `/pulls/:id/history` is tested with rate limiting on.
+- [x] Tests are hermetic (mock GitHub client, injected repo-intel facade).
 
 ## Out of scope
 - Traversal deeper than `BFS_DEPTH`, or through unresolved (NULL `decl_file`) references.

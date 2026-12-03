@@ -1,6 +1,6 @@
 # M4 — Blast Radius
 
-Status: draft
+Status: done
 
 ## Goal
 On a pull request's Overview tab the reviewer sees what else the diff can affect:
@@ -41,16 +41,16 @@ HTTP endpoints and crons behind them — without a model call.
   `POST /repos/:id/resync`.
 
 ## Acceptance criteria
-- [ ] The Overview tab shows the Blast radius card with the summary counts.
-- [ ] Every downstream symbol lists its callers (indirect ones nested under their
+- [x] The Overview tab shows the Blast radius card with the summary counts.
+- [x] Every downstream symbol lists its callers (indirect ones nested under their
       `via` caller) as `file:line` links that open that
       line on GitHub, with endpoint chips beneath and crons on a separate row.
-- [ ] Symbols are ordered by rank and collapse / expand.
-- [ ] Tree / Graph switch renders the SVG graph.
-- [ ] No downstream callers → explanatory text; degraded → badge with the reason;
+- [x] Symbols are ordered by rank and collapse / expand.
+- [x] Tree / Graph switch renders the SVG graph.
+- [x] No downstream callers → explanatory text; degraded → badge with the reason;
       Resync triggers `POST /repos/:id/resync` and refetches when the index changes.
-- [ ] Prior PRs accordion shows the count and the rows; GitHub unavailable shows a message.
-- [ ] No hard-coded copy; `pnpm arch` green.
+- [x] Prior PRs accordion shows the count and the rows; GitHub unavailable shows a message.
+- [x] No hard-coded copy; `pnpm arch` green.
 
 ## Out of scope
 - Editing or recomputing the index from the card beyond Resync.

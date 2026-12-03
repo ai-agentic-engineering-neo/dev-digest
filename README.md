@@ -72,7 +72,7 @@ Each package has its own README with deeper diagrams:
 ## Use DevDigest from Claude Code (MCP)
 
 `mcp/` is a local stdio MCP server with five tools (list reviewer agents, run one
-on a PR, read findings, fetch repo conventions, plus a blast-radius placeholder).
+on a PR, read findings, fetch repo conventions, plus blast radius of a PR).
 It starts only on demand: with the API running (`./scripts/dev.sh --no-client`),
 run `./scripts/mcp.sh connect`, then `/mcp` in Claude Code; remove it with
 `./scripts/mcp.sh disconnect`. Setup, tools and troubleshooting:
@@ -97,7 +97,7 @@ These are intentionally **not** in the starter — each milestone adds one back:
 | M1 | Run cost badge · severity filter on findings |
 | M2 | Skills in the product · Conventions extractor |
 | M3 | Intent layer · Smart Diff |
-| M4 | `devdigest-mcp` server ([`mcp/`](mcp/README.md), blast radius is a placeholder) · Blast Radius (reads `repo-intel`) |
+| M4 | `devdigest-mcp` server ([`mcp/`](mcp/README.md)) · Blast Radius (reads `repo-intel`; [server](server/README.md#blast-radius), [client](client/README.md#overview-tab-blast-radius-card), MCP tool `get_blast_radius`) |
 | M5 | Project Context Folder · Onboarding generator · PR Brief card |
 | M6 | Eval pipeline · Secret/Phantom gates · Plan Verifier · Export to CI |
 | M7 | Multi-agent review · Run Trace / Live Log · Persistent memory · per-agent stats |

@@ -1,5 +1,7 @@
 # Development Plan: Blast Radius: карта впливу PR (server + client + MCP, M4 / L04)
-Статус: implemented · Дата: 2026-12-02 · Модулі: server, client, mcp, shared (обидві копії) · Spec: створюються в кроках 1–3 (`server/specs/M4-blast-radius.md`, `client/specs/M4-blast-radius.md`, оновлення `mcp/specs/M4-devdigest-mcp.md`)
+Статус: verified · Дата: 2026-12-02 · Модулі: server, client, mcp, shared (обидві копії) · Spec: створюються в кроках 1–3 (`server/specs/M4-blast-radius.md`, `client/specs/M4-blast-radius.md`, оновлення `mcp/specs/M4-devdigest-mcp.md`)
+
+> **Verified 2026-12-03** (рішення користувача). architecture-reviewer: PASS (повне рев'ю кроків 1–13 і дельта кроку 14). plan-verifier: 69/73 PASS, 0 MISSING, 0 UNVERIFIED. Пункти DoD-5, DoD-13, DoD-14 і AC-S4 мали статус PARTIAL лише тому, що хук верифікатора не дозволяє запускати ці команди. Їх доведено прогонами головної сесії: server integration 13 files / 62 passed (exit 0); client `pnpm build` exit 0; mcp `npm run build` exit 0 (у бандлі 0 входжень `@devdigest/shared`); Resync форку → `status: full` (476 файлів, `e8fba23`); живий `GET /pulls/:id/blast` (PR #2: 115 callers, 16 indirect, max_depth 2). Свідомо лишено без змін: MEDIUM OA-A4 (`AppError(…, 400)` у `blast/service.ts`, як у `pulls/service.ts`) і MEDIUM FUA-C1 (мапи в `BlastGraph.tsx` / `IndexDegradedNotice.tsx`).
 
 > **Обсяг погодив користувач:** усе P1, P2 і P3. Робота йде на гілці `feature/L04`, де вже лежить незакомічена робота MCP (L04). Комітів план не передбачає. Наявних незакомічених змін поза файлами кроків не чіпати.
 > **Дизайн-референс** (прототип `blast.jsx` і `screen_pr_detail.jsx`, витяг у scratchpad головної сесії) уже перенесено в кроки 10.x. Посилатися на scratchpad не треба.

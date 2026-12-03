@@ -24,6 +24,8 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [over-mocking](over-mocking/SKILL.md) | Workflow / Testing | Pre-PR mock-sprawl gate: AST-walks test files for `vi.mock` / `vi.fn` / `vi.spyOn`, classifies assertions as behavioral vs tautological, blocks on domain-mocks-domain and repo-with-driver patterns |
 | [flaky-tests](flaky-tests/SKILL.md) | Workflow / Testing | Pre-PR determinism gate: flags real timers, wall-clock reads, un-awaited async, shared module state, real network, un-seeded randomness, and `buildApp()` without close; separates hermetic from `*.it.test.ts` suites |
 | [breaking-change](breaking-change/SKILL.md) | Workflow / Compatibility | Pre-PR cross-boundary contract gate: for HTTP routes, shared Zod/TS types, Drizzle schema + migrations, `Container` getters, `reviewer-core` exports, SSE events and agent prompts, grep-verifies in-repo consumers and blocks on CRITICAL breaks (live callers, destructive migration, error-envelope change) |
+| [response-schema](response-schema/SKILL.md) | Workflow / API | Pre-PR response-shape gate: every Fastify route declares `schema.response`, handler never returns a raw Drizzle row, no hand-rolled error envelope, no `z.unknown()` on public endpoints, no `reply.send(err)`; cross-checks handler TS return type against the declared Zod schema |
+| [breaking-change](breaking-change/SKILL.md) | Workflow / Compatibility | Pre-PR cross-boundary contract gate: for HTTP routes, shared Zod/TS types, Drizzle schema + migrations, `Container` getters, `reviewer-core` exports, SSE events and agent prompts; grep-verifies in-repo consumers, blocks CRITICAL breaks |
 
 ## What Are Skills?
 

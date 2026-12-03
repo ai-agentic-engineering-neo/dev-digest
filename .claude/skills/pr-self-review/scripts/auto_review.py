@@ -39,11 +39,14 @@ SYSTEM = (
 )
 ALLOWED = [
     "Skill", "Read", "Grep", "Glob", "Agent",
-    "Write(.devdigest/self-review/**)",
+    # Edit(path) rules cover Write too; a bare "Write(path)" rule is not matched by file permission checks.
+    "Edit(.devdigest/self-review/**)",
     "Bash(python3 .claude/skills/pr-self-review/scripts/*)",
     "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git status:*)",
 ]
-DISALLOWED = ["Edit", "NotebookEdit", "Bash(git push:*)", "Bash(git commit:*)", "Bash(gh:*)"]
+# No bare "Edit" here: it would also deny the Edit(.devdigest/...) allow above.
+# Headless mode denies every tool not in ALLOWED, so source files stay read-only.
+DISALLOWED = ["NotebookEdit", "Bash(git push:*)", "Bash(git commit:*)", "Bash(gh:*)"]
 
 
 def err(msg: str) -> None:

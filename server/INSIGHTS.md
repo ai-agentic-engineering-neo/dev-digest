@@ -54,6 +54,11 @@ actionable cold.
 **Rule:** ALWAYS keep an agent's system prompt role-only and put review rules in skills when you measure skill impact — because the prompt is sent on every run, so rules in it make the without-skills baseline already contain the skills.
 **Evidence:** `reviewer-core/src/prompt.ts` → `assemblePrompt()` (system + `## Skills / rules`) | experiment CookBook_fool#22, agent "API Contract Reviewer (lite)"
 
+### 2026-12-02 — Make test wait helpers throw on timeout
+**Insight:** a polling helper that just returns when its deadline passes turns "too slow" into a misleading assertion failure later (`reviews[0]` undefined), which looks like a race in production code.
+**Rule:** ALWAYS make integration wait helpers throw with the last observed state on timeout, with a budget above cold-container run time (runs take 8–9s) — because a silent return hides the real cause and sends debugging toward the wrong layer.
+**Evidence:** `server/test/helpers/runs.ts` → `waitForPrRuns()` | test `reviews.it.test.ts` → "finding actions: accept, dismiss"
+
 ## Codebase Patterns
 
 ### 2026-11-21 — [REVIEW NEEDED] Run cost is computed per LLM call but never persisted
@@ -169,6 +174,25 @@ actionable cold.
 **Rule:** NEVER pass prompt/diff/spec text, errors or whole objects to the logger — add fields to the allowlist builders only, with numbers or closed unions; tokens are `chars/4` estimates, labelled as such.
 **Evidence:** `server/src/modules/reviews/prompt-log.ts`; `server/src/platform/config.ts` → `promptLogVerbose`; `reviewer-core/src/prompt-meta.ts`
 
+### 2026-12-01 — Derive PR-file read endpoints from persisted rows, not GitHub
+**Insight:** `PullsService.get()` refetches the PR from GitHub and calls `store.replaceFiles` / `replaceCommits` on every detail request (falling back to `listFiles` offline), so the persisted `pr_files` are already fresh whenever the client has the detail loaded.
+**Rule:** ALWAYS build secondary per-PR read endpoints (e.g. smart-diff) on `store.findPull(ws, id)` + `store.listFiles(prId)` — because a second GitHub call doubles latency and rate-limit use for no fresher data.
+**Evidence:** `server/src/modules/pulls/service.ts` → `PullsService.get()`
+> **Update 2026-12-02:** The ALWAYS above is too broad. Reuse persisted `pr_files` only when their revision is guaranteed: `replaceFiles` (delete + insert, no transaction) and `updateDetail` (does not touch `head_sha`) leave `pr_files` possibly newer than `pull_requests.head_sha`. Stamp the files' revision atomically with the rows and read both in one transaction before relying on them (evidence: `pulls/repository.ts` → `replaceFiles()`, `updateDetail()`; `reviews/diff-loader.ts` → `diffFromPrFiles()`).
+
+### 2026-12-01 — Findings are not tied to the commit they reviewed
+**Insight:** `reviews` and `findings` have no `head_sha` (only `pull_requests.head_sha` and `pr_intent.head_sha` exist; `agent_runs` has none), and `GET /pulls/:id/reviews` returns every historical run, so after a push old findings can't be told apart from current ones.
+**Rule:** ALWAYS gate or ground findings against the current patch before anchoring them to diff lines (or add an additive `reviews.head_sha` written in `insertReviewWithFindings`) — because line numbers from an older commit silently point at the wrong code.
+**Evidence:** `server/src/db/schema/reviews.ts` → `reviews`, `prIntent` | `server/src/modules/reviews/run-executor.ts` → `markReviewed(pull.id, pull.headSha)`
+> **Update 2026-12-02:** Grounding is not a substitute for a SHA gate. Inline findings need both: `review.head_sha` equal to the rendered revision (the SHA actually diffed, including the persisted-patch fallback in `loadDiff()`; NULL = never inline), plus anchor grounding against the current patch as an extra check.
+
+### 2026-12-02 — Pick the latest review per agent among kind='review' only, before the SHA filter
+**Insight:** `reviews.kind` is `'summary' | 'review'`; a plain `DISTINCT ON (agent_id) … ORDER BY created_at DESC` lets a newer summary hide that agent's findings, and filtering by SHA first would resurrect an older review's findings.
+**Rule:** ALWAYS select "latest per agent" with `kind = 'review'`, NULL `agent_id` as its own bucket, `created_at DESC, id DESC`, then apply the `head_sha` gate — because the client (`selectRelevantFindings`, client/INSIGHTS.md) mirrors this exact rule and the two must not diverge.
+**Evidence:** `server/src/modules/smart-diff/repository.ts` → `findFiles()` | test `smart-diff.it.test.ts` → "finding_lines: only open findings of the latest SHA-matched review per agent"
+> **Update 2026-12-02:** "NULL as its own bucket" is ambiguous and the two sides diverged: `DISTINCT ON (r.agent_id)` (smart-diff `repository.ts` → `findFiles()`) groups ALL NULL agent_ids into ONE bucket, while client `latestReviewPerAgent()` keys `agent_id ?? own:${id}` (one bucket per review). Latent today (every new review has `agent.id`; NULL-agent rows are legacy with `head_sha` NULL), but test NULL keys on both sides whenever a mirrored DISTINCT ON is written. Found by Stage 3 plan-verifier + architecture-reviewer.
+> **Update 2026-12-02:** resolved — semantics = all NULL agents share ONE bucket (`DISTINCT ON` behaviour, approved); client aligned, pinned by smart-diff.it.test "NULL-agent reviews share ONE bucket".
+
 ## Tool & Library Notes
 
 ### 2026-11-25 — Keep dependency-cruiser rule regexes flat and unanchored for pnpm
@@ -218,6 +242,25 @@ actionable cold.
 
 ## Recurring Errors & Fixes
 
+### 2026-12-02 — [REVIEW NEEDED] reviews.it.test "finding actions" flakes with empty reviews
+**Insight:** `finding actions: accept, dismiss` failed once with `reviews[0]` undefined and passed 2/2 on re-run; `POST /pulls/:id/review` is fire-and-forget and the test waits only for `waitForPrRuns` (run status), so the review insert can land after the wait returns.
+**Rule:** ALWAYS re-run a lone `reviews.it.test.ts` failure once before blaming the change, and when touching this test wait for the review row, not only the run status — because run status can settle before `insertReviewWithFindings` commits.
+**Evidence:** test `reviews.it.test.ts` → "finding actions: accept, dismiss" | helper `waitForPrRuns()` | `verify.py run --checks integration` (stage0b, 1 failed / 85 passed)
+> **Superseded 2026-12-02:** root cause was NOT a late review insert (the review row always commits before the run turns `done`). `waitForPrRuns()` returned silently after its 10s timeout while the run was still `running` (5/72 runs under 6× parallel load; cold Testcontainers runs take 8–9s). Fixed in `server/test/helpers/runs.ts` → `waitForPrRuns()`: 60s and throws on timeout; assertions unchanged. See "Make test wait helpers throw on timeout".
+
+### 2026-12-02 — Dev DB after the 0012/0013 merge: record 0013 instead of resetting
+**Insight:** a dev DB that ran the pre-merge 0012/0013 already has `skills.safety`, `conventions.details/rejected_at`, but `drizzle.__drizzle_migrations` lacks `0013_nappy_jack_power`; the migrator applies every journal entry newer than the last `created_at`, so `pnpm db:migrate` fails on 0013 "column already exists" and rolls back.
+**Rule:** ALWAYS back up (`pg_dump -Fc`), confirm the 0013 columns exist with matching types, then insert the 0013 row (hash = `shasum -a 256` of the .sql file, `created_at` = journal `when`) and run `pnpm db:migrate` — because this keeps local data, while a reset loses it.
+**Evidence:** `server/src/db/migrations/meta/_journal.json` → `0013_nappy_jack_power` `when` 1796067070480 | `pnpm db:migrate` then applied only `0014_black_randall_flagg`
+
+### 2026-12-03 — Seeded PR needs `files_head_sha` / `reviews.head_sha`, or Smart Diff never shows
+
+**Insight:** The Smart Diff gate shows Smart order and inline findings only when `smart-diff.head_sha` (= `pull_requests.files_head_sha`) equals the PR head. `db/seed.ts` PR #482 is never refreshed from GitHub (offline demo repo), so without the proof the demo PR showed "Original order" + a notice. A single slow LLM call (observed: one `deepseek-v4-flash` pass, 134k output tokens, 15 min, run still `done`) can look like a hung run — the run trace (`run_traces.trace.log` / `stats`) tells them apart.
+
+**Rule:** ALWAYS give every seeded PR a `files_head_sha` equal to its `head_sha` (and its seeded review a `head_sha`) — because an unproven revision fails safe to Original order. Before calling a run "stuck", read `agent_runs` + `run_traces` for that run id.
+
+**Evidence:** `server/src/db/seed.ts` (PR #482); run `4616f417…` `duration_ms=914171`, `tokens_out=134876`, log "Reviewing all files in one pass" 23:56:35 → 00:11:47.
+
 ## Session Notes
 
 - 2026-11-21 — M1 run cost (server: column + 4 read paths): done, unit + integration green; see "Read run cost from agent_runs.cost_usd, never re-price"
@@ -242,6 +285,11 @@ actionable cold.
 
 - 2026-11-30 — Merged main into homework-02: both branches had a migration 0012 (main: pr_intent; ours: conventions). Kept main's 0012, dropped our 0012/0013 and regenerated one `0013_nappy_jack_power.sql` (skills.safety + conventions.details/rejected_at); references above to "migration 0012/0013" for conventions/safety now mean 0013. A dev DB that applied the old ones needs a reset
 
+- 2026-12-01 — Smart Diff (M3) analysis + plan only (~/.claude/plans/smart-diff-implementation-plan.md), no code; see "Findings are not tied to the commit they reviewed"
+
+- 2026-12-02 — Smart Diff Stage 1 server (reviewer-core classifier, smart-diff module, `replaceDetailAtRevision` + SHA proof, review head_sha stamp, flaky fix): typecheck/unit 400/integration 100 green; see "Make test wait helpers throw on timeout"
+
 ## Open Questions
 
 - 2026-11-25 — The onion template rule `routes-no-data-access` flags `new XRepository(container.db)` wiring in `routes.ts`, which onion-architecture §6 prescribes as the module composition root — change the rule or move wiring to a dedicated file? Blocks wiring depcruise into CI (context: `.claude/skills/onion-architecture/templates/dependency-cruiser.example.cjs` → `routes-no-data-access`; `src/modules/settings/routes.ts`)
+- 2026-12-03 — FOLLOW-UP (out of Smart Diff scope): one non-stream OpenRouter call (`deepseek-v4-flash`, `Reviewing all files in one pass`) ran 15 min / 134k output tokens although `adapters/llm/openai.ts` wraps it in `withTimeout(60s)` (+ `withRetry`); find why the timeout did not bound it and add an overall deadline / `AbortSignal` and a `max_tokens` cap. Evidence: `agent_runs` 4616f417… `duration_ms=914171`, `run_traces.trace.stats`.

@@ -8,6 +8,7 @@ import type {
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import { DIFF_STAT_BACKFILL_LIMIT } from './constants.js';
 import { type PullRepository, type StoredPull } from './repository.js';
+import { proveFilesRevision } from './revision.js';
 import { deriveReviewStatus } from './status.js';
 
 /**
@@ -67,14 +68,18 @@ export class PullsService {
     try {
       const gh = await this.deps.github();
       const detail = await gh.getPullRequest({ owner: repo.owner, name: repo.name }, pr.number);
-      await this.deps.store.replaceFiles(pr.id, detail.files);
-      await this.deps.store.replaceCommits(pr.id, detail.commits);
-      await this.deps.store.updateDetail(pr.id, {
-        body: detail.body ?? null,
-        additions: detail.additions,
-        deletions: detail.deletions,
-        filesCount: detail.files_count,
-      });
+      await this.deps.store.replaceDetailAtRevision(
+        pr.id,
+        {
+          body: detail.body ?? null,
+          additions: detail.additions,
+          deletions: detail.deletions,
+          filesCount: detail.files_count,
+          filesHeadSha: proveFilesRevision(detail),
+        },
+        detail.files,
+        detail.commits,
+      );
       return { ...detail, id: pr.id };
     } catch (err) {
       this.deps.log.warn(

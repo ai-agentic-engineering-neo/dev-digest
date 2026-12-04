@@ -19,6 +19,8 @@ export const pullRequests = pgTable(
     base: text('base').notNull(),
     headSha: text('head_sha').notNull(),
     lastReviewedSha: text('last_reviewed_sha'),
+    /** Revision the persisted pr_files belong to; written in the same transaction as the rows. NULL = unknown. */
+    filesHeadSha: text('files_head_sha'),
     additions: integer('additions').notNull().default(0),
     deletions: integer('deletions').notNull().default(0),
     filesCount: integer('files_count').notNull().default(0),

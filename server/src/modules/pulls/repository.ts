@@ -180,47 +180,62 @@ export class PullRepository {
     return row ? toStoredPull(row) : undefined;
   }
 
-  async replaceFiles(prId: string, files: PrFile[]): Promise<void> {
-    await this.db.delete(t.prFiles).where(eq(t.prFiles.prId, prId));
-    if (files.length === 0) return;
-    await this.db.insert(t.prFiles).values(
-      files.map((file) => ({
-        prId,
-        path: file.path,
-        additions: file.additions,
-        deletions: file.deletions,
-        patch: file.patch ?? null,
-      })),
-    );
-  }
-
-  async replaceCommits(prId: string, commits: PrCommit[]): Promise<void> {
-    await this.db.delete(t.prCommits).where(eq(t.prCommits.prId, prId));
-    if (commits.length === 0) return;
-    await this.db.insert(t.prCommits).values(
-      commits.map((commit) => ({
-        prId,
-        sha: commit.sha,
-        message: commit.message,
-        author: commit.author,
-        committedAt: commit.committed_at ? new Date(commit.committed_at) : null,
-      })),
-    );
-  }
-
-  async updateDetail(
+  /**
+   * Atomic, serialised refresh of a PR's detail: one transaction that FIRST
+   * updates the pull_requests row (its row lock serialises concurrent refreshes
+   * of the same PR, so they cannot interleave delete+insert and duplicate rows),
+   * then replaces pr_files / pr_commits. `files_head_sha` is written together
+   * with the rows it describes; `head_sha` itself stays owned by polling.
+   */
+  async replaceDetailAtRevision(
     prId: string,
-    detail: { body: string | null; additions: number; deletions: number; filesCount: number },
+    detail: {
+      body: string | null;
+      additions: number;
+      deletions: number;
+      filesCount: number;
+      /** Proven revision of `files`, or null when it cannot be proven. */
+      filesHeadSha: string | null;
+    },
+    files: PrFile[],
+    commits: PrCommit[],
   ): Promise<void> {
-    await this.db
-      .update(t.pullRequests)
-      .set({
-        body: detail.body,
-        additions: detail.additions,
-        deletions: detail.deletions,
-        filesCount: detail.filesCount,
-      })
-      .where(eq(t.pullRequests.id, prId));
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(t.pullRequests)
+        .set({
+          body: detail.body,
+          additions: detail.additions,
+          deletions: detail.deletions,
+          filesCount: detail.filesCount,
+          filesHeadSha: detail.filesHeadSha,
+        })
+        .where(eq(t.pullRequests.id, prId));
+      await tx.delete(t.prFiles).where(eq(t.prFiles.prId, prId));
+      if (files.length > 0) {
+        await tx.insert(t.prFiles).values(
+          files.map((file) => ({
+            prId,
+            path: file.path,
+            additions: file.additions,
+            deletions: file.deletions,
+            patch: file.patch ?? null,
+          })),
+        );
+      }
+      await tx.delete(t.prCommits).where(eq(t.prCommits.prId, prId));
+      if (commits.length > 0) {
+        await tx.insert(t.prCommits).values(
+          commits.map((commit) => ({
+            prId,
+            sha: commit.sha,
+            message: commit.message,
+            author: commit.author,
+            committedAt: commit.committed_at ? new Date(commit.committed_at) : null,
+          })),
+        );
+      }
+    });
   }
 
   async listFiles(prId: string): Promise<PrFile[]> {

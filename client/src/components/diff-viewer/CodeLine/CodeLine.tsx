@@ -5,7 +5,8 @@
 import React from "react";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
 import { type Line } from "../helpers";
-import { s, lineRowFor, lineSignFor } from "../styles";
+import { s, lineRowFor, lineSignFor, toneStripeFor } from "../styles";
+import type { LineTone } from "../types";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
 
@@ -14,11 +15,20 @@ export function CodeLine({
   path,
   threads,
   commenting,
+  tone,
+  badge,
+  after,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
   commenting?: DiffCommentApi;
+  /** Optional stripe key on the row (AD6). */
+  tone?: LineTone;
+  /** Optional node right-aligned on the row. */
+  badge?: React.ReactNode;
+  /** Optional node rendered under the row, after comment threads. */
+  after?: React.ReactNode;
 }) {
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
@@ -41,7 +51,7 @@ export function CodeLine({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div style={lineRowFor(ln.kind)}>
+      <div style={tone ? { ...lineRowFor(ln.kind), ...toneStripeFor(tone) } : lineRowFor(ln.kind)}>
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button
@@ -62,6 +72,7 @@ export function CodeLine({
         <span className="mono" style={s.lineText}>
           {ln.text || " "}
         </span>
+        {badge != null && badge !== false && <span style={s.lineBadge}>{badge}</span>}
       </div>
 
       {commenting &&
@@ -79,6 +90,8 @@ export function CodeLine({
           onClose={() => setComposing(false)}
         />
       )}
+
+      {after}
     </div>
   );
 }

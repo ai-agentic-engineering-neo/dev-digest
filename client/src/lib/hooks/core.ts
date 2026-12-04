@@ -17,6 +17,7 @@ import type {
   Repo,
   PrMeta,
   PrDetail,
+  SmartDiff,
   SpecFile,
   IndexStatus,
 } from "../types";
@@ -118,6 +119,15 @@ export function usePullDetail(prId: string | number | null | undefined) {
   return useQuery({
     queryKey: queryKeys.pull(prId),
     queryFn: () => api.get<PrDetail>(`/pulls/${prId}`),
+    enabled: prId != null,
+  });
+}
+
+/** GET /pulls/:id/smart-diff — server-classified groups for the Files changed tab. */
+export function useSmartDiff(prId: string | null | undefined, headSha?: string | null) {
+  return useQuery({
+    queryKey: queryKeys.smartDiff(prId, headSha),
+    queryFn: () => api.get<SmartDiff>(`/pulls/${prId}/smart-diff`),
     enabled: prId != null,
   });
 }

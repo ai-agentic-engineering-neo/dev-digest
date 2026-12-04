@@ -81,9 +81,7 @@ function fakeStore(seed: StoredPull[] = [pull()]): PullRepository {
     findPull: vi.fn(async (workspaceId: string, id: string) =>
       workspaceId === 'ws' ? rows.find((row) => row.id === id) : undefined,
     ),
-    replaceFiles: vi.fn(async () => {}),
-    replaceCommits: vi.fn(async () => {}),
-    updateDetail: vi.fn(async () => {}),
+    replaceDetailAtRevision: vi.fn(async () => {}),
     listFiles: vi.fn(async () => [{ path: 'src/old.ts', additions: 1, deletions: 0, patch: null }]),
     listCommits: vi.fn(async () => [
       { sha: 'old', message: 'old', author: 'ada', committed_at: null },
@@ -188,8 +186,66 @@ describe('PullsService.get', () => {
 
     expect(result.id).toBe('pr-1');
     expect(result.body).toBe('live body');
-    expect(store.replaceFiles).toHaveBeenCalledWith('pr-1', live.files);
-    expect(store.replaceCommits).toHaveBeenCalledWith('pr-1', live.commits);
+    expect(store.replaceDetailAtRevision).toHaveBeenCalledWith(
+      'pr-1',
+      { body: 'live body', additions: 12, deletions: 4, filesCount: 2, filesHeadSha: null },
+      live.files,
+      live.commits,
+    );
+  });
+
+  describe('SHA proof (files_head_sha)', () => {
+    const commit = (sha: string) => ({ sha, message: 'm', author: 'ada', committed_at: null });
+    const file = (path: string) => ({ path, additions: 1, deletions: 0, patch: '@@' });
+
+    async function filesHeadShaFor(live: PrDetail): Promise<string | null> {
+      const store = fakeStore();
+      const gh = { getPullRequest: vi.fn(async () => live) } as unknown as GitHubClient;
+      await service(store, async () => gh).get('ws', 'pr-1');
+      const calls = (store.replaceDetailAtRevision as unknown as ReturnType<typeof vi.fn>).mock.calls;
+      return calls[0]![1].filesHeadSha;
+    }
+
+    it('stamps head_sha when the last commit matches and files are complete', async () => {
+      const live = detail({
+        files: [file('a.ts'), file('b.ts')],
+        files_count: 2,
+        commits: [commit('old'), commit('abc')],
+      });
+      expect(await filesHeadShaFor(live)).toBe('abc');
+    });
+
+    it('NULL when the last commit is not the head (push between the fetches)', async () => {
+      const live = detail({
+        files: [file('a.ts'), file('b.ts')],
+        files_count: 2,
+        commits: [commit('abc'), commit('newer')],
+      });
+      expect(await filesHeadShaFor(live)).toBeNull();
+    });
+
+    it('NULL when the commit list is at the 100 cap (may be truncated)', async () => {
+      const commits = Array.from({ length: 99 }, (_, i) => commit(`c${i}`)).concat(commit('abc'));
+      expect(commits).toHaveLength(100);
+      const live = detail({ files: [file('a.ts'), file('b.ts')], files_count: 2, commits });
+      expect(await filesHeadShaFor(live)).toBeNull();
+    });
+
+    it('stamps head_sha with 99 commits (just under the cap)', async () => {
+      const commits = Array.from({ length: 98 }, (_, i) => commit(`c${i}`)).concat(commit('abc'));
+      const live = detail({ files: [file('a.ts'), file('b.ts')], files_count: 2, commits });
+      expect(await filesHeadShaFor(live)).toBe('abc');
+    });
+
+    it('NULL when the file list is truncated (files.length != files_count)', async () => {
+      const live = detail({ files: [file('a.ts')], files_count: 300, commits: [commit('abc')] });
+      expect(await filesHeadShaFor(live)).toBeNull();
+    });
+
+    it('NULL when there are no commits', async () => {
+      const live = detail({ files: [file('a.ts'), file('b.ts')], files_count: 2, commits: [] });
+      expect(await filesHeadShaFor(live)).toBeNull();
+    });
   });
 
   it('serves the persisted detail when GitHub fails', async () => {

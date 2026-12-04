@@ -9,14 +9,20 @@ import { useTranslations } from "next-intl";
 import type { PrFile } from "@/lib/types";
 import { type DiffCommentApi } from "../comments";
 import { s } from "../styles";
+import type { FileAnnotations } from "../types";
 import { FileCard } from "../FileCard";
 
 export function DiffViewer({
   files,
   commenting,
+  annotationsFor,
+  headerExtraFor,
 }: {
   files: PrFile[];
   commenting?: DiffCommentApi;
+  /** Per-file line slots (AD6); absent → plain diff. */
+  annotationsFor?: (file: PrFile) => FileAnnotations | undefined;
+  headerExtraFor?: (file: PrFile) => React.ReactNode;
 }) {
   const t = useTranslations("shell");
   if (!files || files.length === 0) {
@@ -25,7 +31,13 @@ export function DiffViewer({
   return (
     <div style={s.list}>
       {files.map((f) => (
-        <FileCard key={f.path} file={f} commenting={commenting} />
+        <FileCard
+          key={f.path}
+          file={f}
+          commenting={commenting}
+          annotations={annotationsFor?.(f)}
+          headerExtra={headerExtraFor?.(f)}
+        />
       ))}
     </div>
   );

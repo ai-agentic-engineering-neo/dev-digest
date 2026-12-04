@@ -41,6 +41,14 @@ export class ReviewRepository implements PromptSkillsSource {
     return pullRepo.getPrFiles(this.db, prId);
   }
 
+  /** Files + the revision they belong to, from one statement (see pull.repo). */
+  getPrFilesWithRevision(
+    workspaceId: string,
+    prId: string,
+  ): Promise<{ filesHeadSha: string | null; files: (typeof t.prFiles.$inferSelect)[] }> {
+    return pullRepo.getPrFilesWithRevision(this.db, workspaceId, prId);
+  }
+
   // ---- prompt skills (PromptSkillsSource port) ---------------------------
 
   /** Agent's enabled skills in link order — the review prompt's `skills`. */
@@ -60,6 +68,8 @@ export class ReviewRepository implements PromptSkillsSource {
     summary: string | null;
     score: number | null;
     model: string | null;
+    /** Revision the review analysed; NULL = unproven. */
+    headSha?: string | null;
   }): Promise<ReviewRow> {
     return reviewRepo.insertReview(this.db, values);
   }

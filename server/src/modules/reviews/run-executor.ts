@@ -98,10 +98,13 @@ export class ReviewRunExecutor {
     };
 
     let diff: UnifiedDiff;
+    let diffHeadSha: string | null;
     try {
-      diff = await runLog.step('Loading PR diff', () => loadDiff(this.container, this.repo, workspaceId, pull, repo), {
+      const loaded = await runLog.step('Loading PR diff', () => loadDiff(this.container, this.repo, workspaceId, pull, repo), {
         kind: 'tool',
       });
+      diff = loaded.diff;
+      diffHeadSha = loaded.headSha;
     } catch (err) {
       runLog.error(`Failed to load PR diff: ${(err as Error).message}`);
       await failAll(`Failed to load PR diff: ${(err as Error).message}`);
@@ -131,7 +134,7 @@ export class ReviewRunExecutor {
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, intent, logger);
+        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, diffHeadSha, agent, runId, runLog, intent, logger);
         logger?.info(
           {
             runId,
@@ -160,6 +163,7 @@ export class ReviewRunExecutor {
     pull: PullRow,
     repo: typeof schema.repos.$inferSelect,
     diff: UnifiedDiff,
+    diffHeadSha: string | null,
     agent: AgentRow,
     runId: string,
     parentLog: RunLogger,
@@ -263,6 +267,7 @@ export class ReviewRunExecutor {
           summary: outcome.review.summary,
           score: outcome.review.score,
           model: agent.model,
+          headSha: diffHeadSha,
         },
         keptFindings,
       );

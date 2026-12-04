@@ -70,6 +70,19 @@ export function PrDetailView() {
   // A run derives/refreshes the PR intent first; refetch the Overview card when it settles.
   const invalidateIntent = useInvalidatePrIntent(prId);
 
+  // AD8: the ONE place that refreshes after a run settles, on ANY tab (RunStatus only
+  // mounts on Findings), so Files / Overview update without a reload and nothing is
+  // fetched twice. FindingsTab's onRunDone only speeds up the running → idle flip.
+  const wasRunning = React.useRef(false);
+  React.useEffect(() => {
+    if (wasRunning.current && !reviewRunning) {
+      invalidateRunHistory();
+      invalidateIntent();
+      refetchReviews();
+    }
+    wasRunning.current = reviewRunning;
+  }, [reviewRunning, invalidateRunHistory, invalidateIntent, refetchReviews]);
+
   const tab = search.get("tab") ?? "overview";
   // ?trace= comes from a (possibly shared) URL and lands in an API path: uuid only.
   const traceRunId = parseTraceRunId(search.get("trace"));
@@ -194,12 +207,7 @@ export function PrDetailView() {
               if (window.confirm(t("detail.deleteRunConfirm")))
                 deleteRun.mutate(id);
             }}
-            onRunDone={() => {
-              invalidateActiveRuns();
-              invalidateRunHistory();
-              invalidateIntent();
-              refetchReviews();
-            }}
+            onRunDone={invalidateActiveRuns}
           />
         )}
 
@@ -209,6 +217,9 @@ export function PrDetailView() {
             filesCount={pr.files_count}
             files={pr.files}
             canComment={pr.status === "open"}
+            runs={runs}
+            headSha={pr.head_sha}
+            repoFullName={repoFullName}
           />
         )}
       </div>

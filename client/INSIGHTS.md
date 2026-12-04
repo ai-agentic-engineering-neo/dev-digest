@@ -27,6 +27,11 @@ actionable cold.
 **Rule:** ALWAYS make `api.get` after the first load return a never-resolving promise in rollback tests — because otherwise the refetch masks a broken `onError`.
 **Evidence:** `AgentEditor/_components/SkillsTab/SkillsTab.test.tsx` → "rolls back the optimistic attach…" | `client/src/lib/hooks/agents.ts` → `useSetAgentSkills()`
 
+### 2026-12-02 — Wrap diff-viewer tests via render's wrapper option
+**Insight:** diff-viewer components read only the `shell` messages namespace; wrapping `NextIntlClientProvider` inline in the JSX loses the provider on `rerender`, while RTL's `wrapper` option keeps it.
+**Rule:** ALWAYS use `client/src/components/diff-viewer/test-utils.tsx` (`wrapper`-based) for diff-viewer tests, and hover the row wrapper (parent of the line-row div) to reveal the composer "+" — because inline providers break `rerender` and `mouseEnter` on the inner row shows nothing.
+**Evidence:** `client/src/components/diff-viewer/test-utils.tsx` | test `InlineComposer/InlineComposer.test.tsx`, `slots.test.tsx`
+
 ## What Doesn't Work
 
 ### 2026-11-21 — toFixed after 2-significant-digit rounding pads the design's USD values
@@ -53,6 +58,11 @@ actionable cold.
 **Insight:** `useLinkAgentSkill` first invalidated `queryKeys.agentSuggestions(skillId)` normally; the active dialog refetched after every successful POST and the server (which excludes already-linked agents) returned a shorter list, so on a partial failure the "Linked" rows vanished. The RTL test missed it because a plain-object `mockFetch` route returns the same list forever.
 **Rule:** ALWAYS invalidate a list that an open dialog iterates with `refetchType: "none"` and mock it as a stateful function that drops linked items like the server — because a normal invalidate refetches active observers at once and a static mock cannot reveal it.
 **Evidence:** `client/src/lib/hooks/agents.ts` → `useLinkAgentSkill()` | test `AgentSuggestionsDialog.test.tsx` "a failed link keeps the dialog…" (fails without `refetchType: "none"`)
+
+### 2026-12-02 — In DiffTab tests, waiting on a file name doesn't prove reviews loaded
+**Insight:** File names in the Files changed tab render from `useSmartDiff` alone, so `waitFor(getByText("src/a.ts"))` settles before `GET /pulls/:id/reviews` is applied; a following `queryByText(...).not.toBeInTheDocument()` passes even with the head_sha filter removed (pr-self-review W1).
+**Rule:** ALWAYS pair a "finding is hidden" assertion with a positive control in the same render (a second, SHA-matched review whose finding must appear) and `await findByText` on it first — because only a visible finding proves `usePrReviews` data was loaded and filtered.
+**Evidence:** `DiffTab.test.tsx` → "never shows findings of a review whose head_sha is NULL"; mutant `.filter(() => true)` in `helpers.ts` → `selectRelevantFindings()` makes it fail
 
 ## Codebase Patterns
 
@@ -122,6 +132,28 @@ actionable cold.
 **Rule:** ALWAYS serialise read-modify-write mutations with a `useRef` in-flight flag set before `mutateAsync` (released in `finally`) — because `disabled={isPending}` cannot stop two calls inside one render; clear the draft only after success.
 **Evidence:** `client/src/app/settings/[section]/_components/SettingsView/_components/SettingsIntentSources/SettingsIntentSources.tsx` → `commit`; sibling `.test.tsx`
 
+### 2026-12-02 — Mirror the server's latest-review rule in Smart Diff finding selection
+**Insight:** inline findings, stripes, file dots and group counters come from `usePrReviews`, not from the server's `finding_lines`, so the client must reproduce the server's "latest review per agent" rule exactly or counters disagree with the API.
+**Rule:** ALWAYS keep only `kind === "review"`, bucket by `agent_id` (null = own bucket), take `created_at` desc then `id` desc, and only then require `head_sha === pr.head_sha` — because the server SQL does the same (server/INSIGHTS.md) and an older SHA-matched review must not reappear.
+**Evidence:** server `server/src/modules/smart-diff/repository.ts` → `findFiles()` | plan §2 "Latest" | client `DiffTab/helpers.ts` → `selectRelevantFindings()` (Stage 2)
+> **Update 2026-12-02:** NULL keys diverge from the server: Postgres `DISTINCT ON (r.agent_id)` puts all NULL agent_ids in ONE bucket, but `latestReviewPerAgent()` in `DiffTab/helpers.ts` gives each NULL-agent review its own bucket (`own:${id}`). Latent (NULL-agent reviews are legacy with `head_sha` NULL, never inline); align with the server and pin with a test before relying on NULL agents (server/INSIGHTS.md, same date).
+> **Update 2026-12-02:** resolved — client now uses one shared `NULL_AGENT_BUCKET` (user-approved semantics), pinned by helpers.test "all NULL-agent reviews share ONE bucket" and server it-test "NULL-agent reviews share ONE bucket".
+
+### 2026-12-02 — [REVIEW NEEDED] Group-level expand-all needs FileCard, not DiffViewer
+**Insight:** `DiffViewer` exposes only `annotationsFor` / `headerExtraFor`, no per-file `open`, so a parent cannot drive expand/collapse of its cards; Smart Diff's ⇕ therefore renders `FileCard` (controlled `open`/`onOpenChange`) itself and deep-imports `AUTO_EXPAND_MAX_LINES` and `parsePatch`.
+**Rule:** ALWAYS render `FileCard` directly (or add an `openFor` slot to `DiffViewer`) when a parent must control file open state — because `DiffViewer` keeps open state inside each card.
+**Evidence:** `client/src/components/diff-viewer/DiffViewer/DiffViewer.tsx` → `DiffViewer` props | `DiffTab/_components/DiffGroup/DiffGroup.tsx` → imports of `FileCard`, `AUTO_EXPAND_MAX_LINES`
+
+### 2026-12-02 — A view toggle must show the order actually rendered, not the stored preference
+**Insight:** On a smart-diff SHA mismatch `DiffTab` rendered Original order but `OrderToggle` received `ui.order` ("smart") and the eyebrow stayed "Reviewer-ordered diff"; unit tests only checked the content, so only browser acceptance caught it. The same pass found `"{count} files"` strings rendering "1 files" because they skipped ICU plural.
+**Rule:** ALWAYS derive a toggle's pressed state and its heading from the effective mode (`shownOrder = smartUnavailable ? "original" : ui.order`), disable the unavailable option, and assert `aria-pressed` / `disabled` in the fallback test; write every count string as `{count, plural, one {# x} other {# xs}}` — because a toggle that disagrees with the content reads as a broken feature.
+**Evidence:** `DiffTab/DiffTab.tsx` → `shownOrder`, `OrderToggle` `smartDisabled`; `DiffTab.test.tsx` "on a revision mismatch the toggle and eyebrow show Original order…"; `messages/en/prReview.json` `smartDiff.filesCount|stats|openFindingsCount`
+
+### 2026-12-02 — Refresh after a run in ONE place: the PrDetailView running → idle effect
+**Insight:** `RunStatus` (Findings tab only) fires `onRunDone` from SSE, and the AD8 effect in `PrDetailView` fires on `activeRuns` → empty; when both refetched reviews / history / intent, every run on the Findings tab cost double requests, and Overview never refreshed intent. `RunStatus` only mounts for ids from `usePrActiveRuns`, so the effect is guaranteed to follow `onRunDone`.
+**Rule:** ALWAYS put post-run refreshes in the `PrDetailView` effect and keep `onRunDone` to `invalidateActiveRuns` only — because that effect runs on every tab, while a second refresh path duplicates requests.
+**Evidence:** `PrDetailView.tsx` → AD8 effect; test "FindingsTab's onRunDone only flips active runs; the effect does the single refresh"
+
 ## Tool & Library Notes
 
 ### 2026-11-22 — @testing-library/user-event is not installed in client
@@ -170,6 +202,11 @@ actionable cold.
 **Rule:** ALWAYS run a PR body through `descriptionToMarkdown` (linear regexes, no raw HTML kept) and render it with the shared `<Markdown>` — because enabling raw HTML would open an XSS path from untrusted PR text.
 **Evidence:** `OverviewTab/helpers.ts` + `helpers.test.ts` (incl. a linear-time test on unclosed tags)
 
+### 2026-12-02 — SeverityBadge compact drops the severity word
+**Insight:** `<SeverityBadge compact />` renders the icon only; `FindingCard` uses it compact, so a row badge that must read "⚠ warning" needs the non-compact variant.
+**Rule:** ALWAYS use the non-compact `SeverityBadge` where the severity word must be visible (diff row badges) — because compact is icon-only and tests asserting the word fail.
+**Evidence:** `FindingCard/FindingCard.tsx` → `<SeverityBadge … compact />` | test `DiffTab.test.tsx` severity-word assertion
+
 ## Recurring Errors & Fixes
 
 ### 2026-11-22 — "borderColor … conflicting borderLeftColor" warning in FindingsPanel tests is pre-existing
@@ -214,6 +251,10 @@ actionable cold.
 - 2026-11-26 — Conventions Extractor stage 3 client (AgentSuggestionsDialog after create / merge via ?suggest=1, after MergeConflictsDialog; useLinkAgentSkill; skill delete/rename invalidate conventions): 262 tests green; see "Invalidating the suggestions list after each link empties the open dialog"
 
 - 2026-11-27 — Skills safety UI + import tabs (card delete, rejected conventions hidden, SkillSafety banner/yellow highlight/Save gating, Add skill dialog Create · From file · Import from URL, agent suggestions act per row): client 299 green; see "jsdom has no Blob.text(): read files with FileReader"
+
+- 2026-12-02 — Smart Diff Stage 1 client (19 diff-viewer characterization tests green on unchanged code, AD6 wordless slots + 6 tests): client 331 tests green; see "Wrap diff-viewer tests via render's wrapper option"
+
+- 2026-12-02 — Smart Diff Stage 2 client (S3: smart/original order, 5 groups, counters from usePrReviews, inline FindingCard, shared toggle, SHA gate; 342 unit tests green): done; see "Group-level expand-all needs FileCard, not DiffViewer"
 
 ## Open Questions
 

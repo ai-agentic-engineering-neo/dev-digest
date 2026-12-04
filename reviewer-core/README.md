@@ -42,6 +42,13 @@ Exported from `src/index.ts`: `assemblePrompt` / `wrapUntrusted` (prompt),
 `reduce`. Contracts (`Review`, `Finding`, `Verdict`, …) come from
 `@devdigest/shared`.
 
+Smart Diff (`src/smart-diff/`, re-exported from `src/index.ts`) is pure and makes no
+LLM call. `classifyFile(path)` returns the file's role (`core`, `tests`, `wiring`,
+`docs` or `boilerplate`) from the path alone; the first match wins, in the order
+boilerplate → tests → wiring → docs → core. `buildSmartDiff(files, { headSha, findingLines })`
+groups files by role in display order (core → tests → wiring → docs → boilerplate),
+with churn descending then path ascending inside each group.
+
 ## Testing
 
 `npm test` (vitest) — hermetic units with a stubbed `LLMProvider`: prompt

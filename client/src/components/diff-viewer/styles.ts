@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Line } from "./helpers";
+import type { LineTone } from "./types";
 
 /** Co-located styles for the DiffViewer (extracted from inline styles). */
 export const s = {
@@ -57,6 +58,14 @@ export const s = {
     userSelect: "none",
     flexShrink: 0,
   } satisfies CSSProperties,
+  lineBadge: {
+    display: "inline-flex",
+    alignItems: "center",
+    alignSelf: "center",
+    marginLeft: "auto",
+    paddingRight: 8,
+    flexShrink: 0,
+  } satisfies CSSProperties,
   lineText: {
     flex: 1,
     whiteSpace: "pre-wrap",
@@ -89,4 +98,16 @@ export function lineSignFor(kind: Line["kind"]): CSSProperties {
     color: kind === "add" ? "var(--code-add-text)" : kind === "del" ? "var(--code-del-text)" : "var(--text-muted)",
     flexShrink: 0,
   };
+}
+
+/** Left stripe colour per tone (inset shadow: no layout shift). */
+const TONE_STRIPE: Record<LineTone, string> = {
+  CRITICAL: "var(--crit)",
+  WARNING: "var(--warn)",
+  SUGGESTION: "var(--sugg)",
+  INFO: "var(--info)",
+};
+
+export function toneStripeFor(tone: LineTone): CSSProperties {
+  return { boxShadow: `inset 3px 0 0 ${TONE_STRIPE[tone]}` };
 }

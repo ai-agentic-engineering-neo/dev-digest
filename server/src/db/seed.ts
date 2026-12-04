@@ -110,6 +110,8 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
         branch: 'feat/rate-limit-public',
         base: 'main',
         headSha: 'a1b2c3d4e5f6',
+        // The seeded files belong to the seeded head: Smart Diff's revision gate needs this proof.
+        filesHeadSha: 'a1b2c3d4e5f6',
         additions: 247,
         deletions: 38,
         filesCount: 9,
@@ -146,6 +148,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
           'Solid middleware approach, but a Stripe secret key is committed in plaintext and the user-list endpoint introduces an N+1 query under the new limiter.',
         score: 61,
         model: 'seed',
+        headSha: 'a1b2c3d4e5f6',
       })
       .returning();
 

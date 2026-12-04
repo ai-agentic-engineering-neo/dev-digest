@@ -23,6 +23,8 @@ export async function insertReview(
     summary: string | null;
     score: number | null;
     model: string | null;
+    /** Revision the review analysed (see AD5.4); NULL = unproven. */
+    headSha?: string | null;
   },
 ): Promise<ReviewRow> {
   const [row] = await db.insert(t.reviews).values(values).returning();

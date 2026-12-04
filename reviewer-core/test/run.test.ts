@@ -135,6 +135,23 @@ describe('reviewPullRequest (engine)', () => {
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((s) => s === 'sess-abc')).toBe(true);
   });
+  it('passes the derived intent into every prompt and the trace assembly (M3)', async () => {
+    const llm = new MockLLMProvider('openai', { structured: fixture });
+    const diff = await new MockGitClient().diff();
+    const intent = { intent: 'Add rate limiting', in_scope: ['middleware'], out_of_scope: ['auth'] };
+    const outcome = await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm, intent });
+    const req = llm.calls.find((c) => c.method === 'completeStructured')!.req as {
+      messages: { content: string }[];
+    };
+    const user = req.messages[1]!.content;
+    expect(user).toContain('## PR intent (derived, unverified)');
+    expect(user).toContain('<untrusted source="pr-intent">');
+    expect(outcome.assembly.intent).toContain('Intent: Add rate limiting');
+
+    const plain = await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm: new MockLLMProvider('openai', { structured: fixture }) });
+    expect(plain.assembly.intent ?? null).toBeNull();
+  });
+
   describe('run cost (M1 cost badge)', () => {
     const TWO_FILES =
       'diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,1 +1,2 @@\n a\n+b\n' +

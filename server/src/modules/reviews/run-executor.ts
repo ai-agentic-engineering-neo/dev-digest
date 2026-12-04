@@ -8,6 +8,7 @@ import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './reposit
 import { REVIEW_STRATEGY } from './constants.js';
 import { taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
+import type { DerivedIntent, IntentDeriver, IntentProgress } from '../intent/index.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -47,6 +48,8 @@ export class ReviewRunExecutor {
     private container: Container,
     private repo: ReviewRepository,
     private agents: Container['agentsRepo'],
+    /** M3 — derives (or reuses) the PR intent before the agents; null = skip. */
+    private intent: IntentDeriver | null = null,
   ) {}
 
   /**
@@ -106,6 +109,10 @@ export class ReviewRunExecutor {
     }
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
+    // M3 — intent is shared pre-work (one derivation for every agent) and
+    // best-effort: it can never fail the runs.
+    const intent = await this.deriveIntent(workspaceId, pull.id, runLog);
+
     for (const { agent, runId } of jobs) {
       const agentStart = Date.now();
       logger?.info(
@@ -113,7 +120,7 @@ export class ReviewRunExecutor {
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog);
+        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, intent);
         logger?.info(
           {
             runId,
@@ -146,6 +153,7 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     runId: string,
     parentLog: RunLogger,
+    intent: DerivedIntent | null,
   ): Promise<RunOutcome> {
     const start = Date.now();
     // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
@@ -213,6 +221,9 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        // M3 — derived intent (untrusted; reviewer-core wraps it). Omitted
+        // when derivation was skipped or failed → prompt unchanged.
+        ...(intent ? { intent: intent.record } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
@@ -283,7 +294,7 @@ export class ReviewRunExecutor {
         })),
         raw_output: outcome.raw,
         memory_pulled: [],
-        specs_read: [],
+        specs_read: intent?.specsRead ?? [],
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),
@@ -338,6 +349,34 @@ export class ReviewRunExecutor {
         .catch(() => undefined);
       this.container.runBus.complete(runId);
       throw err;
+    }
+  }
+
+  /**
+   * M3 — the `Deriving PR intent` step. Never throws: the deriver is
+   * best-effort by contract, and anything unexpected is caught here too.
+   */
+  private async deriveIntent(
+    workspaceId: string,
+    prId: string,
+    runLog: RunLogger,
+  ): Promise<DerivedIntent | null> {
+    if (!this.intent) return null;
+    const deriver = this.intent;
+    const progress: IntentProgress = {
+      info: (m) => runLog.info(m),
+      tool: (m) => runLog.tool(m),
+      result: (m) => runLog.result(m),
+      // The Live Log has no warn level; a missing intent is not a run error.
+      warn: (m) => runLog.info(m),
+    };
+    try {
+      return await runLog.step('Deriving PR intent', () => deriver.deriveForReview(workspaceId, prId, progress), {
+        kind: 'tool',
+      });
+    } catch (err) {
+      runLog.info(`Intent unavailable — continuing without it (${(err as Error).message})`);
+      return null;
     }
   }
 

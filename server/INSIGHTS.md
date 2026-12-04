@@ -11,6 +11,7 @@ when the file passes ~200 entries.
 ## What Works
 
 ## What Doesn't Work
+- 2026-12-04 · NEVER rely on `overrides.llm`/`git` alone in a `*.it.test.ts` that triggers a review run because `Container` falls back to the developer's real `~/.devdigest/secrets.json` (`LocalSecretsProvider`) for any un-mocked provider or `container.github()`. Since M3, every review derives intent via `review_intent` (anthropic) and `getIssue`, so such tests silently call real Anthropic/GitHub with the local key (reviews.it went 2.7 s → 12.9 s). Add `secrets: new MockSecretsProvider()` + `github: new MockGitHubClient()`, or run with `HOME=<empty dir>` — evidence: server/test/reviews.it.test.ts (appWith), server/src/platform/container.ts (buildLlm)
 
 ## Codebase Patterns
 - 2026-11-27 · PR-list `cost_usd` is the TOTAL of every agent_run on the PR, not the latest round. The user corrected this: they want cumulative spend, and every re-run adds to it. Deleting a run from the timeline removes it from the total. Findings in the list still use the latest round (newest review per agent) — evidence: server/src/modules/pulls/cost.ts (totalRunCost), server/src/modules/pulls/findings-summary.ts

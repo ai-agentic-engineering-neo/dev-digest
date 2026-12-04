@@ -87,6 +87,23 @@ function gitAt(baseDir: string): SimpleGit {
   return simpleGit({ baseDir, allowEnvironment: ALLOWED_GIT_ENV, allowConfig: ALLOWED_GIT_CONFIG });
 }
 
+/**
+ * A repo-relative path safe to pass as `<ref>:<path>`: no absolute path, no
+ * `..`/`.` segment, no URL scheme or drive letter, no backslash/NUL/colon, no
+ * leading `-`.
+ */
+export function isSafeRelativePath(path: string): boolean {
+  if (path.length === 0 || path.length > 1024) return false;
+  if (path.startsWith('/') || path.startsWith('-')) return false;
+  if (/[\\\0:]/.test(path)) return false;
+  return path.split('/').every((seg) => seg.length > 0 && seg !== '.' && seg !== '..');
+}
+
+/** A commit SHA or ref name: no leading `-`, no `..`, no spaces/control chars. */
+export function isSafeRef(ref: string): boolean {
+  return /^[A-Za-z0-9_][A-Za-z0-9_./-]{0,254}$/.test(ref) && !ref.includes('..');
+}
+
 function isPlainSegment(s: string): boolean {
   return (
     s.length > 0 && s !== '.' && s !== '..' && !s.includes('/') && !s.includes('\\') && !s.includes('\0')
@@ -273,6 +290,15 @@ export class SimpleGitClient implements GitClient {
       throw new Error(`Path escapes the repository checkout: ${path}`);
     }
     return readFile(target, 'utf8');
+  }
+
+  async readFileAt(repo: RepoRef, ref: string, path: string): Promise<string> {
+    // The path/ref come from author-controlled text (PR body): validate both,
+    // then read the blob from the object store — never the working tree, so
+    // symlinks in the clone are not followed.
+    if (!isSafeRelativePath(path)) throw new Error(`Unsafe repository path: ${path}`);
+    if (!isSafeRef(ref)) throw new Error(`Unsafe git ref: ${ref}`);
+    return this.git(repo).raw(['show', `${ref}:${path}`]);
   }
 }
 

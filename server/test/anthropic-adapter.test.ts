@@ -43,6 +43,24 @@ describe('AnthropicProvider model-aware params', () => {
     expect(rejectsSampling('claude-3-5-haiku-latest')).toBe(false);
   });
 
+  it('claude-haiku-5-5 (M3 intent default): forced tool_choice, no sampling params', async () => {
+    expect(rejectsForcedToolChoice('claude-haiku-5-5')).toBe(false);
+    expect(rejectsSampling('claude-haiku-5-5')).toBe(true);
+    create.mockResolvedValueOnce(toolUseResponse({ verdict: 'approve' }));
+    await new AnthropicProvider('k').completeStructured({
+      model: 'claude-haiku-5-5',
+      schema: Out,
+      schemaName: 'Out',
+      messages: [{ role: 'user', content: 'x' }],
+      temperature: 0.1,
+    });
+    const body = create.mock.calls[0]![0];
+    expect(body.tool_choice).toEqual({ type: 'tool', name: 'Out' });
+    expect(body).not.toHaveProperty('temperature');
+    expect(body).not.toHaveProperty('top_p');
+    expect(body).not.toHaveProperty('top_k');
+  });
+
   it('Opus 5.5: auto tool_choice, no temperature, bigger token cap, steering instruction', async () => {
     create.mockResolvedValue(toolUseResponse({ verdict: 'approve' }));
     const res = await run('claude-opus-5-5');

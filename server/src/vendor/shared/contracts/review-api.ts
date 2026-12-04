@@ -56,9 +56,28 @@ export const ReviewRunResponse = z.object({
 });
 export type ReviewRunResponse = z.infer<typeof ReviewRunResponse>;
 
-/** Intent persisted for a PR (the Intent plus the pr_id it scopes). */
-export const PrIntentRecord = Intent.extend({ pr_id: z.string() });
+/**
+ * Intent persisted for a PR (the Intent plus the pr_id it scopes). M3 adds the
+ * derivation metadata; `stale` = the PR head moved since it was derived.
+ */
+export const PrIntentRecord = Intent.extend({
+  pr_id: z.string(),
+  head_sha: z.string().nullish(),
+  stale: z.boolean().nullish(),
+  provider: z.string().nullish(),
+  model: z.string().nullish(),
+  tokens_in: z.number().int().nullish(),
+  tokens_out: z.number().int().nullish(),
+  cost_usd: z.number().nullish(),
+  derived_at: z.string().nullish(),
+});
 export type PrIntentRecord = z.infer<typeof PrIntentRecord>;
+
+/** Body of `POST /pulls/:id/intent/derive`; `force` skips the cache. */
+export const DeriveIntentInput = z.object({
+  force: z.boolean().optional(),
+});
+export type DeriveIntentInput = z.infer<typeof DeriveIntentInput>;
 
 /** Smart-diff response for a PR (the SmartDiff). */
 export const SmartDiffResponse = SmartDiff;

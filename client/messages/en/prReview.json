@@ -160,5 +160,38 @@
     "runHeading": "{count, plural, one {# finding in this run} other {# findings in this run}}",
     "more": "+{count} more on the PR page",
     "label": "{critical} critical, {warning} warning, {suggestion} suggestion — hover for details"
+  },
+  "intent": {
+    "title": "Intent",
+    "rederive": "Recompute",
+    "derive": "Derive intent",
+    "empty": "No intent yet — derived automatically on next review",
+    "stale": "Outdated — head changed",
+    "lowBanner": "Inferred from branch & commits — no description, issue or spec. Treat as a weak hint.",
+    "inScope": "In scope",
+    "outOfScope": "Out of scope",
+    "riskAreas": "Risk areas",
+    "sources": "Sources",
+    "notFetched": "not fetched",
+    "unreachable": "unreachable",
+    "forSha": "for {sha}",
+    "confidenceBadge": "{level} {score}",
+    "confidence": {
+      "high": "high",
+      "medium": "medium",
+      "low": "low"
+    },
+    "loadError": "Couldn’t load the intent.",
+    "deriveError": "Couldn’t derive the intent: {message}",
+    "sourceKinds": {
+      "title": "title",
+      "description": "description",
+      "issue": "issue",
+      "spec": "spec",
+      "plan": "plan",
+      "branch": "branch",
+      "commits": "commits",
+      "files": "changed files"
+    }
   }
 }

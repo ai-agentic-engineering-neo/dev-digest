@@ -4,7 +4,13 @@ import { waitForPrRuns } from './helpers/runs.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
-import { MockLLMProvider, MockEmbedder, MockGitClient } from '../src/adapters/mocks.js';
+import {
+  MockLLMProvider,
+  MockEmbedder,
+  MockGitClient,
+  MockGitHubClient,
+  MockSecretsProvider,
+} from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
 import type { Review } from '@devdigest/shared';
@@ -115,6 +121,10 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
       config: config(),
       db: pg.handle.db,
       overrides: {
+        // M3: every review now derives intent (GitHub issue + review_intent
+        // model). Empty secrets + a GitHub mock keep it off real APIs.
+        secrets: new MockSecretsProvider(),
+        github: new MockGitHubClient(),
         embedder: new MockEmbedder(),
         git: new MockGitClient({ diff: DIFF }),
         llm: {
@@ -295,6 +305,107 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     // The replay buffer should contain our log lines as SSE `data:` frames.
     expect(sse.payload).toContain('Starting review');
     expect(sse.payload).toContain('Citation grounding');
+    await app.close();
+  });
+
+  // ---- M3 — intent before the review ------------------------------------
+  const INTENT = {
+    intent: 'Add rate limiting to the public API.',
+    in_scope: ['Rate-limit middleware'],
+    out_of_scope: ['Authentication changes'],
+    risk_areas: [{ kind: 'config', label: 'New config key' }],
+    self_confidence: 0.8,
+    basis: 'issue #471 + spec',
+  };
+
+  function appWithIntent(intentLlm: MockLLMProvider | null) {
+    return buildApp({
+      config: config(),
+      db: pg.handle.db,
+      overrides: {
+        // Empty secrets: an un-mocked provider fails with "key not configured"
+        // instead of reaching a real API with a developer's local key.
+        secrets: new MockSecretsProvider(),
+        embedder: new MockEmbedder(),
+        git: new MockGitClient({ diff: DIFF, files: { 'docs/rate-limit.md': '# Rate limiting spec' } }),
+        github: new MockGitHubClient(),
+        llm: {
+          openai: new MockLLMProvider('openai', { structured: REVIEW_FIXTURE }),
+          ...(intentLlm ? { openrouter: intentLlm } : {}),
+        },
+      },
+    });
+  }
+
+  async function runOnce(app: Awaited<ReturnType<typeof appWithIntent>>, prId: string, agentId: string, expected: number) {
+    const body = (
+      await app.inject({ method: 'POST', url: `/pulls/${prId}/review`, payload: { agentId } })
+    ).json();
+    await waitForPrRuns(pg.handle.db, prId, { expected });
+    const runId = body.runs[0].run_id as string;
+    const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+    const [run] = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.id, runId));
+    return { trace, run: run! };
+  }
+
+  it('M3: derives the intent before the agents, shows it in the prompt + trace, reuses it on the next run', async () => {
+    const intentLlm = new MockLLMProvider('anthropic', { structuredBySchema: { IntentDerivation: INTENT } });
+    const app = await appWithIntent(intentLlm);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    await pg.handle.db
+      .update(t.pullRequests)
+      .set({ body: 'Add rate limiting. Closes #471. Spec: docs/rate-limit.md' })
+      .where(eq(t.pullRequests.id, pr.id));
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'IntentAgent', provider: 'openai', model: 'gpt-4.1', system_prompt: 's' },
+      })
+    ).json();
+
+    const first = await runOnce(app, pr.id, agent.id, 1);
+    expect(first.run.error ?? null).toBeNull();
+    expect(first.run.status).toBe('done');
+    expect(first.trace.prompt_assembly.intent).toContain('Intent: Add rate limiting to the public API.');
+    expect(first.trace.prompt_assembly.user).toContain('## PR intent (derived, unverified)');
+    expect(first.trace.prompt_assembly.user).toContain('<untrusted source="pr-intent">');
+    expect(first.trace.specs_read).toEqual(['docs/rate-limit.md']);
+    const msgs = first.trace.log.map((l: { msg: string }) => l.msg);
+    expect(msgs).toContain('Deriving PR intent…');
+    expect(msgs.some((m: string) => m.startsWith('Intent: high (0.80) via'))).toBe(true);
+
+    const intent = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/intent` })).json();
+    expect(intent).toMatchObject({ confidence: 'high', stale: false, model: 'anthropic/claude-haiku-5.5' });
+
+    const second = await runOnce(app, pr.id, agent.id, 2);
+    expect(second.run.status).toBe('done');
+    expect(intentLlm.calls.filter((c) => c.method === 'completeStructured')).toHaveLength(1);
+    expect(second.trace.log.some((l: { msg: string }) => l.msg.startsWith('Intent reused from cache'))).toBe(true);
+    expect(second.trace.prompt_assembly.intent).toContain('Add rate limiting to the public API.');
+    await app.close();
+  });
+
+  it('M3: a failing intent derivation never fails the review run', async () => {
+    // No anthropic provider + empty secrets → "ANTHROPIC_API_KEY is not configured".
+    const app = await appWithIntent(null);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'NoIntentAgent', provider: 'openai', model: 'gpt-4.1', system_prompt: 's' },
+      })
+    ).json();
+    const { trace, run } = await runOnce(app, pr.id, agent.id, 1);
+    expect(run.status).toBe('done');
+    expect(run.error ?? null).toBeNull();
+    expect(trace.prompt_assembly.intent ?? null).toBeNull();
+    expect(trace.prompt_assembly.user).not.toContain('## PR intent');
+    expect(trace.specs_read).toEqual([]);
+    expect(
+      trace.log.some((l: { msg: string }) => l.msg.startsWith('Intent unavailable — continuing without it')),
+    ).toBe(true);
     await app.close();
   });
 

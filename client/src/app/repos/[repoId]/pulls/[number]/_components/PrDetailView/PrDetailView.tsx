@@ -20,6 +20,7 @@ import {
   useDeleteRun,
   useInvalidatePrRuns,
 } from "@/lib/hooks/reviews";
+import { useInvalidatePrIntent } from "@/lib/hooks/intent";
 import { useActiveRepo, useRepoNotFound } from "@/lib/repo-context";
 import { ApiError } from "@/lib/api";
 import { githubPrUrl } from "@/lib/github-urls";
@@ -49,6 +50,7 @@ export function PrDetailView() {
   const deleteRun = useDeleteRun(prId);
   const cancel = useCancelRun();
   const invalidateRuns = useInvalidatePrRuns(prId);
+  const invalidateIntent = useInvalidatePrIntent(prId);
   const liveRunIds = (activeRuns ?? []).map((r) => r.run_id);
   const reviewRunning = liveRunIds.length > 0;
 
@@ -120,7 +122,7 @@ export function PrDetailView() {
       />
 
       <div style={s.body}>
-        {tab === "overview" && <OverviewTab prBody={pr.body} />}
+        {tab === "overview" && <OverviewTab prId={prId} headSha={pr.head_sha} prBody={pr.body} />}
 
         {tab === "findings" && (
           <FindingsTab
@@ -141,6 +143,8 @@ export function PrDetailView() {
             onRunDone={() => {
               invalidateRuns.activeRuns();
               invalidateRuns.history();
+              // The run derived (or reused) the PR intent before its agents.
+              invalidateIntent();
               refetchReviews();
             }}
           />

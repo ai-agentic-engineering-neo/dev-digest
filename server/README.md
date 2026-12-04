@@ -70,6 +70,7 @@ flowchart TB
   end
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
+    intent["intent (M3)<br/>/pulls/:id/intent · /pulls/:id/intent/derive"]
   end
   subgraph Agents["Agents & skills"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
@@ -130,6 +131,15 @@ What the reviewer actually sends to the model is assembled in
   demo / test / not for production / do not flag" never descope the review — real
   defects are reported at full severity regardless. We deliberately do **not**
   keyword-scan untrusted text (a denylist only catches one phrasing).
+- **Intent comes first (M3).** Before the agents run, a `Deriving PR intent`
+  step (`modules/intent/`) classifies the PR's purpose with the cheap
+  `review_intent` model (default `openrouter` / `anthropic/claude-haiku-5.5`) from the title,
+  description, linked same-repo issues and spec/plan files read at the head SHA.
+  It is cached per head SHA + inputs, never fails the run, and reaches each agent
+  as `## PR intent (derived, unverified)` — wrapped as untrusted, behind a rule
+  that intent may only flag scope creep, never lower severity or drop findings.
+  External URLs, cross-repo issues and Jira keys are recorded, never fetched.
+  See `specs/M3-intent-layer.md`.
 - **Grounding is mandatory.** Every finding must cite a line that exists in the
   diff or it is dropped (`groundFindings`), and the score is recomputed from the
   surviving findings — the model's self-reported score is ignored.

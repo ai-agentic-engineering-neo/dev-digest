@@ -38,12 +38,19 @@ export function SettingsModels() {
 
       {FEATURE_MODELS.map((f) => {
         const current = chosen[f.id]?.model ?? f.defaultModel;
+        const currentProvider = chosen[f.id]?.provider ?? f.defaultProvider;
         const isDefault = !chosen[f.id];
         // Ensure the current value is selectable even if it isn't in the live
-        // OpenRouter list (e.g. an OpenAI registry default, or an empty list).
+        // OpenRouter list (e.g. a direct OpenAI/Anthropic choice, or an empty
+        // list) — label it with its provider so the active model is clear.
         const options = baseOptions.some((o) => (typeof o === "string" ? o : o.value) === current)
           ? baseOptions
-          : [current, ...baseOptions];
+          : [
+              currentProvider === "openrouter"
+                ? current
+                : { value: current, label: `${currentProvider}/${current}` },
+              ...baseOptions,
+            ];
         return (
           <div key={f.id} style={s.row}>
             <FormField

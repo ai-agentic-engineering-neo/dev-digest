@@ -224,6 +224,13 @@ export interface GitClient {
   blame(repo: RepoRef, path: string): Promise<BlameLine[]>;
   log(repo: RepoRef, path?: string): Promise<GitCommit[]>;
   readFile(repo: RepoRef, path: string): Promise<string>;
+  /**
+   * Read a repo-relative file as it exists at commit/ref `ref`
+   * (`git show <ref>:<path>`), independent of the working tree. Rejects
+   * absolute paths, `..` segments, URL schemes and option-like input; throws
+   * when the path does not exist at that ref.
+   */
+  readFileAt(repo: RepoRef, ref: string, path: string): Promise<string>;
   clonePathFor(repo: RepoRef): string;
 }
 

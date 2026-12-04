@@ -16,6 +16,8 @@ export {
   assemblePrompt,
   wrapUntrusted,
   renderSkillBlock,
+  renderIntentBlock,
+  INTENT_INSTRUCTION,
   SKILLS_SECTION_HEADER,
   type PromptSkill,
   type PromptParts,

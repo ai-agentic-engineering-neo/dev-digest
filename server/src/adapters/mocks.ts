@@ -294,6 +294,15 @@ export class MockGitClient implements GitClient {
   async readFile(_repo: RepoRef, path: string): Promise<string> {
     return this.opts.files?.[path] ?? '';
   }
+  /** Every `readFileAt` call, so tests can assert which ref/path was read. */
+  public readsAt: { ref: string; path: string }[] = [];
+  async readFileAt(_repo: RepoRef, ref: string, path: string): Promise<string> {
+    this.readsAt.push({ ref, path });
+    const content = this.opts.files?.[path];
+    // Like `git show`, a path missing at the ref is an error (not '').
+    if (content === undefined) throw new Error(`fatal: path '${path}' does not exist in '${ref}'`);
+    return content;
+  }
 }
 
 // ---------- Mock CodeIndex ----------

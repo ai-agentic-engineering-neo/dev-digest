@@ -16,6 +16,7 @@ import {
   Settings,
   Repo,
   PrDetail,
+  PrIntentRecord,
 } from '@devdigest/shared';
 
 /**
@@ -173,6 +174,38 @@ describe('AI contracts parse fixtures', () => {
   it('RunTrace stats without cost_usd still parse (traces persisted before M1)', () => {
     const stats = RunStats.parse({ duration_ms: 1, tokens_in: 1, tokens_out: 1, findings: 0, grounding: '0/0' });
     expect(stats.cost_usd).toBeUndefined();
+  });
+});
+
+describe('M3 intent contracts', () => {
+  it('an Intent stored before M3 (no confidence/sources/risk areas) still parses', () => {
+    const old = { intent: 'Add rate limiting', in_scope: ['middleware'], out_of_scope: [] };
+    expect(Intent.parse(old)).toEqual(old);
+    expect(PrIntentRecord.parse({ ...old, pr_id: 'p1' }).stale ?? null).toBeNull();
+  });
+
+  it('an M3 Intent + PrIntentRecord round-trips its new fields', () => {
+    const rec = PrIntentRecord.parse({
+      pr_id: 'p1',
+      intent: 'Add rate limiting',
+      in_scope: ['middleware'],
+      out_of_scope: ['auth'],
+      risk_areas: [{ kind: 'dependency', label: 'New dependency: ioredis' }],
+      confidence: 'medium',
+      confidence_score: 0.62,
+      sources: [{ kind: 'issue', ref: '#12', status: 'used' }],
+      head_sha: 'a1b2c3d',
+      stale: false,
+      provider: 'anthropic',
+      model: 'claude-haiku-5-5',
+      tokens_in: 1200,
+      tokens_out: 90,
+      cost_usd: null,
+      derived_at: '2026-12-01T00:00:00.000Z',
+    });
+    expect(rec.confidence).toBe('medium');
+    expect(rec.sources?.[0]?.status).toBe('used');
+    expect(() => Intent.parse({ intent: 'x', in_scope: [], out_of_scope: [], confidence: 'certain' })).toThrow();
   });
 });
 

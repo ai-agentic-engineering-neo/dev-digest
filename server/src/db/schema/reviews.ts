@@ -66,6 +66,27 @@ export const prIntent = pgTable('pr_intent', {
   intent: text('intent').notNull(),
   inScope: jsonb('in_scope').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   outOfScope: jsonb('out_of_scope').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  // M3 — derivation metadata (add-only; rows written before M3 keep defaults/nulls).
+  riskAreas: jsonb('risk_areas')
+    .$type<{ kind: string; label: string }[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+  sources: jsonb('sources')
+    .$type<{ kind: string; ref: string; status: string; note?: string | null }[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+  confidence: text('confidence'),
+  confidenceScore: doublePrecision('confidence_score'),
+  /** PR head the intent was derived for — a moved head marks it stale. */
+  headSha: text('head_sha'),
+  /** FNV-1a of the derivation inputs (cache key together with head + model). */
+  inputsHash: text('inputs_hash'),
+  provider: text('provider'),
+  model: text('model'),
+  tokensIn: integer('tokens_in'),
+  tokensOut: integer('tokens_out'),
+  costUsd: doublePrecision('cost_usd'),
+  derivedAt: timestamp('derived_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const prBrief = pgTable('pr_brief', {

@@ -22,6 +22,7 @@ const PRICING: Record<string, Price> = {
   'text-embedding-3-small': { in: 0.02, out: 0 },
   // Anthropic
   'claude-opus-5-5': { in: 4.0, out: 20.0 },
+  'claude-haiku-5-5': { in: 0.1, out: 0.5 }, // prompts ≤ 100K tokens
   'claude-3-5-sonnet-latest': { in: 3.0, out: 15.0 },
   'claude-3-5-haiku-latest': { in: 0.8, out: 4.0 },
   'claude-3-opus-latest': { in: 15.0, out: 75.0 },
@@ -30,6 +31,7 @@ const PRICING: Record<string, Price> = {
   // Unknown slugs fall through to null cost (explicitly flagged), which is safe.
   'z-ai/glm-4.7-flash': { in: 0, out: 0 }, // free baseline for evals
   'deepseek/deepseek-v4-flash': { in: 0.14, out: 0.28 },
+  'anthropic/claude-haiku-5.5': { in: 0.1, out: 0.5 }, // M3 intent default via OpenRouter (prompts ≤ 100K)
   'z-ai/glm-4.7-flashx': { in: 0.15, out: 0.4 },
   'minimax/minimax-m2.5': { in: 0.3, out: 1.2 },
   'z-ai/glm-5.1': { in: 0.6, out: 2.2 },

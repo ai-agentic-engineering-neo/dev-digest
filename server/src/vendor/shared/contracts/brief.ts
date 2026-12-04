@@ -6,10 +6,54 @@ import { z } from 'zod';
  */
 
 // ---- Intent ----
+/** How much evidence backs a derived intent (M3). */
+export const IntentConfidence = z.enum(['high', 'medium', 'low']);
+export type IntentConfidence = z.infer<typeof IntentConfidence>;
+
+/** Where an intent input came from (M3). */
+export const IntentSourceKind = z.enum([
+  'title',
+  'description',
+  'issue',
+  'spec',
+  'plan',
+  'branch',
+  'commits',
+  'files',
+]);
+export type IntentSourceKind = z.infer<typeof IntentSourceKind>;
+
+/**
+ * used = read in full · truncated = read partially (size cap / diff fallback) ·
+ * unreachable = referenced but could not be read · not_fetched = recorded only
+ * (external URL, cross-repo issue, Jira key).
+ */
+export const IntentSourceStatus = z.enum(['used', 'truncated', 'unreachable', 'not_fetched']);
+export type IntentSourceStatus = z.infer<typeof IntentSourceStatus>;
+
+export const IntentSource = z.object({
+  kind: IntentSourceKind,
+  ref: z.string(),
+  status: IntentSourceStatus,
+  note: z.string().nullish(),
+});
+export type IntentSource = z.infer<typeof IntentSource>;
+
+export const IntentRiskArea = z.object({
+  kind: z.string(),
+  label: z.string(),
+});
+export type IntentRiskArea = z.infer<typeof IntentRiskArea>;
+
+// M3 fields are nullish so intents stored before M3 (and PrBrief docs) parse.
 export const Intent = z.object({
   intent: z.string(),
   in_scope: z.array(z.string()),
   out_of_scope: z.array(z.string()),
+  risk_areas: z.array(IntentRiskArea).nullish(),
+  confidence: IntentConfidence.nullish(),
+  confidence_score: z.number().min(0).max(1).nullish(),
+  sources: z.array(IntentSource).nullish(),
 });
 export type Intent = z.infer<typeof Intent>;
 

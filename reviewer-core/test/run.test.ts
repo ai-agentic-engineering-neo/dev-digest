@@ -169,4 +169,27 @@ describe('reviewPullRequest (engine)', () => {
     expect(outcome.costUsd).toBeNull();
     expect(outcome.tokensIn).toBeGreaterThan(0);
   });
+
+  it('M2 skills: forwards SkillBlocks into the user message, in order', async () => {
+    const llm = new MockLLMProvider('openai', { structured: fixture });
+    const diff = await new MockGitClient().diff();
+    const outcome = await reviewPullRequest({
+      systemPrompt: 'test quality reviewer',
+      model: 'gpt-4.1',
+      diff,
+      llm,
+      skills: [
+        { name: 'uncovered-branches', description: 'Flag branches when untested.', body: 'UB-BODY' },
+        { name: 'flaky-tests', body: 'FT-BODY' },
+      ],
+    });
+    const req = llm.calls.find((c) => c.method === 'completeStructured')!.req as {
+      messages: { role: string; content: string }[];
+    };
+    const user = req.messages.find((m) => m.role === 'user')!.content;
+    expect(user).toContain(
+      '## Skills / rules\n### Skill: uncovered-branches\n> Flag branches when untested.\n\nUB-BODY\n\n### Skill: flaky-tests\n\nFT-BODY',
+    );
+    expect(outcome.assembly.skills).toContain('### Skill: flaky-tests');
+  });
 });

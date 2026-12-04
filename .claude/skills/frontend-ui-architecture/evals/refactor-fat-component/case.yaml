@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: refactor-fat-component
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  ReviewSummary is split into a component folder (ReviewSummary/ with ReviewSummary.tsx
+  and a one-line index.ts). Data loading moves out of the component into a named TanStack
+  Query hook built on the existing api client (no fetch/useEffect in the component, no
+  NEXT_PUBLIC_API_BASE in the component). Domain rules (blocking check, severity ordering)
+  become pure functions without React imports; generic formatting (cost, duration) is a
+  pure helper; magic values (severity order, colors) go to constants. Derived state is no
+  longer synced with useEffect. The summary explains where each piece went and why.

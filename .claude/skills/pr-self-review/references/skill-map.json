@@ -1,0 +1,129 @@
+{
+  "_doc": "Routing for pr-self-review. Every skill in .claude/skills must appear in routes or excludedSkills, or `collect` fails. Globs: ** any depth, * one segment, {a,b} alternatives. contentTriggers are regexes run on the ADDED lines of files matching triggerPaths (default: code files).",
+  "version": 1,
+  "defaults": { "model": "sonnet" },
+  "batch": { "maxFiles": 15, "maxDiffChars": 60000 },
+  "excludeFiles": [
+    "**/pnpm-lock.yaml",
+    "**/package-lock.json",
+    "**/yarn.lock",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.next/**",
+    "**/coverage/**",
+    "server/clones/**",
+    "client/src/vendor/shared/**",
+    "server/src/db/migrations/meta/**",
+    ".claude/skills/**",
+    "**/*.snap",
+    "**/*.{png,jpg,jpeg,gif,svg,ico,webp,woff,woff2}"
+  ],
+  "excludedSkills": {
+    "pr-self-review": "this skill",
+    "engineering-insights": "writes INSIGHTS.md, does not review code",
+    "mermaid-diagram": "diagram authoring, not review"
+  },
+  "routes": [
+    {
+      "skill": "frontend-ui-architecture",
+      "paths": ["client/src/**/*.{ts,tsx}"],
+      "excludePaths": ["client/src/vendor/**", "**/*.test.{ts,tsx}", "**/*.d.ts"]
+    },
+    {
+      "skill": "react-best-practices",
+      "paths": ["client/src/**/*.tsx", "client/src/**/use*.ts", "client/src/**/hooks/**/*.ts"],
+      "excludePaths": ["**/*.test.{ts,tsx}"]
+    },
+    {
+      "skill": "next-best-practices",
+      "paths": ["client/src/app/**/*.{ts,tsx}", "client/src/middleware.ts", "client/middleware.ts", "client/next.config.*"],
+      "excludePaths": ["**/*.test.{ts,tsx}"]
+    },
+    {
+      "skill": "react-testing-library",
+      "paths": ["client/**/*.test.{ts,tsx}"]
+    },
+    {
+      "skill": "onion-architecture",
+      "model": "opus",
+      "paths": ["server/src/**/*.ts", "reviewer-core/src/**/*.ts"],
+      "excludePaths": ["**/*.test.ts", "server/src/db/migrations/**"]
+    },
+    {
+      "skill": "fastify-best-practices",
+      "paths": [
+        "server/src/app.ts",
+        "server/src/server.ts",
+        "server/src/index.ts",
+        "server/src/**/routes.ts",
+        "server/src/**/routes/**/*.ts",
+        "server/src/**/http/**/*.ts",
+        "server/src/platform/**/*.ts"
+      ],
+      "excludePaths": ["**/*.test.ts"],
+      "contentTriggers": ["from ['\"]fastify['\"]", "fastify-plugin", "@fastify/"],
+      "triggerPaths": ["server/src/**/*.ts"]
+    },
+    {
+      "skill": "drizzle-orm-patterns",
+      "paths": [
+        "server/src/db/**/*.ts",
+        "server/src/**/repository.ts",
+        "server/src/**/*.repository.ts",
+        "server/src/**/infrastructure/**/*.ts"
+      ],
+      "excludePaths": ["**/*.test.ts", "server/src/db/migrations/**"],
+      "contentTriggers": ["drizzle-orm"],
+      "triggerPaths": ["server/src/**/*.ts"]
+    },
+    {
+      "skill": "postgresql-table-design",
+      "paths": ["server/src/db/schema/**/*.ts", "server/src/db/migrations/*.sql"]
+    },
+    {
+      "skill": "zod",
+      "paths": ["server/src/vendor/shared/**/*.ts", "server/src/platform/config.ts"],
+      "excludePaths": ["**/*.test.{ts,tsx}"],
+      "contentTriggers": ["from ['\"]zod['\"]", "\\bz\\.(object|string|enum|array|union|discriminatedUnion)\\("]
+    },
+    {
+      "skill": "security",
+      "model": "opus",
+      "paths": [
+        "server/src/app.ts",
+        "server/src/**/routes.ts",
+        "server/src/**/routes/**/*.ts",
+        "server/src/**/http/**/*.ts",
+        "server/src/adapters/**/*.ts",
+        "server/src/platform/**/*.ts",
+        "client/src/app/api/**/*.ts",
+        "client/src/**/actions.ts",
+        "client/src/middleware.ts",
+        ".github/workflows/**",
+        "scripts/**",
+        "docker-compose.yml",
+        "**/Dockerfile"
+      ],
+      "excludePaths": ["**/*.test.{ts,tsx}", "**/test/**"],
+      "contentTriggers": [
+        "dangerouslySetInnerHTML",
+        "\\binnerHTML\\b",
+        "child_process",
+        "\\b(exec|execSync|execFile|spawn|spawnSync)\\(",
+        "\\beval\\(",
+        "new Function\\(",
+        "process\\.env",
+        "\\bsql\\.raw\\(",
+        "\\b(readFile|writeFile|createReadStream|unlink|rm)(Sync)?\\(",
+        "[Tt]oken|[Ss]ecret|[Pp]assword|apiKey|api_key|[Aa]uthorization|[Cc]ookie"
+      ],
+      "triggerPaths": ["**/*.{ts,tsx,js,mjs,cjs,sh,yml,yaml}"]
+    },
+    {
+      "skill": "typescript-expert",
+      "optIn": true,
+      "paths": ["**/*.{ts,tsx}"],
+      "excludePaths": ["**/*.test.{ts,tsx}", "**/vendor/**"]
+    }
+  ]
+}

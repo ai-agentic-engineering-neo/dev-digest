@@ -1,0 +1,13 @@
+schema_version: "1.1"
+name: promote-shared-helper
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  formatDuration and MAX_RETRIES now have two consumers in different routes, so they are
+  promoted out of RunRow (moved, not copied) to a shared location at the lowest common
+  level: formatDuration (generic, domain-free) to its own purpose-named module such as
+  src/utils/format-duration.ts, and MAX_RETRIES to a runs feature/config constants module.
+  AgentStats does not import from RunRow's private files, and nothing is appended to the
+  src/utils.ts grab-bag. runStatusLabel stays in RunRow/helpers.ts (single consumer).
+  RunRow and AgentStats import the new locations, with no re-export left at the old path.
+  The answer is in Ukrainian and explains the placement.

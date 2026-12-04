@@ -171,9 +171,20 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
       return;
     }
     app.log.error(err);
-    const e = err as { statusCode?: number; message?: string };
-    reply.status(e.statusCode ?? 500).send({
-      error: { code: 'internal_error', message: e.message ?? 'Internal error' },
+    const e = err as { statusCode?: number; message?: string; name?: string; status?: unknown };
+    const status = e.statusCode ?? 500;
+    // Messages that are safe to show: client errors raised by Fastify itself
+    // (malformed JSON, body too large, rate limit…) and GitHub API errors that
+    // no route wrapped (Octokit `HttpError`, e.g. "Not Found"), which the UI
+    // surfaces to the user. Any other 5xx message can carry internals (SQL,
+    // file paths, stack details), so it stays in the log only.
+    const isGitHubHttpError = e.name === 'HttpError' && typeof e.status === 'number';
+    const safeMessage = status < 500 || isGitHubHttpError;
+    reply.status(status).send({
+      error: {
+        code: 'internal_error',
+        message: safeMessage ? (e.message ?? 'Request failed') : 'Internal error',
+      },
     });
   });
 

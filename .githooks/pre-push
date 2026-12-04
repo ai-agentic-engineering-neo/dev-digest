@@ -1,0 +1,5 @@
+#!/bin/sh
+# pr-self-review gate for pushes from a terminal (Claude is gated by the hook in .claude/settings.json).
+# Enable once per clone:  git config --local core.hooksPath .githooks
+# Skip once (your call):  git push --no-verify
+exec node "$(git rev-parse --show-toplevel)/.claude/skills/pr-self-review/scripts/self-review.mjs" gate

@@ -25,6 +25,11 @@ import { PriceBook } from './price-book.js';
 import { ConfigError } from './errors.js';
 import { AgentsRepository } from '../modules/agents/repository.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
+import { PullRepository } from '../modules/pulls/repository.js';
+import { SkillRepository } from '../modules/skills/repository.js';
+import { AgentStatsRepository } from '../modules/agent-stats/repository.js';
+import { ConventionsRepository } from '../modules/conventions/repository.js';
+import { FflateArchiveReader } from '../adapters/archive/index.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
@@ -72,6 +77,11 @@ export class Container {
   // `container.agentsRepo` instead of reaching into another module's folder.
   private _agentsRepo?: AgentsRepository;
   private _reviewRepo?: ReviewRepository;
+  private _pullsRepo?: PullRepository;
+  private _skillsRepo?: SkillRepository;
+  private _agentStatsRepo?: AgentStatsRepository;
+  private _conventionsRepo?: ConventionsRepository;
+  private _archiveReader?: FflateArchiveReader;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -100,6 +110,27 @@ export class Container {
 
   get reviewRepo(): ReviewRepository {
     return (this._reviewRepo ??= new ReviewRepository(this.db));
+  }
+
+  get pullsRepo(): PullRepository {
+    return (this._pullsRepo ??= new PullRepository(this.db));
+  }
+
+  get skillsRepo(): SkillRepository {
+    return (this._skillsRepo ??= new SkillRepository(this.db));
+  }
+
+  get agentStatsRepo(): AgentStatsRepository {
+    return (this._agentStatsRepo ??= new AgentStatsRepository(this.db));
+  }
+
+  get conventionsRepo(): ConventionsRepository {
+    return (this._conventionsRepo ??= new ConventionsRepository(this.db));
+  }
+
+  /** In-memory zip reader for skill import (markdown only; never writes or executes). */
+  get archiveReader(): FflateArchiveReader {
+    return (this._archiveReader ??= new FflateArchiveReader());
   }
 
   get codeIndex(): CodeIndex {

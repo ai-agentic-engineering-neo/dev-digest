@@ -100,3 +100,4 @@ a CI artifact by `.github/workflows/e2e-web.yml`).
 | `05-pr-diff` | PR #482 → Files changed tab → seeded file renders in the diff viewer |
 | `06-onboarding` | `/onboarding` → add-repository form renders (no submit) |
 | `07-settings` | `/settings/api-keys` + `/settings/models` → section titles render |
+| `08-skills` | `/skills/new` → create a skill → listed + Preview shows `### Skill:` block → link it in Security Reviewer's Skills tab → "1 of 1 enabled". **Writes** (one skill + link): hermetic stack only; uses `find placeholder` for unlabelled inputs |

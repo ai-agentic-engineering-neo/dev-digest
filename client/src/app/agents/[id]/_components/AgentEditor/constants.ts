@@ -7,7 +7,9 @@ export interface EditorTab {
   icon: IconName;
 }
 
-/** Editor tabs. The starter ships Config only; later milestones add the rest. */
+/** Editor tabs. Config + Skills (M2) + Stats; Evals/CI arrive with later milestones. */
 export const TABS: readonly EditorTab[] = [
   { key: "config", labelKey: "editor.tabs.config", icon: "Settings" },
+  { key: "skills", labelKey: "editor.tabs.skills", icon: "Sparkles" },
+  { key: "stats", labelKey: "editor.tabs.stats", icon: "BarChart" },
 ];

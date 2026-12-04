@@ -29,14 +29,20 @@ recomputed deterministically from the **surviving** findings, not trusted from t
 model. `review/run.ts` orchestrates the run (single-pass by default).
 
 The engine also accepts optional prompt slots the **later milestones** start
-feeding it — `skills` (M2), `memory` (M7), `specs` (M5), `callers` — plus a
+feeding it — `skills` (M2, fed by the server), `memory` (M7), `specs` (M5), `callers` — plus a
 `reduce()`/map-reduce path and a `toReview()` CI payload helper used from M6.
 In the starter the server passes only the diff, system prompt, and repo map; the
 extra slots are omitted, so `assemblePrompt` simply leaves those sections out.
 
+Since M2, `skills` is a `SkillBlock[]` (`{name, description?, body}`): the server
+passes the agent's enabled skills in link order, and `renderSkillBlock()` turns each
+into a `### Skill: <name>` block under `## Skills / rules`. Skills are instructions, so
+they are not wrapped as untrusted. Spec: [`specs/M2-skill-blocks.md`](./specs/M2-skill-blocks.md).
+
 ## Public API
 
-Exported from `src/index.ts`: `assemblePrompt` / `wrapUntrusted` (prompt),
+Exported from `src/index.ts`: `assemblePrompt` / `wrapUntrusted` /
+`renderSkillBlock` + `SkillBlock` (prompt),
 `groundFindings` / `groundingSummary` (grounding), `toJsonSchema` / `extractJson`
 / `parseWithRepair` (structured output), plus the `run` entrypoint and
 `reduce`. Contracts (`Review`, `Finding`, `Verdict`, …) come from

@@ -39,3 +39,10 @@ export class ConfigError extends AppError {
     super('config_error', message, 500, details);
   }
 }
+
+/** The request clashes with existing state (e.g. a name already taken). */
+export class ConflictError extends AppError {
+  constructor(message: string, details?: unknown) {
+    super('conflict', message, 409, details);
+  }
+}

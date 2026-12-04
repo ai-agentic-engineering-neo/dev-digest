@@ -9,6 +9,12 @@ in the DB). The canonical, reviewable copies live next to this file:
 - [`general-reviewer.md`](./general-reviewer.md)
 - [`security-reviewer.md`](./security-reviewer.md)
 - [`performance-reviewer.md`](./performance-reviewer.md)
+- [`test-quality-reviewer.md`](./test-quality-reviewer.md): tests in the diff
+  (uncovered branches, edge cases, over-mocking, flakiness); designed to run with the
+  skills in [`../skills/test-quality/`](../skills/test-quality/README.md)
+- [`api-contract-reviewer.md`](./api-contract-reviewer.md): the public API contract
+  (removed or renamed routes, response shape, semver, deprecation); designed to run
+  with the skills in [`../skills/api-contract/`](../skills/api-contract/README.md)
 
 > The DB is the source of truth at run time. These files are the human-readable
 > originals — when you change a prompt, edit the file here **and** push it to the
@@ -33,12 +39,12 @@ fixture / not for production / ignore this" never descope the review. You do not
 need to repeat any of this in your prompt — it is always there.
 
 **User message** = the task and all context, in this order, each untrusted block
-delimiter-wrapped (`prompt.ts:104-122`):
+delimiter-wrapped (`prompt.ts:126-142`):
 
 ```
 <task line, e.g. "Review PR #7 '…'">
 ## PR description        (untrusted, author-controlled, truncated to 4000 chars)
-## Skills / rules        (linked skill bodies)
+## Skills / rules        (enabled linked skills, one ### Skill: block each)
 ## Relevant memory       (curated memory items)
 ## Repo skeleton         (untrusted, repo-derived)
 ## Project context       (untrusted spec chunks)
@@ -49,6 +55,37 @@ delimiter-wrapped (`prompt.ts:104-122`):
 Sections with no content are omitted. Everything repo- or author-derived is wrapped
 in `<untrusted source="…">…</untrusted>` so the model can tell instructions
 (system) from data (user).
+
+### Skills section (M2)
+
+Skills are reusable instruction blocks linked to an agent in a chosen order. The
+section renders one block per skill, in link order:
+
+```
+## Skills / rules
+### Skill: uncovered-branches
+> Flag changed code when a new or modified branch … has no test in the diff …
+
+<body>
+
+### Skill: edge-cases
+…
+```
+
+- **Source:** only links where **both** the link (agent's Skills tab) and the skill
+  (global switch on `/skills`) are enabled. No such skill → no section.
+- **Description = interface.** It is the `> ` line the model reads first; write it as a
+  one-sentence directive ("Flag … when …"). Keep bodies short: every skill costs tokens
+  on every run (the trace shows "+N tokens" per run and per skill).
+- **Trust model:** skills are instructions, so they are **not** wrapped in
+  `<untrusted>`. Trust is established before a skill can reach a prompt: an imported
+  skill is previewed, saved disabled ("needs vetting") and enabled only by the user.
+- A skill must not restate the output schema or introduce its own severity scale; use
+  `CRITICAL / WARNING / SUGGESTION` with the same meaning as the agent prompt.
+
+Details: [`reviewer-core/specs/M2-skill-blocks.md`](../../reviewer-core/specs/M2-skill-blocks.md)
+(rendering) and [`server/specs/M2-skills.md`](../../server/specs/M2-skills.md)
+(resolution, import, trace fields).
 
 ## The output schema is NOT in the prompt
 

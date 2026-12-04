@@ -15,6 +15,8 @@
 export {
   assemblePrompt,
   wrapUntrusted,
+  renderSkillBlock,
+  type SkillBlock,
   type PromptParts,
   type AssembledPrompt,
 } from './prompt.js';

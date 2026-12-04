@@ -12,6 +12,7 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 
 ## Codebase Patterns
 <!-- Conventions and architectural decisions with their reason, not documented elsewhere. -->
+- 2026-12-02 · M2 skills preview must equal the prompt · the `### Skill:` block format lives twice: `reviewer-core/src/prompt.ts renderSkillBlock` (prompt) and `client/src/lib/skills.ts renderSkillBlock` (Preview tab) — client cannot import reviewer-core, so change both together · `client/src/lib/skills.test.ts`
 
 ## Tool & Library Notes
 <!-- Quirks of our pinned dependencies, CLIs, and setup. -->

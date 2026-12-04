@@ -36,14 +36,27 @@ export const ToolCall = z.object({
 });
 export type ToolCall = z.infer<typeof ToolCall>;
 
+/** One skill block that reached the prompt (in prompt order). */
+export const PromptSkillDetail = z.object({
+  id: z.string(),
+  name: z.string(),
+  version: z.number().int(),
+  tokens: z.number().int(),
+});
+export type PromptSkillDetail = z.infer<typeof PromptSkillDetail>;
+
 export const PromptAssembly = z.object({
   system: z.string(),
   skills: z.string().nullish(),
+  /** Per-skill attribution of the skills block; absent on legacy traces. */
+  skills_detail: z.array(PromptSkillDetail).nullish(),
+  /** Tokens the whole skills block added to the prompt. */
+  skills_tokens: z.number().int().nullish(),
   memory: z.string().nullish(),
   specs: z.string().nullish(),
-  /** Callers-of-changed-symbols digest (T1.3); null when absent. */
+  /** Callers-of-changed-symbols digest (repo-intel); null when absent. */
   callers: z.string().nullish(),
-  /** Repo skeleton / map (T3); null when absent. Enables per-slot token
+  /** Repo skeleton / map (repo-intel); null when absent. Enables per-slot token
       attribution in the run trace. */
   repo_map: z.string().nullish(),
   /** PR author's description/body (truncated); null when absent. */

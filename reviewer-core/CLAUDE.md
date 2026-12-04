@@ -4,7 +4,7 @@
 TypeScript 5.7 · Zod 3.24 · openai SDK 4 (OpenRouter) · Vitest 2 · npm
 
 ## Commands
-`npm test` · `npm run typecheck` (= build; the package never emits JS)
+`npm test` · `npm run typecheck` (= build; the package never emits JS) · `npm run lint`
 
 ## Map
 - `src/review/run.ts` — `reviewPullRequest()` entry (single-pass / map-reduce)

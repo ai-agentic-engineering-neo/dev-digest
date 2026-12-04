@@ -115,6 +115,54 @@ export const AgentStats = z.object({
   }),
   /** recent runs for a small trend chart (oldest→newest). */
   trend: z.array(StatPoint),
+
+  // ---- Stats tab (agent editor) — everything below is scoped to the window ----
+  /** Window the stats cover, in days (default 30). All fields are window-scoped. */
+  window_days: z.number().int(),
+  /** Runs in the previous window of the same length (for the delta). */
+  runs_prev: z.number().int(),
+  /** Avg cost per run in the previous window; null = unknown. */
+  avg_cost_usd_prev: z.number().nullable(),
+  /** One point per day, oldest→newest, zero-filled (label = YYYY-MM-DD). */
+  runs_per_day: z.array(StatPoint),
+  /**
+   * Share of traced runs in the window whose prompt included each skill
+   * (from run_traces.prompt_assembly.skills_detail), most-used first.
+   */
+  skills_usage: z.array(
+    z.object({
+      skill_id: z.string(),
+      name: z.string(),
+      runs: z.number().int(),
+      /** runs / traced runs in the window, 0..1. */
+      share: z.number(),
+    }),
+  ),
+  /** Findings per week by severity, oldest→newest (label = week start, YYYY-MM-DD). */
+  findings_by_severity_weekly: z.array(
+    z.object({
+      week_start: z.string(),
+      CRITICAL: z.number().int(),
+      WARNING: z.number().int(),
+      SUGGESTION: z.number().int(),
+    }),
+  ),
+  /** Findings per category in the window, largest first. */
+  findings_by_category: z.array(z.object({ category: z.string(), count: z.number().int() })),
+  /** Latest runs (newest first, max 10). */
+  recent_runs: z.array(
+    z.object({
+      run_id: z.string(),
+      ran_at: z.string(),
+      repo_id: z.string().nullable(),
+      pr_number: z.number().int().nullable(),
+      tokens: z.number().int().nullable(),
+      cost_usd: z.number().nullable(),
+      findings: z.number().int().nullable(),
+      source: z.enum(['local', 'ci']),
+      status: z.string().nullable(),
+    }),
+  ),
 });
 export type AgentStats = z.infer<typeof AgentStats>;
 

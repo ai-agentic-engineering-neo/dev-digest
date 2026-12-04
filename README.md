@@ -157,8 +157,11 @@ Postgres); everything else is hermetic. The browser e2e flows live in
   host port in `docker-compose.yml`.
 - **`vector` type errors** — the pgvector extension is enabled by migration `0000`;
   make sure migrations ran against the Dockerized DB, not a different one.
-- **Reset everything** — `docker compose down -v` drops the volume, then re-run
-  `./scripts/dev.sh`.
+- **Need a clean database?** Don't run `docker compose down -v`: `-v` deletes the
+  `devdigest_pgdata` volume with every repo and review you've imported. For a
+  throwaway, freshly seeded stack use the hermetic e2e runner
+  (`cd e2e && npm run e2e:hermetic`, see [`e2e/README.md`](e2e/README.md)), which
+  leaves your dev DB untouched.
 
 ## License
 

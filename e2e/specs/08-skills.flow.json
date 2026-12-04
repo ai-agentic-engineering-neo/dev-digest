@@ -1,0 +1,26 @@
+{
+  "name": "Skills: create a skill in the UI and link it to an agent",
+  "description": "M2. Creates a skill through /skills/new (name, directive description, markdown body), checks it appears in the list and in the Preview tab as the `### Skill:` block, then links it to the seeded Security Reviewer in the agent editor's Skills tab. Writes to the DB (one skill + one link) — run against the hermetic, freshly-seeded stack (./scripts/e2e.sh). No model call.",
+  "steps": [
+    { "cmd": ["open", "{BASE}/skills/new"], "label": "open the new-skill form" },
+    { "cmd": ["wait", "--url", "/skills/new"], "label": "new-skill route reached" },
+    { "cmd": ["wait", "--text", "New skill"], "label": "the Config form renders" },
+    { "cmd": ["find", "placeholder", "uncovered-branches", "fill", "e2e-edge-cases"], "label": "fill the skill name" },
+    { "cmd": ["find", "placeholder", "Flag changed code paths that no test in the diff exercises.", "fill", "Flag tests that skip empty and null inputs."], "label": "fill the directive description" },
+    { "cmd": ["find", "label", "Skill body", "fill", "## Check\n- empty input\n- null input"], "label": "fill the markdown body" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Create skill"], "label": "create the skill" },
+    { "cmd": ["wait", "--text", "Configuration"], "label": "redirected to the saved skill's Config tab" },
+    { "cmd": ["wait", "--text", "e2e-edge-cases"], "label": "the new skill is listed" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Preview"], "label": "switch to the Preview tab" },
+    { "cmd": ["wait", "--text", "Skill: e2e-edge-cases"], "label": "preview shows the prompt block" },
+    { "cmd": ["open", "{BASE}/agents"], "label": "go to the agents list" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "agents fetch settles" },
+    { "cmd": ["find", "text", "Security Reviewer", "click"], "label": "open the seeded Security Reviewer" },
+    { "cmd": ["wait", "--text", "Configuration"], "label": "agent editor renders" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Skills"], "label": "switch to the agent's Skills tab" },
+    { "cmd": ["wait", "--text", "Order matters"], "label": "Skills tab renders" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Link skill"], "label": "open the link-skill menu" },
+    { "cmd": ["find", "text", "e2e-edge-cases", "click"], "label": "link the new skill" },
+    { "cmd": ["wait", "--text", "1 of 1 enabled"], "label": "the skill is linked and enabled for this agent" }
+  ]
+}

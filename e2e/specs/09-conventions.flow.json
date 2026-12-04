@@ -1,0 +1,14 @@
+{
+  "name": "Conventions page opens from the sidebar and shows its empty state",
+  "description": "From the PR list, follows the Skills Lab › Conventions sidebar link to /repos/:repoId/conventions and confirms the page renders with the empty state and its Run extraction CTA. Read-only seeded data (no extraction, no model call).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "lands on the seeded repo's PR list" },
+    { "cmd": ["find", "role", "link", "click", "--name", "Conventions"], "label": "open Conventions from the sidebar" },
+    { "cmd": ["wait", "--url", "/conventions"], "label": "repo-scoped conventions route reached" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "candidate list fetch settles" },
+    { "cmd": ["wait", "--text", "Conventions in"], "label": "the page heading renders" },
+    { "cmd": ["wait", "--text", "No conventions extracted yet"], "label": "the empty state renders" },
+    { "cmd": ["wait", "--text", "Run extraction"], "label": "the Run extraction CTA is offered" }
+  ]
+}

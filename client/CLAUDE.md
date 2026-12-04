@@ -5,7 +5,7 @@ Next.js 15 (App Router) · React 19 · TanStack Query 5 · next-intl 3 · Tailwi
 Vitest 2 + Testing Library 16 + jsdom · TypeScript 5.9 · pnpm
 
 ## Commands
-`pnpm dev` (:3000) · `pnpm test` (fetch mocked, no API needed) · `pnpm typecheck` · `pnpm build`
+`pnpm dev` (:3000) · `pnpm test` (fetch mocked, no API needed) · `pnpm typecheck` · `pnpm lint` · `pnpm build`
 
 ## Map
 - `src/app/**/page.tsx` — routes; pages are thin
@@ -22,7 +22,8 @@ Vitest 2 + Testing Library 16 + jsdom · TypeScript 5.9 · pnpm
 - UI text lives in `messages/`, not hardcoded.
 
 ## Gotchas
-- `src/vendor/shared` is a COPY of `server/src/vendor/shared` and has drifted — sync both.
+- `src/vendor/shared` is a COPY of `server/src/vendor/shared`. Don't edit it here: change
+  the server copy and run `../scripts/sync-shared.sh` (CI checks they match).
 - Real browser journeys are tested in `../e2e`, not here.
 
 ## Read when

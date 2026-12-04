@@ -1,0 +1,13 @@
+schema_version: "1.1"
+name: review-nextjs-route
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  review.md lists concrete, located findings (file and line or symbol) with a fix for each,
+  and the source files are left unchanged. It should catch the architecture problems:
+  'use client' on the whole page; a Server Action used as a useQuery queryFn (and read
+  returning the full row instead of a DTO); no auth check inside the Server Actions (auth
+  only in the layout); the dashboard Server Component calling its own /api Route Handler;
+  the Route Handler forwarding all incoming headers; ProjectHeader importing another
+  route's private _components helpers; the aggregate barrel in src/lib/hooks/index.ts;
+  domain rules (isStale, canArchive) computed inline in the page.

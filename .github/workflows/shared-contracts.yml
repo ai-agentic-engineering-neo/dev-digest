@@ -1,0 +1,29 @@
+# Shared contracts — @devdigest/shared exists in two copies (server is the
+# source of truth, client is a mirror). Fail fast when they drift.
+name: shared-contracts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/src/vendor/shared/**'
+      - 'client/src/vendor/shared/**'
+      - 'scripts/sync-shared.sh'
+      - '.github/workflows/shared-contracts.yml'
+  pull_request:
+    paths:
+      - 'server/src/vendor/shared/**'
+      - 'client/src/vendor/shared/**'
+      - 'scripts/sync-shared.sh'
+      - '.github/workflows/shared-contracts.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: copies in sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/sync-shared.sh --check

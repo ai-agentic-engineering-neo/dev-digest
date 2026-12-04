@@ -15,12 +15,43 @@
       "body": "Scan the repo to surface house-rules — naming, error handling, structure — each backed by evidence you can turn into a Skill.",
       "cta": "Run extraction"
     },
-    "candidateCount": "{count, plural, one {# candidate} other {# candidates}} · grounded against sampled files"
+    "candidateCount": "{count, plural, one {# candidate} other {# candidates}} · grounded against sampled files",
+    "sampledFiles": "Detected from {count, plural, one {# sample file} other {# sample files}}",
+    "acceptedCount": "{accepted} of {total} accepted",
+    "acceptAll": "Accept all",
+    "deselectAll": "Deselect all",
+    "createSkill": "Create skill"
   },
   "card": {
     "confidence": "Confidence",
     "accepted": "Accepted",
-    "accepting": "Accepting…",
-    "acceptAsSkill": "Accept as Skill"
+    "accept": "Accept",
+    "reject": "Reject",
+    "copy": "Copy snippet",
+    "copied": "Copied",
+    "editRule": "Edit rule",
+    "ruleLabel": "Rule",
+    "save": "Save",
+    "cancel": "Cancel"
+  },
+  "modal": {
+    "title": "Create skill from conventions",
+    "banner": "Merged from <b>{count, plural, one {# accepted convention} other {# accepted conventions}}</b> in <hl>{repo}</hl>. Everything below is editable before you save.",
+    "name": "Name",
+    "description": "Description",
+    "type": "Type",
+    "enabled": "Enabled",
+    "enabledHint": "Whether this block is added to agents' prompts.",
+    "body": "Skill body",
+    "savedHint": "Saved as v1 · added to Skills Lab",
+    "cancel": "Cancel",
+    "create": "Create skill",
+    "creating": "Creating…",
+    "createdToast": "Skill {name} created — link it to an agent in its Skills tab"
+  },
+  "draft": {
+    "description": "{count, plural, one {# house convention} other {# house conventions}} extracted from {repo}",
+    "intro": "House conventions for `{repo}`. Flag changes that violate any rule below and cite the offending `file:line`.",
+    "detectedIn": "Detected in `{path}`:"
   }
 }

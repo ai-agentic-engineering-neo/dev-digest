@@ -1,7 +1,7 @@
 {
   "card": {
     "noDescription": "No description",
-    "skillCount": "{count} skills"
+    "skillCount": "{count, plural, one {# skill} other {# skills}}"
   },
   "list": {
     "breadcrumbLab": "Skills Lab",
@@ -91,7 +91,62 @@
     "title": "Skills",
     "enabledCount": "{linked} of {total} enabled",
     "filterPlaceholder": "Filter skills…",
-    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt. Toggle to attach."
+    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt. Drag to reorder.",
+    "loadError": "Could not load this agent's skills.",
+    "empty": "No skills linked yet. Link one below — or create skills on the Skills page.",
+    "noMatch": "No linked skills match the filter.",
+    "linkSkill": "Link skill",
+    "noUnlinked": "All skills are already linked",
+    "manageSkills": "Manage skills…",
+    "enableLabel": "Use {name} in this agent",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "unlink": "Unlink {name}",
+    "dragHandle": "Drag to reorder {name}",
+    "disabledGlobally": "disabled globally",
+    "disabledGloballyTitle": "This skill is switched off on the Skills page, so no agent receives it."
+  },
+  "stats": {
+    "loadError": "Could not load this agent's stats.",
+    "empty": {
+      "title": "No runs yet",
+      "body": "Run this agent on a pull request — its cost, speed, accept rate and skill usage will show up here."
+    },
+    "kpi": {
+      "totalRuns": "Total runs ({days}d)",
+      "avgCost": "Avg cost / run",
+      "vsPrev": "vs the previous {days} days",
+      "avgDuration": "Avg duration",
+      "acceptRate": "Accept rate",
+      "acceptDetail": "{accepted} accepted · {dismissed} dismissed · {pending} pending"
+    },
+    "skills": {
+      "title": "Most-used skills",
+      "empty": "No skills reached this agent's prompts in this period.",
+      "hint": "Share of traced runs whose prompt included the skill."
+    },
+    "severity": {
+      "title": "Findings by severity",
+      "critical": "Critical",
+      "warning": "Warning",
+      "suggestion": "Suggestion"
+    },
+    "category": {
+      "title": "Findings by category",
+      "empty": "No findings in this period."
+    },
+    "history": {
+      "title": "Run history",
+      "empty": "No runs yet.",
+      "timestamp": "Timestamp",
+      "pr": "PR",
+      "tokens": "Tokens",
+      "cost": "Cost",
+      "findings": "Findings",
+      "source": "Source",
+      "viewTrace": "View trace",
+      "failed": "failed"
+    }
   },
   "mount": {
     "body": "Mount point for {owner}. The Agent Editor shell + tab routing are wired by A2 — {owner} renders this tab."

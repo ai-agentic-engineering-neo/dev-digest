@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
@@ -42,17 +42,50 @@ export interface UpdateAgent {
   enabled?: boolean;
 }
 
-/** A skill linked to an agent (with its order), joined from agent_skills. */
+/** A skill linked to an agent (with its order + per-agent switch), joined from agent_skills. */
 export interface LinkedSkillRow {
   skill: typeof t.skills.$inferSelect;
   order: number;
+  enabled: boolean;
 }
+
+/** One entry of an agent's ordered skill list (order = array index). */
+export interface SkillLinkInput {
+  skillId: string;
+  enabled: boolean;
+}
+
+/** An agent row plus how many skills are linked to it. */
+export type AgentRowWithSkillCount = AgentRow & { skillCount: number };
+
+/** Correlated count over agent_skills (never stored). */
+const skillCountSql = sql<number>`(select count(*) from ${t.agentSkills} where ${t.agentSkills.agentId} = ${t.agents.id})`.mapWith(Number);
 
 export class AgentsRepository {
   constructor(private db: Db) {}
 
   async list(workspaceId: string): Promise<AgentRow[]> {
     return this.db.select().from(t.agents).where(eq(t.agents.workspaceId, workspaceId));
+  }
+
+  /** Workspace agents with `skillCount` (count subquery over agent_skills). */
+  async listWithSkillCount(workspaceId: string): Promise<AgentRowWithSkillCount[]> {
+    const rows = await this.db
+      .select({ agent: t.agents, skillCount: skillCountSql })
+      .from(t.agents)
+      .where(eq(t.agents.workspaceId, workspaceId));
+    return rows.map((r) => ({ ...r.agent, skillCount: r.skillCount }));
+  }
+
+  async getByIdWithSkillCount(
+    workspaceId: string,
+    id: string,
+  ): Promise<AgentRowWithSkillCount | undefined> {
+    const [row] = await this.db
+      .select({ agent: t.agents, skillCount: skillCountSql })
+      .from(t.agents)
+      .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.id, id)));
+    return row ? { ...row.agent, skillCount: row.skillCount } : undefined;
   }
 
   async listEnabled(workspaceId: string): Promise<AgentRow[]> {
@@ -191,12 +224,12 @@ export class AgentsRepository {
   /** Skills linked to an agent, in `order` ascending. */
   async linkedSkills(agentId: string): Promise<LinkedSkillRow[]> {
     const rows = await this.db
-      .select({ skill: t.skills, order: t.agentSkills.order })
+      .select({ skill: t.skills, order: t.agentSkills.order, enabled: t.agentSkills.enabled })
       .from(t.agentSkills)
       .innerJoin(t.skills, eq(t.agentSkills.skillId, t.skills.id))
       .where(eq(t.agentSkills.agentId, agentId))
       .orderBy(asc(t.agentSkills.order));
-    return rows.map((r) => ({ skill: r.skill, order: r.order }));
+    return rows.map((r) => ({ skill: r.skill, order: r.order, enabled: r.enabled }));
   }
 
   async skillIdsForAgent(agentId: string): Promise<string[]> {
@@ -221,16 +254,29 @@ export class AgentsRepository {
       .where(and(eq(t.agentSkills.agentId, agentId), eq(t.agentSkills.skillId, skillId)));
   }
 
+  /** Which of `skillIds` exist in the workspace (tenancy check before linking). */
+  async existingSkillIds(workspaceId: string, skillIds: string[]): Promise<string[]> {
+    if (skillIds.length === 0) return [];
+    const rows = await this.db
+      .select({ id: t.skills.id })
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), inArray(t.skills.id, skillIds)));
+    return rows.map((r) => r.id);
+  }
+
   /**
-   * Replace the full set of linked skills for an agent with `skillIds`, assigning
-   * order = index. Used by the "Skills" editor tab (attach/reorder). Skills not in
-   * the list are unlinked.
+   * Replace the full set of linked skills for an agent, assigning order = index
+   * (one transaction: a failed insert never leaves the agent with no skills).
+   * Used by the agent's Skills tab (attach/reorder/toggle). Skills not in the
+   * list are unlinked.
    */
-  async setSkills(agentId: string, skillIds: string[]): Promise<void> {
-    await this.db.delete(t.agentSkills).where(eq(t.agentSkills.agentId, agentId));
-    if (skillIds.length === 0) return;
-    await this.db
-      .insert(t.agentSkills)
-      .values(skillIds.map((skillId, i) => ({ agentId, skillId, order: i })));
+  async setSkills(agentId: string, links: SkillLinkInput[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.delete(t.agentSkills).where(eq(t.agentSkills.agentId, agentId));
+      if (links.length === 0) return;
+      await tx.insert(t.agentSkills).values(
+        links.map((l, i) => ({ agentId, skillId: l.skillId, order: i, enabled: l.enabled })),
+      );
+    });
   }
 }

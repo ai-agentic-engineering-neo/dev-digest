@@ -36,11 +36,31 @@ export function wrapUntrusted(label: string, content: string): string {
 /** Cap the PR description so a huge author body can't blow the token budget. */
 const MAX_PR_DESCRIPTION_CHARS = 4000;
 
+/**
+ * One linked skill, resolved by the caller (enabled, in the agent's order).
+ * Skills ARE instructions, so they are not wrapped as untrusted: trust is
+ * established before a skill reaches here (import preview + manual enable).
+ */
+export interface SkillBlock {
+  name: string;
+  /** The skill's directive interface ("Flag … when …"). */
+  description?: string;
+  body: string;
+}
+
+/** Render one skill as its own block — the exact text the model receives. */
+export function renderSkillBlock(skill: SkillBlock): string {
+  const head = `### Skill: ${skill.name}`;
+  const desc = skill.description?.trim();
+  const body = skill.body.trim();
+  return desc ? `${head}\n> ${desc}\n\n${body}` : `${head}\n\n${body}`;
+}
+
 export interface PromptParts {
   /** Agent's system prompt (trusted). */
   system: string;
-  /** Linked skill bodies (trusted-ish; community skills should be sanitized upstream). */
-  skills?: string[];
+  /** Linked skills, in prompt order; each becomes a `### Skill:` block. */
+  skills?: SkillBlock[];
   /** Relevant memory items (trusted, curated). */
   memory?: string[];
   /** Project-context spec chunks (untrusted content). */
@@ -86,7 +106,9 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
   const system = `${parts.system}\n\n${INJECTION_GUARD}`;
 
   const skillsBlock =
-    parts.skills && parts.skills.length > 0 ? parts.skills.join('\n\n') : undefined;
+    parts.skills && parts.skills.length > 0
+      ? parts.skills.map(renderSkillBlock).join('\n\n')
+      : undefined;
   const memoryBlock =
     parts.memory && parts.memory.length > 0
       ? parts.memory.map((m) => `- ${m}`).join('\n')

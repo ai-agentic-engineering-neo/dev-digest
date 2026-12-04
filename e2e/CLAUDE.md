@@ -7,7 +7,7 @@ TypeScript 5.7 · npm. No Playwright, no LLM, no API keys.
 ## Commands
 - `npm run e2e:hermetic` — RECOMMENDED: isolated fresh stack (PG :5433, API :3101, web :3100)
 - `npm test` — against an already running stack (`E2E_BASE_URL`, default :3000)
-- `npm run typecheck`
+- `npm run typecheck` · `npm run lint`
 
 ## Map
 - `specs/NN-name.flow.json` — flows = ordered agent-browser commands. These ARE the

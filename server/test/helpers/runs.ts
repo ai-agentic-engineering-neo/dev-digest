@@ -1,5 +1,5 @@
 import * as t from '../../src/db/schema.js';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import type { PgFixture } from './pg.js';
 
 /**
@@ -10,6 +10,19 @@ import type { PgFixture } from './pg.js';
  * reaches a terminal status (done / failed / cancelled).
  */
 const TERMINAL = new Set(['done', 'failed', 'cancelled']);
+
+async function allTracesSaved(
+  db: PgFixture['handle']['db'],
+  runs: Array<typeof t.agentRuns.$inferSelect>,
+): Promise<boolean> {
+  const done = runs.filter((r) => r.status === 'done').map((r) => r.id);
+  if (done.length === 0) return true;
+  const traces = await db
+    .select({ runId: t.runTraces.runId })
+    .from(t.runTraces)
+    .where(inArray(t.runTraces.runId, done));
+  return traces.length === done.length;
+}
 
 export async function waitForPrRuns(
   db: PgFixture['handle']['db'],
@@ -27,7 +40,10 @@ export async function waitForPrRuns(
       expected != null
         ? terminal.length >= expected
         : runs.length > 0 && terminal.length === runs.length;
-    if (done) return runs;
+    // The executor flips a run to 'done' BEFORE it persists the run trace, so a
+    // terminal status alone does not mean the trace is readable yet: also wait
+    // until every finished run has its run_traces row (flaky under load otherwise).
+    if (done && (await allTracesSaved(db, terminal))) return runs;
     if (Date.now() - start > timeoutMs) return runs;
     await new Promise((r) => setTimeout(r, 25));
   }

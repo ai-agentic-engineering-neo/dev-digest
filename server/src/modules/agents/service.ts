@@ -7,8 +7,11 @@ import type {
   ModelInfo,
   Provider,
   ReviewStrategy,
+  SkillSource,
+  SkillType,
 } from '@devdigest/shared';
-import { AgentsRepository } from './repository.js';
+import { NotFoundError } from '../../platform/errors.js';
+import { AgentsRepository, type LinkedSkillRow, type SkillLinkInput } from './repository.js';
 import { toAgentDto, toAgentVersionDto } from './helpers.js';
 
 /**
@@ -56,13 +59,13 @@ export class AgentsService {
   }
 
   async list(workspaceId: string): Promise<Agent[]> {
-    const rows = await this.repo.list(workspaceId);
-    return rows.map(toAgentDto);
+    const rows = await this.repo.listWithSkillCount(workspaceId);
+    return rows.map((r) => ({ ...toAgentDto(r), skill_count: r.skillCount }));
   }
 
   async get(workspaceId: string, id: string): Promise<Agent | undefined> {
-    const row = await this.repo.getById(workspaceId, id);
-    return row ? toAgentDto(row) : undefined;
+    const row = await this.repo.getByIdWithSkillCount(workspaceId, id);
+    return row ? { ...toAgentDto(row), skill_count: row.skillCount } : undefined;
   }
 
   /** Delete an agent (and its versions/skill-links, via cascade). */
@@ -135,24 +138,29 @@ export class AgentsService {
     return row ? toAgentVersionDto(row) : undefined;
   }
 
-  /** Linked skills for an agent as AgentSkillLink[] (ordered). */
+  /** Linked skills for an agent as AgentSkillLink[] (ordered, with the nested skill). */
   async skillLinks(agentId: string): Promise<AgentSkillLink[]> {
     const links = await this.repo.linkedSkills(agentId);
-    return links.map((l) => ({ agent_id: agentId, skill_id: l.skill.id, order: l.order }));
+    return links.map((l) => toSkillLinkDto(agentId, l));
   }
 
   /**
-   * Set / reorder the agent's linked skills. If `skillIds` is provided, replaces
-   * the whole set in that order. Returns the resulting ordered links.
+   * Replace the agent's linked skills with `links` (order = array index).
+   * Duplicate ids keep their first position; every id must be a skill of this
+   * workspace (404 otherwise). Returns the resulting ordered links, or
+   * undefined when the agent isn't in the workspace.
    */
   async setSkills(
     workspaceId: string,
     agentId: string,
-    skillIds: string[],
+    links: SkillLinkInput[],
   ): Promise<AgentSkillLink[] | undefined> {
     const agent = await this.repo.getById(workspaceId, agentId);
     if (!agent) return undefined;
-    await this.repo.setSkills(agentId, skillIds);
+    const seen = new Set<string>();
+    const unique = links.filter((l) => !seen.has(l.skillId) && seen.add(l.skillId));
+    await this.assertSkillsInWorkspace(workspaceId, unique.map((l) => l.skillId));
+    await this.repo.setSkills(agentId, unique);
     return this.skillLinks(agentId);
   }
 
@@ -165,10 +173,19 @@ export class AgentsService {
   ): Promise<AgentSkillLink[] | undefined> {
     const agent = await this.repo.getById(workspaceId, agentId);
     if (!agent) return undefined;
+    await this.assertSkillsInWorkspace(workspaceId, [skillId]);
     const existing = await this.repo.linkedSkills(agentId);
     const resolvedOrder = order ?? existing.length;
     await this.repo.linkSkill(agentId, skillId, resolvedOrder);
     return this.skillLinks(agentId);
+  }
+
+  private async assertSkillsInWorkspace(workspaceId: string, skillIds: string[]): Promise<void> {
+    const found = new Set(await this.repo.existingSkillIds(workspaceId, skillIds));
+    const missing = skillIds.filter((id) => !found.has(id));
+    if (missing.length > 0) {
+      throw new NotFoundError('Skill not found', { missing_skill_ids: missing });
+    }
   }
 
   /**
@@ -183,4 +200,22 @@ export class AgentsService {
       return [];
     }
   }
+}
+
+function toSkillLinkDto(agentId: string, l: LinkedSkillRow): AgentSkillLink {
+  return {
+    agent_id: agentId,
+    skill_id: l.skill.id,
+    order: l.order,
+    enabled: l.enabled,
+    skill: {
+      id: l.skill.id,
+      name: l.skill.name,
+      description: l.skill.description,
+      type: l.skill.type as SkillType,
+      source: l.skill.source as SkillSource,
+      enabled: l.skill.enabled,
+      version: l.skill.version,
+    },
+  };
 }

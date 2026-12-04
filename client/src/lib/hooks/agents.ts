@@ -3,7 +3,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { Agent, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
+import type { Agent, AgentStats, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
 
 export function useAgents() {
   return useQuery({
@@ -87,5 +87,15 @@ export function useProviderModels(provider: Provider | null | undefined) {
     queryFn: () => api.get<ModelInfo[]>(`/providers/${provider}/models`),
     enabled: !!provider,
     staleTime: 5 * 60_000,
+  });
+}
+
+/** Stats tab: runs, cost, accept rate, skill usage, findings mix, run history. */
+export function useAgentStats(id: string | null | undefined, days = 30) {
+  return useQuery({
+    queryKey: ["agent-stats", id, days],
+    queryFn: () => api.get<AgentStats>(`/agents/${id}/stats?days=${days}`),
+    enabled: !!id,
+    staleTime: 30_000,
   });
 }

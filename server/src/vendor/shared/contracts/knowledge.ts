@@ -115,7 +115,13 @@ export type MemoryItem = z.infer<typeof MemoryItem>;
 export const SkillType = z.enum(['rubric', 'convention', 'security', 'custom']);
 export type SkillType = z.infer<typeof SkillType>;
 
-export const SkillSource = z.enum(['manual', 'imported_url', 'extracted', 'community']);
+export const SkillSource = z.enum([
+  'manual',
+  'imported_url',
+  'imported_file',
+  'extracted',
+  'community',
+]);
 export type SkillSource = z.infer<typeof SkillSource>;
 
 export const Skill = z.object({
@@ -128,8 +134,67 @@ export const Skill = z.object({
   enabled: z.boolean(),
   version: z.number().int(),
   evidence_files: z.array(z.string()).nullish(),
+  /** How many agents link this skill (count over agent_skills; never stored). */
+  agent_count: z.number().int().optional(),
+  created_at: z.string().optional(),
 });
 export type Skill = z.infer<typeof Skill>;
+
+// Skill name = its stable handle in prompts and links: kebab-case, 2–64 chars.
+export const SKILL_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
+export const SKILL_DESCRIPTION_MAX = 300;
+export const SKILL_BODY_MAX = 20_000;
+
+export const SkillName = z.string().regex(SKILL_NAME_PATTERN, 'kebab-case, 2–64 chars');
+
+export const CreateSkillInput = z.object({
+  name: SkillName,
+  /** The skill's interface: a directive ("Flag … when …"). */
+  description: z.string().trim().min(1).max(SKILL_DESCRIPTION_MAX),
+  type: SkillType,
+  body: z.string().min(1).max(SKILL_BODY_MAX),
+  /** Defaults to 'manual'. 'imported_file' is always saved disabled (needs vetting). */
+  source: SkillSource.optional(),
+  enabled: z.boolean().optional(),
+});
+export type CreateSkillInput = z.infer<typeof CreateSkillInput>;
+
+export const UpdateSkillInput = CreateSkillInput.omit({ source: true }).partial();
+export type UpdateSkillInput = z.infer<typeof UpdateSkillInput>;
+
+/** A body snapshot in skill_versions (a new one on every body change). */
+export const SkillVersionSummary = z.object({
+  skill_id: z.string(),
+  version: z.number().int(),
+  created_at: z.string(),
+});
+export type SkillVersionSummary = z.infer<typeof SkillVersionSummary>;
+
+export const SkillVersion = SkillVersionSummary.extend({ body: z.string() });
+export type SkillVersion = z.infer<typeof SkillVersion>;
+
+/** Upload for POST /skills/import/preview: a .md file or a .zip archive. */
+export const SkillImportRequest = z.object({
+  filename: z.string().min(1).max(255),
+  content_base64: z.string().min(1),
+});
+export type SkillImportRequest = z.infer<typeof SkillImportRequest>;
+
+/**
+ * Parsed skill core shown before saving. The preview persists nothing;
+ * non-markdown archive entries are only listed (never read, never executed).
+ */
+export const SkillImportPreview = z.object({
+  name: z.string(),
+  description: z.string(),
+  type: SkillType,
+  body: z.string(),
+  /** The archive entry (or the uploaded file) the core was taken from. */
+  source_file: z.string(),
+  ignored_files: z.array(z.string()),
+  warnings: z.array(z.string()),
+});
+export type SkillImportPreview = z.infer<typeof SkillImportPreview>;
 
 export const CommunitySkill = z.object({
   name: z.string(),
@@ -150,6 +215,47 @@ export const ConventionCandidate = z.object({
   accepted: z.boolean(),
 });
 export type ConventionCandidate = z.infer<typeof ConventionCandidate>;
+
+export const CONVENTION_RULE_MAX = 500;
+export const CONVENTIONS_PER_SCAN_MAX = 20;
+
+/** One convention as the model proposes it (before evidence verification). */
+export const ConventionDraft = ConventionCandidate.pick({
+  rule: true,
+  evidence_path: true,
+  evidence_snippet: true,
+  confidence: true,
+});
+export type ConventionDraft = z.infer<typeof ConventionDraft>;
+
+/** Structured-output schema of the extraction call (schemaName 'ConventionExtraction'). */
+export const ConventionExtraction = z.object({
+  conventions: z.array(ConventionDraft),
+});
+export type ConventionExtraction = z.infer<typeof ConventionExtraction>;
+
+/** POST /repos/:id/conventions/extract — the verified candidates now stored for the repo. */
+export const ExtractConventionsResult = z.object({
+  candidates: z.array(ConventionCandidate),
+  /** How many repo files (configs + ranked samples) were shown to the model. */
+  sampled_files: z.number().int(),
+});
+export type ExtractConventionsResult = z.infer<typeof ExtractConventionsResult>;
+
+/** PATCH /conventions/:id — edit the rule text and/or accept/reject it. */
+export const UpdateConventionInput = z
+  .object({
+    rule: z.string().trim().min(1).max(CONVENTION_RULE_MAX).optional(),
+    accepted: z.boolean().optional(),
+  })
+  .refine((v) => v.rule !== undefined || v.accepted !== undefined, {
+    message: 'rule or accepted is required',
+  });
+export type UpdateConventionInput = z.infer<typeof UpdateConventionInput>;
+
+/** PATCH /repos/:id/conventions — accept or reject every candidate of the repo. */
+export const SetConventionsAcceptedInput = z.object({ accepted: z.boolean() });
+export type SetConventionsAcceptedInput = z.infer<typeof SetConventionsAcceptedInput>;
 
 // ---- Agents ----
 // 'openrouter' routes through the OpenAI-compatible API (OpenAIProvider with a
@@ -188,13 +294,27 @@ export const Agent = z.object({
   // Inject repo-intel context (repo skeleton + callers + rank note) into this
   // agent's review prompt. Default on; gated again by the global flag.
   repo_intel: z.boolean().default(true),
+  /** How many skills are linked to this agent (count over agent_skills). */
+  skill_count: z.number().int().optional(),
 });
 export type Agent = z.infer<typeof Agent>;
 
 export const AgentSkillLink = z.object({
   agent_id: z.string(),
   skill_id: z.string(),
+  /** Position in the assembled prompt (0 = first). */
   order: z.number().int(),
+  /** Per-agent switch. A skill reaches the prompt only if this AND skill.enabled. */
+  enabled: z.boolean(),
+  skill: z.object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string(),
+    type: SkillType,
+    source: SkillSource,
+    enabled: z.boolean(),
+    version: z.number().int(),
+  }),
 });
 export type AgentSkillLink = z.infer<typeof AgentSkillLink>;
 

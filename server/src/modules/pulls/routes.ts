@@ -8,6 +8,7 @@ import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import { deriveReviewStatus, latestReviewPerAgent, totalCostPerPr } from './status.js';
+import { PullSyncService } from './service.js';
 import { findingRowToDto } from '../reviews/helpers.js';
 
 /**
@@ -24,93 +25,23 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const { container } = app;
 
+  const pullSync = new PullSyncService({
+    pulls: container.pullsRepo,
+    github: () => container.github(),
+  });
+
   app.get('/repos/:id/pulls', { schema: { params: IdParams } }, async (req): Promise<PrMeta[]> => {
     const { workspaceId } = await getContext(container, req);
-    const [repo] = await container.db
-      .select()
-      .from(t.repos)
-      .where(and(eq(t.repos.workspaceId, workspaceId), eq(t.repos.id, req.params.id)));
-    if (!repo) throw new NotFoundError('Repo not found');
+    const repo = await pullSync.findRepo(workspaceId, req.params.id);
 
-    let gh: GitHubClient | null = null;
-    try {
-      gh = await container.github();
-    } catch (err) {
-      app.log.warn({ err }, 'GitHub client unavailable (no token / offline); serving persisted PRs');
-    }
-
-    // Local-first: sync from GitHub when a token is configured, but never
-    // fail the read — already-imported/seeded PRs stay viewable offline.
-    if (gh) {
-      try {
-        const pulls = await gh.listPullRequests({ owner: repo.owner, name: repo.name });
-        for (const pr of pulls) {
-          await container.db
-            .insert(t.pullRequests)
-            .values({
-              workspaceId,
-              repoId: repo.id,
-              number: pr.number,
-              title: pr.title,
-              author: pr.author,
-              branch: pr.branch,
-              base: pr.base,
-              headSha: pr.head_sha,
-              additions: pr.additions,
-              deletions: pr.deletions,
-              filesCount: pr.files_count,
-              status: pr.status,
-              openedAt: pr.opened_at ? new Date(pr.opened_at) : null,
-              updatedAt: pr.updated_at ? new Date(pr.updated_at) : null,
-            })
-            .onConflictDoUpdate({
-              target: [t.pullRequests.repoId, t.pullRequests.number],
-              set: {
-                title: pr.title,
-                headSha: pr.head_sha,
-                status: pr.status,
-                updatedAt: pr.updated_at ? new Date(pr.updated_at) : null,
-              },
-            });
-        }
-      } catch (err) {
-        app.log.warn({ err }, 'GitHub PR sync skipped (no token / offline); serving persisted PRs');
-      }
-    }
+    // Local-first: sync from GitHub (and backfill diff stats) when a token is
+    // configured, but never fail the read — imported/seeded PRs stay viewable offline.
+    await pullSync.refreshForList(workspaceId, repo, req.log);
 
     const rows = await container.db
       .select()
       .from(t.pullRequests)
       .where(eq(t.pullRequests.repoId, repo.id));
-
-    // Diff stats aren't on GitHub's PR-list payload, so freshly-imported PRs
-    // land with zeroed size/diff. Backfill them once from the detail endpoint
-    // so the list shows real S/M/L + ± counts. Capped per request (each backfill
-    // is a detail fetch) — the periodic refetch chips away at any remainder.
-    const BACKFILL_LIMIT = 10;
-    if (gh) {
-      const needStats = rows
-        .filter((r) => r.additions === 0 && r.deletions === 0 && r.filesCount === 0)
-        .slice(0, BACKFILL_LIMIT);
-      for (const r of needStats) {
-        try {
-          const detail = await gh.getPullRequest({ owner: repo.owner, name: repo.name }, r.number);
-          await container.db
-            .update(t.pullRequests)
-            .set({
-              additions: detail.additions,
-              deletions: detail.deletions,
-              filesCount: detail.files_count,
-            })
-            .where(eq(t.pullRequests.id, r.id));
-          r.additions = detail.additions;
-          r.deletions = detail.deletions;
-          r.filesCount = detail.files_count;
-        } catch (err) {
-          app.log.warn({ err, number: r.number }, 'PR diff-stat backfill skipped');
-        }
-      }
-    }
 
     // Per PR, from reviews (computed on read; the list is small, so one
     // IN-query per table + JS grouping is cheap):

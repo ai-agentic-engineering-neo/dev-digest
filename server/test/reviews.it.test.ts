@@ -157,6 +157,26 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     await app.close();
   });
 
+  it('POST /pulls/:id/review validates the optional body on the route', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+
+    // A wrongly typed field is rejected by the route schema with the 422 envelope.
+    const bad = await app.inject({
+      method: 'POST',
+      url: `/pulls/${pr.id}/review`,
+      payload: { all: 'yes' },
+    });
+    expect(bad.statusCode).toBe(422);
+    expect(bad.json().error.code).toBe('validation_error');
+
+    // A body-less POST passes the route schema (Fastify hands the handler a null
+    // body) and reaches the service, which asks for agentId or all:true.
+    const empty = await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review` });
+    expect(empty.statusCode).toBe(400);
+    expect(empty.json().error.code).toBe('invalid_run_request');
+  });
+
   it('runs a review: map-reduce + grounding drops the hallucinated finding, keeps the valid one', async () => {
     const app = await appWith(REVIEW_FIXTURE);
     const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);

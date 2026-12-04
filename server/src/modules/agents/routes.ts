@@ -25,7 +25,7 @@ const VersionParams = z.object({
  *   GET    /agents/:id/versions     → config history (newest first)
  *   GET    /agents/:id/versions/:version → one config snapshot
  *   GET    /agents/:id/skills       → linked skills (ordered)
- *   POST   /agents/:id/skills       → set/reorder linked skills OR link one
+ *   POST   /agents/:id/skills       → set/reorder/toggle linked skills OR link one
  *   GET    /agents/:id/models       → dynamic model list for the agent's provider
  *   GET    /providers/:id/models    → dynamic model list for a provider (editor)
  */
@@ -56,15 +56,21 @@ const UpdateAgentBody = z.object({
   enabled: z.boolean().optional(),
 });
 
-/** Either set the whole ordered set (`skill_ids`) or link one (`skill_id`). */
+/**
+ * Set the whole ordered list (`links`, order = index, each with its per-agent
+ * `enabled`), the legacy id list (`skill_ids`, all enabled), or link one (`skill_id`).
+ */
 const SetSkillsBody = z
   .object({
+    links: z
+      .array(z.object({ skill_id: z.string().uuid(), enabled: z.boolean().default(true) }))
+      .optional(),
     skill_ids: z.array(z.string().uuid()).optional(),
     skill_id: z.string().uuid().optional(),
     order: z.number().int().optional(),
   })
-  .refine((b) => b.skill_ids !== undefined || b.skill_id !== undefined, {
-    message: 'Provide skill_ids (set/reorder) or skill_id (link one)',
+  .refine((b) => b.links !== undefined || b.skill_ids !== undefined || b.skill_id !== undefined, {
+    message: 'Provide links (set/reorder/toggle), skill_ids (set/reorder) or skill_id (link one)',
   });
 
 export default async function agentsRoutes(appBase: FastifyInstance) {
@@ -155,9 +161,12 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
       const body = req.body;
+      const list =
+        body.links?.map((l) => ({ skillId: l.skill_id, enabled: l.enabled })) ??
+        body.skill_ids?.map((skillId) => ({ skillId, enabled: true }));
       const links =
-        body.skill_ids !== undefined
-          ? await service.setSkills(workspaceId, req.params.id, body.skill_ids)
+        list !== undefined
+          ? await service.setSkills(workspaceId, req.params.id, list)
           : await service.linkSkill(workspaceId, req.params.id, body.skill_id!, body.order);
       if (!links) throw new NotFoundError('Agent not found');
       return links;

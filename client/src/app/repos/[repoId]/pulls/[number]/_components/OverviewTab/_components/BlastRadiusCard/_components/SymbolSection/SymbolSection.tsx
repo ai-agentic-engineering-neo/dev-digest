@@ -13,12 +13,13 @@ interface SymbolSectionProps {
   impact: DownstreamImpact;
   repoFullName: string | null;
   headSha: string;
+  defaultOpen: boolean;
 }
 
-export function SymbolSection({ impact, repoFullName, headSha }: SymbolSectionProps) {
+export function SymbolSection({ impact, repoFullName, headSha, defaultOpen }: SymbolSectionProps) {
   const t = useTranslations("blast");
   return (
-    <details style={s.section} open>
+    <details style={s.section} open={defaultOpen}>
       <summary style={s.summary}>
         <span className="mono">{impact.symbol}</span>
         <span style={s.count}>{t("callerCount", { count: impact.callers.length })}</span>

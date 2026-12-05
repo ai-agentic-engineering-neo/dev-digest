@@ -5,6 +5,7 @@ import type {
   IssueMeta,
   PrReviewComment,
 } from './contracts/platform.js';
+import type { PriorEntry } from './contracts/brief.js';
 
 /**
  * Adapter interfaces. ALL external calls go behind these interfaces.
@@ -187,6 +188,16 @@ export interface GitHubClient {
    * directory/symlink/submodule, or larger than `maxBytes` (refused before decoding).
    */
   getFileContent(repo: RepoRef, path: string, ref: string, maxBytes: number): Promise<string | null>;
+  /**
+   * Earlier PRs that touched `files` (commit history per file → the PRs those
+   * commits belong to), newest merge first (unmerged last), without PR
+   * `excludeNumber`, at most `limit`. Each entry lists the given files it touched.
+   */
+  listPullsTouchingFiles(
+    repo: RepoRef,
+    files: string[],
+    opts: { excludeNumber: number; limit: number },
+  ): Promise<PriorEntry[]>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }

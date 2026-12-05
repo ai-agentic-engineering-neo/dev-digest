@@ -1,6 +1,6 @@
 import type { BlastCaller, BlastDegradedReason, BlastRadius } from "@devdigest/shared";
 import { githubBlobUrl } from "@/lib/github-urls";
-import { REASON_KEY, UNKNOWN_REASON_KEY } from "./constants";
+import { DEFAULT_OPEN_INDEX, REASON_KEY, UNKNOWN_REASON_KEY } from "./constants";
 
 export interface BlastStats {
   symbols: number;
@@ -49,4 +49,9 @@ export function callerHref(repoFullName: string | null, headSha: string, caller:
 /** The cap the server applied, or null when the list was not cut. */
 export function callerLimit(blast: BlastRadius): number | null {
   return blast.caller_limit ?? null;
+}
+
+/** Whether the symbol section at `index` starts expanded. */
+export function isDefaultOpen(index: number): boolean {
+  return index === DEFAULT_OPEN_INDEX;
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { cleanup, screen, fireEvent } from "@testing-library/react";
+import { cleanup, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { BlastRadius } from "@devdigest/shared";
 import { renderWithProviders, mockApi, ApiErrorReply } from "@/test/render";
 import { BlastRadiusCard } from "./BlastRadiusCard";
@@ -64,5 +64,27 @@ describe("BlastRadiusCard", () => {
     fireEvent.click(await screen.findByRole("button", { name: /retry/i }));
     expect(await screen.findByText("rateLimit")).toBeInTheDocument();
     expect(calls.filter((c) => c.path.endsWith("/blast"))).toHaveLength(2);
+  });
+
+  it("opens only the first section and switches to the graph", async () => {
+    const first = { symbol: "rateLimit", callers: [], endpoints_affected: [], crons_affected: [] };
+    const two: BlastRadius = { ...BLAST, downstream: [first, { ...first, symbol: "other" }] };
+    mockApi(() => two);
+    const { container } = renderCard();
+    await screen.findByText("rateLimit");
+    const sections = Array.from(container.querySelectorAll("details")).filter((d) => d.querySelector("ul"));
+    expect(sections.map((d) => d.open)).toEqual([true, false]);
+    fireEvent.click(screen.getByRole("button", { name: "graph" }));
+    expect(screen.getByRole("img", { name: /blast radius graph/i })).toBeInTheDocument();
+  });
+
+  it("resyncs a degraded map and loads it again", async () => {
+    const degraded = { changed_symbols: [], downstream: [], summary: "s", degraded: true, reason: "no_data" };
+    const calls = mockApi((_m, path) => (path.endsWith("/resync") ? { status: "queued" } : degraded));
+    renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: "Resync" }));
+    expect(await screen.findByText(/Resync started/)).toBeInTheDocument();
+    await waitFor(() => expect(calls.filter((c) => c.path.endsWith("/blast"))).toHaveLength(2));
+    expect(calls.some((c) => c.method === "POST" && c.path === "/repos/r1/resync")).toBe(true);
   });
 });

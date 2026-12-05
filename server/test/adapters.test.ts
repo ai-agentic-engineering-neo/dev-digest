@@ -148,4 +148,44 @@ describe('OctokitGitHubClient (stubbed Octokit)', () => {
     expect((await issue({ pull_request: { url: 'u' } }).getIssue(repo, 1)).is_pull_request).toBe(true);
     expect((await issue({}).getIssue(repo, 1)).is_pull_request).toBe(false);
   });
+
+  describe('listPullsTouchingFiles', () => {
+    const pr = (number: number, merged_at: string | null) => ({
+      number,
+      title: `pr ${number}`,
+      user: { login: 'ana' },
+      merged_at,
+      html_url: `https://github.com/o/r/pull/${number}`,
+    });
+    // a.ts: commits c1, c2; b.ts: commits c2, c3. c1 → #3 (merged), c2 → #3 and #7 (current), c3 → #4 (unmerged), #5 (merged later).
+    const history: Record<string, string[]> = { 'a.ts': ['c1', 'c2'], 'b.ts': ['c2', 'c3'] };
+    const assoc: Record<string, ReturnType<typeof pr>[]> = {
+      c1: [pr(3, '2026-01-01T00:00:00Z')],
+      c2: [pr(3, '2026-01-01T00:00:00Z'), pr(7, '2026-03-01T00:00:00Z')],
+      c3: [pr(4, null), pr(5, '2026-02-01T00:00:00Z')],
+    };
+    const stub = () =>
+      clientWith({
+        rest: {
+          repos: {
+            listCommits: async ({ path }: { path: string }) => ({ data: (history[path] ?? []).map((sha) => ({ sha })) }),
+            listPullRequestsAssociatedWithCommit: async ({ commit_sha }: { commit_sha: string }) => ({
+              data: assoc[commit_sha] ?? [],
+            }),
+          },
+        },
+      });
+
+    it('drops the current PR, merges files, sorts newest merge first with unmerged last', async () => {
+      const out = await stub().listPullsTouchingFiles(repo, ['a.ts', 'b.ts'], { excludeNumber: 7, limit: 10 });
+      expect(out.map((p) => p.number)).toEqual([5, 3, 4]);
+      expect(out.find((p) => p.number === 3)?.files.sort()).toEqual(['a.ts', 'b.ts']);
+      expect(out.find((p) => p.number === 4)?.merged_at).toBeNull();
+    });
+
+    it('respects the limit', async () => {
+      const out = await stub().listPullsTouchingFiles(repo, ['a.ts', 'b.ts'], { excludeNumber: 7, limit: 2 });
+      expect(out.map((p) => p.number)).toEqual([5, 3]);
+    });
+  });
 });

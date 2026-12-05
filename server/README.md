@@ -205,18 +205,22 @@ segment). The matcher uses no regex, because paths are author-controlled.
 The `blast` module maps the `repo-intel` facade's flat `BlastResult` into the
 shared `BlastRadius` schema (`src/vendor/shared/contracts/brief.ts`). It reads
 the PR's stored files and calls `repoIntel.getBlastRadius` once, through two
-ports (`BlastPulls`, `BlastIntel`), so it makes no LLM, GitHub, git or index-job
-call. The route is in `src/modules/blast/routes.ts`; the mapping is the pure
+ports (`BlastPulls`, `BlastIntel`), so that route makes no LLM, GitHub, git or
+index-job call. `GET /pulls/:id/prior` is the one GitHub read (ports `BlastRepos`,
+`PriorPrSource`; the client is injected as a resolver). The route is in `src/modules/blast/routes.ts`; the mapping is the pure
 `mapBlastResult` in `domain.ts`.
 
 | Route | What it does |
 |-------|--------------|
 | `GET /pulls/:id/blast` | Callers grouped per changed symbol (`{name, file, line}`), with the endpoints and crons their files reach; a symbol's own file is dropped; groups ordered by best caller rank, symbols without callers last. `summary` is `"N symbols · N callers · N endpoints · N crons"`. A PR with no stored files (`GET /pulls/:id` not yet opened) answers `degraded: true, reason: "no_data"` without a facade call; a degraded facade result keeps `degraded` and `reason`. `caller_limit` is set only when the facade returned `MAX_CALLERS_PER_SYMBOL` callers. |
+| `GET /pulls/:id/prior` | Up to 5 earlier PRs that touched the PR's stored files (first 5 files, 10 commits each, via `listPullsTouchingFiles`), newest merge first, unmerged last, current PR excluded. No stored files → `{ items: [] }` without a GitHub call. |
 
 | Status | Code | When |
 |--------|------|------|
 | 404 | `not_found` | Unknown pull request, or one outside the workspace |
+| 409 | `not_configured` | `/prior` only: no GitHub token configured |
 | 422 | `validation_error` | `:id` is not a valid id |
+| 502 | `external_service_error` | `/prior` only: the GitHub lookup failed |
 
 **Facade facts (documented, not changed).** `MAX_CALLERS_PER_SYMBOL` (20) caps
 the total callers of a request, not per symbol. `BFS_DEPTH` is not used by

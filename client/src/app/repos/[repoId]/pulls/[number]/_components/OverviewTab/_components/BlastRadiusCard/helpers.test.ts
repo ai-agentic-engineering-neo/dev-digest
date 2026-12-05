@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { BlastRadius } from "@devdigest/shared";
-import { blastStats, callerHref, callerLabel, callerLimit, hasDownstream, reasonKey } from "./helpers";
+import { blastStats, callerHref, callerLabel, callerLimit, hasDownstream, isDefaultOpen, reasonKey } from "./helpers";
 
 const caller = { name: "start", file: "src/a b.ts", line: 9 };
 const blast: BlastRadius = {
@@ -39,5 +39,10 @@ describe("blast helpers", () => {
   it("reads the caller limit", () => {
     expect(callerLimit(blast)).toBeNull();
     expect(callerLimit({ ...blast, caller_limit: 20 })).toBe(20);
+  });
+
+  it("opens only the first symbol section", () => {
+    expect(isDefaultOpen(0)).toBe(true);
+    expect(isDefaultOpen(1)).toBe(false);
   });
 });

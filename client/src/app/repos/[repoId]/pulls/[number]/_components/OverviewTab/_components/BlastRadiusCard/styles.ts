@@ -8,5 +8,8 @@ export const s = {
   statLabel: { fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
   notice: { fontSize: 13, color: "var(--warn)" } satisfies CSSProperties,
   note: { fontSize: 12.5, color: "var(--text-muted)" } satisfies CSSProperties,
+  toolbar: { display: "flex", alignItems: "center", gap: 6 } satisfies CSSProperties,
+  resyncRow: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } satisfies CSSProperties,
+  error: { fontSize: 12.5, color: "var(--crit)" } satisfies CSSProperties,
   sections: { display: "flex", flexDirection: "column", gap: 10 } satisfies CSSProperties,
 } as const;

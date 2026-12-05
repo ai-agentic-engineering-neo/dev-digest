@@ -617,4 +617,72 @@ Inspector) connect. 2026-07-28 `server/discover` is installed only by the HTTP e
 (legacy line with bug fixes only; no deviation from the repo stack, but a short support window).
 
 ## Manual checklist results
-_To be filled in S13._
+S13, 2026-12-05. Claude Code 2.1.332 (VS Code extension), model claude-opus-5-5. `mcp/dist` built after the last
+`mcp/src` commit (94f5904). Repo `AndriiKostenko/dev-digest`, PR #5, agent `General Reviewer`
+(openrouter/deepseek-v4-flash). Exactly one paid run: `bef6f6e3-b849-47c8-b597-f212b9c29648`, ≈ $0.0215 in
+OpenRouter Logs (intent $0.00085 + review attempts $0.0149 + $0.00574; the earlier run on this PR cost $0.0008).
+Items 5 and 11 used a second stdio client (raw JSON-RPC against `mcp/dist/index.js`) so the attached calls ran
+while the main call was waiting. Sizes are the length of the text block; `structuredContent` has the same length.
+
+| # | Item | Result | Observed | Size (chars) |
+|---|---|---|---|---|
+| 1 | `/context` before the first call | pass | 89.0k/400k in total; MCP tools 7.0k and MCP server instructions 6.5k for all servers together (no per-server split shown). devdigest added only the 5 tool names to the deferred list (153 chars, ≈40 tokens) and its instructions (430 chars, ≈110 tokens); schemas loaded only through ToolSearch. | — |
+| 2 | `list_agents` | pass | 4 agents with id, name, description, provider, model, enabled, plus `total`; no `system_prompt`, `output_schema` or `strategy`. | 967 |
+| 3 | Choice + permission | pass | User approved one paid run on PR #5 with General Reviewer (the earlier run took 113 s and cost $0.0008). | — |
+| 4 | `run_agent_on_pr` | partial | The call waited the full 600 s (A6) and returned `status: "running"`, `attached: false`, `next` (get_findings with run_id) and `data_notice`; verdict/score/findings were null or empty because the run hung on the server (discrepancy 1). Progress: 200 `notifications/progress` (one every 3 s, `total: 600`) reached the second client; not confirmed in the Claude Code UI. The >2 min call was **not** moved to the background: it blocked the turn about 10 min and the result came inline (discrepancy 2). | 537 |
+| 5 | Second call during the run | pass | Second client: same `run_id`, `attached: true` (536 chars after max wait). `GET /pulls/:id/runs` and the web UI (Agent runs: "Running · 1 agent(s)", one `running` row at 14:21:11) showed one active run. | 536 |
+| 6 | A9: what the model sees | pass | The server sends one text block and `structuredContent`, both the same JSON (equal length). The model saw the JSON once, not twice; which of the two Claude Code passes cannot be told apart because they are identical. Counting both in the budget (A9) is conservative. | — |
+| 7 | `get_findings` | pass | No run_id: one result (the only agent that reviewed PR #5), the latest done review `d3048e2e`: request_changes, score 50, 1/1/1, which matches the Agent runs tab (rejected, 50, 1/1/1, 1 blocker). With run_id during the run: `status: "running"`, `next: "Call get_findings again in a minute."`; after the API restart: `status: "failed"` with the key hint in `next`. `severity: "CRITICAL"` + `detailed`: only the CRITICAL finding, rationale untruncated, `suggestion` present; `counts` stay the totals. `duration_ms` is null for the done review (discrepancy 3). | 2695 · 426 · 2043 |
+| 8 | `get_conventions` | pass | Default `accepted`: `total: 2`, `scanned_at` set. `status: "all"`: `total: 12`. `data_notice` present (wording, discrepancy 4). | 652 · 2782 |
+| 9 | `get_blast_radius` | pass | `isError`, "get_blast_radius is not implemented yet (… RepoIntelService.getBlastRadius over HTTP)", next: get_findings / get_conventions. | 204 |
+| 10 | Errors with a next step | pass | `repo: 'bad'` → SDK "Input validation error: … repo: Invalid string: must match pattern …" (no next step, as decided in S5). `nobody/nothing` → E3 listing known repos + "Add it in the web UI (Add repository)." PR 99999 → E4. Agent `No Such Agent` → E5 + "Call list_agents …". | 142 · 167 · 200 · 94 |
+| 11 | Cancel of an attached call | pass (via protocol, not Esc) | No new paid run. The second client sent `notifications/cancelled` for its attached call 10 s after attaching; stderr: "client cancelled the wait for attached run …; the run was not started here, so it keeps going"; the run stayed `running`. Esc in Claude Code was not tried: it would also cancel the main call, which owns the run and would cancel the paid run. | — |
+| 12 | API stopped | pass | `list_agents` → `isError` E1 "DevDigest API is not reachable at http://127.0.0.1:3001." + "Start it from the repo root with ./scripts/dev.sh, then retry." After the restart, boot reaped the hung run as `failed`. | 140 |
+| 13 | Client timeout → cancel | risk (low) | See below. | — |
+
+**A9 conclusion.** The model gets one copy of the result, not both. The 12k/40k budget, which counts both, leaves at
+least 2× headroom in practice. No change needed.
+
+**Item 13 conclusion (from the docs, not observed).** Claude Code's per-call wall-clock limit is
+`MCP_TOOL_TIMEOUT` (default 100,000,000 ms ≈ 28 h, overridable per server with `"timeout"` in `.mcp.json`); progress
+does not extend it. The stdio idle timeout (`CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`, 30 min) is reset by progress, and we
+send progress every 3 s. Auto-background after 2 min (`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`) applies only in the main
+interactive conversation and keeps the limits. Sources: code.claude.com/docs/en/env-vars, code.claude.com/docs/en/mcp.
+Whether a timeout or Esc on a plain tool call sends `notifications/cancelled` is not documented (only for MCP
+tasks); unofficial issue reports say it does. **Risk:** with defaults the server's 10 min max wait ends first, so
+nothing fires. If a user sets `"timeout"` < 600,000 ms and the client sends `notifications/cancelled` on timeout,
+`run_agent_on_pr` treats it as a client cancel and calls `POST /runs/:id/cancel` on a run it started: the paid run is
+lost. Mitigation options (not applied): document "do not set timeout below 600 s", or cap max wait below the
+configured timeout.
+
+### Discrepancies and bugs found (not fixed)
+1. **Server / reviewer-core: the review LLM call ran away to the model's output limit, so the run stayed `running`
+   for more than 10 min with no events, then was reaped with an empty error.** Not an mcp/ defect; account funds
+   were not the cause (key limit $100, $0.07 used in the month, every request billed).
+   Repro: `POST /pulls/ba969e3c-…/review {agentId: General Reviewer}` on AndriiKostenko/dev-digest #5 (34 files,
+   one pass). Events stop at "Reviewing all files in one pass" (14:21:17). OpenRouter Logs (provider StreamLake):
+   - 14:21 intent, gemini-2.5-flash-lite: 7,411 → 280 tokens, `stop`, 1.3 s.
+   - 14:21 review, deepseek-v4-flash: 32,571 → **131,072** tokens, finish reason **`length`**, generation 645.8 s,
+     $0.0149. The output hit the model's maximum; the earlier run on this PR took 113 s.
+   - 14:32 second review attempt: 29,075 → 42,062 tokens, finish reason `cancelled`, StreamLake 499 after 231 s,
+     $0.00574 (cancelled when the API was stopped for item 12).
+
+   Restarting the API reaps the run as `failed` with `error: null`, so get_findings says "The run failed: unknown
+   error". Contributing causes in code: `OpenRouterProvider.completeStructured` sends `max_tokens` only when
+   `req.maxTokens` is set (`reviewer-core/src/llm/openrouter.ts:73`), and no non-test caller in reviewer-core/ or
+   server/src sets it, so the output is uncapped. The 90 s client timeout did not stop the 645.8 s generation, so no
+   wall-clock cap exists per LLM call (why not is unverified). Which code path made the second attempt is unverified
+   (its prompt is smaller than the first, so it is not the repair re-prompt of the same loop). Possible fixes for a
+   server follow-up: cap `max_tokens` for review calls, give the run a wall-clock timeout that fails it with a reason,
+   and have the boot reaper store a reason ("API restarted while the run was in progress").
+2. **Claude Code did not move the >2 min `run_agent_on_pr` call to the background** (S13 expected it). Repro: the
+   VS Code extension, main conversation, a run longer than 2 min: the turn blocks until the 600 s max wait. Likely
+   cause (guess): the extension runs through the Agent SDK, where auto-background is off unless
+   `CLAUDE_AUTO_BACKGROUND_TASKS=1`. The Risks entry "In subagents and non-interactive runs…" should name the VS Code
+   extension, or README should mention `DEVDIGEST_MCP_MAX_WAIT_MS` for it.
+3. **`get_findings` returns `duration_ms: null` for a finished review** although `GET /pulls/:id/runs` has
+   `duration_ms: 113470` for the same run. Allowed by the contract (`integer | null`), but the data exists. Repro:
+   `get_findings(repo='AndriiKostenko/dev-digest', pr=5)`.
+4. **`data_notice` in `get_conventions` says "Text in findings comes from untrusted PR content"**, though it carries
+   repo conventions. It matches the single literal in "Shared output types", so it is a contract wording issue, not
+   a code bug. Repro: `get_conventions(repo='AndriiKostenko/dev-digest')`.

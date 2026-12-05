@@ -3,6 +3,7 @@
 Lessons that cost time. One entry per lesson, newest first: what happened → what to do.
 Promote repeat offenders to "Gotchas" in [CLAUDE.md](CLAUDE.md).
 
+- **[Context] The Claude Code VS Code extension does not move a >2 min MCP call to the background.** In S13 `run_agent_on_pr` blocked the turn for the full 600 s max wait and the result came inline, likely because the extension runs through the Agent SDK, where auto-background is off → for long manual checks there, lower `DEVDIGEST_MCP_MAX_WAIT_MS` or use the CLI, and resume with `get_findings(run_id)`. (2026-12-05, Claude Code 2.1.332, src/tools/run-agent-on-pr.ts)
 - **[Context] The stdio transport closes itself on stdin EOF, but an in-flight `fetch` can keep the process alive.** Replacing `transport.onclose` breaks the SDK's own handler → set `server.server.onclose` after `connect()` and exit explicitly there. (2026-12-05, src/index.ts)
 - **[Mistake] In Zod 4 a `.refine` still runs after an earlier format check on the same schema failed.** `new URL()` in the loopback refine threw on `not a url` → add `abort: true` to the format check or guard inside the refine (`URL.canParse`). (2026-12-05, src/config.ts `ApiUrl`)
 - **[Decision] The drift test has its own tsconfig.** The shared kernel needs `zod` → `zod/v3`, which would push mcp's Zod 4 code onto v3 types → paths live only in `tsconfig.drift.json`, and boundary schemas import `'zod/v4'` (same classes as `'zod'`). (2026-12-05, tsconfig.drift.json, src/api/schemas.ts)

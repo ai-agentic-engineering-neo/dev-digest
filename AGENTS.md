@@ -11,6 +11,7 @@ Link to them; never copy their text here.
 - `server/` — Fastify 5, Drizzle ORM 0.45, Postgres 16 + pgvector (Docker)
 - `client/` — Next.js 15 (App Router), React 19, TanStack Query 5, Tailwind 4
 - `reviewer-core/` — pure TS review engine, LLM via the `openai` SDK (OpenRouter)
+- `mcp-server/` — stdio MCP server `devdigest-mcp` (MCP TS SDK 1.x), thin HTTP client of the local API
 - `e2e/` — agent-browser CLI flows (no Playwright, no LLM)
 
 ## Commands
@@ -29,6 +30,7 @@ Per-package build/test commands live in each package's `AGENTS.md`.
 | `server/` | API, DB, feature modules, `repo-intel` indexer | pnpm |
 | `client/` | web studio | pnpm |
 | `reviewer-core/` | diff → prompt → LLM → grounded findings | npm |
+| `mcp-server/` | `devdigest-mcp` stdio MCP server over the local API | npm |
 | `e2e/` | browser flows on seeded data | npm |
 | `server/src/vendor/shared` | `@devdigest/shared` Zod contracts | — |
 | `docs/` | repo-level docs: doc index, cross-package architecture | — |
@@ -74,7 +76,7 @@ Per-package build/test commands live in each package's `AGENTS.md`.
 ## Read when
 
 - Working inside a package → read that package's `AGENTS.md` first
-  (`server/`, `client/`, `reviewer-core/`, `e2e/`).
+  (`server/`, `client/`, `reviewer-core/`, `mcp-server/`, `e2e/`).
 - Changing how a review runs end to end, or adding a cross-package dependency →
   read `docs/architecture.md`.
 - Changing a package's internals or its boundary → read

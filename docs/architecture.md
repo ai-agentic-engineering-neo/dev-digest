@@ -9,11 +9,12 @@ architecture doc:
 [server](../server/docs/architecture.md) ·
 [client](../client/docs/architecture.md) ·
 [reviewer-core](../reviewer-core/docs/architecture.md) ·
+[mcp](../mcp-server/docs/architecture.md) ·
 [e2e](../e2e/docs/architecture.md)
 
 ## Package dependencies
 
-Four independent packages, no workspace. They share TypeScript source through
+Five independent packages, no workspace. They share TypeScript source through
 tsconfig path aliases; nothing is published or built in between.
 
 ```mermaid
@@ -24,12 +25,16 @@ flowchart LR
   SERVER -.->|"alias to ../reviewer-core/src"| CORE["reviewer-core/"]
   CORE -.->|"alias to ../server/src/vendor/shared"| SSHARED
   E2E["e2e/"] -->|"drives a browser against"| CLIENT
+  MCP["mcp-server/"] -->|"REST only, 127.0.0.1"| SERVER
+  MCP -.->|"alias to ../server/src/vendor/shared"| SSHARED
 ```
 
 Rules that follow from this:
 
 - `client` talks to `server` over HTTP only and never imports server code.
 - `reviewer-core` imports nothing from `server` except the shared contracts.
+- `mcp` talks to `server` over HTTP only and imports nothing from `server`
+  except the shared contracts; it holds no keys and no DB access.
 - `e2e` imports no code from any package; it depends on the server's seed data
   and on the client's visible text and routes.
 - `@devdigest/shared` has two physical copies. The server copy is the one the
@@ -128,6 +133,7 @@ the routes are in the [server README](../server/README.md#pr-intent-m3).
 | Request and response shapes | `@devdigest/shared` | both vendored copies |
 | Rendering, data hooks, error states | `client/` | [client architecture](../client/docs/architecture.md) |
 | Whole-journey regression checks | `e2e/` | [e2e architecture](../e2e/docs/architecture.md) |
+| MCP tools for coding agents | `mcp-server/` | [mcp architecture](../mcp-server/docs/architecture.md) |
 
 ## How a milestone feature lands
 
@@ -155,7 +161,7 @@ dev-digest/
 │   ├── architecture.md  this file: what spans packages
 │   ├── decisions/       architecture decision records (ADRs)
 │   └── agent-prompts/   reviewer system prompts
-└── <package>/           server, client, reviewer-core, e2e
+└── <package>/           server, client, reviewer-core, mcp-server, e2e
     ├── AGENTS.md        package rules, loaded when work happens there
     ├── CLAUDE.md        symlink to AGENTS.md, for Claude Code
     ├── README.md        what the package is and how to run it

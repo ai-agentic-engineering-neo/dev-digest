@@ -22,6 +22,7 @@ quick start are in the [main README](../README.md).
 | `server/` | [README](../server/README.md) | [docs](../server/docs/README.md) | [architecture](../server/docs/architecture.md) | [specs](../server/specs/README.md) | [insights](../server/INSIGHTS.md) |
 | `client/` | [README](../client/README.md) | [docs](../client/docs/README.md) | [architecture](../client/docs/architecture.md) | [specs](../client/specs/README.md) | [insights](../client/INSIGHTS.md) |
 | `reviewer-core/` | [README](../reviewer-core/README.md) | [docs](../reviewer-core/docs/README.md) | [architecture](../reviewer-core/docs/architecture.md) | [specs](../reviewer-core/specs/README.md) | [insights](../reviewer-core/INSIGHTS.md) |
+| `mcp-server/` | [README](../mcp-server/README.md) | [docs](../mcp-server/docs/README.md) | [architecture](../mcp-server/docs/architecture.md) | [specs](../mcp-server/specs/README.md) | [insights](../mcp-server/INSIGHTS.md) |
 | `e2e/` | [README](../e2e/README.md) | [docs](../e2e/docs/README.md) | [architecture](../e2e/docs/architecture.md) | [specs](../e2e/specs/README.md) | [insights](../e2e/INSIGHTS.md) |
 
 ## Where a new document goes

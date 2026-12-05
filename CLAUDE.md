@@ -13,7 +13,7 @@ package.json + lockfile. Overview and architecture: [README.md](README.md).
 
 ## Stack
 Node ≥22 · pnpm 10 (server, client) · npm (reviewer-core, e2e) · TypeScript 5.9 ·
-Zod 3.25 · Vitest 2.1 · Postgres 16 + pgvector (Docker)
+Zod 3.25 (mcp/: Zod 4, required by MCP SDK v2) · Vitest 2.1 · Postgres 16 + pgvector (Docker)
 
 ## Commands
 - Run everything: `./scripts/dev.sh` (flags: `--no-seed --no-client --db-only`)

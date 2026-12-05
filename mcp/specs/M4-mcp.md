@@ -30,8 +30,9 @@ on an imported PR and get the finished findings in one call, re-read findings an
 ## User decisions (binding)
 - **D1 Integration.** Thin adapter over the HTTP API at `127.0.0.1:3001`; no runtime import of `server/src` or
   `@devdigest/shared` (`tsc` does not rewrite path aliases). The API must be running (`./scripts/dev.sh`).
-- **D2 SDK.** TypeScript SDK v2 `@modelcontextprotocol/server` (MCP spec 2026-07-28). Fallback to v1
-  `@modelcontextprotocol/sdk` if the S5 spike fails against the current Claude Code.
+- **D2 SDK.** TypeScript SDK v2 `@modelcontextprotocol/server@^2.4.0` with **Zod 4 (`zod@^4.6.7`) inside `mcp/`**
+  (decided 2026-12-05 after the S5 spike: v2 cannot convert Zod 3 schemas). The rest of the repo stays on Zod 3.25;
+  `mcp/` shares no runtime code with it (D1). Over stdio the SDK serves the 2025-era handshake (see "Spike results").
 - **D3 Transport.** stdio only. stdout carries protocol only; all logs go to stderr; exit on stdin close.
 - **D4 Clients.** Claude Code only in v1. Cursor and Claude Desktop are best effort and untested.
 - **D5 Package.** `mcp/` is a 5th standalone npm package (own `package.json` + `package-lock.json`, not a workspace).
@@ -456,14 +457,17 @@ test client; validation errors as tool vs protocol errors; which of `content`/`s
 the model; relative `args` path in `.mcp.json`; Inspector connects (Node ≥22.23.4). Go/no-go with exact versions.
 
 **S6 [mcp] Scaffold.** `"type":"module"`; scripts `build` (`tsc -p tsconfig.build.json`), `typecheck`, `test`
-(`vitest run`), `start`; deps SDK + `zod@^3.25`; devDeps `typescript@^5.9`, `vitest@^2.1`, `@types/node@^22`.
+(`vitest run`), `start`; deps `@modelcontextprotocol/server@^2.4.0` + `zod@^4.6.7`; devDeps `@modelcontextprotocol/client@^2.4.0`,
+`typescript@^5.9`, `vitest@^2.1`, `@types/node@^22` (already installed in S5; replace the `npm init` defaults).
 `tsconfig.json` NodeNext, strict, `noUncheckedIndexedAccess`, `paths` for `@devdigest/shared` (type test only).
 `config.ts`, `log.ts` (stderr only), `errors.ts`. Acceptance: build + typecheck; config test rejects non-loopback URL.
 
 **S7 [mcp] API client.** Local Zod schemas (used fields only): `Repo`, `PullRef`, `Agent`, `ReviewRunResponse`,
 `RunSummary`, `ReviewRecord`/`FindingRecord`, `ConventionList`, `ApiErrorBody`. `DevDigestApi` with injected `fetch`,
 no `Origin` header, per-request timeout; `ECONNREFUSED` → E1, 404/422/429/5xx → typed `ApiError`.
-`api-drift.test.ts`: `expectTypeOf<Shared.X>().toMatchTypeOf<z.input<typeof LocalX>>()` per schema.
+`api-drift.test.ts`: `expectTypeOf<Shared.X>().toMatchTypeOf<z.input<typeof LocalX>>()` per schema. The shared
+kernel imports `zod` (v3 API) while `mcp/` has Zod 4: map `paths: { "zod": ["./node_modules/zod/v3"] }` for the
+type test so it resolves in a CI job that installs only `mcp/`.
 
 **S8 [mcp] Resolution + projection.** `resolveRepo`, `resolvePr` (B3; 404 → E4), `resolveAgent` (uuid or
 case-insensitive exact name; ambiguous → E6). `format.ts`: `toRunOutcome`, `filterBySeverity`, `truncateText`,
@@ -476,8 +480,8 @@ descriptions, annotations); every input property is a primitive or string enum; 
 text contains its next action; stub is `isError` and names `getBlastRadius`.
 
 **S10 [mcp] `run_agent_on_pr`.** Injected clock, no real waiting: running → done returns findings; `attached: true`
-passed through with no extra call; max wait → `running` + `next`; `failed` → `isError` with key hint; abort →
-`POST /runs/:id/cancel`; progress only with a token; 429 while polling → backoff, 429 on POST → E429.
+passed through with no extra call; max wait → `running` + `next`; `failed` → `isError` with key hint; client cancel →
+`POST /runs/:id/cancel`, but connection close (`ctx.mcpReq.signal` reason `SdkError: Connection closed`) → no cancel; progress only with a token; 429 while polling → backoff, 429 on POST → E429.
 
 **S11 [mcp] stdio + smoke.** Bad config → stderr, exit 1; stdin end → exit 0 (in-flight runs stay on the server);
 SIGINT/SIGTERM handled. Smoke: spawn `node dist/index.js` with `DEVDIGEST_API_URL=http://127.0.0.1:9`; initialize +
@@ -507,7 +511,7 @@ run → `attached: true` and the web UI shows one live run; >2 min run moves to 
 - **hooks:** `hooks.test.mjs`.
 
 ## Assumptions (impact if wrong)
-- **A1** SDK v2 works with Zod 3.25 and the current Claude Code → else v1 fallback, +0.5–1 day.
+- **A1** Resolved in S5: SDK v2 needs Zod 4; v2 + Zod 4 chosen (D2). Claude Code connection still checked in S13.
 - **A2** The API must be running → a standalone server would need a different architecture.
 - **A3** Claude Code only → other clients may differ on progress, background moves, deferral.
 - **A4** Package at `mcp/`, spec here → else S0 globs change.
@@ -523,7 +527,8 @@ run → `attached: true` and the web UI shows one live run; >2 min run moves to 
   stop and report — do not loosen the contract.
 
 ## Dependencies
-npm: SDK (S5), `zod@^3.25`, `typescript@^5.9`, `vitest@^2.1`, `@types/node@^22`. Node ≥22 (Inspector ≥22.23.4).
+npm: `@modelcontextprotocol/server@^2.4.0`, `zod@^4.6.7` (mcp only), `@modelcontextprotocol/client@^2.4.0` (dev),
+`typescript@^5.9`, `vitest@^2.1`, `@types/node@^22`. Node ≥22 (Inspector ≥22.23.4).
 Docker + Postgres for server `.it`. Running API for manual checks; an LLM key only for S13.
 
 ## Risks
@@ -551,7 +556,63 @@ Docker + Postgres for server `.it`. Running API for manual checks; an LLM key on
 9. `.mcp.json` works from a fresh clone after `./scripts/dev.sh`.
 
 ## Spike results
-_To be filled in S5._
+S5, 2026-12-05. Verdict: **go for SDK v2 only with Zod 4 in `mcp/`**; v1 with Zod 3.25 also passed every check.
+Decided: v2 + Zod 4 (D2).
+
+**Packages (`npm view`)**
+- `@modelcontextprotocol/server@2.4.0` — engines `node >=20`, no peers, depends on `zod ^4.2.0`.
+- `@modelcontextprotocol/client@2.4.0` — engines `node >=20`, depends on `zod ^4.2.0` (test client, devDependency).
+- v1 `@modelcontextprotocol/sdk@1.32.2` — engines `node >=18`, peers `zod ^3.25 || ^4.0`.
+- `@modelcontextprotocol/inspector@2.18.0` — engines `^22.23.4 || ^24.22.1 || >=26.12.1`.
+
+**Schemas.** v2 converts schemas via Standard Schema + Standard JSON Schema (`~standard.jsonSchema`).
+- Zod 3.25 is blocked: `tools/list` fails with `-32603` ("Schema appears to be from zod 3 … Upgrade to zod >=4.2.0")
+  and typecheck fails (TS2769). The zod 3.25 `zod/v4` subpath works only via a fallback that warns on stderr and
+  drops `.describe()` text.
+- Zod 4.6.7 works natively. Surviving in `tools/list`: `pattern`, `minimum`, `description`, string `enum`, `default`
+  (field not in `required`), `additionalProperties: false` (`z.strictObject`). `.int()` adds
+  `maximum: 9007199254740991`. Nullable output fields become `type: [..., "null"]` (Inspector `--strict` suggests
+  `anyOf` for portability).
+
+**v2 API names**
+- `import { McpServer } from '@modelcontextprotocol/server'`; `import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'`.
+- `new McpServer({ name, version }, { instructions })`.
+- `server.registerTool(name, { title, description, inputSchema, outputSchema, annotations }, async (args, ctx) => CallToolResult)`
+  (the raw-shape overload is deprecated).
+- Progress: token `ctx.mcpReq._meta?.progressToken`; send
+  `ctx.mcpReq.notify({ method: 'notifications/progress', params: { progressToken, progress, total, message } })`.
+- Cancel: `ctx.mcpReq.signal` (AbortSignal). **It also aborts on stdin close** with reason
+  `SdkError: Connection closed` → `run_agent_on_pr` calls `POST /runs/:id/cancel` only for a client cancel, never on
+  connection close (A8).
+- stdio: `await server.connect(new StdioServerTransport())`; on stdin EOF the process exits 0 when nothing else keeps it alive.
+- Results: `{ structuredContent, content: [{ type: 'text', text }] }`; errors `{ isError: true, content: [...] }`.
+
+**Tests.** `InMemoryTransport.createLinkedPair()` + `Client` from `@modelcontextprotocol/client` work under
+vitest 2.1.9 (list, call, progress via `client.callTool(params, { onprogress, signal })`).
+
+**Input validation.** Schema violations come back as `isError: true` tool results with SDK-worded text, e.g.
+`Input validation error: Invalid arguments for tool get_blast_radius: repo: Invalid string: must match pattern …, pr: Too small: expected number to be >=1`.
+Unknown tool → protocol error `-32602`. Decision: keep `pattern` in the schema (the model sees the format before
+calling); the SDK text replaces E2 for schema violations, E2 stays for code-level checks.
+
+**Protocol.** `SUPPORTED_PROTOCOL_VERSIONS` = 2025-11-25 … 2024-10-07; 2025-era clients (current Claude Code,
+Inspector) connect. 2026-07-28 `server/discover` is installed only by the HTTP entry in 2.4.0, so stdio serves the
+2025-era handshake — fine for D3/D4.
+
+**Inspector.** `--cli … --method tools/list` and `tools/call` work (Node v25.2.1 prints `EBADENGINE` but runs).
+**stdout.** Over stdio every stdout line is JSON-RPC 2.0; `console.error` goes to stderr only.
+
+**Not verified (S13 / main session):** Claude Code connecting via `.mcp.json` with a relative `args` path; which of
+`content` / `structuredContent` Claude Code shows the model (A9).
+
+**Follow-ups for later steps**
+- S6: replace `npm init` defaults (`main`, `scripts.test`); tsconfig `"types": ["node"]`.
+- S7: the `import type` drift test reads `server/src/vendor/shared`, which imports `zod` (v3 API). With Zod 4 in
+  `mcp/`, map `paths: { "zod": ["./node_modules/zod/v3"] }` (zod 4 ships the v3 API as `zod/v3`).
+- S9: consider `anyOf` instead of `type: [..., "null"]` for nullable output fields.
+
+**Decision (D2, 2026-12-05).** v2 + Zod 4 in `mcp/`. Rejected: v1 `@modelcontextprotocol/sdk@1.32.2` + Zod 3.25
+(legacy line with bug fixes only; no deviation from the repo stack, but a short support window).
 
 ## Manual checklist results
 _To be filled in S13._

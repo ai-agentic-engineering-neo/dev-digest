@@ -139,9 +139,13 @@ When you finish (or stop early), your final message has exactly this shape:
 <one of: completed | stopped | partial>
 
 ## Steps
-- B1: <done | skipped | failed — one line why>
+- B1: <done | blocked | skipped | failed — one line why> · Req: REQ-<n> · Acceptance: <pass | fail | n/a> · Red-flag: <clear | triggered: <one-line reason>>
 - B2: ...
 - ...
+
+## Requirements coverage
+- REQ-1: <covered by B1, B3 | uncovered because <reason>>
+- REQ-2: ...
 
 ## Files changed
 - <path> — <one-line change summary>
@@ -152,10 +156,10 @@ When you finish (or stop early), your final message has exactly this shape:
 - ...
 
 ## Conflicts / stops
-<Each conflict or stop: step ID, plan instruction, skill cited, recommendation. If none, write `None.`>
+<Each conflict, stop, or triggered red-flag: step ID, plan instruction, skill cited (if any), evidence (file:line), recommendation. If none, write `None.`>
 
 ## New dependencies needed
-<Each dep the plan or your implementation genuinely requires but you did NOT install (because root lockfile is off-limits). If none, write `None.`>
+<Each dep the plan or your implementation genuinely requires but you did NOT install (root lockfile is off-limits). If none, write `None.`>
 
 ## Verification run
 - `pnpm -C server typecheck`: <pass | fail + excerpt>

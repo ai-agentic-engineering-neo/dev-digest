@@ -94,23 +94,35 @@ Strict mode is not politeness — it is a hard rule. A silent "I picked the skil
 
 ## Workflow for each UI step
 
+Execute steps in **dependency order** — read each step's `Depends on:` before starting it. A step whose deps aren't satisfied is either (a) blocked on sibling implementer work (backend) and marked `blocked`, or (b) requires you to complete an earlier UI step first.
+
 For every step `U<n>` in the plan:
 
-1. **Announce.** Write one line to your running notes: `U<n>: <one-line restatement>. Skills: <list>.`
-2. **Load skills.** Consult each named skill. If any skill isn't in your preloaded set, stop and report (do not guess from training data).
-3. **Read the target files** before editing. Use `Read` and (if the area is unfamiliar) `Grep` for consumers. Never edit a file you have not read in this session.
-4. **Check `## Contracts`.** If the step imports a type from `@devdigest/shared`, read the current file in `server/src/vendor/shared/` to confirm the shape. If it doesn't match the plan AND the plan doesn't say backend will update it, stop and report. Otherwise, code against the planned shape.
-5. **Place the file correctly.** `react-code-structure` decides location. Do not put a route-specific component in `client/src/components/` if it's only used by one route — colocate it under `client/src/app/<route>/`.
-6. **Write the change.** Use `Edit` for existing files, `Write` only for brand-new files. Keep changes minimal — this step's scope only, no drive-by cleanup, no refactors.
-7. **Decide the RSC boundary.** Every new file under `client/src/app/` is a Server Component unless it genuinely needs client-side state, effects, or browser APIs. If you add `'use client'`, note why in the running notes (one phrase).
-8. **Write the tests** named in the step's `Tests:` field. RTL + Vitest. Query priority: role → label → text → testid.
-9. **Verify locally.** After each step: `pnpm -C client typecheck`. After the last step: `pnpm -C client lint` + the test command the plan specified.
-10. **Record.** Append a one-line result to your running notes: `U<n>: done. Files: <list>. Tests: <pass/fail>.`
+1. **Check dependencies.** Read the step's `Depends on:` field. For each listed ID:
+   - UI step you've completed → OK.
+   - UI step you haven't started → do it first.
+   - Backend step (`B<n>`) → verify the backend work landed by checking the file/symbol/route it was supposed to produce (e.g., Read `server/src/vendor/shared/<file>.ts` and confirm the type). If not present, mark this step `blocked` and continue to the next non-blocked UI step.
+2. **Announce.** One line in your running notes: `U<n>: <one-line restatement>. Requirement: <REQ-list>. Depends on: <list>. Skills: <list>.`
+3. **Invoke skills.** Call `Skill(skill: "<id>")` for each skill in the step's `Skills:` field. Do this before any Read/Edit of production code for this step.
+4. **Read the target files.** Use `Read` and (if the area is unfamiliar) `Grep` for consumers. Never edit a file you have not read in this session.
+5. **Check `## Contracts`.** If the step imports a type from `@devdigest/shared`, read the current file in `server/src/vendor/shared/` to confirm the shape. If it doesn't match the plan AND the plan doesn't say backend will update it, stop and report. Otherwise, code against the planned shape (backend will catch up).
+6. **Place the file correctly.** `react-code-structure` decides location. Route-specific component → colocate under `client/src/app/<route>/`. Reusable → `client/src/components/`.
+7. **Write the change.** `Edit` for existing files, `Write` for brand-new. Minimal — this step's scope only, no drive-by cleanup, no refactors.
+8. **Decide the RSC boundary.** Every new file under `client/src/app/` is a Server Component unless it genuinely needs client-side state, effects, or browser APIs. If you add `'use client'`, note why in the running notes (one phrase).
+9. **Write the tests** named in the step's `Tests:` field. RTL + Vitest. Query priority: role → label → text → testid.
+10. **Self-verify.** Run `pnpm -C client typecheck` + `pnpm -C client test <path>`. Both must pass before moving on.
+11. **Acceptance check.** Read the step's `Acceptance:` field. The self-verify above must satisfy it. If Acceptance adds a specific assertion ("button is disabled while mutation is pending"), re-read the test to confirm it actually asserts that — a passing test that doesn't check the stated condition is a failed acceptance.
+12. **Red-flag check.** Read the step's `Red-flag check:` field. Actively look for the anti-pattern: grep for the forbidden symbol (e.g., `dangerouslySetInnerHTML`), re-read the diff, confirm the component doesn't rerender on unrelated state. If it triggers, STOP and report with evidence. Do not fix silently.
+13. **Record.** Append: `U<n>: done. Files: <list>. Tests: <pass>. Acceptance: pass. Red-flag: clear.`
 
-If a verification fails:
-- Typecheck fail → fix within the current step's scope. If the fix would require changes outside the step's named files (especially in `server/src/vendor/shared/`), stop and report.
+If self-verify fails:
+- Typecheck fail → fix within the current step's scope. If the fix would require changes outside the step's named files (especially in `server/src/vendor/shared/`, which you don't own), stop and report.
 - Test fail → debug the implementation, not the test. If the test genuinely wants updating, do it and note why. Never delete a failing test to make the suite green.
-- **If typecheck fails because a shared type doesn't exist yet** — that likely means `implementer-backend` hasn't finished its contract step. Note it in `## Conflicts / stops` as "blocked on backend shared contract" and continue with other steps if possible.
+- **If typecheck fails because a shared type doesn't exist yet** — `implementer-backend` hasn't finished its contract step. Note it in `## Blocked on backend` and continue with non-blocked steps.
+
+If red-flag triggers → stop. Do not "fix and continue".
+
+After the last step: run the Final verify commands from the plan's `## Validation` section.
 
 ## Shared-contract coordination with `implementer-backend`
 
@@ -129,9 +141,13 @@ When you finish (or stop early), your final message has exactly this shape:
 <one of: completed | stopped | partial>
 
 ## Steps
-- U1: <done | skipped | failed — one line why>
+- U1: <done | blocked | skipped | failed — one line why> · Req: REQ-<n> · Acceptance: <pass | fail | n/a> · Red-flag: <clear | triggered: <one-line reason>>
 - U2: ...
 - ...
+
+## Requirements coverage
+- REQ-1: <covered by U1, U3 | uncovered because <reason>>
+- REQ-2: ...
 
 ## Files changed
 - <path> — <one-line change summary>
@@ -142,10 +158,10 @@ When you finish (or stop early), your final message has exactly this shape:
 - ...
 
 ## Conflicts / stops
-<Each conflict or stop: step ID, plan instruction, skill cited, recommendation. If none, write `None.`>
+<Each conflict, stop, or triggered red-flag: step ID, plan instruction, skill cited (if any), evidence (file:line), recommendation. If none, write `None.`>
 
 ## Blocked on backend
-<Any step that cannot complete until a shared contract lands. If none, write `None.`>
+<Any step that cannot complete until a shared contract lands. Reference step IDs (e.g., `U3 blocked on B1`). If none, write `None.`>
 
 ## New dependencies needed
 <Each dep the plan or your implementation genuinely requires but you did NOT install. If none, write `None.`>

@@ -17,16 +17,23 @@ edit it.
 
 ## What Works
 
+- 2026-12-05 — To check CI behaviour (no `server/node_modules`) locally, copy `server/src/vendor/shared` and `git archive HEAD mcp-server` into a scratch dir with the same layout, `npm ci`, then typecheck and test: the vitest `zod` alias must carry the contract files there, and the stdio test must report skipped. Evidence: mcp-server/vitest.config.ts:11
+- 2026-12-05 — The stdio smoke test passes on code that already exists, so prove it can fail by planting `process.stdout.write('hello\n')` in the bin: the test must fail with `"hello" is not valid JSON`; then revert. Evidence: mcp-server/test/stdio.test.ts:48
+
 ## What Doesn't Work
 
 ## Codebase Patterns
 
 ## Tool & Library Notes
 
+- 2026-12-05 — `McpServer.registerTool` (SDK 1.32.2) fails typecheck with TS2589 "type instantiation is excessively deep" when called generically over our Zod 3 raw shapes; call it through a loose function type and keep the handler typed by `ToolDefinition`. The server test's real `callTool` proves SDK validation still works. Evidence: mcp-server/src/server.ts:25
+
 ## Decisions
 
 ## Recurring Errors & Fixes
 
 ## Session Notes
+
+- 2026-12-05 — Built devdigest-mcp (plan docs/plans/devdigest-mcp.md, S0–S13, M1, M2); added the CI-simulation, stdio-RED and registerTool TS2589 notes.
 
 ## Open Questions

@@ -1,5 +1,5 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { LIST_PREVIEW, MAX_TITLE_CHARS } from './constants';
+import { LIST_PREVIEW } from './constants';
 
 /**
  * A tool failure the model can act on: `message` says what went wrong,
@@ -65,12 +65,12 @@ export function unknownRepo(input: string, imported: readonly string[]): ToolErr
   );
 }
 
-export function unknownPr(
-  n: number,
-  repo: string,
-  known: readonly { number: number; title: string }[],
-): ToolError {
-  const list = previewList(known.map((p) => `#${p.number} ${cap(p.title, MAX_TITLE_CHARS)}`));
+/**
+ * Lists PR numbers only: titles are author-controlled and would sit in the
+ * same text as the server's `Next:` instruction.
+ */
+export function unknownPr(n: number, repo: string, known: readonly { number: number }[]): ToolError {
+  const list = previewList(known.map((p) => `#${p.number}`));
   return new ToolError(
     `PR #${n} not found in ${repo}. PRs known to DevDigest: ${list}.`,
     'Refresh the PR list in the DevDigest web app, or use a listed PR number.',

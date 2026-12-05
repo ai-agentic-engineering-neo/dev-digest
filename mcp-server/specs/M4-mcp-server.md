@@ -135,8 +135,8 @@ Every error result is `isError: true` with text `<message> Next: <step>`.
 - Unknown repo: "Repo 'x/y' is not imported in DevDigest. Imported: a/b,
   c/d. Next: Import it in the DevDigest web app, or use one of the imported
   repos."
-- Unknown PR: "PR #N not found in a/b. PRs known to DevDigest: #1 title,
-  #3 title… Next: Refresh the PR list in the DevDigest web app, or use a
+- Unknown PR: "PR #N not found in a/b. PRs known to DevDigest: #1, #3, …
+  Next: Refresh the PR list in the DevDigest web app, or use a
   listed PR number."
 - Unknown agent: "No agent named 'X'. Available: General Reviewer, Security
   Reviewer, … Next: Call devdigest_list_agents and pass an exact name or id."

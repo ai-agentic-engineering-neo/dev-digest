@@ -18,7 +18,9 @@ export interface Config {
 const ApiUrl = z
   .string()
   .url()
+  // zod 3 still runs a refine after a failed .url(), so parse defensively here.
   .refine((value) => {
+    if (!URL.canParse(value)) return false;
     const url = new URL(value);
     return (url.protocol === 'http:' || url.protocol === 'https:') && LOOPBACK_HOSTS.includes(url.hostname);
   }, 'must be an http(s) URL on a loopback host (127.0.0.1, localhost, ::1)')

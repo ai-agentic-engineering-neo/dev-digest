@@ -16,4 +16,8 @@ describe('loadConfig', () => {
       /DEVDIGEST_API_URL/,
     );
   });
+
+  it('names the variable for a malformed API URL', () => {
+    expect(() => loadConfig({ DEVDIGEST_API_URL: 'not a url' })).toThrow(/DEVDIGEST_API_URL/);
+  });
 });

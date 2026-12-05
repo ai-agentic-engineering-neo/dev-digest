@@ -4,6 +4,8 @@
 #
 # server/src/vendor/shared/** is in the path filter because mcp-server
 # aliases @devdigest/shared to it and parses API responses with those contracts.
+# server/package.json is in it too: its "type": "module" is what makes the bin
+# load those contract files as ESM.
 name: mcp
 
 on:
@@ -12,11 +14,13 @@ on:
     paths:
       - 'mcp-server/**'
       - 'server/src/vendor/shared/**'
+      - 'server/package.json'
       - '.github/workflows/mcp-server.yml'
   pull_request:
     paths:
       - 'mcp-server/**'
       - 'server/src/vendor/shared/**'
+      - 'server/package.json'
       - '.github/workflows/mcp-server.yml'
 
 permissions:

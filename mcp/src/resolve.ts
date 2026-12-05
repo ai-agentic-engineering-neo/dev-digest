@@ -36,6 +36,14 @@ export function mapApiError(err: unknown): unknown {
   return err;
 }
 
+/** E4: the PR is not imported (B3 lookup or a PR-scoped endpoint answered 404). */
+export function prNotImportedError(number: number, repoFullName: string): ToolError {
+  return new ToolError(
+    `PR #${number} is not imported for ${repoFullName}.`,
+    "Open the repo's Pull Requests page in the web UI (it imports open PRs when a GitHub token is set in Settings), then retry.",
+  );
+}
+
 export type ResolverApi = Pick<DevDigestApi, 'listRepos' | 'pullByNumber' | 'listAgents'>;
 
 export interface ResolverDeps {
@@ -104,10 +112,7 @@ export class Resolver {
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         this.pulls.delete(key);
-        throw new ToolError(
-          `PR #${number} is not imported for ${repoFullName}.`,
-          "Open the repo's Pull Requests page in the web UI (it imports open PRs when a GitHub token is set in Settings), then retry.",
-        );
+        throw prNotImportedError(number, repoFullName);
       }
       throw mapApiError(err);
     }

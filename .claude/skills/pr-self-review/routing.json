@@ -119,7 +119,8 @@
             "paths": [
               "server/**/*.ts",
               "client/**/*.{ts,tsx}",
-              "reviewer-core/**/*.ts"
+              "reviewer-core/**/*.ts",
+              "mcp-server/**/*.ts"
             ],
             "pattern": "from ['\"]zod['\"/]"
           }
@@ -130,6 +131,7 @@
             "server/**/*.ts",
             "client/**/*.{ts,tsx}",
             "reviewer-core/**/*.ts",
+            "mcp-server/**/*.ts",
             "e2e/**/*.ts"
           ],
           "exclude": ["**/*.d.ts", "client/src/vendor/ui/**"]
@@ -144,7 +146,9 @@
           "include": [
             "server/src/**/*.ts",
             "client/src/**/*.{ts,tsx}",
-            "reviewer-core/src/**/*.ts"
+            "reviewer-core/src/**/*.ts",
+            "mcp-server/src/**/*.ts",
+            "mcp-server/bin/**/*.mjs"
           ],
           "exclude": ["**/*.test.{ts,tsx}", "client/src/vendor/ui/**", "server/src/db/migrations/**"]
         }
@@ -159,6 +163,7 @@
             "server/AGENTS.md",
             "client/AGENTS.md",
             "reviewer-core/AGENTS.md",
+            "mcp-server/AGENTS.md",
             "e2e/AGENTS.md"
           ],
           "name": "repo-rules",
@@ -166,6 +171,7 @@
             "server/**",
             "client/**",
             "reviewer-core/**",
+            "mcp-server/**",
             "e2e/**",
             ".github/**",
             "scripts/**",

@@ -49,7 +49,7 @@ const NO_DEPS_BUILD_OR_DB = [[pm(String.raw`add|remove|rm|update|dlx|db:\S+|buil
 // ---- Path rules ------------------------------------------------------------
 
 const SECRET_FILE = /(^|\/)\.env(\.(?!example$)[^/]+)?$/;
-const SPEC_FILE = /^(server|client|reviewer-core|e2e)\/specs\/(?!_template\.md$)[^/]+\.md$/;
+const SPEC_FILE = /^(server|client|reviewer-core|mcp-server|e2e)\/specs\/(?!_template\.md$)[^/]+\.md$/;
 const PLAN_FILE = /^docs\/plans\/[^/]+\.md$/;
 
 const IMPLEMENTER_DENY = [
@@ -65,6 +65,7 @@ const IMPLEMENTER_DENY = [
 const TEST_FILE = [
   /^server\/test\//,
   /^reviewer-core\/test\//,
+  /^mcp-server\/test\//,
   /^client\/src\/(?!vendor\/).*\.test\.tsx?$/,
   /^client\/src\/test\//,
   /^e2e\/specs\/\d{2}-[a-z0-9-]+\.flow\.json$/,
@@ -74,8 +75,8 @@ const DOC_FILE = [
   /^README\.md$/,
   /^TESTING\.md$/,
   /^docs\/(?!plans\/|agent-prompts\/).+\.md$/,
-  /^(server|client|reviewer-core|e2e)\/README\.md$/,
-  /^(server|client|reviewer-core|e2e)\/docs\/.+\.md$/,
+  /^(server|client|reviewer-core|mcp-server|e2e)\/README\.md$/,
+  /^(server|client|reviewer-core|mcp-server|e2e)\/docs\/.+\.md$/,
   /^server\/src\/modules\/[^/]+\/README\.md$/,
 ];
 const ADR_FILE = /^docs\/decisions\/(README|\d{4}-[a-z0-9-]+)\.md$/;

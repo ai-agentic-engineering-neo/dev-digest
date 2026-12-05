@@ -161,3 +161,12 @@ test('unknown role and unparsable tool input are denied', () => {
   denied('reviewer', write('/repo/server/specs/M3-x.md'));
   denied('implementer', { tool_name: 'Write', tool_input: {} });
 });
+
+test('mcp-server specs, tests and docs are writable by their roles', () => {
+  allowed('planner', write('/repo/mcp-server/specs/M5-x.md'));
+  denied('planner', write('/repo/mcp-server/specs/_template.md'));
+  allowed('test-writer', write('/repo/mcp-server/test/x.test.ts'));
+  denied('test-writer', write('/repo/mcp-server/src/x.ts'));
+  allowed('doc-writer', write('/repo/mcp-server/README.md'));
+  allowed('doc-writer', write('/repo/mcp-server/docs/architecture.md'));
+});

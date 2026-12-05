@@ -122,3 +122,16 @@ export function badResponse(route: string): ToolError {
     'Update devdigest-mcp and the DevDigest API to the same commit, then restart both.',
   );
 }
+
+const CHECK_SETTINGS = "Check the agent's model and API key in DevDigest Settings, then run again.";
+
+export function runFailed(runId: string, status: string, error: string | null, fallback: string): ToolError {
+  return new ToolError(`DevDigest run ${runId} ${status}: ${error ?? fallback}.`, CHECK_SETTINGS);
+}
+
+export function unknownRun(runId: string, recent: readonly string[]): ToolError {
+  return new ToolError(
+    `No run ${runId} on this PR. Recent runs: ${previewList(recent)}.`,
+    'Pass one of these run_id values, or omit run_id for the latest reviews.',
+  );
+}

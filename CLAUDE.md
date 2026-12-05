@@ -1,6 +1,6 @@
 # DevDigest
 
-Local-first AI PR review. 4 standalone packages, NOT a workspace: each has its own
+Local-first AI PR review. 5 standalone packages, NOT a workspace: each has its own
 package.json + lockfile. Overview and architecture: [README.md](README.md).
 
 ## Modules — read the module's CLAUDE.md before editing there
@@ -10,10 +10,11 @@ package.json + lockfile. Overview and architecture: [README.md](README.md).
 | client/ | Next.js web app, :3000 | [client/CLAUDE.md](client/CLAUDE.md) |
 | reviewer-core/ | Pure review engine (diff → LLM → findings) | [reviewer-core/CLAUDE.md](reviewer-core/CLAUDE.md) |
 | e2e/ | Browser e2e (agent-browser, no LLM) | [e2e/CLAUDE.md](e2e/CLAUDE.md) |
+| mcp/ | Local stdio MCP server for Claude Code, adapter over the API | [mcp/CLAUDE.md](mcp/CLAUDE.md) |
 
 ## Stack
-Node ≥22 · pnpm 10 (server, client) · npm (reviewer-core, e2e) · TypeScript 5.9 ·
-Zod 3.25 · Vitest 2.1 · Postgres 16 + pgvector (Docker)
+Node ≥22 · pnpm 10 (server, client) · npm (reviewer-core, e2e, mcp) · TypeScript 5.9 ·
+Zod 3.25 (mcp/: Zod 4, required by MCP SDK v2) · Vitest 2.1 · Postgres 16 + pgvector (Docker)
 
 ## Commands
 - Run everything: `./scripts/dev.sh` (flags: `--no-seed --no-client --db-only`)

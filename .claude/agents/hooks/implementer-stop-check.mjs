@@ -47,7 +47,7 @@ export const PROFILES = {
   },
 };
 const CODE_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$|(^|\/)(package\.json|tsconfig[^/]*\.json)$/;
-const RUNNER = { server: 'pnpm', client: 'pnpm', 'reviewer-core': 'npm', e2e: 'npm' };
+const RUNNER = { server: 'pnpm', client: 'pnpm', 'reviewer-core': 'npm', e2e: 'npm', mcp: 'npm' };
 
 /** Changed paths from `git status --porcelain=v1 -z --untracked-files=all`; deleted files are dropped. */
 export function parsePorcelain(out) {

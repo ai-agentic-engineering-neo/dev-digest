@@ -111,6 +111,8 @@ test('implementer: forbidden commands are blocked', () => {
 
 test('implementer: install allowed when cwd is a package', () => {
   assert.equal(checkBash('pnpm add zod', { cwd: '/repo/server', projectDir: P }), null);
+  assert.equal(checkBash('npm install zod', { cwd: '/repo/mcp', projectDir: P }), null, 'mcp is a package');
+  assert.equal(checkBash('cd mcp && npm ci', { cwd: P, projectDir: P }), null, 'cd into mcp');
 });
 
 test('implementer: protected files', () => {
@@ -145,6 +147,7 @@ test('stop-check: packages to typecheck, with alias ripple', () => {
   assert.deepEqual(packagesToCheck(['reviewer-core/src/run.ts']), ['reviewer-core', 'server']);
   assert.deepEqual(packagesToCheck(['client/messages/en/agents.json', 'client/src/x.tsx']), ['client']);
   assert.deepEqual(packagesToCheck(['.claude/agents/planner.md', 'server/README.md']), []);
+  assert.deepEqual(packagesToCheck(['mcp/src/server.ts', 'mcp/specs/M4-mcp.md']), ['mcp']);
 });
 
 test('stop-check: preloaded skills come from the real implementer.md', () => {

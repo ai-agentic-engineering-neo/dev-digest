@@ -184,6 +184,18 @@ export const PrMeta = z.object({
 });
 export type PrMeta = z.infer<typeof PrMeta>;
 
+// Identity of an imported PR, looked up by number without a GitHub sync
+// (GET /repos/:id/pulls/by-number/:number). `status` is the stored GitHub
+// state, not the list's derived review status.
+export const PullRef = PrMeta.pick({
+  number: true,
+  title: true,
+  author: true,
+  head_sha: true,
+  status: true,
+}).extend({ id: z.string(), repo_id: z.string() });
+export type PullRef = z.infer<typeof PullRef>;
+
 export const PrFile = z.object({
   path: z.string(),
   additions: z.number().int(),

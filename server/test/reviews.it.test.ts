@@ -13,7 +13,13 @@ import {
 } from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
-import type { IntentClassification, Review, RunTrace } from '@devdigest/shared';
+import type {
+  IntentClassification,
+  Review,
+  RunTrace,
+  StructuredRequest,
+  StructuredResult,
+} from '@devdigest/shared';
 
 const hasDocker = await dockerAvailable();
 const d = hasDocker ? describe : describe.skip;
@@ -65,6 +71,22 @@ const REVIEW_FIXTURE: Review = {
     },
   ],
 };
+
+/**
+ * B2: a mock LLM that holds every structured call until `release()`, so a run
+ * stays deterministically `running` while a test sends more POSTs. No network.
+ */
+class GatedLLMProvider extends MockLLMProvider {
+  release!: () => void;
+  private gate = new Promise<void>((r) => (this.release = r));
+  constructor(structured: unknown) {
+    super('openai', { structured });
+  }
+  override async completeStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
+    await this.gate;
+    return super.completeStructured(req);
+  }
+}
 
 let repoSeq = 0;
 async function setupRepoAndPr(db: PgFixture['handle']['db'], workspaceId: string) {
@@ -442,6 +464,191 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(unavailable?.kind).toBe('info');
     expect(unavailable?.msg).toContain('OPENROUTER_API_KEY is not configured');
     expect(trace.log.some((l) => l.kind === 'error')).toBe(false);
+    await app.close();
+  });
+
+  // B1 (M4): `?latest=per-agent` applies Rule L on reviews, server-side.
+  async function insertAgent(db: PgFixture['handle']['db'], name: string) {
+    const [agent] = await db
+      .insert(t.agents)
+      .values({ workspaceId, name, provider: 'openai', model: 'gpt-4.1', systemPrompt: 's' })
+      .returning();
+    return agent!;
+  }
+  async function insertReview(
+    db: PgFixture['handle']['db'],
+    prId: string,
+    opts: { agentId: string | null; createdAt: Date; kind?: 'summary' | 'review'; findings?: number },
+  ) {
+    const [review] = await db
+      .insert(t.reviews)
+      .values({
+        workspaceId,
+        prId,
+        agentId: opts.agentId,
+        kind: opts.kind ?? 'review',
+        verdict: 'comment',
+        summary: 's',
+        score: 90,
+        model: 'gpt-4.1',
+        createdAt: opts.createdAt,
+      })
+      .returning();
+    for (let i = 0; i < (opts.findings ?? 0); i++) {
+      await db.insert(t.findings).values({
+        reviewId: review!.id,
+        file: 'src/config.ts',
+        startLine: 11,
+        endLine: 11,
+        severity: 'WARNING',
+        category: 'bug',
+        title: `finding ${i}`,
+        rationale: 'r',
+        confidence: 0.9,
+      });
+    }
+    return review!;
+  }
+
+  it('B1: ?latest=per-agent returns each agent\'s newest review, even one with zero findings', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const db = pg.handle.db;
+    const { pr } = await setupRepoAndPr(db, workspaceId);
+    const a = await insertAgent(db, 'B1 Agent A');
+    const b = await insertAgent(db, 'B1 Agent B');
+    const aOld = await insertReview(db, pr.id, {
+      agentId: a.id,
+      createdAt: new Date('2026-12-01T10:00:00Z'),
+      findings: 2,
+    });
+    // A's newest run found nothing: it must still win over A's older review.
+    const aNew = await insertReview(db, pr.id, {
+      agentId: a.id,
+      createdAt: new Date('2026-12-01T12:00:00Z'),
+      findings: 0,
+    });
+    const bOnly = await insertReview(db, pr.id, {
+      agentId: b.id,
+      createdAt: new Date('2026-12-01T11:00:00Z'),
+      findings: 1,
+    });
+    // A summary row never counts as an agent's latest review.
+    const summary = await insertReview(db, pr.id, {
+      agentId: null,
+      kind: 'summary',
+      createdAt: new Date('2026-12-01T13:00:00Z'),
+    });
+
+    const latest = await app.inject({ method: 'GET', url: `/pulls/${pr.id}/reviews?latest=per-agent` });
+    expect(latest.statusCode).toBe(200);
+    const latestBody = latest.json() as { id: string; agent_name: string | null; findings: unknown[] }[];
+    expect(latestBody.map((r) => r.id)).toEqual([aNew.id, bOnly.id]);
+    expect(latestBody[0]!.findings).toHaveLength(0);
+    expect(latestBody[0]!.agent_name).toBe('B1 Agent A');
+    expect(latestBody.some((r) => r.id === aOld.id)).toBe(false);
+
+    // No parameter: every review, as before (newest first).
+    const all = await app.inject({ method: 'GET', url: `/pulls/${pr.id}/reviews` });
+    expect(all.statusCode).toBe(200);
+    expect((all.json() as { id: string }[]).map((r) => r.id)).toEqual([
+      summary.id,
+      aNew.id,
+      bOnly.id,
+      aOld.id,
+    ]);
+
+    const bogus = await app.inject({ method: 'GET', url: `/pulls/${pr.id}/reviews?latest=bogus` });
+    expect(bogus.statusCode).toBe(422);
+
+    await app.close();
+  });
+
+  // B2 (M4): a request for an agent already running on the PR attaches to that run.
+  function gatedApp(llm: GatedLLMProvider) {
+    return buildApp({
+      config: config(),
+      db: pg.handle.db,
+      overrides: {
+        secrets: new MockSecretsProvider({}),
+        embedder: new MockEmbedder(),
+        git: new MockGitClient({ diff: DIFF }),
+        llm: { openai: llm },
+      },
+    });
+  }
+  type RunRes = { pr_id: string; runs: { run_id: string; agent_id: string; attached: boolean }[] };
+
+  it('B2: a second POST while the agent is running attaches; after it ends a new run starts', async () => {
+    const llm = new GatedLLMProvider(REVIEW_FIXTURE);
+    const app = await gatedApp(llm);
+    const db = pg.handle.db;
+    const { pr } = await setupRepoAndPr(db, workspaceId);
+    const agent = await insertAgent(db, 'B2 Agent');
+    const post = () =>
+      app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+
+    const first = await post();
+    expect(first.statusCode).toBe(200);
+    const firstRun = (first.json() as RunRes).runs[0]!;
+    expect(firstRun.attached).toBe(false);
+
+    const second = await post();
+    expect(second.statusCode).toBe(200);
+    expect((second.json() as RunRes).runs).toEqual([
+      { run_id: firstRun.run_id, agent_id: agent.id, agent_name: 'B2 Agent', attached: true },
+    ]);
+    const timeline = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/runs` })).json() as {
+      run_id: string;
+      agent_id: string | null;
+      status: string;
+    }[];
+    const forAgent = timeline.filter((r) => r.agent_id === agent.id);
+    expect(forAgent).toHaveLength(1);
+    expect(forAgent[0]).toMatchObject({ run_id: firstRun.run_id, status: 'running' });
+
+    // Finish the in-flight run; the next POST starts a fresh one.
+    llm.release();
+    const [done] = await waitForPrRuns(db, pr.id, { expected: 1 });
+    expect(done!.status).toBe('done');
+    const third = await post();
+    expect(third.statusCode).toBe(200);
+    const thirdRun = (third.json() as RunRes).runs[0]!;
+    expect(thirdRun.attached).toBe(false);
+    expect(thirdRun.run_id).not.toBe(firstRun.run_id);
+    await waitForPrRuns(db, pr.id, { expected: 2 });
+    const after = await db.select().from(t.agentRuns).where(eq(t.agentRuns.prId, pr.id));
+    expect(after).toHaveLength(2);
+
+    // A bodyless POST reaches the handler (nullish body) and fails on the missing target.
+    const bodyless = await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review` });
+    expect(bodyless.statusCode).toBe(400);
+
+    await app.close();
+  });
+
+  it('B2: two concurrent POSTs for the same agent create exactly one run', async () => {
+    const llm = new GatedLLMProvider(REVIEW_FIXTURE);
+    const app = await gatedApp(llm);
+    const db = pg.handle.db;
+    const { pr } = await setupRepoAndPr(db, workspaceId);
+    const agent = await insertAgent(db, 'B2 Concurrent Agent');
+    const post = () =>
+      app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+
+    const [a, b] = await Promise.all([post(), post()]);
+    expect(a.statusCode).toBe(200);
+    expect(b.statusCode).toBe(200);
+    const runA = (a.json() as RunRes).runs[0]!;
+    const runB = (b.json() as RunRes).runs[0]!;
+    expect(runA.run_id).toBe(runB.run_id);
+    expect([runA.attached, runB.attached].sort()).toEqual([false, true]);
+    const rows = await db.select().from(t.agentRuns).where(eq(t.agentRuns.prId, pr.id));
+    expect(rows).toHaveLength(1);
+
+    llm.release();
+    await waitForPrRuns(db, pr.id, { expected: 1 });
+    // Only the started run executed: one persisted review, not two.
+    expect((await db.select().from(t.reviews).where(eq(t.reviews.prId, pr.id))).length).toBe(1);
     await app.close();
   });
 

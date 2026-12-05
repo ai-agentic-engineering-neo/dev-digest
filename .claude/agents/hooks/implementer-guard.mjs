@@ -10,7 +10,7 @@ import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const PACKAGES = ['server', 'client', 'reviewer-core', 'e2e'];
+const PACKAGES = ['server', 'client', 'reviewer-core', 'e2e', 'mcp'];
 
 /** Strip quotes and backslashes so `git "push"` matches like `git push`. */
 export function normalize(cmd) {

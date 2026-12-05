@@ -31,6 +31,7 @@ If a test wouldn't catch a class of regression we care about, we don't write it.
 | server-integration | `server/` | integration (real Postgres) | vitest | `server-integration.yml` | **yes** |
 | reviewer-core | `reviewer-core/` | unit (engine) | vitest | `reviewer-core.yml` | no |
 | e2e web | `e2e/` | browser e2e (deterministic) | agent-browser + `run.ts` | `e2e-web.yml` | yes (stack) |
+| mcp | `mcp/` | unit + stdio smoke (hermetic) | vitest | `mcp.yml` | no |
 
 ## What each suite covers
 
@@ -52,6 +53,14 @@ Docker is unavailable.
 **reviewer-core** — the pure engine: `toReview` selection, prompt construction,
 and a `run` with a stubbed model → grounded findings. No DB / GitHub / FS.
 
+**mcp** — the MCP adapter with an injected `fetch` fake: API client and boundary
+schemas, identifier resolution, concise projection and the response budget, all
+five tools over the SDK's in-memory transport (exact names, descriptions,
+annotations, forward-leading errors), `run_agent_on_pr` with a fake clock
+(polling, progress, max wait, cancel paths), and a smoke test that spawns the
+built `dist/index.js` over stdio. `typecheck` also compiles a type-only drift
+test against `server/src/vendor/shared` (`tsconfig.drift.json`). No API, DB or LLM.
+
 **e2e web** — see `e2e/README.md`. Deterministic agent-browser flows over the
 main journeys (boot → PR list → PR detail; agents) against a real seeded stack.
 No `chat`, no model key.
@@ -62,6 +71,7 @@ No `chat`, no model key.
 # per package
 cd client        && pnpm test           # + pnpm typecheck
 cd reviewer-core && npm test
+cd mcp           && npm run typecheck && npm test   # test builds dist for the smoke test
 
 # server — the unit/integration split (see note below)
 cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'   # unit, no Docker
@@ -90,6 +100,7 @@ cd e2e && npm install && npm test
   only `--url` / `--text` / `find` locators — never the AI `chat` command.
 - **CI is path-filtered per package.** Cross-package source aliases are encoded
   in each workflow's `paths:` (e.g. `reviewer-core/**` triggers `server-unit`
-  because the server type-checks against `../reviewer-core/src`).
+  because the server type-checks against `../reviewer-core/src`; `server/src/vendor/shared/**`
+  triggers `mcp` because of its drift test).
 - **`server/clones/**` is runtime data** (git-ignored) and never collected by
   any suite.

@@ -1,0 +1,51 @@
+[
+  {
+    "id": "77777777-7777-4777-8777-777777777777",
+    "pr_id": "22222222-2222-4222-8222-222222222222",
+    "agent_id": "33333333-3333-4333-8333-333333333333",
+    "run_id": "55555555-5555-4555-8555-555555555555",
+    "agent_name": "Security Reviewer",
+    "kind": "review",
+    "verdict": "request_changes",
+    "summary": "Login handler builds SQL from user input.",
+    "score": 62,
+    "model": "gpt-4.1",
+    "grounding": "2/2 grounded",
+    "created_at": "2026-12-05T09:30:41.000Z",
+    "findings": [
+      {
+        "id": "f-1",
+        "severity": "CRITICAL",
+        "category": "security",
+        "title": "SQL injection in login",
+        "file": "src/auth/login.ts",
+        "start_line": 18,
+        "end_line": 22,
+        "rationale": "The username is concatenated into the query string.",
+        "suggestion": "Use a parameterized query.",
+        "confidence": 0.92,
+        "kind": "finding",
+        "trifecta_components": null,
+        "evidence": null,
+        "scope": "in",
+        "review_id": "77777777-7777-4777-8777-777777777777",
+        "accepted_at": null,
+        "dismissed_at": null
+      },
+      {
+        "id": "f-2",
+        "severity": "SUGGESTION",
+        "category": "style",
+        "title": "Rename tmp",
+        "file": "src/auth/login.ts",
+        "start_line": 40,
+        "end_line": 40,
+        "rationale": "tmp says nothing about the value.",
+        "confidence": 0.5,
+        "review_id": "77777777-7777-4777-8777-777777777777",
+        "accepted_at": null,
+        "dismissed_at": "2026-12-05T10:00:00.000Z"
+      }
+    ]
+  }
+]

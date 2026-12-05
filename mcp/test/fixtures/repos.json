@@ -1,0 +1,13 @@
+[
+  {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "workspace_id": "99999999-9999-4999-8999-999999999999",
+    "owner": "acme",
+    "name": "web",
+    "full_name": "acme/web",
+    "default_branch": "main",
+    "clone_path": "/Users/dev/.devdigest/repos/acme/web",
+    "last_polled_at": "2026-12-01T10:00:00.000Z",
+    "created_by": null
+  }
+]

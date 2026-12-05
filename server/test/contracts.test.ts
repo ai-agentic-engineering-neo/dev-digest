@@ -24,6 +24,9 @@ import {
   Repo,
   PrDetail,
   PrMeta,
+  PullRef,
+  ReviewRunTarget,
+  ReviewRunResponse,
 } from '@devdigest/shared';
 
 /**
@@ -316,6 +319,57 @@ describe('platform DTOs', () => {
         .finding_counts,
     ).toEqual({ CRITICAL: 2, WARNING: 0, SUGGESTION: 1 });
     expect(() => PrMeta.parse({ ...base, finding_counts: { CRITICAL: 2 } })).toThrow();
+  });
+});
+
+describe('pull ref (M4 B3)', () => {
+  const ref = {
+    id: 'p1',
+    repo_id: 'r1',
+    number: 7,
+    title: 't',
+    author: 'a',
+    head_sha: 'sha',
+    status: 'open',
+  };
+
+  it('PullRef parses identity fields and needs id + repo_id', () => {
+    expect(PullRef.parse(ref)).toEqual(ref);
+    const { id: _id, ...noId } = ref;
+    expect(() => PullRef.parse(noId)).toThrow();
+    const { repo_id: _r, ...noRepo } = ref;
+    expect(() => PullRef.parse(noRepo)).toThrow();
+    expect(() => PullRef.parse({ ...ref, status: 'bogus' })).toThrow();
+  });
+
+  it('PullRef strips list-only PrMeta fields', () => {
+    const parsed = PullRef.parse({ ...ref, score: 90, branch: 'b', finding_counts: null });
+    expect(Object.keys(parsed).sort()).toEqual(
+      ['author', 'head_sha', 'id', 'number', 'repo_id', 'status', 'title'],
+    );
+  });
+});
+
+describe('review run response (M4 B2)', () => {
+  const target = { run_id: 'r1', agent_id: 'a1', agent_name: 'Security Reviewer' };
+
+  it('ReviewRunTarget requires a boolean `attached`', () => {
+    expect(ReviewRunTarget.parse({ ...target, attached: true }).attached).toBe(true);
+    expect(ReviewRunTarget.parse({ ...target, attached: false }).attached).toBe(false);
+    expect(() => ReviewRunTarget.parse(target)).toThrow();
+    expect(() => ReviewRunTarget.parse({ ...target, attached: 'yes' })).toThrow();
+  });
+
+  it('ReviewRunResponse carries `attached` per run', () => {
+    const res = ReviewRunResponse.parse({
+      pr_id: 'p1',
+      runs: [
+        { ...target, attached: false },
+        { run_id: 'r2', agent_id: 'a2', agent_name: 'Perf', attached: true },
+      ],
+      reviews: [],
+    });
+    expect(res.runs.map((r) => r.attached)).toEqual([false, true]);
   });
 });
 

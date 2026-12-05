@@ -127,15 +127,15 @@ export class ReviewRepository {
 
   // ---- observability: agent_runs + run_traces ----------------------------
 
-  /** Create an agent_runs row in `running` state; returns its id (= the runId). */
-  createAgentRun(values: {
+  /** B2: reuse the agent's in-flight run on the PR, or start one (atomic, advisory lock). */
+  startRunUnlessActive(values: {
     workspaceId: string;
-    agentId: string | null;
+    agentId: string;
     prId: string;
     provider: string | null;
     model: string | null;
-  }): Promise<string> {
-    return runRepo.createAgentRun(this.db, values);
+  }): Promise<{ runId: string; attached: boolean }> {
+    return runRepo.startRunUnlessActive(this.db, values);
   }
 
   completeAgentRun(

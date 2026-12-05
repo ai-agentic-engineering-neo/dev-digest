@@ -88,6 +88,10 @@ export type AppConfig = {
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 
+/**
+ * Parse and validate the process environment into an AppConfig.
+ * (Demo change for the Blast Radius test PR: documentation only, no behaviour change.)
+ */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const parsed = EnvSchema.parse(env);
   const cloneDirRaw =

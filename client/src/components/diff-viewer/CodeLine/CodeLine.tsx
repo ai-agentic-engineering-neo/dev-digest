@@ -3,9 +3,12 @@
 "use client";
 
 import React from "react";
+import { SEV, Icon } from "@devdigest/ui";
+import type { FindingRecord } from "@devdigest/shared";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
 import { type Line } from "../helpers";
-import { s, lineRowFor, lineSignFor } from "../styles";
+import type { DiffFindingsApi } from "../findings";
+import { s, lineRowFor, lineSignFor, findingLabelFor } from "../styles";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
 
@@ -13,14 +16,19 @@ export function CodeLine({
   ln,
   path,
   threads,
+  lineFindings,
   commenting,
+  findings,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
+  lineFindings?: FindingRecord[];
   commenting?: DiffCommentApi;
+  findings?: DiffFindingsApi;
 }) {
   const [hover, setHover] = React.useState(false);
+  const [focused, setFocused] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
 
   if (ln.kind === "hunk") {
@@ -33,15 +41,22 @@ export function CodeLine({
 
   const sign = ln.kind === "add" ? "+" : ln.kind === "del" ? "−" : "";
   const target = commenting?.canComment ? commentTargetFor(ln) : null;
-  const showAdd = hover && !!target && !composing;
+  const showAdd = !!target && !composing;
+  const addVisible = hover || focused;
+  const first = findings ? lineFindings?.[0] : undefined;
+  const SevIcon = first ? Icon[SEV[first.severity].icon] : null;
 
   return (
+    // Hover/focus only reveal the "+" button; it is a real button and stays in the tab order.
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
       style={cs.rowWrap}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
     >
-      <div style={lineRowFor(ln.kind)}>
+      <div style={lineRowFor(ln.kind, first && SEV[first.severity].c)}>
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button
@@ -49,7 +64,7 @@ export function CodeLine({
               title="Add a comment on this line"
               aria-label="Add a comment on this line"
               onClick={() => setComposing(true)}
-              style={cs.addBtn}
+              style={addVisible ? cs.addBtn : { ...cs.addBtn, ...cs.addBtnHidden }}
             >
               +
             </button>
@@ -62,7 +77,21 @@ export function CodeLine({
         <span className="mono" style={s.lineText}>
           {ln.text || " "}
         </span>
+        {first && findings && SevIcon && (
+          <span style={findingLabelFor(SEV[first.severity].c)}>
+            <SevIcon size={12} />
+            {findings.labels.severity[first.severity]}
+          </span>
+        )}
       </div>
+
+      {findings && findings.show && lineFindings && lineFindings.length > 0 && (
+        <div style={s.findingCards}>
+          {lineFindings.map((f) => (
+            <findings.Card key={f.id} finding={f} />
+          ))}
+        </div>
+      )}
 
       {commenting &&
         commenting.showComments &&

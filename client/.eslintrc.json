@@ -1,0 +1,55 @@
+{
+  "extends": ["next/core-web-vitals", "next/typescript"],
+  "plugins": ["import"],
+  "rules": {
+    "import/order": [
+      "warn",
+      {
+        "groups": [
+          "builtin",
+          "external",
+          "internal",
+          ["parent", "sibling"],
+          "index",
+          "type"
+        ],
+        "pathGroups": [
+          { "pattern": "@devdigest/**", "group": "internal", "position": "before" },
+          { "pattern": "@/**", "group": "internal", "position": "after" }
+        ],
+        "pathGroupsExcludedImportTypes": ["builtin"],
+        "newlines-between": "always",
+        "alphabetize": { "order": "asc", "caseInsensitive": true }
+      }
+    ],
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["**/server/*", "**/reviewer-core/*", "@devdigest/api", "@devdigest/reviewer-core"],
+            "message": "client/ must not import from server/ or reviewer-core/ — route data through src/lib/api.ts (see client/AGENTS.md)."
+          }
+        ]
+      }
+    ],
+    "@typescript-eslint/no-explicit-any": "warn",
+    "react/no-unescaped-entities": "warn",
+    "@next/next/no-html-link-for-pages": "warn"
+  },
+  "ignorePatterns": ["src/vendor/**"],
+  "overrides": [
+    {
+      "files": ["**/*.ts", "**/*.tsx"],
+      "rules": {
+        "no-restricted-syntax": [
+          "warn",
+          {
+            "selector": "ImportDeclaration[source.value=/^\\.\\.\\/\\.\\.\\/\\.\\./]",
+            "message": "Avoid deep relative imports (../../../). Use the @/ alias — configured in tsconfig.json paths."
+          }
+        ]
+      }
+    }
+  ]
+}

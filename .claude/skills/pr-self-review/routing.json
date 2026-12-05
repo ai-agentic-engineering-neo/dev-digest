@@ -4,7 +4,7 @@
   "bucketMaxDiffLines": 2000,
   "maxParallelAgents": 6,
   "specModel": "sonnet",
-  "modules": ["server", "client", "reviewer-core", "e2e"],
+  "modules": ["server", "client", "reviewer-core", "e2e", "mcp"],
   "ignore": [".claude/worktrees/**"],
   "skip": [
     "**/pnpm-lock.yaml",
@@ -17,7 +17,7 @@
     "**/*.{png,jpg,jpeg,gif,webp,ico,svg,woff,woff2,ttf,otf,pdf,zip}"
   ],
   "packageTriggers": ["**/*.{ts,tsx,js,jsx,mjs,cjs}", "**/package.json", "**/tsconfig*.json", "**/vitest.config.*"],
-  "specs": ["{server,client,reviewer-core,e2e}/specs/M*-*.md", "docs/specs/*.md"],
+  "specs": ["{server,client,reviewer-core,e2e,mcp}/specs/M*-*.md", "docs/specs/*.md"],
   "schemaFiles": ["server/src/db/schema.ts", "server/src/db/schema/**"],
   "skills": {
     "onion-architecture": {
@@ -74,6 +74,7 @@
         "server/src/**/*.ts",
         "client/src/**/*.{ts,tsx}",
         "reviewer-core/src/**/*.ts",
+        "mcp/src/**/*.ts",
         ".github/workflows/*.{yml,yaml}",
         ".claude/settings.json",
         ".claude/**/*.{mjs,js,sh}",
@@ -84,7 +85,7 @@
     "typescript-expert": {
       "review": true,
       "model": "sonnet",
-      "include": ["reviewer-core/src/**/*.ts", "**/tsconfig*.json"]
+      "include": ["reviewer-core/src/**/*.ts", "mcp/src/**/*.ts", "**/tsconfig*.json"]
     },
     "mermaid-diagram": { "review": false },
     "engineering-insights": { "review": false },

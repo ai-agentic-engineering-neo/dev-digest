@@ -26,4 +26,5 @@ Add a row when a spec is created.
 | [M2-conventions.md](M2-conventions.md) | M2 | built |
 | [M3-intent-layer.md](M3-intent-layer.md) | M3 | built (incl. follow-up: card layout, risk chips) |
 | [M3-smart-diff.md](M3-smart-diff.md) | M3 | built |
+| [M4-blast-radius.md](M4-blast-radius.md) | M4 | draft |
 | [M6-eval-dashboard.md](M6-eval-dashboard.md) | M6 | draft (not scheduled) |

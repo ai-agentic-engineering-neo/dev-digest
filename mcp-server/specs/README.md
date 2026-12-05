@@ -19,3 +19,4 @@ Add a row when a spec is created.
 | Spec | Milestone | Status |
 |------|-----------|--------|
 | [M4-mcp-server.md](M4-mcp-server.md) | M4 | draft |
+| [M4-blast-radius.md](M4-blast-radius.md) | M4 | draft |

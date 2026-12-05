@@ -15,7 +15,8 @@ reviewer and answering from its grounded findings.
   stdio transport, independent of `scripts/dev.sh` (it talks to the running
   API at `http://127.0.0.1:3001`; it is not started by it).
 - Five tools: `devdigest_list_agents`, `devdigest_run_agent_on_pr`, `devdigest_get_findings`,
-  `devdigest_get_conventions`, `devdigest_get_blast_radius` (stub).
+  `devdigest_get_conventions`, `devdigest_get_blast_radius` (stub here; made real
+  by [M4-blast-radius.md](M4-blast-radius.md)).
 - Every tool: a description that says when to call it, flat primitive
   arguments, a compact structured response (`structuredContent` matching a
   declared `outputSchema`), and errors that name the next step. Read tools
@@ -26,7 +27,9 @@ reviewer and answering from its grounded findings.
 ## Non-goals
 
 - No `list_prs` / `list_repos` (gh and GitHub MCP do this).
-- No real blast radius (homework). No server/API, contract or client change.
+- No real blast radius in this spec; it is specified and built in
+  [M4-blast-radius.md](M4-blast-radius.md), which adds the server route and
+  contract fields it needs. No other server/API, contract or client change.
 - No auth layer (the API is localhost-only). No LLM keys and no database
   access in the MCP process.
 - No streaming of run progress beyond MCP progress notifications.
@@ -120,11 +123,12 @@ summary line followed by the compact JSON of the structured result.
    evidence_start_line }], last_scan_at }`. Empty: not an error; text "No
    accepted conventions — extract and accept them on the repo's Conventions
    page in DevDigest."
-5. **devdigest_get_blast_radius** — (not implemented yet) which code a PR's changes can
-   affect. Args `{ repo, pr }`. Read-only. Always an error: "devdigest_get_blast_radius
-   is not implemented yet (planned in homework). Next: Use devdigest_get_findings for
-   the review result." Its output schema `{ repo, pr, affected: [{ file,
-   symbol?, reason }] }` is final, so the homework only replaces the body.
+5. **devdigest_get_blast_radius** — which callers, HTTP endpoints and crons a PR's
+   changed symbols reach. Args `{ repo, pr }`. Read-only. Shipped here as a
+   stub that always returned an error; superseded by
+   [M4-blast-radius.md](M4-blast-radius.md): it now calls
+   `GET /pulls/:id/blast` and its output is `{ repo, pr, ...BlastRadius }`
+   (the earlier `{ repo, pr, affected[] }` schema is replaced).
 
 ### Errors that name the next step
 
@@ -155,7 +159,8 @@ Every error result is `isError: true` with text `<message> Next: <step>`.
   architecture,context-measurements}.md`, `specs/`.
 - Routes: none added or changed. Consumed: `GET /agents`, `GET /repos`,
   `GET /repos/:id/pulls`, `POST /pulls/:id/review`, `GET /pulls/:id/runs`,
-  `GET /pulls/:id/reviews`, `GET /repos/:id/conventions`.
+  `GET /pulls/:id/reviews`, `GET /repos/:id/conventions` (and, since
+  M4-blast-radius, `GET /pulls/:id/blast`).
 - Tables: none.
 - Contracts: none changed; responses are parsed with `Agent`, `Repo`,
   `PrMeta`, `ReviewRunResponse`, `RunSummary`, `ReviewRecord`,
@@ -186,7 +191,8 @@ Every error result is `isError: true` with text `<message> Next: <step>`.
       CRITICAL first, without dismissed findings; `severity` filters.
 - [ ] `devdigest_get_conventions` returns only accepted conventions; empty is not an
       error and says where to accept them.
-- [ ] `devdigest_get_blast_radius` is an error that points to `devdigest_get_findings`.
+- [ ] `devdigest_get_blast_radius` behaves as specified in
+      [M4-blast-radius.md](M4-blast-radius.md) (it replaced the stub error).
 - [ ] Unknown agent, PR or repo responses are errors that list valid values
       or say how to find one (`devdigest_list_agents`, imported repos, known PRs); API
       down names `./scripts/dev.sh`.
@@ -210,14 +216,15 @@ See `TESTING.md`; all unit, hermetic (`fetch` injected as a fake).
 | own command, any cwd, clean stdout | `test/stdio.test.ts` (self-skips without `server/package.json`) |
 | run in one call; timeout → running | `test/run-agent-on-pr.test.ts` |
 | latest per agent, order, dismissed, filter, running run_id | `test/select.test.ts`, `test/get-findings.test.ts` |
-| accepted-only conventions; stub error | `test/read-tools.test.ts` |
+| accepted-only conventions; blast radius (see M4-blast-radius) | `test/read-tools.test.ts` |
 | errors name the next step | `test/resolve.test.ts`, `test/api-client.test.ts` |
 | config loopback-only | `test/config.test.ts` |
 | Inspector, Claude Code chain, `/context`, GitHub read-only | manual, during the demo |
 
 ## Related specs
 
-- None in other packages (no server, client, reviewer-core or e2e change).
+- [M4-blast-radius.md](M4-blast-radius.md) — makes `devdigest_get_blast_radius`
+  real; it has server and client specs of the same name.
 - Design: `docs/superpowers/specs/2026-12-05-devdigest-mcp-design.md`.
 - Plan: `docs/plans/devdigest-mcp.md`.
 

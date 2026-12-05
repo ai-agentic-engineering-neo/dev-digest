@@ -15,5 +15,7 @@
     "sourceMap": true,
     "declaration": false
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts"],
+  // Compiled only by tsconfig.drift.json: it needs the `zod` → zod/v3 mapping for the shared kernel.
+  "exclude": ["test/api-drift.test.ts"]
 }

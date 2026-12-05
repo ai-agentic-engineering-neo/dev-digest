@@ -1,0 +1,30 @@
+[
+  {
+    "id": "33333333-3333-4333-8333-333333333333",
+    "name": "Security Reviewer",
+    "description": "Finds injection, auth and secret-handling bugs.",
+    "provider": "openai",
+    "model": "gpt-4.1",
+    "system_prompt": "You are a security reviewer. SECRET INTERNAL PROMPT",
+    "output_schema": null,
+    "enabled": true,
+    "version": 3,
+    "strategy": "single-pass",
+    "ci_fail_on": "critical",
+    "repo_intel": true,
+    "skill_count": 2
+  },
+  {
+    "id": "44444444-4444-4444-8444-444444444444",
+    "name": "Style",
+    "description": "Naming and readability.",
+    "provider": "anthropic",
+    "model": "claude-sonnet-4",
+    "system_prompt": "Style prompt",
+    "enabled": false,
+    "version": 1,
+    "strategy": "auto",
+    "ci_fail_on": "never",
+    "repo_intel": false
+  }
+]

@@ -1,0 +1,33 @@
+{
+  "items": [
+    {
+      "id": "c-1",
+      "rule": "Route handlers throw platform errors instead of setting status codes.",
+      "evidence_path": "server/src/modules/repos/routes.ts",
+      "evidence_snippet": "throw new NotFoundError('Repo not found');",
+      "confidence": 0.9,
+      "accepted": true,
+      "status": "accepted",
+      "category": "errors",
+      "evidence_start_line": 41,
+      "evidence_end_line": 41,
+      "evidence_url": "https://github.com/acme/web/blob/abc123/server/src/modules/repos/routes.ts#L41",
+      "created_at": "2026-12-01T10:00:00.000Z"
+    },
+    {
+      "id": "c-2",
+      "rule": "Use kebab-case file names.",
+      "evidence_path": "client/src/lib/format-cost.ts",
+      "evidence_snippet": "export function formatCost",
+      "confidence": 0.7,
+      "accepted": false,
+      "status": "pending",
+      "category": null,
+      "evidence_start_line": null,
+      "evidence_end_line": null,
+      "evidence_url": null,
+      "created_at": "2026-12-01T10:00:00.000Z"
+    }
+  ],
+  "scanned_at": "2026-12-01T10:00:00.000Z"
+}

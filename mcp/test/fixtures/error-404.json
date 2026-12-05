@@ -1,0 +1,1 @@
+{ "error": { "code": "NOT_FOUND", "message": "Pull request not found", "details": { "number": 42 } } }

@@ -1,0 +1,38 @@
+[
+  {
+    "run_id": "55555555-5555-4555-8555-555555555555",
+    "agent_id": "33333333-3333-4333-8333-333333333333",
+    "agent_name": "Security Reviewer",
+    "provider": "openai",
+    "model": "gpt-4.1",
+    "status": "done",
+    "error": null,
+    "duration_ms": 41250,
+    "tokens_in": 18200,
+    "tokens_out": 1900,
+    "cost_usd": 0.0512,
+    "findings_count": 2,
+    "grounding": "2/2 grounded",
+    "ran_at": "2026-12-05T09:30:00.000Z",
+    "score": 62,
+    "blockers": 1
+  },
+  {
+    "run_id": "66666666-6666-4666-8666-666666666666",
+    "agent_id": null,
+    "agent_name": null,
+    "provider": null,
+    "model": null,
+    "status": "failed",
+    "error": "401 Incorrect API key provided",
+    "duration_ms": null,
+    "tokens_in": null,
+    "tokens_out": null,
+    "cost_usd": null,
+    "findings_count": null,
+    "grounding": null,
+    "ran_at": "2026-12-04T09:30:00.000Z",
+    "score": null,
+    "blockers": null
+  }
+]

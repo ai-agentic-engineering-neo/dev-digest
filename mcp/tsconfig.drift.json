@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "@devdigest/shared": ["../server/src/vendor/shared/index.ts"],
+      "zod": ["./node_modules/zod/v3/index.d.ts"]
+    }
+  },
+  "include": ["test/api-drift.test.ts"],
+  "exclude": []
+}

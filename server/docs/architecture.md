@@ -1,0 +1,151 @@
+# server — architecture
+
+The request and DI flow and the API map are in the
+[package README](../README.md); the system overview is in the
+[main README](../../README.md#architecture) and the cross-package rules in the
+[repo architecture](../../docs/architecture.md). This document covers what those do
+not: the server's dependencies on other packages and one review run in detail.
+
+## Dependencies on other packages
+
+The full dependency graph and its rules are in the
+[repo architecture](../../docs/architecture.md#package-dependencies). What
+matters when working in the server:
+
+- `src/vendor/shared` is the copy of `@devdigest/shared` the API validates
+  against. `reviewer-core` type-checks against it too; the client has its own
+  copy that must be kept in step by hand.
+- `reviewer-core` is consumed as source through an alias, so its dependencies
+  must be installed (`npm ci` in `reviewer-core/`) or the API fails at boot
+  with `ERR_MODULE_NOT_FOUND`.
+- The client reaches the server over REST and SSE only.
+
+## One review run
+
+Triggered by `POST /pulls/:id/review`; orchestrated by
+`src/modules/reviews/run-executor.ts`.
+
+```mermaid
+sequenceDiagram
+  participant UI as client
+  participant API as reviews module
+  participant RI as repo-intel facade
+  participant CORE as reviewer-core
+  participant DB as Postgres
+
+  UI->>API: POST /pulls/:id/review (agents)
+  API->>DB: create agent runs (running)
+  UI-->>API: GET /runs/:id/events (SSE)
+  API->>API: load PR diff
+  loop each selected agent
+    API->>API: resolve LLM provider for the agent's model
+    opt repo-intel enabled globally and for the agent
+      API->>RI: getCallerSignatures / getRepoMap / getFileRank
+    end
+    API->>CORE: reviewPullRequest(diff, system prompt, context slots, llm)
+    CORE-->>API: grounded findings + recomputed score
+    API->>DB: one transaction: complete run (if still running), insert review + findings, save trace
+    API->>DB: mark PR reviewed
+  end
+  API-->>UI: run events, then final state
+```
+
+What to know when changing this flow:
+
+- The server gathers context; `reviewer-core` formats it and calls the model.
+  New context for the model is a new optional input slot on
+  `reviewPullRequest`, filled in `run-executor.ts` from a port declared in
+  `src/modules/reviews/ports.ts`.
+- Agents run independently. A failed or cancelled run stores its status, error
+  text and log so far and does not abort the others. If the diff cannot be
+  loaded, every run in the request fails.
+- A run's outcome is saved by one repository method, `saveReviewOutcome`, in
+  one transaction, and only while the run is still `running`. Cancel sets a
+  flag on the run bus that the executor checks again after the model answers;
+  the executor, not `complete()`, clears it when the run exits.
+- Repo-intel context is best-effort: an unindexed repo yields empty results and
+  the review continues on the diff alone.
+- Only findings that survive grounding are persisted, with the recomputed score.
+- Runs left in `running` by a crash are reaped on boot, before the server
+  starts listening (`src/app.ts`).
+
+## PR intent (M3)
+
+`src/modules/intent/` owns the `pr_intent` table. The cross-package flow is in
+the [repo architecture](../../docs/architecture.md#pr-intent-in-a-review); this
+section covers the module.
+
+```mermaid
+flowchart LR
+  EX["reviews/run-executor.ts"] -->|"IntentSource port"| SVC["intent/service.ts<br/>IntentService"]
+  ROUTES["intent/routes.ts"] --> SVC
+  SVC --> DOM["intent/domain.ts<br/>parse, fit, hash input,<br/>deriveConfidence"]
+  SVC -->|"IntentStore"| REPO["intent/repository.ts"]
+  SVC -->|"IntentPullSource, IntentRepoLookup"| STORES["container.pullStore, repoStore"]
+  SVC -->|"GitHubResolver"| GH["adapters/github/octokit.ts<br/>getIssue, listClosingIssues, getFileContent"]
+  SVC -->|"CloneFileReader"| CR["platform/contained-read.ts"]
+  SVC -->|"LlmResolver, FeatureModelResolver"| LLM["container.llm, settings feature-models"]
+  REPO --> TBL[("pr_intent")]
+```
+
+- **Wiring.** `Container.intentService` in `src/platform/container.ts` builds
+  one shared `IntentService`; the routes and the run executor use the same
+  instance. The reviews module does not import from `intent/`: it declares an
+  `IntentSource` port in `reviews/ports.ts`, typed with shared contracts only,
+  and the top of `reviews/routes.ts` connects it to
+  `container.intentService.forReview`. The dead `pr_intent` code
+  that lived in the reviews repository was removed.
+- **Two entry points.** `forReview` is the review step and never throws.
+  `recompute` (the route) always classifies, skipping the cache and the backoff.
+  `get` reads the stored record and `stale` only; it makes no LLM or GitHub
+  call.
+- **Cache by input hash.** The hash covers the prompt version, provider, model
+  and the rendered user message, so a change to the title, body, a linked doc,
+  commits, paths or the chosen model gives a new hash. A stored `ready` record
+  with the same hash is reused with no LLM call.
+- **Single-flight.** In-flight classifications are keyed by `prId:hash` in
+  memory, so concurrent reviews of one PR share one call.
+- **Failure backoff.** A failed classification is stored as `status: failed`
+  with an error and no intent text. The same hash is not retried for
+  `FAILURE_BACKOFF_MS` (10 minutes); a new hash or Recompute retries at once.
+- **No record in two cases.** A missing LLM key (`NotConfiguredError`) and a
+  failure before the classification attempt (for example a DB read) store no
+  record, so no backoff starts and the intent is derived as soon as the cause is
+  fixed. The run log says why.
+- **Graceful degradation.** GitHub failures give fewer sources, each marked
+  `fetched: false` with a note. With no token, docs come from the clone.
+- **Caps.** Every author-controlled source is capped in `constants.ts`; the
+  whole classification input is cut to `MAX_INPUT_CHARS`, indirect data first.
+- **Risk areas.** The classification answer carries `risk_areas` (`kind` from
+  `IntentRiskKind`, `label`, `paths`). The contract has no length bounds
+  (strict `json_schema`), so `clampClassification` in `domain.ts` applies them:
+  at most `MAX_RISK_AREAS` (5) items, labels cut to `MAX_RISK_LABEL_CHARS` (80),
+  at most `MAX_RISK_PATHS` (3) paths each, duplicates (same kind and label)
+  dropped. Each cited path is first cut to `MAX_RISK_PATH_RAW_CHARS` (300), has
+  a trailing ` (+N/-M)` stat suffix removed, and must equal a path of the PR's
+  changed files (`changedPaths`, built in `gather` from the stored file list).
+  An area with no surviving path is dropped. A `failed` record stores `[]`.
+- **Prompt version.** `PROMPT_VERSION` is `intent-v2` and is part of the input
+  hash, so a cached `intent-v1` record no longer matches: the next review of
+  that PR (or Recompute) classifies once and stores `risk_areas`. Old rows keep
+  the column default `[]` until then.
+- **Cost.** Each call adds to `total_cost_usd` in the upsert statement. The
+  classification cost is not added to the PR list `total_cost_usd`.
+- **Schema.** Migration `0018` adds columns to `pr_intent` only; `0019` adds
+  `risk_areas` (`jsonb`, not null, default `[]`). `sources` is `jsonb`.
+
+The executor runs the step as "Deriving PR intent" before the agent loop
+(`run-executor.ts`), passes a `ready` record to each agent as the `intent`
+slot, and stores the step in `RunTrace.intent`. A `failed` or missing record
+means no prompt section. `toIntentPrompt` (`reviews/domain.ts`) maps
+`risk_areas` to `{ kind, label }` for the prompt; paths stay in the record.
+
+## Adding a milestone module
+
+Create `src/modules/<name>/` as a Fastify plugin, register it in
+`src/modules/index.ts`, and use tables that already exist in `src/db/schema/`.
+Write the spec in [`../specs/`](../specs/README.md) first. Lay the module out
+inside-out (`domain.ts` → `ports.ts` → `service.ts` → `repository.ts` →
+`routes.ts`) as the
+[`onion-architecture` skill](../../.claude/skills/onion-architecture/SKILL.md)
+describes, and run `pnpm deps:validate`.

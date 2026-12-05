@@ -15,7 +15,13 @@ export const s = {
     display: "flex",
     alignItems: "center",
     gap: 10,
+    width: "100%",
     padding: "10px 12px",
+    border: "none",
+    background: "none",
+    font: "inherit",
+    color: "inherit",
+    textAlign: "left",
     cursor: "pointer",
   } satisfies CSSProperties,
   fileIcon: { color: "var(--text-muted)" } satisfies CSSProperties,
@@ -57,6 +63,13 @@ export const s = {
     userSelect: "none",
     flexShrink: 0,
   } satisfies CSSProperties,
+  /** Rail for the finding cards under a line, aligned with the comment rail. */
+  findingCards: {
+    margin: "6px 14px 8px 58px",
+    display: "flex",
+    flexDirection: "column",
+    gap: 8,
+  } satisfies CSSProperties,
   lineText: {
     flex: 1,
     whiteSpace: "pre-wrap",
@@ -75,10 +88,14 @@ export function chevronFor(open: boolean): CSSProperties {
   };
 }
 
-/** Row background per line kind (add/del tinted, others transparent). */
-export function lineRowFor(kind: Line["kind"]): CSSProperties {
+/**
+ * Row background per line kind (add/del tinted, others transparent); a line
+ * with a finding also gets a coloured bar on its left edge (inset shadow, not a border).
+ */
+export function lineRowFor(kind: Line["kind"], findingColor?: string): CSSProperties {
   const background = kind === "add" ? "var(--code-add)" : kind === "del" ? "var(--code-del)" : "transparent";
-  return { display: "flex", alignItems: "stretch", fontSize: 13, lineHeight: "20px", background };
+  const row: CSSProperties = { display: "flex", alignItems: "stretch", fontSize: 13, lineHeight: "20px", background };
+  return findingColor ? { ...row, boxShadow: `inset 3px 0 0 ${findingColor}` } : row;
 }
 
 /** Gutter sign colour per line kind. */
@@ -89,4 +106,33 @@ export function lineSignFor(kind: Line["kind"]): CSSProperties {
     color: kind === "add" ? "var(--code-add-text)" : kind === "del" ? "var(--code-del-text)" : "var(--text-muted)",
     flexShrink: 0,
   };
+}
+
+/** Right-side severity label of a line that carries a finding, in the severity colour. */
+export function findingLabelFor(color: string): CSSProperties {
+  return {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 4,
+    padding: "0 12px 0 8px",
+    fontSize: 11.5,
+    fontWeight: 600,
+    flexShrink: 0,
+    color,
+  };
+}
+
+/** File path; with findings it only takes its own width (and truncates) so a dot can sit right after it. */
+export function filePathFor(withFindings: boolean): CSSProperties {
+  return withFindings ? { ...s.filePath, flex: "0 1 auto" } : s.filePath;
+}
+
+/** File stat; with findings it is pushed to the right edge because the path does not stretch. */
+export function fileStatFor(withFindings: boolean): CSSProperties {
+  return withFindings ? { ...s.fileStat, marginLeft: "auto" } : s.fileStat;
+}
+
+/** Dot in a file header: the file has a finding, coloured by its first one. */
+export function findingDotFor(color: string): CSSProperties {
+  return { width: 8, height: 8, borderRadius: "50%", background: color, flexShrink: 0 };
 }

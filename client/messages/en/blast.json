@@ -1,4 +1,36 @@
 {
+  "title": "Blast radius",
+  "loading": "Loading blast radius",
+  "error": "Could not load the blast radius",
+  "retry": "Retry",
+  "degraded": "Blast radius is incomplete: {reason}",
+  "capped": "Showing the first {limit} callers",
+  "reason": {
+    "flag_off": "the repository index is turned off",
+    "index_failed": "indexing the repository failed",
+    "index_partial": "only part of the repository is indexed",
+    "repo_too_large": "the repository is too large to index",
+    "no_data": "the repository is not indexed yet, or this PR's files are not loaded"
+  },
+  "reasonUnknown": "the index could not answer",
+  "resync": "Resync",
+  "resyncStarted": "Resync started. Reload the map in a moment.",
+  "resyncFailed": "Resync failed",
+  "legend": {
+    "symbol": "Changed symbol",
+    "caller": "Caller",
+    "endpoint": "Endpoint",
+    "cron": "Cron"
+  },
+  "prior": {
+    "title": "Prior PRs",
+    "count": "{count}",
+    "loading": "Loading prior PRs",
+    "empty": "No earlier PRs touched these files.",
+    "error": "Could not load prior PRs",
+    "item": "#{number} {title} · {author} · {date}",
+    "unmerged": "not merged"
+  },
   "stat": {
     "symbols": "symbols",
     "callers": "callers",
@@ -9,10 +41,11 @@
     "tree": "tree",
     "graph": "graph"
   },
-  "callerCount": "{count} callers",
+  "callerCount": "{count, plural, one {# caller} other {# callers}}",
   "noDownstream": "{count} changed symbol(s), no downstream callers found.",
   "graph": {
     "empty": "No downstream callers to graph.",
     "ariaLabel": "Blast radius graph"
-  }
+  },
+  "quietSymbols": "{count, plural, one {# more changed symbol has} other {# more changed symbols have}} no downstream callers."
 }

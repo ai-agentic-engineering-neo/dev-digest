@@ -27,14 +27,28 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config)"]
+  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
+  SKILLS["/skills"] --> SKILL["/skills/:id<br/>config · preview · versions"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
-  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
-  AGENTS -->|"/agents · /agents/:id"| API
+  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments · /pulls/:id/intent · /pulls/:id/blast · /pulls/:id/prior<br/>POST /pulls/:id/review · /pulls/:id/intent/recompute · /findings/:id/(accept|dismiss)"| API
+  AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
+  SKILLS -->|"/skills · /skills/:id · /versions · /import(/preview)"| API
   SETTINGS -->|"/settings · /providers"| API
 ```
+
+The PR detail Overview tab shows the `IntentCard` and, beside it, the `BlastRadiusCard`
+(`_components/OverviewTab/_components/BlastRadiusCard/`, `GET /pulls/:id/blast` through
+`src/lib/hooks/blast.ts`: summary stats, one section per changed symbol with linked
+callers and endpoint/cron chips, a banner with a Resync button when the index is degraded, a Tree/Graph toggle, and a Prior PRs accordion loaded on open). The IntentCard (`_components/IntentCard/`,
+data from `src/lib/hooks/intent.ts`). A ready record renders top to bottom: the
+header with change-type and confidence badges, the intent as an italic quote,
+the In scope and Out of scope columns (an empty column says "None stated"; both
+hide only when both lists are empty), risk-area chips from `_components/RiskAreas`
+(label visible, kind and paths in the `title`; no heading when `risk_areas` is
+empty), the stale notice, a collapsed "Sources (N)" list, and the footer with
+Recompute. Risk areas are hints, never findings. The run trace drawer shows the intent step of each run.
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated
@@ -47,3 +61,7 @@ mocked, so they need neither the API nor a browser. The real browser journeys
 (client + API + seeded DB) are covered by the deterministic agent-browser suite
 in [`../e2e`](../e2e/README.md) and the `e2e-web.yml` workflow. See
 [`../TESTING.md`](../TESTING.md).
+
+## More
+
+[Docs](docs/README.md) · [Repo docs](../docs/README.md) · [Specs](specs/README.md) · [Insights](INSIGHTS.md) · [Main README](../README.md)

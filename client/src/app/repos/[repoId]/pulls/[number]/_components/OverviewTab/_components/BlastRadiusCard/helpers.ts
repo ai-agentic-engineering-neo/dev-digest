@@ -32,6 +32,16 @@ export function hasDownstream(blast: BlastRadius): boolean {
   return blast.downstream.some((d) => d.callers.length > 0);
 }
 
+/** The symbols that have at least one caller, in server (rank) order. */
+export function impactedSymbols(blast: BlastRadius): BlastRadius["downstream"] {
+  return blast.downstream.filter((d) => d.callers.length > 0);
+}
+
+/** How many changed symbols have no caller (folded into one line instead of empty sections). */
+export function quietSymbolCount(blast: BlastRadius): number {
+  return blast.downstream.length - impactedSymbols(blast).length;
+}
+
 /** Message key (under `blast`) for a degraded reason. */
 export function reasonKey(reason?: BlastDegradedReason): string {
   return reason ? (REASON_KEY[reason] ?? UNKNOWN_REASON_KEY) : UNKNOWN_REASON_KEY;

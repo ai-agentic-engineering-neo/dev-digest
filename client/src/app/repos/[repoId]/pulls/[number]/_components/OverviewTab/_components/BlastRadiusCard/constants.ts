@@ -12,6 +12,9 @@ export const REASON_KEY: Record<BlastDegradedReason, string> = {
 /** Message key used when the response carries no (or an unknown) reason. */
 export const UNKNOWN_REASON_KEY = "reasonUnknown";
 
+/** Summary stats, in display order; each is also a `blast.stat` message key. */
+export const STAT_KEYS = ["symbols", "callers", "endpoints", "crons"] as const;
+
 /** Placeholder height while the map loads. */
 export const SKELETON_HEIGHT = 120;
 

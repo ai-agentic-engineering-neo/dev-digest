@@ -28,7 +28,7 @@ describe("BlastRadiusCard", () => {
     mockApi(() => BLAST);
     renderCard();
     expect(await screen.findByText("rateLimit")).toBeInTheDocument();
-    expect(screen.getByText("1 callers")).toBeInTheDocument();
+    expect(screen.getByText("1 caller")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: "src/server.ts:9" });
     expect(link).toHaveAttribute("href", "https://github.com/acme/api/blob/abc123/src/server.ts#L9");
     expect(link).toHaveAttribute("target", "_blank");
@@ -67,13 +67,17 @@ describe("BlastRadiusCard", () => {
   });
 
   it("opens only the first section and switches to the graph", async () => {
-    const first = { symbol: "rateLimit", callers: [], endpoints_affected: [], crons_affected: [] };
-    const two: BlastRadius = { ...BLAST, downstream: [first, { ...first, symbol: "other" }] };
+    const caller = { name: "start", file: "src/server.ts", line: 9 };
+    const first = { symbol: "rateLimit", callers: [caller], endpoints_affected: [], crons_affected: [] };
+    const quiet = { symbol: "unused", callers: [], endpoints_affected: [], crons_affected: [] };
+    const two: BlastRadius = { ...BLAST, downstream: [first, { ...first, symbol: "other" }, quiet] };
     mockApi(() => two);
     const { container } = renderCard();
     await screen.findByText("rateLimit");
     const sections = Array.from(container.querySelectorAll("details")).filter((d) => d.querySelector("ul"));
     expect(sections.map((d) => d.open)).toEqual([true, false]);
+    expect(screen.queryByText("unused")).not.toBeInTheDocument();
+    expect(screen.getByText("1 more changed symbol has no downstream callers.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "graph" }));
     expect(screen.getByRole("img", { name: /blast radius graph/i })).toBeInTheDocument();
   });

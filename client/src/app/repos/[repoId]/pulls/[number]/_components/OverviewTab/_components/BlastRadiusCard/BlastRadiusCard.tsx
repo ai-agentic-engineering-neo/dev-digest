@@ -7,8 +7,16 @@ import { useTranslations } from "next-intl";
 import { Button, Card, ErrorState, SectionLabel, Skeleton } from "@devdigest/ui";
 import { useBlastRadius } from "@/lib/hooks/blast";
 import { useResyncRepoIntel } from "@/lib/hooks/repo-intel";
-import { BLAST_VIEWS, SKELETON_HEIGHT, type BlastView } from "./constants";
-import { blastStats, callerLimit, hasDownstream, isDefaultOpen, reasonKey } from "./helpers";
+import { BLAST_VIEWS, SKELETON_HEIGHT, STAT_KEYS, type BlastView } from "./constants";
+import {
+  blastStats,
+  callerLimit,
+  hasDownstream,
+  impactedSymbols,
+  isDefaultOpen,
+  quietSymbolCount,
+  reasonKey,
+} from "./helpers";
 import { BlastGraph } from "./_components/BlastGraph";
 import { PriorPrs } from "./_components/PriorPrs";
 import { SymbolSection } from "./_components/SymbolSection";
@@ -40,10 +48,12 @@ export function BlastRadiusCard({ prId, repoId, repoFullName, headSha }: BlastRa
   } else {
     const stats = blastStats(blast);
     const limit = callerLimit(blast);
+    const impacted = impactedSymbols(blast);
+    const quiet = quietSymbolCount(blast);
     body = (
       <div style={s.body}>
         <div style={s.stats}>
-          {(["symbols", "callers", "endpoints", "crons"] as const).map((k) => (
+          {STAT_KEYS.map((k) => (
             <div key={k} style={s.stat}>
               <span style={s.statValue}>{stats[k]}</span>
               <span style={s.statLabel}>{t(`stat.${k}`)}</span>
@@ -74,7 +84,7 @@ export function BlastRadiusCard({ prId, repoId, repoFullName, headSha }: BlastRa
         {!hasDownstream(blast) && !blast.degraded && (
           <div style={s.note}>{t("noDownstream", { count: blast.changed_symbols.length })}</div>
         )}
-        {blast.downstream.length > 0 && (
+        {impacted.length > 0 && (
           <div style={s.toolbar}>
             {BLAST_VIEWS.map((v) => (
               <Button key={v} size="sm" active={view === v} aria-pressed={view === v} onClick={() => setView(v)}>
@@ -84,10 +94,10 @@ export function BlastRadiusCard({ prId, repoId, repoFullName, headSha }: BlastRa
           </div>
         )}
         {view === "graph" ? (
-          <BlastGraph downstream={blast.downstream} />
+          <BlastGraph downstream={impacted} />
         ) : (
           <div style={s.sections}>
-            {blast.downstream.map((d, i) => (
+            {impacted.map((d, i) => (
               <SymbolSection
                 key={d.symbol}
                 impact={d}
@@ -98,6 +108,7 @@ export function BlastRadiusCard({ prId, repoId, repoFullName, headSha }: BlastRa
             ))}
           </div>
         )}
+        {impacted.length > 0 && quiet > 0 && <div style={s.note}>{t("quietSymbols", { count: quiet })}</div>}
         <PriorPrs prId={prId} repoFullName={repoFullName} />
       </div>
     );

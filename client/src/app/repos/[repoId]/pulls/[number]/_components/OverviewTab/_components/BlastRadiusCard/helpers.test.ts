@@ -1,6 +1,16 @@
 import { describe, it, expect } from "vitest";
 import type { BlastRadius } from "@devdigest/shared";
-import { blastStats, callerHref, callerLabel, callerLimit, hasDownstream, isDefaultOpen, reasonKey } from "./helpers";
+import {
+  blastStats,
+  callerHref,
+  callerLabel,
+  callerLimit,
+  hasDownstream,
+  impactedSymbols,
+  isDefaultOpen,
+  quietSymbolCount,
+  reasonKey,
+} from "./helpers";
 
 const caller = { name: "start", file: "src/a b.ts", line: 9 };
 const blast: BlastRadius = {
@@ -44,5 +54,12 @@ describe("blast helpers", () => {
   it("opens only the first symbol section", () => {
     expect(isDefaultOpen(0)).toBe(true);
     expect(isDefaultOpen(1)).toBe(false);
+  });
+
+  it("splits symbols with callers from quiet ones, keeping order", () => {
+    const quiet = { symbol: "q", callers: [], endpoints_affected: [], crons_affected: [] };
+    const mixed = { ...blast, downstream: [...blast.downstream, quiet] };
+    expect(impactedSymbols(mixed).map((d) => d.symbol)).toEqual(["f", "g"]);
+    expect(quietSymbolCount(mixed)).toBe(1);
   });
 });

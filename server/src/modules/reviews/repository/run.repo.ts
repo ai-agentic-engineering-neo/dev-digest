@@ -113,38 +113,12 @@ export async function reapStaleRunningRuns(db: Db): Promise<number> {
 
 // ---- observability: agent_runs + run_traces -------------------------------
 
-/** Create an agent_runs row in `running` state; returns its id (= the runId). */
-export async function createAgentRun(
-  db: Db,
-  values: {
-    workspaceId: string;
-    agentId: string | null;
-    prId: string;
-    provider: string | null;
-    model: string | null;
-  },
-): Promise<string> {
-  const [row] = await db
-    .insert(t.agentRuns)
-    .values({
-      workspaceId: values.workspaceId,
-      agentId: values.agentId,
-      prId: values.prId,
-      provider: values.provider,
-      model: values.model,
-      status: 'running',
-      source: 'local',
-    })
-    .returning({ id: t.agentRuns.id });
-  return row!.id;
-}
-
 /**
  * B2: start a run for (PR, agent) unless that agent already has one in flight.
  * One transaction: a transaction-scoped advisory lock keyed on `pr_id:agent_id`
  * serialises concurrent requests for the same pair, then an existing `running`
- * row is reused (`attached: true`) or a new one is inserted exactly as
- * `createAgentRun` does (`attached: false`). No unique index: stale `running`
+ * row is reused (`attached: true`) or a new `running` row is inserted
+ * (`attached: false`). No unique index: stale `running`
  * rows on dev DBs would break a migration (see spec M4, race decision).
  */
 export async function startRunUnlessActive(

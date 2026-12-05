@@ -1,4 +1,5 @@
 import type { SmartDiff, SmartDiffFile, SmartDiffRole } from '@devdigest/shared';
+import { latestPerAgent } from '../reviews/index.js';
 import { ROLE_RULES, SMART_DIFF_ROLE_ORDER } from './constants.js';
 
 /**
@@ -44,21 +45,13 @@ export interface FindingLocationRow {
  * counts on its own) and return the locations of its non-dismissed findings.
  */
 export function selectFindingLocations(rows: readonly FindingLocationRow[]): FindingLocation[] {
-  const reviews = new Map<string, { agentKey: string; createdAt: number }>();
+  const reviews = new Map<string, { id: string; agentId: string | null; createdAt: number }>();
   for (const r of rows) {
     if (!reviews.has(r.reviewId)) {
-      reviews.set(r.reviewId, { agentKey: r.agentId ?? `review:${r.reviewId}`, createdAt: r.reviewCreatedAt.getTime() });
+      reviews.set(r.reviewId, { id: r.reviewId, agentId: r.agentId, createdAt: r.reviewCreatedAt.getTime() });
     }
   }
-
-  const newestFirst = [...reviews.entries()].sort(
-    ([idA, a], [idB, b]) => b.createdAt - a.createdAt || (idA < idB ? 1 : idA > idB ? -1 : 0),
-  );
-  const latestByAgent = new Map<string, string>();
-  for (const [reviewId, { agentKey }] of newestFirst) {
-    if (!latestByAgent.has(agentKey)) latestByAgent.set(agentKey, reviewId);
-  }
-  const kept = new Set(latestByAgent.values());
+  const kept = new Set(latestPerAgent([...reviews.values()], (r) => r).map((r) => r.id));
 
   const out: FindingLocation[] = [];
   for (const r of rows) {

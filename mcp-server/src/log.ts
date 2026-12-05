@@ -1,6 +1,6 @@
 /**
  * Logging for devdigest-mcp. stdout carries MCP frames only, so every log line
- * goes to stderr. Never use console.log in this package.
+ * goes to stderr. Nothing in this package writes to stdout.
  */
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 

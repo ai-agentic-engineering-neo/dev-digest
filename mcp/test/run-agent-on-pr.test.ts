@@ -149,6 +149,22 @@ describe('run_agent_on_pr', () => {
     expect(time.aborted).toBe(1);
   });
 
+  it('client cancel of an attached run → stops waiting, no cancel call (D6)', async () => {
+    const { client, callsTo, time } = await setup(
+      { [POST_REVIEW]: reviewRun(true), [RUNS]: runs('running') },
+      { clock: 'manual' },
+    );
+    const controller = new AbortController();
+    const pending = client.callTool({ name: 'run_agent_on_pr', arguments: ARGS }, { signal: controller.signal });
+    await vi.waitFor(() => expect(time.sleeping).toBe(true));
+
+    controller.abort('user pressed Esc');
+    await expect(pending).rejects.toThrow();
+    await vi.waitFor(() => expect(time.aborted).toBe(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(callsTo(CANCEL)).toHaveLength(0);
+  });
+
   it('connection close → no cancel call (A8)', async () => {
     const { client, calls, time } = await setup({ [RUNS]: runs('running') }, { clock: 'manual' });
     const pending = client.callTool({ name: 'run_agent_on_pr', arguments: ARGS });

@@ -38,7 +38,9 @@ on an imported PR and get the finished findings in one call, re-read findings an
 - **D5 Package.** `mcp/` is a 5th standalone npm package (own `package.json` + `package-lock.json`, not a workspace).
 - **D6 Long runs.** `run_agent_on_pr` blocks, polls the API, sends progress notifications when the client gives a
   progress token, cancels the run on client abort, and after a max wait (default 10 min) returns `status: "running"`
-  with a `next` pointing to `get_findings(repo, pr, run_id)`. The MCP Tasks extension is out of scope.
+  with a `next` pointing to `get_findings(repo, pr, run_id)`. A client cancel calls `POST /runs/:id/cancel` only for a
+  run this call started; for an attached run (`attached: true`, possibly started by the web UI or another client) only
+  the wait stops (decided 2026-12-05). The MCP Tasks extension is out of scope.
 - **D7 Conventions.** `get_conventions` returns `accepted` conventions by default.
 - **D8 Blast radius.** `get_blast_radius` is registered as a stub that always returns a forward-leading error.
 - **D9 Option B.** Business rules move into the server:
@@ -519,7 +521,7 @@ run → `attached: true` and the web UI shows one live run; >2 min run moves to 
 - **A6** Max wait 10 min.
 - **A7** Disabled agents are not refused by the MCP (server and UI allow them; refusing would be an adapter-side
   business rule). `list_agents` shows `enabled`.
-- **A8** Closing stdin does not cancel a run.
+- **A8** Closing stdin does not cancel a run; a client cancel never cancels an attached run (D6).
 - **A9** The budget counts both `content` and `structuredContent` (S5 decides).
 - **A10** Field caps (rationale 300/1500, summary 600, limit 20/50) are tuning values.
 - **A11** B2 attach applies per agent for single-agent and `all: true` requests.

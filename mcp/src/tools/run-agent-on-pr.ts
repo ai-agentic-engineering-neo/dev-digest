@@ -179,7 +179,7 @@ async function runAgentOnPr(deps: ToolDeps, args: RunAgentOnPrInput, ctx: Server
     }
   } catch (err) {
     if (!signal.aborted) throw err;
-    return onAbort(deps, runId, signal.reason);
+    return onAbort(deps, runId, target.attached, signal.reason);
   }
 }
 
@@ -201,12 +201,16 @@ async function sendProgress(ctx: ServerContext, elapsedMs: number, maxWaitMs: nu
 }
 
 /**
- * Client cancel → best-effort `POST /runs/:id/cancel`. Connection closed → leave the run alone (A8): it finishes on
- * the server and get_findings can read it later. The SDK drops the result of an aborted request either way.
+ * Client cancel → best-effort `POST /runs/:id/cancel`, but only for a run this call started. An attached run
+ * (`attached: true`) may belong to another client or the web UI, so only the wait stops (D6). Connection closed →
+ * leave the run alone (A8): it finishes on the server and get_findings can read it later. The SDK drops the result
+ * of an aborted request either way.
  */
-async function onAbort(deps: ToolDeps, runId: string, reason: unknown): Promise<CallToolResult> {
+async function onAbort(deps: ToolDeps, runId: string, attached: boolean, reason: unknown): Promise<CallToolResult> {
   if (isConnectionClosed(reason)) {
     log.info(`connection closed while waiting for run ${runId}; the run keeps going on the server`);
+  } else if (attached) {
+    log.info(`client cancelled the wait for attached run ${runId}; the run was not started here, so it keeps going`);
   } else {
     try {
       await deps.api.cancelRun(runId);

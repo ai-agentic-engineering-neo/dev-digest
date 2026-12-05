@@ -39,8 +39,24 @@ pass it through the environment (`GITHUB_PERSONAL_ACCESS_TOKEN`).
   or `-H "X-MCP-Toolsets: repos,pull_requests"` (remote).
 - **Row 4** — as row 3, launched with Tool Search on (`ENABLE_TOOL_SEARCH=true`
   in `.claude/settings.json` `env`, or `ENABLE_TOOL_SEARCH=true claude`).
-- **Row 5** — as row 4 plus `devdigest` (`claude mcp add devdigest -- node "$PWD/mcp-server/bin/devdigest-mcp.mjs"`,
-  or the project `.mcp.json` once it is committed).
+- **Row 5** — as row 4 plus `devdigest` from the committed project `.mcp.json`
+  (approve it on start). For rows 1–4, start `claude` outside the repo, or
+  disable `devdigest` in `/mcp`, so it is not counted.
+
+### If GitHub MCP comes from the `github` Claude Code plugin
+
+The plugin connects to the remote server with
+`Authorization: Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}` and **no** read-only
+header, so it exposes write tools. For the demo, disable it in `/mcp` and add
+a read-only entry in user scope (single quotes keep the variable unexpanded;
+the token stays in your shell profile, e.g. `~/.zshrc`):
+
+```sh
+claude mcp add --transport http github-ro https://api.githubcopilot.com/mcp/ -s user \
+  -H 'Authorization: Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}' -H 'X-MCP-Readonly: true'
+```
+
+Add `-H 'X-MCP-Toolsets: repos,pull_requests'` for row 3.
 
 ## How to read `/context`
 

@@ -26,14 +26,11 @@ npm start --silent                 # or: npm link, then `devdigest-mcp`
 
 It starts from any working directory and does not call the API at start.
 
-- **Claude Code:** add it once, from the repo root:
-
-  ```sh
-  claude mcp add devdigest -e MCP_TOOL_TIMEOUT=150000 -- node "$PWD/mcp-server/bin/devdigest-mcp.mjs"
-  ```
-
-  then check `/mcp` shows `devdigest` connected. (A committed project
-  `.mcp.json` with the same entry is planned; until it lands, use this command.)
+- **Claude Code in this repo** picks it up from the committed project
+  `.mcp.json` (`node mcp-server/bin/devdigest-mcp.mjs`). Start `claude` from
+  the repo root, approve the `devdigest` server when asked, and check that
+  `/mcp` shows it connected.
+- **Elsewhere:** `claude mcp add devdigest -e MCP_TOOL_TIMEOUT=150000 -- node <abs path>/mcp-server/bin/devdigest-mcp.mjs`
 - **From the shell:** `npm run call -- devdigest_list_agents '{}'`, or with
   no tool name to list the tools.
 
@@ -46,8 +43,8 @@ It starts from any working directory and does not call the API at start.
 
 ### Timeouts
 
-A review can take minutes. In **Claude Code**, the `claude mcp add` command
-above puts `MCP_TOOL_TIMEOUT=150000` in the server entry. Claude Code may read
+A review can take minutes. In **Claude Code**, the project `.mcp.json` puts
+`MCP_TOOL_TIMEOUT=150000` in the server entry. Claude Code may read
 the variable only from its own environment, so if a run is still cut off,
 start it with `MCP_TOOL_TIMEOUT=300000 claude`. A run that outlasts the wait is not lost:
 the tool returns `status: "running"` and its `run_id`, and

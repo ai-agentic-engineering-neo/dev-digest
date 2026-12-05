@@ -26,6 +26,3 @@ test-results/
 
 # harness worktrees
 .claude/worktrees/
-
-# local MCP config (holds personal tokens)
-.mcp.json

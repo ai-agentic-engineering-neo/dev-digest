@@ -115,6 +115,10 @@ export const ROLES = {
     paths: readOnly('architecture-reviewer'),
     bash: [...BASH_DENY, ...noShellWrites('architecture-reviewer'), ...NO_SCRIPTS],
   },
+  'security-reviewer': {
+    paths: readOnly('security-reviewer'),
+    bash: [...BASH_DENY, ...noShellWrites('security-reviewer'), ...NO_SCRIPTS],
+  },
   'plan-verifier': {
     paths: readOnly('plan-verifier'),
     bash: [...BASH_DENY, ...noShellWrites('plan-verifier'), ...NO_BUILD_OR_DB],

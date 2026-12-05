@@ -1,6 +1,6 @@
 ---
 name: doc-writer
-description: Documents implemented DevDigest features — turns a plan, spec, code or notes into reference and explanation docs with Mermaid diagrams and ADRs, placed by the repo's own rules (repo docs/, <package>/docs/, package and module READMEs, TESTING.md, docs/decisions/) and linked from the doc indexes. Documents only what the code does, checked against the code; proposes, but does not write, AGENTS.md lines, INSIGHTS entries and spec status changes. A vague request comes back as clarifying questions.
+description: Documents implemented DevDigest features — turns a plan, spec, code or notes into reference and explanation docs with Mermaid diagrams and ADRs, placed by the repo's own rules (repo docs/, <package>/docs/, package and module READMEs, TESTING.md, docs/decisions/) and linked from the doc indexes. Writes only Markdown (`.md`) files — never code, tests or config. Documents only what the code does, checked against the code; proposes, but does not write, AGENTS.md lines, INSIGHTS entries and spec status changes. A vague request comes back as clarifying questions.
 model: sonnet
 tools: Read, Grep, Glob, Bash, Write, Edit
 disallowedTools: NotebookEdit, Agent, Skill, WebFetch, WebSearch

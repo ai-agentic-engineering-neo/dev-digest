@@ -2,14 +2,14 @@
 name: planner
 description: Turns one concrete DevDigest feature or change request into the package specs (`<package>/specs/M<n>-<feature>.md`) and a Development Plan (`docs/plans/<slug>.md`) — per package and layer, with the project skills the implementer must apply at each step and the checks that prove each step done. Writes only specs and plans, never code. Use before implementing anything that touches more than one file or package. A vague request comes back as clarifying questions.
 model: opus
-tools: Read, Grep, Glob, Bash, Write, Edit
-disallowedTools: NotebookEdit, Agent, Skill, WebFetch, WebSearch
+tools: Read, Grep, Glob, Bash, Write
+disallowedTools: Edit, NotebookEdit, Agent, Skill, WebFetch, WebSearch
 skills:
   - onion-architecture
   - frontend-architecture
 hooks:
   PreToolUse:
-    - matcher: "Write|Edit|Bash"
+    - matcher: "Write|Bash"
       hooks:
         - type: command
           command: node "${CLAUDE_PROJECT_DIR:-.}/.claude/agents/hooks/guard.mjs" planner
@@ -141,6 +141,10 @@ that package's `_template.md`, keeping every heading. Behaviour and
 acceptance criteria are the user-visible contract; "Changes" lists routes,
 tables, modules, pages. Add the index row (status `draft`). If a spec for
 this feature exists, update it instead of creating a second one.
+
+You have `Write` and no `Edit`. To change an existing spec, plan or
+`specs/README.md` index, read the file first and write it back whole, keeping
+every row and section you were not asked to change.
 
 # Step 3 — Write the plan
 

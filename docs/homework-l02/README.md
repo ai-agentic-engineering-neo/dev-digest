@@ -21,17 +21,18 @@ frontmatter block with `name`, `description` and `type`, then the Markdown body.
 For the skills created by hand, copy the frontmatter values into the form and
 the body below `---` into **Skill body**.
 
-## Create the agent
+## The agent comes from the seed
 
-1. `./scripts/dev.sh`, open http://localhost:3000.
-2. **Agents → Create from scratch**:
-   - Name `API Contract Reviewer`
-   - Description `Finds breaking API contract changes in a PR: routes, request and response shapes, deprecation and semver.`
-   - Provider / model: the same as the Security Reviewer, so the runs compare.
-   - System prompt: the body of `agent-prompt.md`.
-3. **Skills → Import** `skills/breaking-change.md` → check the preview → save.
-   **Skills → New skill** for the other three.
-4. Do not link the skills yet.
+`./scripts/dev.sh` seeds the **API Contract Reviewer** (default provider and
+model, the same as the Security Reviewer, so the runs compare) with the prompt
+from `agent-prompt.md`, and its four skills linked in the order above, all
+enabled. The seed copies are in `server/src/db/seed-prompts.ts` and
+`server/src/db/seed-skills.ts`; keep them in sync with the files here. On a
+database seeded before the agent existed, `pnpm db:seed` from `server/` adds it.
+
+The UI path still works for a second copy: **Agents → Create from scratch**
+with the prompt, **Skills → Import** `skills/breaking-change.md`, **Skills →
+New skill** for the other three.
 
 ## Experiment
 
@@ -39,8 +40,9 @@ the body below `---` into **Skill body**.
    of the `DELETE /repos/:id` response to `removedId` and moves
    `POST /repos/:id/poll` to `POST /repos/:id/sync`, server side only. The
    client still reads `deleted` and calls `/poll`.
-2. Open that PR in DevDigest, **Run review → API Contract Reviewer** (no skills).
-3. Agent → **Skills** tab: attach the four skills in the order above, enabled.
+2. Agent → **Skills** tab: switch the four skill links off. Open that PR in
+   DevDigest, **Run review → API Contract Reviewer** (no skills).
+3. Agent → **Skills** tab: switch the four links back on.
 4. Run the review again on the same PR. In the run trace, **Prompt assembly**
    shows the **Skills (dynamic)** block and its tokens.
 5. Fill in [experiment.md](experiment.md).

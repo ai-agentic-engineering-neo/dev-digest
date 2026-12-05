@@ -62,6 +62,7 @@ also uses.
 - 2026-11-26 — `container.repoIntelService` is always the real service and owns the index/refresh/resync job handlers; `container.repoIntel` is the read facade a test may replace. Register job handlers on the former, read through the latter. Evidence: server/src/platform/container.ts:157
 
 - 2026-11-28 — A contract field with `.default()` (e.g. `Agent.skill_count`) still parses old payloads, but `z.infer` makes it required, so every typed `Agent` literal in tests must add the field or `pnpm typecheck` fails (the unit lane alone does not catch it). Evidence: server/src/vendor/shared/contracts/knowledge.ts:250
+- 2026-12-05 — The seeded API Contract Reviewer is a hand-kept copy of `docs/homework-l02/`: its prompt (`API_CONTRACT_REVIEWER_PROMPT`) mirrors `agent-prompt.md` and its four skills mirror `skills/*.md` (frontmatter description + body). Nothing checks the two stay equal; when you edit either side, edit the other in the same change. Evidence: server/src/db/seed-prompts.ts:370, server/src/db/seed-skills.ts:381
 
 ## Tool & Library Notes
 
@@ -147,6 +148,7 @@ also uses.
 - 2026-11-29 — M3 risk areas (migration 0019, `intent-v2`): `IntentRiskArea` is both the LLM item and the stored item; `clampClassification(out, changedPaths)` keeps only risks citing a changed path, so a PR with no stored file list gets none; only `kind: label` reaches the review prompt.
 - 2026-11-29 — intent cleanup: batch-model guard (settings domain.ts, service.ts, feature-models.ts).
 - 2026-11-29 — M3 Smart Diff built (modules/smart-diff, no repository: `container.pullStore` and `container.reviewRepo` satisfy its two read ports; route 200/404/422 and the zero-LLM-call assertion live in smart-diff.it.test.ts). `classifyFile` matches globs with `startsWith`/`endsWith`/`indexOf` on the `*`-split parts, no regex; `**/dir/**` checks directory segments except the basename, `dir/**` is root-anchored.
+- 2026-12-05 — Seeded the API Contract Reviewer and its four homework skills; every seeded agent still has links, server suite 444/444, e2e 8/8.
 
 ## Open Questions
 

@@ -313,12 +313,18 @@ show which skills a review used or how many tokens they added.
     covering uncovered branches, missed corner cases, over-mocking and
     flakiness, mirrored in
     `docs/agent-prompts/test-quality-reviewer.md`.
+  - Agent **API Contract Reviewer** (homework L02): `API_CONTRACT_REVIEWER_PROMPT`
+    mirrored in `docs/homework-l02/agent-prompt.md`, and its four skills
+    `breaking-change` (security, imported_file), `response-schema`,
+    `semver-discipline` and `deprecation-policy` (security, manual), mirrored
+    in `docs/homework-l02/skills/`.
   - Links. Security Reviewer exactly as in the agent Skills tab design: all six
     design skills, with `pr-quality-rubric`, `secret-leakage-gate` and
     `lethal-trifecta` enabled (3 of 6). Performance Reviewer:
     `pr-quality-rubric` and `no-then-chains`. General Reviewer:
     `pr-quality-rubric` plus the API-contract skills. Test Quality Reviewer:
-    the test-quality skills plus `test-coverage-nudge`. Every agent has at
+    the test-quality skills plus `test-coverage-nudge`. API Contract Reviewer:
+    its four skills in that order, all enabled. Every agent has at
     least one enabled link. An agent's links are seeded only while it has
     no links and no `agent_versions` snapshot with `skill_links` (every M2 link
     change writes one), so a pre-M2 agent gets them and an agent whose links

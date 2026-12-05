@@ -412,6 +412,10 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
       'flaky-test-signals',
       'api-contract-compat',
       'route-signature-gate',
+      'breaking-change',
+      'response-schema',
+      'semver-discipline',
+      'deprecation-policy',
     ]) {
       expect(names.filter((n) => n === name), name).toHaveLength(1);
     }
@@ -425,10 +429,12 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     const app = await appWith(REVIEW_FIXTURE, 'openai', { github: new MockGitHubClient({ pulls: [] }) });
     const agents = (await app.inject({ method: 'GET', url: '/agents' })).json() as { name: string; skill_count: number }[];
     expect(agents.map((a) => a.name)).toContain('Test Quality Reviewer');
-    const seeded = ['General Reviewer', 'Security Reviewer', 'Performance Reviewer', 'Test Quality Reviewer'];
+    const seeded = ['General Reviewer', 'Security Reviewer', 'Performance Reviewer', 'Test Quality Reviewer', 'API Contract Reviewer'];
     for (const name of seeded) {
+      expect(agents.filter((a) => a.name === name), name).toHaveLength(1);
       expect(agents.find((a) => a.name === name)!.skill_count, name).toBeGreaterThan(0);
     }
+    expect(agents.find((a) => a.name === 'API Contract Reviewer')!.skill_count).toBe(4);
     const counts = (await app.inject({ method: 'GET', url: '/skills' })).json() as { name: string; agent_count: number }[];
     const countOf = (n: string) => counts.find((c) => c.name === n)!.agent_count;
     expect(['pr-quality-rubric', 'no-then-chains', 'secret-leakage-gate', 'lethal-trifecta'].map(countOf)).toEqual([3, 1, 1, 1]);

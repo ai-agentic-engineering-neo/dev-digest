@@ -27,6 +27,7 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [response-schema](response-schema/SKILL.md) | Workflow / API | Pre-PR response-shape gate: every Fastify route declares `schema.response`, handler never returns a raw Drizzle row, no hand-rolled error envelope, no `z.unknown()` on public endpoints, no `reply.send(err)`; cross-checks handler TS return type against the declared Zod schema |
 | [breaking-change](breaking-change/SKILL.md) | Workflow / Compatibility | Pre-PR cross-boundary contract gate: for HTTP routes, shared Zod/TS types, Drizzle schema + migrations, `Container` getters, `reviewer-core` exports, SSE events and agent prompts; grep-verifies in-repo consumers, blocks CRITICAL breaks |
 | [semver-discipline](semver-discipline/SKILL.md) | Workflow / Versioning | Pre-PR classifier: scores each workspace as MAJOR / MINOR / PATCH / NO-BUMP (inheriting `breaking-change` output as MAJOR), checks `package.json` bump + PR title + CHANGELOG agree, blocks MAJOR-shipped-as-PATCH and cross-workspace skew |
+| [deprecation-policy](deprecation-policy/SKILL.md) | Workflow / Lifecycle | Pre-PR enforcer for `@deprecated` symbols: requires replacement pointer + removal target + `### Deprecated` CHANGELOG entry + test coverage; blocks early removal (before 1 MINOR), dual-column hard-drops without the three-PR dance, and replacement pointers that don't exist |
 
 ## What Are Skills?
 

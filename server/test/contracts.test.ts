@@ -24,6 +24,8 @@ import {
   Repo,
   PrDetail,
   PrMeta,
+  ReviewRunTarget,
+  ReviewRunResponse,
 } from '@devdigest/shared';
 
 /**
@@ -316,6 +318,29 @@ describe('platform DTOs', () => {
         .finding_counts,
     ).toEqual({ CRITICAL: 2, WARNING: 0, SUGGESTION: 1 });
     expect(() => PrMeta.parse({ ...base, finding_counts: { CRITICAL: 2 } })).toThrow();
+  });
+});
+
+describe('review run response (M4 B2)', () => {
+  const target = { run_id: 'r1', agent_id: 'a1', agent_name: 'Security Reviewer' };
+
+  it('ReviewRunTarget requires a boolean `attached`', () => {
+    expect(ReviewRunTarget.parse({ ...target, attached: true }).attached).toBe(true);
+    expect(ReviewRunTarget.parse({ ...target, attached: false }).attached).toBe(false);
+    expect(() => ReviewRunTarget.parse(target)).toThrow();
+    expect(() => ReviewRunTarget.parse({ ...target, attached: 'yes' })).toThrow();
+  });
+
+  it('ReviewRunResponse carries `attached` per run', () => {
+    const res = ReviewRunResponse.parse({
+      pr_id: 'p1',
+      runs: [
+        { ...target, attached: false },
+        { run_id: 'r2', agent_id: 'a2', agent_name: 'Perf', attached: true },
+      ],
+      reviews: [],
+    });
+    expect(res.runs.map((r) => r.attached)).toEqual([false, true]);
   });
 });
 

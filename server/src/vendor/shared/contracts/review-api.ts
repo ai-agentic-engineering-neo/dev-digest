@@ -47,6 +47,8 @@ export const ReviewRunTarget = z.object({
   run_id: z.string(),
   agent_id: z.string(),
   agent_name: z.string(),
+  /** True when the request joined the agent's in-flight run on this PR instead of starting a new one. */
+  attached: z.boolean(),
 });
 export type ReviewRunTarget = z.infer<typeof ReviewRunTarget>;
 

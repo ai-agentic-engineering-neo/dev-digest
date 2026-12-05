@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
 import type { RunSummary, RunTrace } from '@devdigest/shared';
@@ -137,6 +137,58 @@ export async function createAgentRun(
     })
     .returning({ id: t.agentRuns.id });
   return row!.id;
+}
+
+/**
+ * B2: start a run for (PR, agent) unless that agent already has one in flight.
+ * One transaction: a transaction-scoped advisory lock keyed on `pr_id:agent_id`
+ * serialises concurrent requests for the same pair, then an existing `running`
+ * row is reused (`attached: true`) or a new one is inserted exactly as
+ * `createAgentRun` does (`attached: false`). No unique index: stale `running`
+ * rows on dev DBs would break a migration (see spec M4, race decision).
+ */
+export async function startRunUnlessActive(
+  db: Db,
+  values: {
+    workspaceId: string;
+    agentId: string;
+    prId: string;
+    provider: string | null;
+    model: string | null;
+  },
+): Promise<{ runId: string; attached: boolean }> {
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${values.prId}::text || ':' || ${values.agentId}::text, 0))`,
+    );
+    const [active] = await tx
+      .select({ id: t.agentRuns.id })
+      .from(t.agentRuns)
+      .where(
+        and(
+          eq(t.agentRuns.workspaceId, values.workspaceId),
+          eq(t.agentRuns.prId, values.prId),
+          eq(t.agentRuns.agentId, values.agentId),
+          eq(t.agentRuns.status, 'running'),
+        ),
+      )
+      .orderBy(desc(t.agentRuns.ranAt))
+      .limit(1);
+    if (active) return { runId: active.id, attached: true };
+    const [row] = await tx
+      .insert(t.agentRuns)
+      .values({
+        workspaceId: values.workspaceId,
+        agentId: values.agentId,
+        prId: values.prId,
+        provider: values.provider,
+        model: values.model,
+        status: 'running',
+        source: 'local',
+      })
+      .returning({ id: t.agentRuns.id });
+    return { runId: row!.id, attached: false };
+  });
 }
 
 export async function completeAgentRun(

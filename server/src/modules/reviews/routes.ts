@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { ReviewRecord, RunRequest } from '@devdigest/shared';
+import { ReviewRecord, ReviewRunResponse, RunRequest } from '@devdigest/shared';
 import type { RunEvent } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
@@ -26,25 +26,37 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
 
   // ---- Run a review (manual trigger) -------------------------------
   // Tight per-route limit: each call can fan out to expensive LLM runs.
-  // Body stays a tolerant manual parse (both fields optional; empty body is OK).
+  // Both body fields are optional; a bodyless POST reaches Zod as null (nullish).
+  // B2: an agent already running on this PR is attached to, not started again.
   app.post(
     '/pulls/:id/review',
-    { schema: { params: IdParams }, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    {
+      schema: {
+        params: IdParams,
+        body: RunRequest.nullish(),
+        response: { 200: ReviewRunResponse },
+      },
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+    },
     async (req) => {
-    const { workspaceId } = await getContext(container, req);
-    const body = RunRequest.parse(req.body ?? {});
-    const targets = await service.resolveTargets(workspaceId, {
-      ...(body.agentId !== undefined ? { agentId: body.agentId } : {}),
-      ...(body.all !== undefined ? { all: body.all } : {}),
-    });
-    const { runs, reviews } = await service.runReview(
-      workspaceId,
-      req.params.id,
-      targets,
-      req.log,
-    );
-    return { pr_id: req.params.id, runs, reviews };
-  });
+      const { workspaceId } = await getContext(container, req);
+      const body = req.body ?? {};
+      const targets = await service.resolveTargets(workspaceId, {
+        ...(body.agentId !== undefined ? { agentId: body.agentId } : {}),
+        ...(body.all !== undefined ? { all: body.all } : {}),
+      });
+      const { runs, reviews } = await service.runReview(
+        workspaceId,
+        req.params.id,
+        targets,
+        req.log,
+      );
+      // ReviewDto (hand-written) types `verdict` as string; the response schema
+      // parses the payload against ReviewRunResponse at serialization, so
+      // off-contract data fails loudly instead of leaking.
+      return { pr_id: req.params.id, runs, reviews } as ReviewRunResponse;
+    },
+  );
 
   // ---- SSE: live run events (replay buffer first, then live; ends on done) -
   // No rate limit: SSE is one long-lived connection, not burst traffic.

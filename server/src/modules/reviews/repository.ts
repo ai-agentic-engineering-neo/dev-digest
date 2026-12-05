@@ -138,6 +138,17 @@ export class ReviewRepository {
     return runRepo.createAgentRun(this.db, values);
   }
 
+  /** B2: reuse the agent's in-flight run on the PR, or start one (atomic, advisory lock). */
+  startRunUnlessActive(values: {
+    workspaceId: string;
+    agentId: string;
+    prId: string;
+    provider: string | null;
+    model: string | null;
+  }): Promise<{ runId: string; attached: boolean }> {
+    return runRepo.startRunUnlessActive(this.db, values);
+  }
+
   completeAgentRun(
     runId: string,
     values: {

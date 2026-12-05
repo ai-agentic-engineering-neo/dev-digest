@@ -13,7 +13,13 @@ import {
 } from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
-import type { IntentClassification, Review, RunTrace } from '@devdigest/shared';
+import type {
+  IntentClassification,
+  Review,
+  RunTrace,
+  StructuredRequest,
+  StructuredResult,
+} from '@devdigest/shared';
 
 const hasDocker = await dockerAvailable();
 const d = hasDocker ? describe : describe.skip;
@@ -65,6 +71,22 @@ const REVIEW_FIXTURE: Review = {
     },
   ],
 };
+
+/**
+ * B2: a mock LLM that holds every structured call until `release()`, so a run
+ * stays deterministically `running` while a test sends more POSTs. No network.
+ */
+class GatedLLMProvider extends MockLLMProvider {
+  release!: () => void;
+  private gate = new Promise<void>((r) => (this.release = r));
+  constructor(structured: unknown) {
+    super('openai', { structured });
+  }
+  override async completeStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
+    await this.gate;
+    return super.completeStructured(req);
+  }
+}
 
 let repoSeq = 0;
 async function setupRepoAndPr(db: PgFixture['handle']['db'], workspaceId: string) {
@@ -538,6 +560,95 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     const bogus = await app.inject({ method: 'GET', url: `/pulls/${pr.id}/reviews?latest=bogus` });
     expect(bogus.statusCode).toBe(422);
 
+    await app.close();
+  });
+
+  // B2 (M4): a request for an agent already running on the PR attaches to that run.
+  function gatedApp(llm: GatedLLMProvider) {
+    return buildApp({
+      config: config(),
+      db: pg.handle.db,
+      overrides: {
+        secrets: new MockSecretsProvider({}),
+        embedder: new MockEmbedder(),
+        git: new MockGitClient({ diff: DIFF }),
+        llm: { openai: llm },
+      },
+    });
+  }
+  type RunRes = { pr_id: string; runs: { run_id: string; agent_id: string; attached: boolean }[] };
+
+  it('B2: a second POST while the agent is running attaches; after it ends a new run starts', async () => {
+    const llm = new GatedLLMProvider(REVIEW_FIXTURE);
+    const app = await gatedApp(llm);
+    const db = pg.handle.db;
+    const { pr } = await setupRepoAndPr(db, workspaceId);
+    const agent = await insertAgent(db, 'B2 Agent');
+    const post = () =>
+      app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+
+    const first = await post();
+    expect(first.statusCode).toBe(200);
+    const firstRun = (first.json() as RunRes).runs[0]!;
+    expect(firstRun.attached).toBe(false);
+
+    const second = await post();
+    expect(second.statusCode).toBe(200);
+    expect((second.json() as RunRes).runs).toEqual([
+      { run_id: firstRun.run_id, agent_id: agent.id, agent_name: 'B2 Agent', attached: true },
+    ]);
+    const timeline = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/runs` })).json() as {
+      run_id: string;
+      agent_id: string | null;
+      status: string;
+    }[];
+    const forAgent = timeline.filter((r) => r.agent_id === agent.id);
+    expect(forAgent).toHaveLength(1);
+    expect(forAgent[0]).toMatchObject({ run_id: firstRun.run_id, status: 'running' });
+
+    // Finish the in-flight run; the next POST starts a fresh one.
+    llm.release();
+    const [done] = await waitForPrRuns(db, pr.id, { expected: 1 });
+    expect(done!.status).toBe('done');
+    const third = await post();
+    expect(third.statusCode).toBe(200);
+    const thirdRun = (third.json() as RunRes).runs[0]!;
+    expect(thirdRun.attached).toBe(false);
+    expect(thirdRun.run_id).not.toBe(firstRun.run_id);
+    await waitForPrRuns(db, pr.id, { expected: 2 });
+    const after = await db.select().from(t.agentRuns).where(eq(t.agentRuns.prId, pr.id));
+    expect(after).toHaveLength(2);
+
+    // A bodyless POST reaches the handler (nullish body) and fails on the missing target.
+    const bodyless = await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review` });
+    expect(bodyless.statusCode).toBe(400);
+
+    await app.close();
+  });
+
+  it('B2: two concurrent POSTs for the same agent create exactly one run', async () => {
+    const llm = new GatedLLMProvider(REVIEW_FIXTURE);
+    const app = await gatedApp(llm);
+    const db = pg.handle.db;
+    const { pr } = await setupRepoAndPr(db, workspaceId);
+    const agent = await insertAgent(db, 'B2 Concurrent Agent');
+    const post = () =>
+      app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+
+    const [a, b] = await Promise.all([post(), post()]);
+    expect(a.statusCode).toBe(200);
+    expect(b.statusCode).toBe(200);
+    const runA = (a.json() as RunRes).runs[0]!;
+    const runB = (b.json() as RunRes).runs[0]!;
+    expect(runA.run_id).toBe(runB.run_id);
+    expect([runA.attached, runB.attached].sort()).toEqual([false, true]);
+    const rows = await db.select().from(t.agentRuns).where(eq(t.agentRuns.prId, pr.id));
+    expect(rows).toHaveLength(1);
+
+    llm.release();
+    await waitForPrRuns(db, pr.id, { expected: 1 });
+    // Only the started run executed: one persisted review, not two.
+    expect((await db.select().from(t.reviews).where(eq(t.reviews.prId, pr.id))).length).toBe(1);
     await app.close();
   });
 

@@ -103,40 +103,49 @@ export class ReviewService {
    * (= agent_runs.id) created up-front so the SSE route can be subscribed
    * before/while the run progresses. A partial failure in one agent does not
    * abort the others.
+   *
+   * B2: an agent that already has a `running` run on this PR is not started
+   * again — the request attaches to that run (`attached: true`) and only newly
+   * created runs are executed (no second paid LLM pass).
    */
   async runReview(
     workspaceId: string,
     prId: string,
     targets: AgentRow[],
     logger?: Logger,
-  ): Promise<{ runs: { run_id: string; agent_id: string; agent_name: string }[]; reviews: ReviewDto[] }> {
+  ): Promise<{
+    runs: { run_id: string; agent_id: string; agent_name: string; attached: boolean }[];
+    reviews: ReviewDto[];
+  }> {
     const pull = await this.repo.getPull(workspaceId, prId);
     if (!pull) throw new NotFoundError('Pull request not found');
     const repo = await this.repo.getRepo(pull.repoId);
     if (!repo) throw new NotFoundError('Repo not found');
 
-    // Create the agent_run rows up front so a runId is available IMMEDIATELY —
-    // the client persists these in global state and subscribes to the SSE
-    // stream. The actual (slow) review runs in the background below.
-    const runs: { run_id: string; agent_id: string; agent_name: string }[] = [];
+    // Create (or attach to) the agent_run rows up front so a runId is available
+    // IMMEDIATELY — the client persists these in global state and subscribes to
+    // the SSE stream. The actual (slow) review runs in the background below.
+    const runs: { run_id: string; agent_id: string; agent_name: string; attached: boolean }[] = [];
     const jobs: { agent: AgentRow; runId: string }[] = [];
     for (const agent of targets) {
-      const runId = await this.repo.createAgentRun({
+      const { runId, attached } = await this.repo.startRunUnlessActive({
         workspaceId,
         agentId: agent.id,
         prId,
         provider: agent.provider,
         model: agent.model,
       });
-      runs.push({ run_id: runId, agent_id: agent.id, agent_name: agent.name });
-      jobs.push({ agent, runId });
+      runs.push({ run_id: runId, agent_id: agent.id, agent_name: agent.name, attached });
+      if (!attached) jobs.push({ agent, runId });
     }
 
     // Fire-and-forget: the HTTP response returns now with the runIds; reviews
     // are persisted as each agent finishes and the client refetches on SSE done.
-    void this.executor.executeRuns(workspaceId, pull, repo, jobs, logger).catch((err) => {
-      logger?.error({ prId, err: (err as Error).message }, 'review: background execution crashed');
-    });
+    if (jobs.length > 0) {
+      void this.executor.executeRuns(workspaceId, pull, repo, jobs, logger).catch((err) => {
+        logger?.error({ prId, err: (err as Error).message }, 'review: background execution crashed');
+      });
+    }
 
     return { runs, reviews: [] };
   }

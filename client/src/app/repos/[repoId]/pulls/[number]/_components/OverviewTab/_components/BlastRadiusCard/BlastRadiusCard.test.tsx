@@ -72,10 +72,11 @@ describe("BlastRadiusCard", () => {
     const quiet = { symbol: "unused", callers: [], endpoints_affected: [], crons_affected: [] };
     const two: BlastRadius = { ...BLAST, downstream: [first, { ...first, symbol: "other" }, quiet] };
     mockApi(() => two);
-    const { container } = renderCard();
+    renderCard();
+    const openOf = (symbol: string) => (screen.getByText(symbol).closest("details") as HTMLDetailsElement | null)?.open;
     await screen.findByText("rateLimit");
-    const sections = Array.from(container.querySelectorAll("details")).filter((d) => d.querySelector("ul"));
-    expect(sections.map((d) => d.open)).toEqual([true, false]);
+    expect(openOf("rateLimit")).toBe(true);
+    expect(openOf("other")).toBe(false);
     expect(screen.queryByText("unused")).not.toBeInTheDocument();
     expect(screen.getByText("1 more changed symbol has no downstream callers.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "graph" }));

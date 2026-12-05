@@ -3,11 +3,12 @@
  * this package's `zod` only (the SDK converts them to JSON Schema); enum values
  * are taken from the shared contracts so no value list is duplicated.
  */
-import { FindingCategory, Severity, Verdict } from '@devdigest/shared';
+import { BlastDegradedReason, FindingCategory, Severity, Verdict } from '@devdigest/shared';
 import { z } from 'zod';
 
 const SEVERITIES = Severity.options as [Severity, ...Severity[]];
 const VERDICTS = Verdict.options as [Verdict, ...Verdict[]];
+const BLAST_REASONS = BlastDegradedReason.options as [BlastDegradedReason, ...BlastDegradedReason[]];
 const CATEGORIES = FindingCategory.options as [FindingCategory, ...FindingCategory[]];
 
 // ---- inputs (flat primitives) ----
@@ -122,7 +123,7 @@ export const BlastRadiusOutput = z.object({
   ),
   summary: z.string(),
   degraded: z.boolean().optional(),
-  reason: z.enum(['flag_off', 'index_failed', 'index_partial', 'repo_too_large', 'no_data']).optional(),
-  caller_limit: z.number().int().optional(),
+  reason: z.enum(BLAST_REASONS).optional(),
+  caller_limit: z.number().int().positive().optional(),
 });
 export type BlastRadiusOutput = z.infer<typeof BlastRadiusOutput>;

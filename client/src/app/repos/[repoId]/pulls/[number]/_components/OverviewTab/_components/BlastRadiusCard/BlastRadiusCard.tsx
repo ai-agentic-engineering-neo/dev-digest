@@ -34,7 +34,6 @@ export function BlastRadiusCard({ prId, repoId, repoFullName, headSha }: BlastRa
   const { data: blast, isLoading, isError, refetch } = useBlastRadius(prId);
   const resync = useResyncRepoIntel(repoId);
   const [view, setView] = useState<BlastView>("tree");
-  const [resyncStarted, setResyncStarted] = useState(false);
 
   let body: React.ReactNode = null;
   if (isLoading) {
@@ -68,11 +67,11 @@ export function BlastRadiusCard({ prId, repoId, repoFullName, headSha }: BlastRa
             <Button
               size="sm"
               loading={resync.isPending}
-              onClick={() => resync.mutate(undefined, { onSuccess: () => setResyncStarted(true) })}
+              onClick={() => resync.mutate()}
             >
               {t("resync")}
             </Button>
-            {resyncStarted && !resync.isError && <span style={s.note}>{t("resyncStarted")}</span>}
+            {resync.isSuccess && <span style={s.note}>{t("resyncStarted")}</span>}
             {resync.isError && (
               <span role="alert" style={s.error}>
                 {t("resyncFailed")}

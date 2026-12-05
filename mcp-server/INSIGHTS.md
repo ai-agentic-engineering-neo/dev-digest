@@ -19,6 +19,7 @@ edit it.
 
 - 2026-12-05 — To check CI behaviour (no `server/node_modules`) locally, copy `server/src/vendor/shared` and `git archive HEAD mcp-server` into a scratch dir with the same layout, `npm ci`, then typecheck and test: the vitest `zod` alias must carry the contract files there, and the stdio test must report skipped. Evidence: mcp-server/vitest.config.ts:11
 - 2026-12-05 — The stdio smoke test passes on code that already exists, so prove it can fail by planting `process.stdout.write('hello\n')` in the bin: the test must fail with `"hello" is not valid JSON`; then revert. Evidence: mcp-server/test/stdio.test.ts:48
+- 2026-12-05 — Correction to the CI-simulation entry above: also copy `server/package.json` into the scratch layout (CI has it); without it the bin fails to load the contracts and the result does not reflect CI. Evidence: mcp-server/test/stdio.test.ts:13
 
 ## What Doesn't Work
 
@@ -27,6 +28,7 @@ edit it.
 ## Tool & Library Notes
 
 - 2026-12-05 — `McpServer.registerTool` (SDK 1.32.2) fails typecheck with TS2589 "type instantiation is excessively deep" when called generically over our Zod 3 raw shapes; call it through a loose function type and keep the handler typed by `ToolDefinition`. The server test's real `callTool` proves SDK validation still works. Evidence: mcp-server/src/server.ts:25
+- 2026-12-05 — tsx `register({ tsconfig })` in the bin applies this package's `paths` (`zod` → `./node_modules/zod`) to files outside the project too, so the shared contracts need no `server/node_modules`; they do need `server/package.json` beside them (`"type": "module"`), or they load as CJS and fail. Gate anything that runs the bin on `server/package.json`, not on server deps. Evidence: mcp-server/test/stdio.test.ts:13
 
 ## Decisions
 
@@ -35,5 +37,6 @@ edit it.
 ## Session Notes
 
 - 2026-12-05 — Built devdigest-mcp (plan docs/plans/devdigest-mcp.md, S0–S13, M1, M2); added the CI-simulation, stdio-RED and registerTool TS2589 notes.
+- 2026-12-05 — Final review fixes: stdio test now runs in CI; corrected the server/node_modules belief.
 
 ## Open Questions

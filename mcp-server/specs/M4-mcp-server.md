@@ -207,7 +207,7 @@ See `TESTING.md`; all unit, hermetic (`fetch` injected as a fake).
 | Criterion | Test |
 |---|---|
 | 5 tools, schemas, read-only hints, instructions | `test/server.test.ts` (InMemoryTransport + Client) |
-| own command, any cwd, clean stdout | `test/stdio.test.ts` (self-skips without `server/node_modules`) |
+| own command, any cwd, clean stdout | `test/stdio.test.ts` (self-skips without `server/package.json`) |
 | run in one call; timeout → running | `test/run-agent-on-pr.test.ts` |
 | latest per agent, order, dismissed, filter, running run_id | `test/select.test.ts`, `test/get-findings.test.ts` |
 | accepted-only conventions; stub error | `test/read-tools.test.ts` |

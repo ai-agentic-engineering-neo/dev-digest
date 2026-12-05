@@ -1,6 +1,6 @@
 # mcp suite — the devdigest-mcp stdio MCP server (mcp-server/).
 # Five MCP tools over the local DevDigest API; tests fake fetch, no API / LLM / GitHub.
-# The stdio smoke test self-skips here (no server/node_modules). Uses npm (package-lock.json).
+# The stdio smoke test runs here too (it needs only server/package.json). Uses npm (package-lock.json).
 #
 # server/src/vendor/shared/** is in the path filter because mcp-server
 # aliases @devdigest/shared to it and parses API responses with those contracts.

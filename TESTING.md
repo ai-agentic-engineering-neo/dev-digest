@@ -57,7 +57,7 @@ and a `run` with a stubbed model → grounded findings. No DB / GitHub / FS.
 
 **mcp** — each tool through its handler with `fetch` faked (`test/fake-api.ts`),
 the tool list and one SDK-validated call over `InMemoryTransport`, and a stdio
-smoke test of the bin that self-skips without `server/node_modules`. No API,
+smoke test of the bin (needs only `server/package.json`, so it runs in CI). No API,
 LLM or GitHub.
 
 **e2e web** — see `e2e/README.md`. Deterministic agent-browser flows over the

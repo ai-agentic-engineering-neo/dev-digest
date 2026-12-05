@@ -7,10 +7,12 @@ import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/sdk/types.js';
 
 const pkg = path.resolve(__dirname, '..');
 const bin = path.join(pkg, 'bin/devdigest-mcp.mjs');
-// At runtime the contracts resolve `zod` from server/node_modules (absent in CI).
-const hasServerZod = existsSync(path.join(pkg, '../server/node_modules/zod'));
+// The bin loads the contract files as ESM only when server/package.json
+// ("type": "module") is beside them; tsx maps their `zod` import to this
+// package through the tsconfig paths, so server/node_modules is not needed.
+const hasServerPackage = existsSync(path.join(pkg, '../server/package.json'));
 
-describe.skipIf(!hasServerZod)('devdigest-mcp over stdio', () => {
+describe.skipIf(!hasServerPackage)('devdigest-mcp over stdio', () => {
   let child: ChildProcess | undefined;
   afterAll(() => child?.kill());
 

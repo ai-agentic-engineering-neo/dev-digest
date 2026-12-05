@@ -43,9 +43,11 @@ npm run call -- devdigest_list_agents '{}'   # one tool call from the shell
 
 - tsx finds a tsconfig from the cwd; launch through the bin, which passes
   this package's tsconfig, so the alias works from any directory.
-- At runtime the shared contracts resolve `zod` from `../server/node_modules`;
-  without server deps installed the server fails at start. Tests alias `zod`
-  to this package instead; the stdio test self-skips without server deps.
+- The bin's tsx `register({ tsconfig })` applies this package's `paths` to the
+  shared contract files too, so their `zod` import resolves to
+  `mcp-server/node_modules`; `server/node_modules` is not needed. They load as
+  ESM only because `server/package.json` (`"type": "module"`) is beside them.
+  Vitest gets the same mapping from the `zod` alias in `vitest.config.ts`.
 - A tool with an `outputSchema` must return `structuredContent` on every
   non-error result, or the SDK rejects the call.
 - `server.registerTool`'s generic types hit TS2589 on our shapes; `server.ts`

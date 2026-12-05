@@ -39,8 +39,8 @@ pass it through the environment (`GITHUB_PERSONAL_ACCESS_TOKEN`).
   or `-H "X-MCP-Toolsets: repos,pull_requests"` (remote).
 - **Row 4** — as row 3, launched with Tool Search on (`ENABLE_TOOL_SEARCH=true`
   in `.claude/settings.json` `env`, or `ENABLE_TOOL_SEARCH=true claude`).
-- **Row 5** — as row 4 plus `devdigest` from the project `.mcp.json`
-  (`node mcp-server/bin/devdigest-mcp.mjs`).
+- **Row 5** — as row 4 plus `devdigest` (`claude mcp add devdigest -- node "$PWD/mcp-server/bin/devdigest-mcp.mjs"`,
+  or the project `.mcp.json` once it is committed).
 
 ## How to read `/context`
 

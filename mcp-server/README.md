@@ -10,8 +10,7 @@ access, and every finding it returns comes from the API. Spec:
 ## Prerequisites
 
 1. The DevDigest API is running: `./scripts/dev.sh` from the repo root (API on
-   `127.0.0.1:3001`). Its dependencies (`server/node_modules`) must be
-   installed: the shared contracts load `zod` from there.
+   `127.0.0.1:3001`).
 2. The seeded reviewer agents exist (the seed creates them).
 3. The repo is imported in DevDigest and its PR list is synced (a GitHub token
    is set in DevDigest Settings).
@@ -27,10 +26,14 @@ npm start --silent                 # or: npm link, then `devdigest-mcp`
 
 It starts from any working directory and does not call the API at start.
 
-- **Claude Code in this repo** picks it up from the project `.mcp.json`
-  (`node mcp-server/bin/devdigest-mcp.mjs`); approve the `devdigest` server
-  when asked, and check `/mcp`.
-- **Elsewhere:** `claude mcp add devdigest -- node <abs path>/mcp-server/bin/devdigest-mcp.mjs`
+- **Claude Code:** add it once, from the repo root:
+
+  ```sh
+  claude mcp add devdigest -e MCP_TOOL_TIMEOUT=150000 -- node "$PWD/mcp-server/bin/devdigest-mcp.mjs"
+  ```
+
+  then check `/mcp` shows `devdigest` connected. (A committed project
+  `.mcp.json` with the same entry is planned; until it lands, use this command.)
 - **From the shell:** `npm run call -- devdigest_list_agents '{}'`, or with
   no tool name to list the tools.
 
@@ -43,9 +46,10 @@ It starts from any working directory and does not call the API at start.
 
 ### Timeouts
 
-A review can take minutes. In **Claude Code**, the project `.mcp.json` sets
-`MCP_TOOL_TIMEOUT=150000`; if a run is still cut off, start Claude Code with
-`MCP_TOOL_TIMEOUT=300000 claude`. A run that outlasts the wait is not lost:
+A review can take minutes. In **Claude Code**, the `claude mcp add` command
+above puts `MCP_TOOL_TIMEOUT=150000` in the server entry. Claude Code may read
+the variable only from its own environment, so if a run is still cut off,
+start it with `MCP_TOOL_TIMEOUT=300000 claude`. A run that outlasts the wait is not lost:
 the tool returns `status: "running"` and its `run_id`, and
 `devdigest_get_findings` reads the result later.
 

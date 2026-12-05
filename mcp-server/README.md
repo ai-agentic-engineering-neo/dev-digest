@@ -62,7 +62,7 @@ Progress" on: the tool sends progress notifications while it waits.
 | `devdigest_run_agent_on_pr` | `repo`, `pr`, `agent` | no (starts a run, calls an LLM) | a new review is wanted; waits and returns verdict and the first 10 findings |
 | `devdigest_get_findings` | `repo`, `pr`, `run_id?`, `agent?`, `severity?`, `limit?`, `offset?` | yes | read an existing review, page findings, or follow up a timed-out run |
 | `devdigest_get_conventions` | `repo`, `category?` | yes | follow the repo's accepted coding conventions |
-| `devdigest_get_blast_radius` | `repo`, `pr` | yes | not implemented yet: always an error pointing at `devdigest_get_findings` |
+| `devdigest_get_blast_radius` | `repo`, `pr` | yes | before approving or reviewing a PR: which callers, endpoints and crons its changed symbols reach (from the repo index) |
 
 `repo` is `"owner/name"` as imported in DevDigest; `pr` is the PR number;
 `agent` is a name (case-insensitive) or id. Errors always end with

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { getBlastRadiusTool } from '../src/tools/get-blast-radius';
 import { getConventionsTool } from '../src/tools/get-conventions';
-import { convention, repo } from './fake-api';
+import { blast, convention, pr, repo } from './fake-api';
 import { fakeDeps, fakeExtra, textOf } from './helpers';
 
 describe('devdigest_get_conventions', () => {
@@ -42,10 +42,37 @@ describe('devdigest_get_conventions', () => {
 });
 
 describe('devdigest_get_blast_radius', () => {
-  it('is an error that names devdigest_get_findings', async () => {
-    const { deps } = fakeDeps({});
+  const r = repo({ full_name: 'acme/api' });
+  const p = pr({ number: 3 });
+  const routes = (body: unknown) => ({
+    'GET /repos': () => ({ body: [r] }),
+    'GET /repos/:id/pulls': () => ({ body: [p] }),
+    'GET /pulls/:id/blast': () => ({ body }),
+  });
+
+  it('returns the blast map with the repo and PR number', async () => {
+    const map = blast();
+    const { deps } = fakeDeps(routes(map));
     const res = await getBlastRadiusTool(deps).handler({ repo: 'acme/api', pr: 3 }, fakeExtra());
+    expect(res.isError).toBeFalsy();
+    expect(res.structuredContent).toMatchObject({ repo: 'acme/api', pr: 3, downstream: map.downstream });
+    expect(textOf(res)).toContain(map.summary);
+  });
+
+  it('answers a degraded index as a result with a resync hint, not an error', async () => {
+    const { deps } = fakeDeps(
+      routes(blast({ changed_symbols: [], downstream: [], degraded: true, reason: 'no_data' })),
+    );
+    const res = await getBlastRadiusTool(deps).handler({ repo: 'acme/api', pr: 3 }, fakeExtra());
+    expect(res.isError).toBeFalsy();
+    expect(textOf(res)).toContain('Next:');
+    expect(textOf(res)).toContain('Resync');
+  });
+
+  it('is an error listing the known PR numbers for an unknown PR', async () => {
+    const { deps } = fakeDeps(routes(blast()));
+    const res = await getBlastRadiusTool(deps).handler({ repo: 'acme/api', pr: 99 }, fakeExtra());
     expect(res.isError).toBe(true);
-    expect(textOf(res)).toContain('devdigest_get_findings');
+    expect(textOf(res)).toContain('3');
   });
 });

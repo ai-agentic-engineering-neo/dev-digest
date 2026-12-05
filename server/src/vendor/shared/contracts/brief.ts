@@ -36,12 +36,40 @@ export const DownstreamImpact = z.object({
 });
 export type DownstreamImpact = z.infer<typeof DownstreamImpact>;
 
+export const BlastDegradedReason = z.enum([
+  'flag_off',
+  'index_failed',
+  'index_partial',
+  'repo_too_large',
+  'no_data',
+]);
+export type BlastDegradedReason = z.infer<typeof BlastDegradedReason>;
+
 export const BlastRadius = z.object({
   changed_symbols: z.array(ChangedSymbol),
   downstream: z.array(DownstreamImpact),
   summary: z.string(),
+  /** True when the index could not answer fully; `reason` says why. */
+  degraded: z.boolean().optional(),
+  reason: BlastDegradedReason.optional(),
+  /** Set only when the caller list may have been cut at this many callers. */
+  caller_limit: z.number().int().positive().optional(),
 });
 export type BlastRadius = z.infer<typeof BlastRadius>;
+
+// ---- Prior PRs ----
+export const PriorEntry = z.object({
+  number: z.number().int(),
+  title: z.string(),
+  author: z.string(),
+  merged_at: z.string().nullable(),
+  url: z.string(),
+  files: z.array(z.string()),
+});
+export type PriorEntry = z.infer<typeof PriorEntry>;
+
+export const PriorPrsResponse = z.object({ items: z.array(PriorEntry) });
+export type PriorPrsResponse = z.infer<typeof PriorPrsResponse>;
 
 // ---- Risks ----
 export const RiskSeverity = z.enum(['high', 'medium', 'low']);

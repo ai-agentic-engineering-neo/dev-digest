@@ -4,6 +4,7 @@ import {
   Finding,
   Intent,
   BlastRadius,
+  PriorPrsResponse,
   Risks,
   PrHistory,
   SmartDiff,
@@ -175,6 +176,26 @@ describe('AI contracts parse fixtures', () => {
     expect(trace.stats.cost_usd).toBeUndefined();
     const withCost = RunTrace.parse({ ...trace, stats: { ...trace.stats, cost_usd: 0.0142 } });
     expect(withCost.stats.cost_usd).toBe(0.0142);
+  });
+});
+
+describe('blast radius and prior PRs contracts', () => {
+  const base = { changed_symbols: [], downstream: [], summary: 's' };
+
+  it('BlastRadius accepts the degraded fields as optional and rejects an unknown reason', () => {
+    expect(() => BlastRadius.parse(base)).not.toThrow();
+    expect(() =>
+      BlastRadius.parse({ ...base, degraded: true, reason: 'no_data', caller_limit: 20 }),
+    ).not.toThrow();
+    expect(() => BlastRadius.parse({ ...base, reason: 'other' })).toThrow();
+  });
+
+  it('PriorPrsResponse parses an unmerged entry', () => {
+    expect(() =>
+      PriorPrsResponse.parse({
+        items: [{ number: 3, title: 't', author: 'a', merged_at: null, url: 'u', files: ['a.ts'] }],
+      }),
+    ).not.toThrow();
   });
 });
 

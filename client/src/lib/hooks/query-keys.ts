@@ -32,6 +32,10 @@ export const queryKeys = {
   prActiveRuns: (prId: Id) => ["pr-active-runs", prId] as const,
   prRuns: (prId: Id) => ["pr-runs", prId] as const,
   prIntent: (prId: Id) => ["pr-intent", prId] as const,
+  /** Prefix of every PR's blast map (invalidates them all, e.g. after a resync). */
+  blastRadiusAll: () => ["blast-radius"] as const,
+  blastRadius: (prId: Id) => ["blast-radius", prId] as const,
+  priorPrs: (prId: Id) => ["prior-prs", prId] as const,
   smartDiff: (prId: Id, headSha: Id) => ["smart-diff", prId, headSha] as const,
   reviews: (prId: Id) => ["reviews", prId] as const,
   prComments: (prId: Id) => ["pr-comments", prId] as const,

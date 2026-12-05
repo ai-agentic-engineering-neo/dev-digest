@@ -107,10 +107,22 @@ export const GetConventionsOutput = z.object({
 });
 export type GetConventionsOutput = z.infer<typeof GetConventionsOutput>;
 
-/** Final schema of the blast-radius tool; the stub never returns it. */
+/** The blast-radius tool's output: mirrors `BlastRadius` in `@devdigest/shared` (keep in sync) plus `repo` and `pr`. */
 export const BlastRadiusOutput = z.object({
   repo: z.string(),
   pr: z.number().int(),
-  affected: z.array(z.object({ file: z.string(), symbol: z.string().optional(), reason: z.string() })),
+  changed_symbols: z.array(z.object({ name: z.string(), file: z.string(), kind: z.string() })),
+  downstream: z.array(
+    z.object({
+      symbol: z.string(),
+      callers: z.array(z.object({ name: z.string(), file: z.string(), line: z.number().int() })),
+      endpoints_affected: z.array(z.string()),
+      crons_affected: z.array(z.string()),
+    }),
+  ),
+  summary: z.string(),
+  degraded: z.boolean().optional(),
+  reason: z.enum(['flag_off', 'index_failed', 'index_partial', 'repo_too_large', 'no_data']).optional(),
+  caller_limit: z.number().int().optional(),
 });
 export type BlastRadiusOutput = z.infer<typeof BlastRadiusOutput>;

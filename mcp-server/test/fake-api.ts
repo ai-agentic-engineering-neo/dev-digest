@@ -1,5 +1,6 @@
 import type {
   Agent,
+  BlastRadius,
   ConventionCandidate,
   FindingRecord,
   PrMeta,
@@ -184,6 +185,22 @@ export function convention(over: Partial<ConventionCandidate> = {}): ConventionC
     confidence: 0.8,
     status: 'accepted',
     accepted: true,
+    ...over,
+  };
+}
+
+export function blast(over: Partial<BlastRadius> = {}): BlastRadius {
+  return {
+    changed_symbols: [{ name: 'charge', file: 'src/pay.ts', kind: 'function' }],
+    downstream: [
+      {
+        symbol: 'charge',
+        callers: [{ name: 'checkout', file: 'src/routes/checkout.ts', line: 12 }],
+        endpoints_affected: ['POST /checkout'],
+        crons_affected: [],
+      },
+    ],
+    summary: '1 symbols · 1 callers · 1 endpoints · 0 crons',
     ...over,
   };
 }

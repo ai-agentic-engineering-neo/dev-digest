@@ -200,6 +200,30 @@ wiring, docs; anything else is core. The patterns and the display order are in
 semantics (basename globs, root-anchored `dir/**`, `**/dir/**` for a directory
 segment). The matcher uses no regex, because paths are author-controlled.
 
+## Blast Radius (M4)
+
+The `blast` module maps the `repo-intel` facade's flat `BlastResult` into the
+shared `BlastRadius` schema (`src/vendor/shared/contracts/brief.ts`). It reads
+the PR's stored files and calls `repoIntel.getBlastRadius` once, through two
+ports (`BlastPulls`, `BlastIntel`), so it makes no LLM, GitHub, git or index-job
+call. The route is in `src/modules/blast/routes.ts`; the mapping is the pure
+`mapBlastResult` in `domain.ts`.
+
+| Route | What it does |
+|-------|--------------|
+| `GET /pulls/:id/blast` | Callers grouped per changed symbol (`{name, file, line}`), with the endpoints and crons their files reach; a symbol's own file is dropped; groups ordered by best caller rank, symbols without callers last. `summary` is `"N symbols · N callers · N endpoints · N crons"`. A PR with no stored files (`GET /pulls/:id` not yet opened) answers `degraded: true, reason: "no_data"` without a facade call; a degraded facade result keeps `degraded` and `reason`. `caller_limit` is set only when the facade returned `MAX_CALLERS_PER_SYMBOL` callers. |
+
+| Status | Code | When |
+|--------|------|------|
+| 404 | `not_found` | Unknown pull request, or one outside the workspace |
+| 422 | `validation_error` | `:id` is not a valid id |
+
+**Facade facts (documented, not changed).** `MAX_CALLERS_PER_SYMBOL` (20) caps
+the total callers of a request, not per symbol. `BFS_DEPTH` is not used by
+`getBlastRadius`: callers are direct only. The fallback path (flag off, no
+index, index failed) always answers `degraded: true, reason: "no_data"` without
+`factsByFile`, so it has no per-symbol endpoints or crons.
+
 ## Testing
 
 The suite splits by filename — `*.it.test.ts` is DB-backed, everything else is

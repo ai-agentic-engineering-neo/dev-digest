@@ -32,13 +32,16 @@ flowchart TD
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
-  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments · /pulls/:id/intent<br/>POST /pulls/:id/review · /pulls/:id/intent/recompute · /findings/:id/(accept|dismiss)"| API
+  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments · /pulls/:id/intent · /pulls/:id/blast<br/>POST /pulls/:id/review · /pulls/:id/intent/recompute · /findings/:id/(accept|dismiss)"| API
   AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
   SKILLS -->|"/skills · /skills/:id · /versions · /import(/preview)"| API
   SETTINGS -->|"/settings · /providers"| API
 ```
 
-The PR detail Overview tab shows the `IntentCard` (`_components/IntentCard/`,
+The PR detail Overview tab shows the `IntentCard` and, beside it, the `BlastRadiusCard`
+(`_components/OverviewTab/_components/BlastRadiusCard/`, `GET /pulls/:id/blast` through
+`src/lib/hooks/blast.ts`: summary stats, one section per changed symbol with linked
+callers and endpoint/cron chips, a banner when the index is degraded). The IntentCard (`_components/IntentCard/`,
 data from `src/lib/hooks/intent.ts`). A ready record renders top to bottom: the
 header with change-type and confidence badges, the intent as an italic quote,
 the In scope and Out of scope columns (an empty column says "None stated"; both

@@ -65,7 +65,7 @@ Each module owns its routes (`modules/<name>/routes.ts`). Grouped by domain:
 flowchart TB
   subgraph Repos_PRs["Repos & PRs"]
     repos["repos<br/>/repos"]
-    pulls["pulls<br/>/pulls/:id · /pulls/:id/comments"]
+    pulls["pulls<br/>/pulls/:id · /pulls/:id/comments · /repos/:id/pulls/by-number/:number"]
     polling["polling<br/>/repos/:id/poll"]
   end
   subgraph Review["Review & runs"]
@@ -84,6 +84,32 @@ flowchart TB
   end
   HEALTH["/health (liveness) · /health/ready (DB ping → 200/503)"]
 ```
+
+Endpoints the `mcp/` adapter relies on:
+
+- **`GET /pulls/:id/reviews?latest=per-agent`** returns only each agent's newest
+  review. Only `kind === 'review'` rows count, and selection runs before findings
+  are mapped, so a newest review with zero findings still wins. Rule L:
+  `latestPerAgent` in `src/modules/reviews/domain.ts:19`; query schema
+  `src/modules/reviews/routes.ts:21`; applied in `ReviewService.reviewsForPull`
+  (`src/modules/reviews/service.ts:179`).
+- **`POST /pulls/:id/review`** returns `runs[]` entries with
+  `{ run_id, agent_id, agent_name, attached }`
+  (`src/vendor/shared/contracts/review-api.ts:51`). When the agent already has a
+  `running` run on the PR, the request attaches to it (`attached: true`) and only
+  newly created runs are executed (`src/modules/reviews/service.ts:131-139`). The
+  check and insert run in one transaction under a `pg_advisory_xact_lock` keyed on
+  `pr_id:agent_id` (`src/modules/reviews/repository/run.repo.ts:136`).
+- **`GET /repos/:id/pulls/by-number/:number`** returns a `PullRef` (`id`, `repo_id`,
+  `number`, `title`, `author`, `head_sha`, `status`;
+  `src/vendor/shared/contracts/platform.ts:190`) from the DB only, with no GitHub
+  sync. It answers 404 when the repo or the PR is not imported
+  (`src/modules/pulls/service.ts:17-19`; route `src/modules/pulls/routes.ts:43`).
+
+The `pulls` module is split into rings: `ports.ts` (`PullsRepository` interface),
+`service.ts` (`PullsService`), `repository.ts` (Drizzle implementation) and
+`module.ts` (`makePullsModule`, the only file that picks implementations).
+`routes.ts` calls `makePullsModule` once (`src/modules/pulls/routes.ts:40`).
 
 ## Environment
 

@@ -15,7 +15,8 @@ aliases, not published modules):
 | `client/`        | `@devdigest/web`            | Next.js 15 web app (the studio)                       | 3000 |
 | `reviewer-core/` | `@devdigest/reviewer-core`  | Pure review engine: diff → prompt → LLM → findings    | —    |
 | `e2e/`           | `@devdigest/e2e`            | Deterministic browser e2e (agent-browser)             | —    |
-| `server/src/vendor/shared` | `@devdigest/shared` | Zod contracts shared across every package             | —    |
+| `mcp/`           | `devdigest-mcp`             | Local stdio MCP server for Claude Code; thin adapter over the HTTP API (npm) | — |
+| `server/src/vendor/shared` | `@devdigest/shared` | Zod contracts shared by server, client and reviewer-core (mcp/ keeps its own boundary schemas) | —    |
 
 `repo-intel` (the codebase indexer that powers the **Indexed** badge and feeds
 project context into reviews) lives inside the server at
@@ -61,7 +62,8 @@ Each package has its own README with deeper diagrams:
 [`client`](client/README.md) (UI route map) ·
 [`server`](server/README.md) (API map) ·
 [`reviewer-core`](reviewer-core/README.md) (review pipeline) ·
-[`e2e`](e2e/README.md).
+[`e2e`](e2e/README.md) ·
+[`mcp`](mcp/README.md) (MCP tools for Claude Code).
 
 ## What works on day 1
 
@@ -110,6 +112,12 @@ Postgres keeps running (`docker compose down` to stop it).
 
 Flags: `--no-seed` · `--no-client` · `--db-only` · `--help`.
 
+The script also builds `mcp/` (`npm ci && npm run build`) when `mcp/dist/index.js`
+is missing. The root `.mcp.json` registers that build as the `devdigest` MCP server
+for Claude Code: start Claude Code from the repo root and approve the server on
+first use. The API must be running, because the server only calls its HTTP API.
+Setup and tools: [`mcp/README.md`](mcp/README.md).
+
 > Add your keys in `server/.env` (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY`,
 > `GITHUB_TOKEN`) or via the Settings UI at runtime.
 
@@ -143,6 +151,7 @@ path filter — full strategy in **[`TESTING.md`](TESTING.md)**.
 | server unit (hermetic) | `server-unit.yml` | no |
 | server integration (real Postgres) | `server-integration.yml` | yes |
 | reviewer-core (engine) | `reviewer-core.yml` | no |
+| mcp (`npm run typecheck && npm run build && npm test` in `mcp/`, hermetic) | `mcp.yml` | no |
 | web e2e (agent-browser, real stack) | `e2e-web.yml` | yes |
 
 Server tests split by filename: `*.it.test.ts` are DB-backed (testcontainers

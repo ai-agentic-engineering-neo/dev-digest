@@ -25,6 +25,7 @@
   "card": {
     "agents": "{count, plural, one {# agent} other {# agents}}",
     "toggleLabel": "Enable {name}",
+    "deleteLabel": "Delete {name}",
     "source": {
       "manual": "Manual",
       "extracted": "Extracted",

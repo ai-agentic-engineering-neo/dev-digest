@@ -7,8 +7,10 @@ import React from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, Dropdown, EmptyState, ErrorState, Icon, Skeleton } from "@devdigest/ui";
+import type { Skill } from "@devdigest/shared";
 import { AppShell } from "@/components/app-shell";
-import { useSetSkillEnabled, useSkills } from "@/lib/hooks/skills";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useDeleteSkill, useSetSkillEnabled, useSkills } from "@/lib/hooks/skills";
 import { SkillCard } from "../SkillCard";
 import { CreateSkillModal } from "../CreateSkillModal";
 import { ImportSkillModal } from "../ImportSkillModal";
@@ -33,6 +35,8 @@ export function SkillsLayout({
   const router = useRouter();
   const { data: skills, isLoading, isError, refetch } = useSkills();
   const setEnabled = useSetSkillEnabled();
+  const del = useDeleteSkill();
+  const [deleting, setDeleting] = React.useState<Skill | null>(null);
   const [search, setSearch] = React.useState("");
   const [overlay, setOverlay] = React.useState<Overlay>(null);
 
@@ -47,6 +51,20 @@ export function SkillsLayout({
     <AppShell crumb={[{ label: t("page.crumbLab") }, { label: t("page.crumbSkills"), href: "/skills" }]}>
       {overlay === "create" && <CreateSkillModal onClose={() => setOverlay(null)} onCreated={openSkill} />}
       {overlay === "import" && <ImportSkillModal onClose={() => setOverlay(null)} onImported={openSkill} />}
+      {deleting && (
+        <ConfirmDialog
+          title={t("config.deleteTitle")}
+          message={t("config.deleteConfirm", { name: deleting.name, count: deleting.agent_count })}
+          confirmLabel={t("config.deleteLabel")}
+          onConfirm={() => {
+            const { id } = deleting;
+            setDeleting(null);
+            // The open skill would refetch into "not found"; leave its page.
+            del.mutate(id, { onSuccess: () => id === selectedId && router.push("/skills") });
+          }}
+          onCancel={() => setDeleting(null)}
+        />
+      )}
       <div style={s.frame}>
         <div style={s.column}>
           <div style={s.columnHead}>
@@ -96,6 +114,7 @@ export function SkillsLayout({
                 active={sk.id === selectedId}
                 href={skillHref(sk.id, tab)}
                 onToggle={(enabled) => setEnabled.mutate({ id: sk.id, enabled })}
+                onDelete={() => setDeleting(sk)}
               />
             ))}
           </div>

@@ -1,12 +1,13 @@
 /* SkillCard — one skill in the list column: type icon, mono name, enabled
-   toggle, description, type badge, source label and agent count. A disabled
+   toggle, delete button, description, type badge, version, source label and
+   agent count. The parent owns the delete confirmation. A disabled
    skill is dimmed. The pull % / accept % slots arrive in M7. */
 "use client";
 
 import React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Icon, Toggle } from "@devdigest/ui";
+import { Badge, Icon, IconBtn, Toggle } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
 import { SkillTypeBadge, SkillTypeIcon } from "@/components/skill-type";
 import { isInteractiveTarget } from "@/lib/keyboard";
@@ -18,11 +19,13 @@ export function SkillCard({
   active,
   href,
   onToggle,
+  onDelete,
 }: {
   skill: Skill;
   active?: boolean;
   href: string;
   onToggle: (enabled: boolean) => void;
+  onDelete: () => void;
 }) {
   const t = useTranslations("skills");
   const linkRef = React.useRef<HTMLAnchorElement>(null);
@@ -49,10 +52,14 @@ export function SkillCard({
           size={14}
           aria-label={t("card.toggleLabel", { name: skill.name })}
         />
+        <IconBtn icon="Trash" size={22} danger label={t("card.deleteLabel", { name: skill.name })} onClick={onDelete} />
       </div>
       <div style={s.description}>{skill.description}</div>
       <div style={s.metaRow}>
         <SkillTypeBadge type={skill.type} />
+        <Badge icon="GitCommit" mono>
+          {t("detail.version", { version: skill.version })}
+        </Badge>
         <span style={s.source}>
           <SourceIcon size={12} />
           {t(`card.source.${source.labelKey}`)}

@@ -31,3 +31,6 @@ export const LIST_PREVIEW = 10;
 
 /** Hostnames `DEVDIGEST_API_URL` may point at: the MCP talks to the local API only. */
 export const LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', 'localhost', '[::1]', '::1'];
+
+/** Consecutive failed polls tolerated while waiting for a run (API restart, 429, 5xx) before giving up. */
+export const MAX_POLL_FAILURES = 2;

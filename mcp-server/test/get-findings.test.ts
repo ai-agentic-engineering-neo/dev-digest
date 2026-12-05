@@ -46,4 +46,17 @@ describe('devdigest_get_findings', () => {
     expect(res.structuredContent).toMatchObject({ reviews: [], pending_run: { run_id: runId, status: 'running' } });
     expect(textOf(res)).toContain('still running');
   });
+
+  it('says a done run whose review is gone is not running', async () => {
+    const runId = '33333333-3333-4333-8333-333333333333';
+    const { deps } = fakeDeps({
+      'GET /repos': () => ({ body: [r] }),
+      'GET /repos/:id/pulls': () => ({ body: [p] }),
+      'GET /pulls/:id/reviews': () => ({ body: [] }),
+      'GET /pulls/:id/runs': () => ({ body: [run({ run_id: runId, status: 'done' })] }),
+    });
+    const res = await getFindingsTool(deps).handler({ ...base, run_id: runId }, fakeExtra());
+    expect(res.isError).toBe(true);
+    expect(textOf(res)).toContain('devdigest_run_agent_on_pr');
+  });
 });

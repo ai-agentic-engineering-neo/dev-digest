@@ -64,4 +64,47 @@ describe('devdigest_run_agent_on_pr', () => {
     expect(res.structuredContent).toMatchObject({ run_id: runId, status: 'running', verdict: null, findings: [] });
     expect(textOf(res)).toContain('devdigest_get_findings');
   });
+
+  it('keeps waiting through one failed poll', async () => {
+    const base = routes(['done']);
+    let calls = 0;
+    const { deps } = fakeDeps({
+      ...base,
+      'GET /pulls/:id/runs': () =>
+        calls++ === 0 ? { status: 503, body: { error: { code: 'unavailable', message: 'busy' } } } : base['GET /pulls/:id/runs'](),
+    });
+    const res = await runAgentOnPrTool(deps).handler(args, fakeExtra());
+    expect(res.isError).toBeFalsy();
+    expect(res.structuredContent).toMatchObject({ status: 'done' });
+  });
+
+  it('names the run_id when polling keeps failing', async () => {
+    const { deps } = fakeDeps({
+      ...routes(['running']),
+      'GET /pulls/:id/runs': () => ({ status: 503, body: { error: { code: 'unavailable', message: 'busy' } } }),
+    });
+    const res = await runAgentOnPrTool(deps).handler(args, fakeExtra());
+    expect(res.isError).toBe(true);
+    expect(textOf(res)).toContain(runId);
+    expect(textOf(res)).toContain('devdigest_get_findings');
+  });
+
+  it('counts the time spent resolving against the run timeout', async () => {
+    const base = routes(['running']);
+    let polls = 0;
+    const fake = fakeDeps({
+      ...base,
+      'GET /repos/:id/pulls': () => {
+        fake.advance(120_000);
+        return base['GET /repos/:id/pulls']();
+      },
+      'GET /pulls/:id/runs': () => {
+        polls++;
+        return base['GET /pulls/:id/runs']();
+      },
+    });
+    const res = await runAgentOnPrTool(fake.deps).handler(args, fakeExtra());
+    expect(res.structuredContent).toMatchObject({ status: 'running' });
+    expect(polls).toBe(1);
+  });
 });

@@ -1,4 +1,4 @@
-import { runFailed, toToolResult, unknownRun } from '../errors';
+import { reviewGone, runFailed, toToolResult, unknownRun } from '../errors';
 import { resolveAgent, resolvePr, resolveRepo } from '../resolve';
 import {
   AgentArg,
@@ -56,6 +56,7 @@ export function getFindingsTool({ api }: ToolDeps): ToolDefinition<typeof input>
           if (target.status === 'failed' || target.status === 'cancelled') {
             throw runFailed(run_id, target.status, target.error, 'no error text recorded');
           }
+          if (target.status !== 'running') throw reviewGone(run_id);
           const out: GetFindingsOutput = {
             repo: repo.full_name,
             pr: prNumber,

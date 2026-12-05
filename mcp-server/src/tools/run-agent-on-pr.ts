@@ -1,4 +1,5 @@
 import type { RunSummary } from '@devdigest/shared';
+import { MAX_POLL_FAILURES } from '../constants';
 import { badResponse, runFailed, ToolError, toToolResult } from '../errors';
 import { log } from '../log';
 import { resolveAgent, resolvePr, resolveRepo } from '../resolve';
@@ -24,6 +25,8 @@ export function runAgentOnPrTool(deps: ToolDeps): ToolDefinition<typeof input> {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     handler: async ({ repo: repoArg, pr: prNumber, agent: agentArg }, extra) => {
+      // The run timeout covers the whole call, so the client's own timeout is not passed first.
+      const start = deps.now();
       try {
         const repo = await resolveRepo(api, repoArg);
         const pr = await resolvePr(api, repo, prNumber);
@@ -33,7 +36,7 @@ export function runAgentOnPrTool(deps: ToolDeps): ToolDefinition<typeof input> {
         const runId = (started.runs.find((r) => r.agent_id === agent.id) ?? started.runs[0])?.run_id;
         if (!runId) throw badResponse('POST /pulls/:id/review');
 
-        const final = await waitForRun(deps, pr.id, runId, extra);
+        const final = await waitForRun(deps, pr.id, runId, extra, start);
         if (!final) {
           const seconds = Math.round(config.runTimeoutMs / 1000);
           const out: RunAgentOutput = {
@@ -92,8 +95,9 @@ async function waitForRun(
   prId: string,
   runId: string,
   extra: ToolExtra,
+  start: number,
 ): Promise<RunSummary | null> {
-  const start = now();
+  let failures = 0;
   const progressToken = extra._meta?.progressToken;
   const cancelled = () =>
     new ToolError(
@@ -103,7 +107,21 @@ async function waitForRun(
 
   for (;;) {
     if (extra.signal.aborted) throw cancelled();
-    const run = (await api.listRuns(prId)).find((r) => r.run_id === runId);
+    let run: RunSummary | undefined;
+    try {
+      run = (await api.listRuns(prId)).find((r) => r.run_id === runId);
+      failures = 0;
+    } catch (err) {
+      failures += 1;
+      log('warn', `poll ${failures} for run ${runId} failed`, err instanceof Error ? err.message : String(err));
+      if (failures > MAX_POLL_FAILURES) {
+        const reason = err instanceof ToolError ? err.message : 'polling the DevDigest API failed.';
+        throw new ToolError(
+          `${reason} Review ${runId} may still be running in DevDigest.`,
+          `When the API answers again, call devdigest_get_findings with run_id ${runId}.`,
+        );
+      }
+    }
     if (run?.status && FINISHED.has(run.status)) return run;
     const elapsed = now() - start;
     if (elapsed >= config.runTimeoutMs) return null;

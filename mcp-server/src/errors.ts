@@ -135,3 +135,10 @@ export function unknownRun(runId: string, recent: readonly string[]): ToolError 
     'Pass one of these run_id values, or omit run_id for the latest reviews.',
   );
 }
+
+export function reviewGone(runId: string): ToolError {
+  return new ToolError(
+    `Run ${runId} finished but its review is no longer stored in DevDigest.`,
+    'Call devdigest_run_agent_on_pr to run the review again.',
+  );
+}

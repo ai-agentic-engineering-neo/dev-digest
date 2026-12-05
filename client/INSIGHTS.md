@@ -59,6 +59,7 @@ disable the control that clears the active filter.
 - 2026-11-29 — A position requirement ("the dot sits next to the file path") is not proven by the jsdom suite: an agent added the flex styles but left the dot element after the `+N −M` stat, every test passed, and only a measurement in the browser (path ends at x=689, dot at x=1323) showed it. jsdom has no layout, so for "next to / before / after" check the rendered page, and where order matters assert DOM order in the component test. Evidence: client/src/components/diff-viewer/FileCard/FileCard.tsx:83
 
 - 2026-11-29 — Do not use seeded PR #482 on a long-lived dev database to check findings on Files changed: once the agents have been re-run on it and found nothing, each agent's latest review is empty, so the tab (like the list's FINDINGS column) shows no dots and no cards. Use a PR that has findings in its latest reviews, or a fresh database (the hermetic e2e one), where only the seeded reviews exist. Evidence: client/src/app/repos/[repoId]/pulls/helpers.ts:15
+- 2026-12-05 — Running `pnpm build` while `./scripts/dev.sh` is up overwrites `client/.next` under `next dev`; every page then fails with `Cannot find module './NNN.js'` in `_document.js`. Don't build during a dev session (rely on `pnpm typecheck`/tests), or stop dev.sh, delete `client/.next` and start it again (stopping the web stops the API too, dev.sh traps EXIT). Evidence: scripts/dev.sh:110
 
 ## Codebase Patterns
 
@@ -91,6 +92,7 @@ disable the control that clears the active filter.
 - 2026-11-29 — `pnpm typecheck` can fail with `.next/types/validator.ts ... 'LayoutProps'` / `routes.d.ts is not a module` while the dev server on :3000 regenerates `client/.next`; it is not a code error. Wait a few seconds and rerun before touching anything. Evidence: client/tsconfig.json:1
 
 - 2026-11-29 — `@testing-library/user-event` is not a dependency of `client/`; component tests click with `fireEvent` from `@testing-library/react` (do not add the package for one test). Evidence: client/src/app/settings/[section]/_components/SettingsView/_components/SettingsApiKeys/SettingsApiKeys.test.tsx:1
+- 2026-12-05 — `renderWithProviders` mounts `ToastProvider`, which renders its own `role="status"` region, so `getByRole("status")` in a card test matches two elements. Assert a banner by its text (or scope with `within`). Evidence: client/src/test/render.tsx:27
 
 ## Decisions
 
@@ -133,6 +135,7 @@ disable the control that clears the active filter.
 - 2026-11-29 — M3 Intent card (Overview tab), trace drawer intent block/row, hooks/intent.ts added.
 - 2026-11-29 — M3 Smart Diff (client): Files changed groups files by role (`SmartDiffGroup`, `DiffOrderToggle`, `useSmartDiff`) and shows each agent's latest findings in the diff (bar, label, dot, `FindingCard`, end-of-file block); sticky group header (S19) skipped: `PrDetailHeader` is sticky with a wrapping height, so a correct `top` needs measuring. Not checked live; `pnpm build` and e2e were not run (shared `client/.next`).
 - 2026-11-29 — Corrects the M3 Smart Diff note above ("Not checked live"): the main session checked it on the dev stack on four real PRs (DanZhul/dev-digest #7 and #1, upstream #273 and #13) — five groups, docs and boilerplate collapsed, lock files in Boilerplate, dot next to the path, bar and label, one card per finding (three on one line), the hide toggle, Original order with no request. Accept / Dismiss were not clicked on real findings (the action cannot be undone in the UI); `pnpm build` and e2e are still not run locally.
+- 2026-12-05 — M4 Blast Radius (Overview card, tree/graph, resync, prior PRs): checked live on DanZhul/dev-digest #17 (58 symbols, capped at 20 callers) before the dev .next broke; caller-less symbols now fold into one line because a large PR rendered dozens of empty sections.
 
 ## Open Questions
 

@@ -445,6 +445,102 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     await app.close();
   });
 
+  // B1 (M4): `?latest=per-agent` applies Rule L on reviews, server-side.
+  async function insertAgent(db: PgFixture['handle']['db'], name: string) {
+    const [agent] = await db
+      .insert(t.agents)
+      .values({ workspaceId, name, provider: 'openai', model: 'gpt-4.1', systemPrompt: 's' })
+      .returning();
+    return agent!;
+  }
+  async function insertReview(
+    db: PgFixture['handle']['db'],
+    prId: string,
+    opts: { agentId: string | null; createdAt: Date; kind?: 'summary' | 'review'; findings?: number },
+  ) {
+    const [review] = await db
+      .insert(t.reviews)
+      .values({
+        workspaceId,
+        prId,
+        agentId: opts.agentId,
+        kind: opts.kind ?? 'review',
+        verdict: 'comment',
+        summary: 's',
+        score: 90,
+        model: 'gpt-4.1',
+        createdAt: opts.createdAt,
+      })
+      .returning();
+    for (let i = 0; i < (opts.findings ?? 0); i++) {
+      await db.insert(t.findings).values({
+        reviewId: review!.id,
+        file: 'src/config.ts',
+        startLine: 11,
+        endLine: 11,
+        severity: 'WARNING',
+        category: 'bug',
+        title: `finding ${i}`,
+        rationale: 'r',
+        confidence: 0.9,
+      });
+    }
+    return review!;
+  }
+
+  it('B1: ?latest=per-agent returns each agent\'s newest review, even one with zero findings', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const db = pg.handle.db;
+    const { pr } = await setupRepoAndPr(db, workspaceId);
+    const a = await insertAgent(db, 'B1 Agent A');
+    const b = await insertAgent(db, 'B1 Agent B');
+    const aOld = await insertReview(db, pr.id, {
+      agentId: a.id,
+      createdAt: new Date('2026-12-01T10:00:00Z'),
+      findings: 2,
+    });
+    // A's newest run found nothing: it must still win over A's older review.
+    const aNew = await insertReview(db, pr.id, {
+      agentId: a.id,
+      createdAt: new Date('2026-12-01T12:00:00Z'),
+      findings: 0,
+    });
+    const bOnly = await insertReview(db, pr.id, {
+      agentId: b.id,
+      createdAt: new Date('2026-12-01T11:00:00Z'),
+      findings: 1,
+    });
+    // A summary row never counts as an agent's latest review.
+    const summary = await insertReview(db, pr.id, {
+      agentId: null,
+      kind: 'summary',
+      createdAt: new Date('2026-12-01T13:00:00Z'),
+    });
+
+    const latest = await app.inject({ method: 'GET', url: `/pulls/${pr.id}/reviews?latest=per-agent` });
+    expect(latest.statusCode).toBe(200);
+    const latestBody = latest.json() as { id: string; agent_name: string | null; findings: unknown[] }[];
+    expect(latestBody.map((r) => r.id)).toEqual([aNew.id, bOnly.id]);
+    expect(latestBody[0]!.findings).toHaveLength(0);
+    expect(latestBody[0]!.agent_name).toBe('B1 Agent A');
+    expect(latestBody.some((r) => r.id === aOld.id)).toBe(false);
+
+    // No parameter: every review, as before (newest first).
+    const all = await app.inject({ method: 'GET', url: `/pulls/${pr.id}/reviews` });
+    expect(all.statusCode).toBe(200);
+    expect((all.json() as { id: string }[]).map((r) => r.id)).toEqual([
+      summary.id,
+      aNew.id,
+      bOnly.id,
+      aOld.id,
+    ]);
+
+    const bogus = await app.inject({ method: 'GET', url: `/pulls/${pr.id}/reviews?latest=bogus` });
+    expect(bogus.statusCode).toBe(422);
+
+    await app.close();
+  });
+
   it('run all enabled agents reviews with each enabled agent', async () => {
     const app = await appWith(REVIEW_FIXTURE);
     const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);

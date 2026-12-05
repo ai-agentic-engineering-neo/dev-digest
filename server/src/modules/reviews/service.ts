@@ -8,6 +8,7 @@ import { ReviewRunExecutor, type Logger } from './run-executor.js';
 import { actOnFinding as actOnFindingImpl } from './findings.js';
 import { reviewToDto } from './helpers.js';
 import { intentForReview } from '../intent/index.js';
+import { latestPerAgent } from './domain.js';
 
 // Re-export DTO types + converters for backward-compatible imports from
 // './service.js' (these previously lived here; logic now in ./helpers.ts).
@@ -160,10 +161,31 @@ export class ReviewService {
   // Reads
   // ===========================================================================
 
-  async reviewsForPull(workspaceId: string, prId: string): Promise<ReviewDto[]> {
+  /**
+   * Persisted reviews of a PR, newest first. With `latest: 'per-agent'` only
+   * `kind === 'review'` rows count and each agent keeps its newest review
+   * (Rule L). Selection runs on reviews, before findings are mapped, so a newest
+   * review with zero findings still wins over the agent's older ones.
+   */
+  async reviewsForPull(
+    workspaceId: string,
+    prId: string,
+    opts: { latest?: 'per-agent' } = {},
+  ): Promise<ReviewDto[]> {
     const pull = await this.repo.getPull(workspaceId, prId);
     if (!pull) throw new NotFoundError('Pull request not found');
-    const rows = await this.repo.reviewsForPull(prId);
+    const all = await this.repo.reviewsForPull(prId);
+    const rows =
+      opts.latest === 'per-agent'
+        ? latestPerAgent(
+            all.filter(({ review }) => review.kind === 'review'),
+            ({ review }) => ({
+              id: review.id,
+              agentId: review.agentId,
+              createdAt: review.createdAt.getTime(),
+            }),
+          )
+        : all;
     const names = new Map<string, string>();
     for (const { review } of rows) {
       if (review.agentId && !names.has(review.agentId)) {

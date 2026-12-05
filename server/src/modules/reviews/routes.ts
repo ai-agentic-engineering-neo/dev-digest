@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { RunRequest } from '@devdigest/shared';
+import { z } from 'zod';
+import { ReviewRecord, RunRequest } from '@devdigest/shared';
 import type { RunEvent } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
@@ -12,10 +13,12 @@ import { ReviewService } from './service.js';
  *   POST   /pulls/:id/review  {agentId} | {all:true}  → run review(s); returns runs
  *   GET    /runs/:id/events                            → SSE stream of RunEvent (replay-first)
  *   GET    /runs/:id/trace                             → the single-document RunTrace
- *   GET    /pulls/:id/reviews                          → persisted reviews + findings for a PR
+ *   GET    /pulls/:id/reviews[?latest=per-agent]       → persisted reviews + findings for a PR
  *   POST   /findings/:id/(accept|dismiss)              → finding actions
  */
 const FINDING_ACTIONS = ['accept', 'dismiss'] as const;
+/** `?latest=per-agent` → only each agent's newest review (Rule L, server-side). */
+const ReviewsQuery = z.object({ latest: z.enum(['per-agent']).optional() });
 export default async function reviewsRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const { container } = app;
@@ -126,10 +129,25 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
   });
 
   // ---- Reads --------------------------------------------------------------
-  app.get('/pulls/:id/reviews', { schema: { params: IdParams } }, async (req) => {
-    const { workspaceId } = await getContext(container, req);
-    return service.reviewsForPull(workspaceId, req.params.id);
-  });
+  app.get(
+    '/pulls/:id/reviews',
+    {
+      schema: {
+        params: IdParams,
+        querystring: ReviewsQuery,
+        response: { 200: z.array(ReviewRecord) },
+      },
+    },
+    async (req) => {
+      const { workspaceId } = await getContext(container, req);
+      const { latest } = req.query;
+      const reviews = await service.reviewsForPull(workspaceId, req.params.id, latest ? { latest } : {});
+      // ReviewDto (hand-written) types `verdict` as string; the response schema
+      // parses every row against ReviewRecord at serialization, so off-contract
+      // data fails loudly instead of leaking.
+      return reviews as ReviewRecord[];
+    },
+  );
 
   // ---- Delete a whole review run (one agent's pass) + its findings --------
   app.delete('/reviews/:id', { schema: { params: IdParams } }, async (req) => {

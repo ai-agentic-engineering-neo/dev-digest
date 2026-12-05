@@ -22,8 +22,13 @@ const ApiUrl = z
   .refine((value) => {
     if (!URL.canParse(value)) return false;
     const url = new URL(value);
-    return (url.protocol === 'http:' || url.protocol === 'https:') && LOOPBACK_HOSTS.includes(url.hostname);
-  }, 'must be an http(s) URL on a loopback host (127.0.0.1, localhost, ::1)')
+    return (
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
+      LOOPBACK_HOSTS.includes(url.hostname) &&
+      url.search === '' &&
+      url.hash === ''
+    );
+  }, 'must be an http(s) URL on a loopback host (127.0.0.1, localhost, ::1), without a query string or hash')
   .transform((value) => value.replace(/\/+$/, ''));
 
 const Env = z.object({

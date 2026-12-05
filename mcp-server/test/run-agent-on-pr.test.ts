@@ -107,4 +107,68 @@ describe('devdigest_run_agent_on_pr', () => {
     expect(res.structuredContent).toMatchObject({ status: 'running' });
     expect(polls).toBe(1);
   });
+
+  it("reports a failed run with the run's own error text", async () => {
+    const base = routes(['failed']);
+    const { deps } = fakeDeps({
+      ...base,
+      'GET /pulls/:id/runs': () => ({
+        body: [run({ run_id: runId, agent_id: sec.id, status: 'failed', error: 'Invalid API key.' })],
+      }),
+    });
+    const res = await runAgentOnPrTool(deps).handler(args, fakeExtra());
+    expect(res.isError).toBe(true);
+    expect(textOf(res)).toContain('Invalid API key.');
+    expect(textOf(res)).not.toContain('..');
+    expect(textOf(res)).toContain('DevDigest Settings');
+  });
+
+  it('stops waiting when the client cancels, and names the run_id', async () => {
+    const controller = new AbortController();
+    let polls = 0;
+    const base = routes(['running']);
+    const { deps } = fakeDeps({
+      ...base,
+      'GET /pulls/:id/runs': () => {
+        if (++polls === 2) controller.abort();
+        return base['GET /pulls/:id/runs']();
+      },
+    });
+    const res = await runAgentOnPrTool(deps).handler(args, fakeExtra({ signal: controller.signal }));
+    expect(res.isError).toBe(true);
+    expect(textOf(res)).toContain(runId);
+    expect(textOf(res)).toContain('devdigest_get_findings');
+    expect(polls).toBe(2);
+  });
+
+  it('sends progress notifications when the client gave a progressToken', async () => {
+    const sent: unknown[] = [];
+    const { deps } = fakeDeps(routes(['running', 'running', 'done']));
+    await runAgentOnPrTool(deps).handler(
+      args,
+      fakeExtra({
+        _meta: { progressToken: 'tok' },
+        sendNotification: async (n) => {
+          sent.push(n);
+        },
+      }),
+    );
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent[0]).toMatchObject({ method: 'notifications/progress', params: { progressToken: 'tok' } });
+  });
+
+  it('gives up with the run_id when the run disappears from the runs list', async () => {
+    let polls = 0;
+    const { deps } = fakeDeps({
+      ...routes(['running']),
+      'GET /pulls/:id/runs': () => {
+        polls++;
+        return { body: [] };
+      },
+    });
+    const res = await runAgentOnPrTool(deps).handler(args, fakeExtra());
+    expect(res.isError).toBe(true);
+    expect(textOf(res)).toContain(runId);
+    expect(polls).toBeLessThan(10);
+  });
 });

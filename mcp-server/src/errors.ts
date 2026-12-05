@@ -113,7 +113,7 @@ export function apiError(status: number, code: string, message: string): ToolErr
 }
 
 export function rateLimited(): ToolError {
-  return new ToolError('DevDigest API rate limit hit.', 'wait a minute and retry.');
+  return new ToolError('DevDigest API rate limit hit.', 'Wait a minute and retry.');
 }
 
 export function badResponse(route: string): ToolError {
@@ -126,7 +126,8 @@ export function badResponse(route: string): ToolError {
 const CHECK_SETTINGS = "Check the agent's model and API key in DevDigest Settings, then run again.";
 
 export function runFailed(runId: string, status: string, error: string | null, fallback: string): ToolError {
-  return new ToolError(`DevDigest run ${runId} ${status}: ${error ?? fallback}.`, CHECK_SETTINGS);
+  const detail = (error ?? fallback).trim().replace(/\.+$/, '');
+  return new ToolError(`DevDigest run ${runId} ${status}: ${detail}.`, CHECK_SETTINGS);
 }
 
 export function unknownRun(runId: string, recent: readonly string[]): ToolError {

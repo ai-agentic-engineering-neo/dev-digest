@@ -20,4 +20,8 @@ describe('loadConfig', () => {
   it('names the variable for a malformed API URL', () => {
     expect(() => loadConfig({ DEVDIGEST_API_URL: 'not a url' })).toThrow(/DEVDIGEST_API_URL/);
   });
+
+  it('rejects an API URL with a query string, which would break every request path', () => {
+    expect(() => loadConfig({ DEVDIGEST_API_URL: 'http://127.0.0.1:3001/?debug=1' })).toThrow(/DEVDIGEST_API_URL/);
+  });
 });

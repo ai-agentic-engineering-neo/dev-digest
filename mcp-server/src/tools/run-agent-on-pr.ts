@@ -1,5 +1,5 @@
 import type { RunSummary } from '@devdigest/shared';
-import { MAX_POLL_FAILURES } from '../constants';
+import { MAX_MISSING_POLLS, MAX_POLL_FAILURES } from '../constants';
 import { badResponse, runFailed, ToolError, toToolResult } from '../errors';
 import { log } from '../log';
 import { resolveAgent, resolvePr, resolveRepo } from '../resolve';
@@ -98,11 +98,12 @@ async function waitForRun(
   start: number,
 ): Promise<RunSummary | null> {
   let failures = 0;
+  let missing = 0;
   const progressToken = extra._meta?.progressToken;
   const cancelled = () =>
     new ToolError(
       'Waiting was cancelled; the review keeps running in DevDigest.',
-      `call devdigest_get_findings with run_id ${runId}.`,
+      `Call devdigest_get_findings with run_id ${runId}.`,
     );
 
   for (;;) {
@@ -111,6 +112,7 @@ async function waitForRun(
     try {
       run = (await api.listRuns(prId)).find((r) => r.run_id === runId);
       failures = 0;
+      missing = run ? 0 : missing + 1;
     } catch (err) {
       failures += 1;
       log('warn', `poll ${failures} for run ${runId} failed`, err instanceof Error ? err.message : String(err));
@@ -121,6 +123,12 @@ async function waitForRun(
           `When the API answers again, call devdigest_get_findings with run_id ${runId}.`,
         );
       }
+    }
+    if (missing >= MAX_MISSING_POLLS) {
+      throw new ToolError(
+        `Review ${runId} is no longer listed for this PR in DevDigest (it may have been deleted).`,
+        'Call devdigest_run_agent_on_pr to run the review again.',
+      );
     }
     if (run?.status && FINISHED.has(run.status)) return run;
     const elapsed = now() - start;

@@ -33,4 +33,11 @@ describe('api client', () => {
     expect(text(err)).toContain('not_found');
     expect(text(err)).toContain('no such thing');
   });
+
+  it('tells the model to wait on a 429', async () => {
+    const { fetch } = fakeFetch({ 'GET /agents': () => ({ status: 429, body: { error: { code: 'rate_limited', message: 'slow down' } } }) });
+    const api = createApiClient({ baseUrl, fetch, requestTimeoutMs: 1000 });
+    const err = await api.listAgents().catch((e: unknown) => e);
+    expect(text(err)).toContain('Next: Wait a minute and retry.');
+  });
 });

@@ -1,5 +1,6 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createApiClient } from './api-client';
+import { installCrashHandlers } from './crash';
 import { loadConfig, type Config } from './config';
 import { log } from './log';
 import { createServer } from './server';
@@ -20,8 +21,7 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-process.on('uncaughtException', (err) => log('error', 'uncaught exception', String(err)));
-process.on('unhandledRejection', (err) => log('error', 'unhandled rejection', String(err)));
+installCrashHandlers(process, { exit: (code) => process.exit(code), log });
 
 let config: Config;
 try {

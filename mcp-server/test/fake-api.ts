@@ -77,7 +77,7 @@ export function agent(over: Partial<Agent> = {}): Agent {
     repo_intel: true,
     skill_count: 0,
     ...over,
-  } as Agent;
+  };
 }
 
 export function repo(over: Partial<Repo> = {}): Repo {

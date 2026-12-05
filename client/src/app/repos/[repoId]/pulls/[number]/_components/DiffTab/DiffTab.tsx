@@ -34,6 +34,8 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
   const findingAction = useFindingAction();
   // Comments start hidden so the diff is clean by default — toggle to reveal.
   const [showComments, setShowComments] = React.useState(false);
+  // Finding cards start visible (they are why the reviewer opened the diff); markers stay when hidden.
+  const [showFindings, setShowFindings] = React.useState(true);
   const [order, setOrder] = React.useState<DiffOrder>("smart");
 
   const commentCount = comments?.length ?? 0;
@@ -60,6 +62,7 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
   const flaggedPaths = React.useMemo(() => pathsWithFindings(diffFindings), [diffFindings]);
   const findings: DiffFindingApi = {
     findings: diffFindings,
+    showFindings,
     onAction: (f, action) => findingAction.mutate({ findingId: f.id, action, prId: prId ?? undefined }),
     isPending: (id) => findingAction.isPending && findingAction.variables?.findingId === id,
     repoFullName,
@@ -82,6 +85,17 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
               {t("smartDiff.summary", { files: filesCount, additions: totals.additions, deletions: totals.deletions })}
             </span>
             <OrderToggle value={order} onChange={setOrder} />
+            {diffFindings.length > 0 && (
+              <Button
+                kind="ghost"
+                size="sm"
+                icon={showFindings ? "EyeOff" : "Eye"}
+                aria-pressed={showFindings}
+                onClick={() => setShowFindings((v) => !v)}
+              >
+                {t(showFindings ? "smartDiff.hideFindings" : "smartDiff.showFindings", { count: diffFindings.length })}
+              </Button>
+            )}
             {commentCount > 0 && (
               <Button
                 kind="ghost"

@@ -121,6 +121,7 @@ describe("DiffTab Smart Diff", () => {
     ]);
     expect(within(headers[0]!).getByText("The substance of the change — review closely")).toBeInTheDocument();
     expect(within(headers[0]!).getByText("2 files")).toBeInTheDocument();
+    expect(within(headers[1]!).getByText("1 file")).toBeInTheDocument();
     expect(within(headers[4]!).getByText("Generated / mechanical — skim")).toBeInTheDocument();
 
     // "● K" counts files, not findings; hidden at K = 0; a dismissed-only file does not count.
@@ -160,6 +161,21 @@ describe("DiffTab Smart Diff", () => {
       expect(dots()).toHaveLength(1);
       cleanup();
     }
+  });
+
+  it("hides and shows the finding cards with the findings toggle, keeping the markers", () => {
+    renderTab();
+    expect(screen.getByText("Finding 1")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide findings (3)" }));
+    expect(screen.queryByText("Finding 1")).not.toBeInTheDocument();
+    expect(screen.queryByText("Finding 2")).not.toBeInTheDocument();
+    expect(dots()).toHaveLength(1);
+    expect(screen.getByLabelText("1 file with findings")).toHaveTextContent("● 1");
+    expect(screen.getAllByText("warning")).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show findings (3)" }));
+    expect(screen.getByText("Finding 1")).toBeInTheDocument();
   });
 
   it("keeps the grouped view when a refetch fails after data was loaded", () => {

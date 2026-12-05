@@ -119,7 +119,7 @@ export function FileCard({
       </div>
       {open && (
         <div style={s.fileBody}>
-          {findings && <UnmappedFindings findings={unmapped} api={findings} />}
+          {findings?.showFindings && <UnmappedFindings findings={unmapped} api={findings} />}
           {lines.length === 0 ? (
             <div style={s.noDiff}>{t("diffViewer.noDiffText")}</div>
           ) : (

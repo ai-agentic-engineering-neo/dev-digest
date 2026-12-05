@@ -53,8 +53,8 @@ const COMMENT: PrReviewComment = {
   is_outdated: false,
 };
 
-function api(findings: FindingRecord[], onAction = vi.fn()): DiffFindingApi {
-  return { findings, onAction, isPending: () => false };
+function api(findings: FindingRecord[], onAction = vi.fn(), showFindings = true): DiffFindingApi {
+  return { findings, showFindings, onAction, isPending: () => false };
 }
 
 function renderCard(props: { findings?: DiffFindingApi; commenting?: DiffCommentApi }) {
@@ -100,6 +100,16 @@ describe("FileCard findings", () => {
     expect(screen.queryByText("blocker")).not.toBeInTheDocument();
     expect(screen.getByText("Hardcoded Stripe secret key")).toBeInTheDocument();
     expect(screen.getByText("dismissed")).toBeInTheDocument();
+  });
+
+  it("hides the finding cards but keeps the dot and the line label when findings are hidden", () => {
+    renderCard({
+      findings: api([finding(), finding({ id: "off", start_line: 400, end_line: 400, title: "Off-diff finding" })], vi.fn(), false),
+    });
+    expect(screen.getByRole("img", { name: "Has review findings" })).toBeInTheDocument();
+    expect(screen.getByText("blocker")).toBeInTheDocument();
+    expect(screen.queryByText("Hardcoded Stripe secret key")).not.toBeInTheDocument();
+    expect(screen.queryByText("Off-diff finding")).not.toBeInTheDocument();
   });
 
   it("lists a finding whose line is not in the diff at the top of the file", () => {

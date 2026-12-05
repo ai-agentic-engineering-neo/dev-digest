@@ -83,7 +83,7 @@ export function CodeLine({
         )}
       </div>
 
-      {findingApi && lineFindings.length > 0 && (
+      {findingApi?.showFindings && lineFindings.length > 0 && (
         <div style={s.findingRail}>
           {lineFindings.map((f) => (
             <FindingCard

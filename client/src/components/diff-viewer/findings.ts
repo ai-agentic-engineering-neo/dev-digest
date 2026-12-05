@@ -9,7 +9,9 @@ import { lineKey } from "./comments";
 export interface DiffFindingApi {
   /** Findings of the reviews that count (all of them, dismissed included: those render muted). */
   findings: FindingRecord[];
-  onAction: (f: FindingRecord, action: FindingActionKind) => void;
+  /** Show the finding cards (inline and off-diff). Markers (dot, stripe, line label) stay either way. */
+  showFindings: boolean;
+  onAction:(f: FindingRecord, action: FindingActionKind) => void;
   isPending: (findingId: string) => boolean;
   repoFullName?: string | null;
   headSha?: string | null;

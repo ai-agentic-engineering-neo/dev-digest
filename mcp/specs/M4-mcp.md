@@ -640,6 +640,9 @@ while the main call was waiting. Sizes are the length of the text block; `struct
 | 12 | API stopped | pass | `list_agents` → `isError` E1 "DevDigest API is not reachable at http://127.0.0.1:3001." + "Start it from the repo root with ./scripts/dev.sh, then retry." After the restart, boot reaped the hung run as `failed`. | 140 |
 | 13 | Client timeout → cancel | risk (low) | See below. | — |
 
+**Item 4 accepted as is (user decision, 2026-12-05).** The `done` path with verdict, score and findings is covered
+by the hermetic S10 tests; the live run failed on the server side (discrepancy 1), not in mcp/. No second paid run.
+
 **A9 conclusion.** The model gets one copy of the result, not both. The 12k/40k budget, which counts both, leaves at
 least 2× headroom in practice. No change needed.
 

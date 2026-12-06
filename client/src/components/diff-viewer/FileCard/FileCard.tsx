@@ -37,6 +37,7 @@ export function FileCard({
   findingDot,
   findingsByLine,
   forceCollapsed,
+  collapseKey,
 }: {
   file: PrFile;
   commenting?: DiffCommentApi;
@@ -46,11 +47,17 @@ export function FileCard({
   findingsByLine?: Map<string, FindingRecord[]>;
   /** When true, initialises the card as collapsed regardless of line count. */
   forceCollapsed?: boolean;
+  /** Increment this value to collapse the card from the outside. */
+  collapseKey?: number;
 }) {
   const t = useTranslations("shell");
   const [open, setOpen] = React.useState(
     forceCollapsed ? false : (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
+
+  React.useEffect(() => {
+    if (collapseKey) setOpen(false);
+  }, [collapseKey]);
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
 
   // Group this file's comments into threads, then split into ones we can anchor

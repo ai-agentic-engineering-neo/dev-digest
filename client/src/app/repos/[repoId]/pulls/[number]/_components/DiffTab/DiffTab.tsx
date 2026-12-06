@@ -59,6 +59,10 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
   const [showComments, setShowComments] = React.useState(false);
   // Smart Diff grouping — enabled by default when data is available.
   const [grouped, setGrouped] = React.useState(true);
+  // Per-role collapse counters — increment to collapse all cards in a group.
+  const [collapseKeys, setCollapseKeys] = React.useState<Partial<Record<SmartDiffRole, number>>>({});
+  const collapseGroup = (role: SmartDiffRole) =>
+    setCollapseKeys((prev) => ({ ...prev, [role]: (prev[role] ?? 0) + 1 }));
 
   const commentCount = comments?.length ?? 0;
 
@@ -201,6 +205,13 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
                       {filesWithFindings}
                     </span>
                   )}
+                  <Button
+                    kind="ghost"
+                    size="sm"
+                    icon="ChevronsUpDown"
+                    onClick={() => collapseGroup(role)}
+                    title="Collapse all files"
+                  />
                 </div>
 
                 {/* Files in the group */}
@@ -222,6 +233,7 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
                         findingDot={smartFile.finding_lines.length > 0}
                         findingsByLine={findingsByLine}
                         forceCollapsed={role === "docs" || role === "boilerplate"}
+                        collapseKey={collapseKeys[role]}
                       />
                     );
                   })}

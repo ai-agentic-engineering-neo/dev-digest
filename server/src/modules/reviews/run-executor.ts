@@ -1,4 +1,12 @@
-import type { Agent, LlmUsage, Review, RunIntentTrace, RunTrace, UnifiedDiff } from '@devdigest/shared';
+import type {
+  Agent,
+  LlmUsage,
+  Review,
+  RunIntentTrace,
+  RunSpecRead,
+  RunTrace,
+  UnifiedDiff,
+} from '@devdigest/shared';
 import {
   reviewPullRequest,
   countBlockers,
@@ -6,12 +14,20 @@ import {
   StructuredOutputError,
 } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
-import { MAX_DIFF_CHARS, REVIEW_MAX_OUTPUT_TOKENS, REVIEW_STRATEGY } from './constants.js';
+import {
+  MAX_DIFF_CHARS,
+  PROJECT_CONTEXT_MAX_TOKENS,
+  REVIEW_MAX_OUTPUT_TOKENS,
+  REVIEW_STRATEGY,
+} from './constants.js';
 import {
   RunCancelledError,
+  applyContextBudget,
   capDiff,
+  effectiveContextDocs,
   intentLogLine,
   intentTrace,
+  projectContextLogLine,
   skillsLogLine,
   taskLine,
   toIntentPrompt,
@@ -19,18 +35,21 @@ import {
 } from './domain.js';
 import { loadDiff } from './diff-loader.js';
 import type {
+  AgentContextDocs,
   AgentSkills,
   DiffParser,
   DiffSource,
   IntentSource,
   LlmResolver,
   Logger,
+  ProjectContextReader,
   PullAccess,
   RepoContext,
   RepoRef,
   ReviewPull,
   ReviewStore,
   RunEvents,
+  SkillContextDocs,
   TokenCounter,
 } from './ports.js';
 
@@ -53,8 +72,14 @@ export interface RunExecutorDeps {
   events: RunEvents;
   /** Effective skills of an agent (M2). */
   skills: AgentSkills;
-  /** Counts the skills block's tokens for the trace. */
+  /** Counts the skills block's and each project document's tokens for the trace. */
   tokens: TokenCounter;
+  /** The agent's attached project documents (M5). */
+  agentContext: AgentContextDocs;
+  /** The skills' attached project documents (M5). */
+  skillContext: SkillContextDocs;
+  /** Reads the attached documents from the clone (M5). */
+  projectContext: ProjectContextReader;
   /** The PR intent step (M3). Absent → the run has no intent step. */
   intent?: IntentSource;
 }
@@ -245,6 +270,15 @@ export class ReviewRunExecutor {
       const skillsTokens = skillBlocks ? this.deps.tokens.count(skillBlocks.join('\n\n')) : null;
       runLog.info(skillsLogLine(skills, skillsTokens ?? 0));
 
+      // M5 — the repository's own documents attached to the agent and its
+      // skills: read from the clone, budgeted, injected as fenced data.
+      const context = await runLog.step(
+        'Resolving project context',
+        () => this.resolveProjectContext(workspaceId, pull.repoId, agent.id, skills),
+        { kind: 'tool' },
+      );
+      runLog.info(projectContextLogLine(context.entries));
+
       // Per-agent repo-intel toggle (Agent editor). When an agent opts out we
       // skip all enrichment entirely so its prompt is identical to the
       // repo-intel-off baseline — independent of the global REPO_INTEL_ENABLED
@@ -287,6 +321,8 @@ export class ReviewRunExecutor {
         ...(repoMap ? { repoMap } : {}),
         // M2 — skill blocks; omitted (no `## Skills / rules`) with no skill.
         ...(skillBlocks ? { skills: skillBlocks } : {}),
+        // M5 — project documents (path + content); omitted (no `## Project context`) with none.
+        ...(context.specs.length > 0 ? { specs: context.specs } : {}),
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
@@ -348,7 +384,8 @@ export class ReviewRunExecutor {
         })),
         raw_output: outcome.raw,
         memory_pulled: [],
-        specs_read: [],
+        specs_read: context.entries,
+        context_commit: context.commit,
         intent: traceIntent,
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
@@ -452,6 +489,49 @@ export class ReviewRunExecutor {
    * rows per `getCallerSignatures` call) so the section stays under ~600
    * tokens even on heavy PRs.
    */
+  /**
+   * Reads the documents attached to the agent and to its effective skills (agent
+   * first, then each skill in run order) from the clone. A document that cannot
+   * be read is `missing`, no clone makes every entry `no_clone`; neither fails
+   * the run. The token budget leaves out what does not fit.
+   */
+  private async resolveProjectContext(
+    workspaceId: string,
+    repoId: string,
+    agentId: string,
+    skills: readonly { id: string; name: string }[],
+  ): Promise<{ entries: RunSpecRead[]; specs: { path: string; content: string }[]; commit: string | null }> {
+    const agentPaths = await this.deps.agentContext.contextPaths(agentId, repoId);
+    const byId = await this.deps.skillContext.contextPathsForSkills(
+      skills.map((s) => s.id),
+      repoId,
+    );
+    const docs = effectiveContextDocs(
+      agentPaths,
+      skills.map((s) => ({ source: s.name, paths: byId.get(s.id) ?? [] })),
+    );
+    if (docs.length === 0) return { entries: [], specs: [], commit: null };
+
+    const read = await this.deps.projectContext.readForRun(
+      workspaceId,
+      repoId,
+      docs.map((d) => d.path),
+    );
+    const contentOf = new Map(read.docs.map((d) => [d.path, d.content]));
+    const measured = docs.map((d) => {
+      const content = contentOf.get(d.path) ?? null;
+      if (!read.cloned) return { ...d, tokens: 0, status: 'no_clone' as const };
+      if (content === null) return { ...d, tokens: 0, status: 'missing' as const };
+      return { ...d, tokens: this.deps.tokens.count(content), status: 'read' as const };
+    });
+    const entries = applyContextBudget(measured, PROJECT_CONTEXT_MAX_TOKENS);
+    const specs = entries.flatMap((e) => {
+      const content = contentOf.get(e.path);
+      return e.status === 'read' && content != null ? [{ path: e.path, content }] : [];
+    });
+    return { entries, specs, commit: read.cloned ? read.commit : null };
+  }
+
   private async buildCallersDigest(
     repoId: string,
     diff: UnifiedDiff,

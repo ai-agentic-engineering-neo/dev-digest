@@ -30,6 +30,8 @@ import { PullsRepository } from '../modules/pulls/repository.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
 import { SkillsRepository } from '../modules/skills/repository.js';
 import { SkillsService } from '../modules/skills/service.js';
+import { ProjectContextService } from '../modules/project-context/service.js';
+import { NodeDocFileSystem } from '../adapters/context-docs/index.js';
 import { ConventionsRepository, InMemoryScanLog } from '../modules/conventions/repository.js';
 import { ConventionsService } from '../modules/conventions/service.js';
 import { IntentRepository } from '../modules/intent/repository.js';
@@ -96,6 +98,7 @@ export class Container {
   // `container.agentsRepo` instead of reaching into another module's folder.
   private _agentsRepo?: AgentsRepository;
   private _repoStore?: RepoRepository;
+  private _projectContextService?: ProjectContextService;
   private _pullStore?: PullsRepository;
   private _reviewRepo?: ReviewRepository;
   private _skillsRepo?: SkillsRepository;
@@ -132,6 +135,16 @@ export class Container {
   }
 
   /** The `repos` table. Shared by the repos and workspace modules. */
+  /** Project-context reader (M5): lists and reads a clone's documents. */
+  get projectContextService(): ProjectContextService {
+    return (this._projectContextService ??= new ProjectContextService({
+      repos: this.repoStore,
+      fs: new NodeDocFileSystem(),
+      head: (repo) => this.git.currentHead(repo).catch(() => null),
+      globs: this.config.projectContextGlobs,
+    }));
+  }
+
   get repoStore(): RepoRepository {
     return (this._repoStore ??= new RepoRepository(this.db));
   }
@@ -165,6 +178,8 @@ export class Container {
       archive: this.skillArchive,
       frontmatter: this.skillFrontmatter,
       links: this.agentsRepo,
+      context: this.skillsRepo,
+      contextListing: (ws, repoId) => this.projectContextService.listedPaths(ws, repoId),
     }));
   }
 

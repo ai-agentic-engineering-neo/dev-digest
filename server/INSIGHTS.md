@@ -49,6 +49,8 @@ also uses.
 - 2026-11-28 — `pnpm db:generate` asks an interactive rename question when one change drops a column and adds another, and fails in a non-TTY shell (agents, CI). Add columns without dropping (the M2 conventions migration kept `accepted` and mirrors `status`), or drop in a separate migration. Evidence: server/src/db/schema/knowledge.ts:49
 - 2026-11-29 — Do not run a regex over raw PR text before capping it: the body is author-controlled (up to 65,536 chars) and `/\s*\n\s*/g` or `/\[[^\]]*\]\(/` are quadratic on a run of `\r` or `[` (measured 2.3 s and 1.7 s for 64 KB, blocking the event loop on every review). Cut author text to a fixed length first, bound regex quantifiers (`{0,300}`), and prefer `split`/`indexOf` for whitespace and comment stripping. Evidence: server/src/modules/intent/domain.ts:81
 
+- 2026-12-06 — Passing `undefined` to a test helper to mean "no such row" when the parameter has a default (`row = CLONED`): JS applies the default, the row always exists and the "unknown repo" case never reaches the service. Type the parameter `Row | null`, pass `null`, and convert inside the helper. Evidence: server/test/project-context-service.test.ts:39
+
 ## Codebase Patterns
 
 <!-- Conventions and structure that are not obvious from one file. -->
@@ -66,6 +68,8 @@ also uses.
 - 2026-11-28 — A contract field with `.default()` (e.g. `Agent.skill_count`) still parses old payloads, but `z.infer` makes it required, so every typed `Agent` literal in tests must add the field or `pnpm typecheck` fails (the unit lane alone does not catch it). Evidence: server/src/vendor/shared/contracts/knowledge.ts:250
 - 2026-12-05 — The seeded API Contract Reviewer is a hand-kept copy of `docs/homework-l02/`: its prompt (`API_CONTRACT_REVIEWER_PROMPT`) mirrors `agent-prompt.md` and its four skills mirror `skills/*.md` (frontmatter description + body). Nothing checks the two stay equal; when you edit either side, edit the other in the same change. Evidence: server/src/db/seed-prompts.ts:370, server/src/db/seed-skills.ts:381
 
+- 2026-12-06 — Adding a required dep to `ReviewServiceDeps`, `AgentsServiceDeps` or `SkillsServiceDeps` breaks the typecheck of every test file that constructs the service (the test tsconfig compiles `test/**`). Add empty fakes to those tests in the same step as the new dep. Evidence: server/test/reviews-skills.test.ts:99
+
 ## Tool & Library Notes
 
 <!-- Quirks of dependencies and tooling. -->
@@ -82,6 +86,10 @@ also uses.
 - 2026-11-28 — OpenRouter strict `json_schema` with a reasoning model (`openai/gpt-5-nano`) failed `ConventionExtraction` validation every attempt while the schema had `.min()/.max()` bounds and `maxTokens` was 4000 (reasoning tokens count against it). Keep LLM output schemas bound-free, clamp/cap in the server, and give reasoning models ≥16k output tokens. Evidence: server/src/vendor/shared/contracts/knowledge.ts:258, server/src/modules/conventions/constants.ts:35
 - 2026-11-28 — A `:batch` model id (e.g. `x-ai/grok-4.3:batch`) saved in Settings → feature models cannot be called through chat/completions: OpenRouter answers 404 and the API returns `internal_error`. Pick a non-batch model for synchronous features such as `conventions`. Evidence: server/src/platform/container.ts:180
 - 2026-11-29 — `new URL(raw)` resolves `..` and `%2e%2e` in the path, so validating `u.pathname` of a link from PR text misses traversal. Test the raw string (`/%2e|%2f|%5c|\.\./i`) before parsing, and rebuild any displayed URL from validated parts. Evidence: server/src/modules/intent/domain.ts:213
+
+- 2026-12-06 — Drizzle `db.execute(sql)` on the postgres-js driver returns the row array itself; there is no `.rows` as with node-postgres. Index the result directly. Evidence: server/test/context-attachments.it.test.ts:60
+
+- 2026-12-06 — Node's `path.matchesGlob` does not match dot-directories under `**` (`.devdigest/specs/b.md` fails `**/{specs,docs,insights}/**/*.md`), so project-context has its own matcher, `globToRegExp`. Do not swap it for `path.matchesGlob`: `.devdigest/specs` must stay listed. Evidence: server/src/modules/project-context/domain.ts:22
 
 ## Decisions
 
@@ -110,6 +118,8 @@ also uses.
 - 2026-11-29 — Bumping the intent `PROMPT_VERSION` changes every input hash, so each cached `pr_intent` record is reclassified once on its next review (one cheap-model call per PR). Bump it only when the classification output or prompt meaning changes, and expect that cost across all open PRs. Evidence: server/src/modules/intent/constants.ts:69
 - 2026-11-29 — A `:batch` model id is now refused at the edge and ignored at resolve time: `SettingsService.update` throws 400 `batch_model_not_supported` for a `feature_models` entry ending in `:batch`, and `getFeatureModelOverride` returns `undefined` for a stored one, so existing bad values fall back to the registry default with no data migration. Settings pickers hide batch models; the client also strips stale batch entries from the map it saves, otherwise the whole PUT would 400. Evidence: server/src/modules/settings/domain.ts:1
 - 2026-11-29 — M3 Smart Diff counts each agent's latest `review`-kind review (no launch entity: one Run review = N `agent_runs` + N `reviews`; `multi_agent_runs` never written). The rule now lives in three places — `pulls/domain.ts` `pickLatestReviewPerAgent`, `smart-diff/domain.ts` `latestReviewPerAgent` (own copy: `domain-is-pure` forbids importing another module), client `latestFindingsPerAgent`; change them together. Evidence: server/src/modules/smart-diff/domain.ts
+
+- 2026-12-06 — `PROJECT_CONTEXT_GLOBS` is separated by `;`, not `,`: the default glob has commas inside `{specs,docs,insights}`. A blank or unset value gives the two defaults. Evidence: server/src/platform/config.ts:100
 
 ## Recurring Errors & Fixes
 
@@ -151,6 +161,8 @@ also uses.
 - 2026-11-29 — intent cleanup: batch-model guard (settings domain.ts, service.ts, feature-models.ts).
 - 2026-11-29 — M3 Smart Diff built (modules/smart-diff, no repository: `container.pullStore` and `container.reviewRepo` satisfy its two read ports; route 200/404/422 and the zero-LLM-call assertion live in smart-diff.it.test.ts). `classifyFile` matches globs with `startsWith`/`endsWith`/`indexOf` on the `*`-split parts, no regex; `**/dir/**` checks directory segments except the basename, `dir/**` is root-anchored.
 - 2026-12-05 — Seeded the API Contract Reviewer and its four homework skills; every seeded agent still has links, server suite 444/444, e2e 8/8.
+
+- 2026-12-06 — Built M5 Project Context Folder (server) through `/run-plan`: `project-context` module, `adapters/context-docs`, attachment tables (migration 0020), agent/skill context routes, the run executor's project-context step and trace entries. Unit and the five plan-named `it` files green; manual AC-27 (real model) not run.
 
 ## Open Questions
 

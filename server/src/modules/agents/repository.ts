@@ -4,7 +4,7 @@ import * as t from '../../db/schema.js';
 import type { Agent, AgentVersion, CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
 import { AgentVersionConfig } from '@devdigest/shared';
 import { DEFAULT_AGENT_DESCRIPTION, INITIAL_AGENT_VERSION } from './constants.js';
-import type { AgentPatch, AgentStore, LinkSpec, NewAgent, SkillLink } from './ports.js';
+import type { AgentContextStore, AgentPatch, AgentStore, LinkSpec, NewAgent, SkillLink } from './ports.js';
 
 /**
  * A2 — agents data-access. Owns `agents`, `agent_versions` and the
@@ -57,7 +57,7 @@ function toAgentVersion(row: AgentVersionRow): AgentVersion {
   };
 }
 
-export class AgentsRepository implements AgentStore {
+export class AgentsRepository implements AgentStore, AgentContextStore {
   constructor(private db: Db) {}
 
   async list(workspaceId: string): Promise<Agent[]> {
@@ -167,6 +167,7 @@ export class AgentsRepository implements AgentStore {
     const links = await this.linkedSkillsOn(exec, row.id);
     const skills = links.map((l) => l.skillId);
     const skillLinks = links.map((l) => ({ skill_id: l.skillId, enabled: l.enabled }));
+    const contextDocs = await this.contextDocsOn(exec, row.id);
     await exec
       .insert(t.agentVersions)
       .values({
@@ -182,6 +183,7 @@ export class AgentsRepository implements AgentStore {
           repo_intel: row.repoIntel,
           skills,
           skill_links: skillLinks,
+          ...(contextDocs.length > 0 ? { context_docs: contextDocs } : {}),
         },
       });
   }
@@ -273,6 +275,52 @@ export class AgentsRepository implements AgentStore {
         await tx
           .insert(t.agentSkills)
           .values(links.map((l, i) => ({ agentId, skillId: l.skillId, enabled: l.enabled, order: i })));
+      }
+      if (row) await this.snapshotVersion(tx, row);
+    });
+  }
+
+  // ---- agent_context_docs (M5): paths only, never text --------------------
+
+  async contextPaths(agentId: string, repoId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ path: t.agentContextDocs.path })
+      .from(t.agentContextDocs)
+      .where(and(eq(t.agentContextDocs.agentId, agentId), eq(t.agentContextDocs.repoId, repoId)))
+      .orderBy(asc(t.agentContextDocs.order), asc(t.agentContextDocs.path));
+    return rows.map((r) => r.path);
+  }
+
+  /** Every repository the agent has documents for, with its ordered paths. */
+  private async contextDocsOn(
+    exec: DbExecutor,
+    agentId: string,
+  ): Promise<{ repo_id: string; paths: string[] }[]> {
+    const rows = await exec
+      .select({ repoId: t.agentContextDocs.repoId, path: t.agentContextDocs.path })
+      .from(t.agentContextDocs)
+      .where(eq(t.agentContextDocs.agentId, agentId))
+      .orderBy(asc(t.agentContextDocs.repoId), asc(t.agentContextDocs.order), asc(t.agentContextDocs.path));
+    const byRepo = new Map<string, string[]>();
+    for (const r of rows) byRepo.set(r.repoId, [...(byRepo.get(r.repoId) ?? []), r.path]);
+    return [...byRepo].map(([repo_id, paths]) => ({ repo_id, paths }));
+  }
+
+  async setContextPaths(agentId: string, repoId: string, paths: readonly string[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      // Bump first: the row lock serializes concurrent changes.
+      const [row] = await tx
+        .update(t.agents)
+        .set({ version: sql`${t.agents.version} + 1` })
+        .where(eq(t.agents.id, agentId))
+        .returning();
+      await tx
+        .delete(t.agentContextDocs)
+        .where(and(eq(t.agentContextDocs.agentId, agentId), eq(t.agentContextDocs.repoId, repoId)));
+      if (paths.length > 0) {
+        await tx
+          .insert(t.agentContextDocs)
+          .values(paths.map((path, i) => ({ agentId, repoId, path, order: i })));
       }
       if (row) await this.snapshotVersion(tx, row);
     });

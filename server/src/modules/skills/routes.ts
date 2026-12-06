@@ -2,6 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
+  ContextAttachment,
+  ContextAttachmentInput,
   Skill,
   SkillEnabledInput,
   SkillImportPreview,
@@ -11,7 +13,7 @@ import {
   SkillVersion,
 } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
-import { IdParams, OkResponse } from '../_shared/schemas.js';
+import { IdParams, OkResponse, RepoIdQuery } from '../_shared/schemas.js';
 import { IMPORT_PREVIEW_BODY_LIMIT } from './constants.js';
 
 /** `/skills/:id/versions/:v` — id is a uuid, v a positive integer. */
@@ -33,6 +35,8 @@ const VersionParams = z.object({
  *   POST   /skills/:id/versions/:v/restore  → copy v onto the skill as a new version
  *   POST   /skills/import/preview           → parse an upload; writes nothing
  *   POST   /skills/import                   → confirm: save as imported_file
+ *   GET    /skills/:id/context?repoId=      → attached project documents for a repository
+ *   PUT    /skills/:id/context?repoId=      → replace them (no skill version)
  */
 export default async function skillsRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
@@ -43,6 +47,31 @@ export default async function skillsRoutes(appBase: FastifyInstance) {
     const { workspaceId } = await getContext(container, req);
     return service.list(workspaceId);
   });
+
+  app.get(
+    '/skills/:id/context',
+    { schema: { params: IdParams, querystring: RepoIdQuery, response: { 200: ContextAttachment } } },
+    async (req) => {
+      const { workspaceId } = await getContext(container, req);
+      return service.getContext(workspaceId, req.params.id, req.query.repoId);
+    },
+  );
+
+  app.put(
+    '/skills/:id/context',
+    {
+      schema: {
+        params: IdParams,
+        querystring: RepoIdQuery,
+        body: ContextAttachmentInput,
+        response: { 200: ContextAttachment },
+      },
+    },
+    async (req) => {
+      const { workspaceId } = await getContext(container, req);
+      return service.setContext(workspaceId, req.params.id, req.query.repoId, req.body.paths);
+    },
+  );
 
   app.get('/skills/:id', { schema: { params: IdParams, response: { 200: Skill } } }, async (req) => {
     const { workspaceId } = await getContext(container, req);

@@ -4,6 +4,7 @@
 export * from "./core";
 export * from "./agents";
 export * from "./skills";
+export * from "./context";
 export * from "./conventions";
 export * from "./reviews";
 export * from "./intent";

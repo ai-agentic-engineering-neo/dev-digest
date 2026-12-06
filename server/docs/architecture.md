@@ -140,6 +140,48 @@ slot, and stores the step in `RunTrace.intent`. A `failed` or missing record
 means no prompt section. `toIntentPrompt` (`reviews/domain.ts`) maps
 `risk_areas` to `{ kind, label }` for the prompt; paths stay in the record.
 
+## Project context (M5)
+
+`src/modules/project-context/` lists and reads a repository's documents.
+`agents` and `skills` own the attachment tables. The route and env contract is
+in the [server README](../README.md#project-context-m5).
+
+```mermaid
+flowchart LR
+  EX["reviews/run-executor.ts"] -->|"ProjectContextReader,<br/>AgentContextDocs, SkillContextDocs"| SVC["project-context/service.ts<br/>ProjectContextService"]
+  ROUTES["project-context/routes.ts"] --> SVC
+  AG["agents/service.ts"] -->|"project-context/index.ts"| DOM["project-context/domain.ts<br/>globs, type, title, path rules"]
+  SK["skills/service.ts"] -->|"project-context/index.ts"| DOM
+  SVC --> DOM
+  SVC -->|"DocFileSystem"| FS["adapters/context-docs<br/>NodeDocFileSystem"]
+  AGR["agents/repository.ts"] --> T1[("agent_context_docs")]
+  SKR["skills/repository.ts"] --> T2[("skill_context_docs")]
+```
+
+- **Reading.** `ProjectContextService` walks the clone through the
+  `DocFileSystem` port. `NodeDocFileSystem` skips symlinks and the excluded
+  directories, and refuses to read a path with a symlink anywhere in it. The
+  glob matcher is an own pure function in `domain.ts`, because `path.matchesGlob`
+  skips dot-directories such as `.devdigest/specs`. The listing estimates tokens
+  from file size and reads only the first 8 KiB of each file to find its title.
+- **Wiring.** `Container.projectContextService` is shared by the routes and
+  the executor, with `globs` from `AppConfig.projectContextGlobs` and the clone
+  commit from `git.currentHead` (null on failure). The reviews module declares
+  its own ports (`ProjectContextReader`, `AgentContextDocs`,
+  `SkillContextDocs`) and does not import the module. `agents` and `skills`
+  import only `project-context/index.ts` (path rules) and receive the listing
+  and each other's data as functions or ports wired in `routes.ts`.
+- **Ownership.** `agents` writes `agent_context_docs`, `skills` writes
+  `skill_context_docs`. Agent changes go through the same bump-first
+  transaction and snapshot as skill links; skill changes never bump a skill
+  version.
+- **In the run.** `resolveProjectContext` in `run-executor.ts` runs after the
+  skills step as "Resolving project context". The budget and ordering rules
+  (`effectiveContextDocs`, `applyContextBudget`, `projectContextLogLine`) are
+  pure functions in `reviews/domain.ts`. The documents reach `reviewPullRequest`
+  as the `specs` slot (`{ path, content }[]`); the slot is omitted when no
+  document was read. The failure path of a run keeps `specs_read: []`.
+
 ## Adding a milestone module
 
 Create `src/modules/<name>/` as a Fastify plugin, register it in

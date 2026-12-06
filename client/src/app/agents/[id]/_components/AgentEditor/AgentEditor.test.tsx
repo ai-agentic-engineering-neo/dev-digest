@@ -1,8 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { screen, fireEvent, waitFor } from "@testing-library/react";
 import type { Agent, AgentSkillLink } from "@devdigest/shared";
 import { mockApi, renderWithProviders } from "@/test/render";
+import { RepoProvider } from "@/lib/repo-context";
 import { AgentEditor } from "./AgentEditor";
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/agents/ag1" }));
 
 const AGENT: Agent = {
   id: "ag1",
@@ -30,6 +33,9 @@ function api() {
     if (path === "/providers/openai/models") return [{ id: "gpt-4.1", provider: "openai" }];
     if (path === "/agents/ag1/skills") return LINKS;
     if (path === "/skills") return [];
+    if (path === "/repos") return [{ id: "r1", full_name: "o/r1" }];
+    if (path === "/repos/r1/context") return { documents: [], truncated: false, reason: null, globs: ["docs"] };
+    if (path === "/agents/ag1/context") return { repo_id: "r1", paths: ["docs/a.md"], inherited: [] };
     if (method === "PUT") return { ...AGENT, ...(body as Partial<Agent>), version: AGENT.version + 1 };
     return undefined;
   });
@@ -82,5 +88,21 @@ describe("A2 Agent Editor (smoke)", () => {
     view.rerender(<AgentEditor agent={{ ...AGENT, id: "ag2", name: "Other" }} tab="config" onTab={() => {}} />);
     expect(screen.getByDisplayValue("Other")).toBeInTheDocument();
     expect(screen.queryByDisplayValue("Unsaved")).not.toBeInTheDocument();
+  });
+
+  it("renders the Context tab third, selected for ?tab=context, with the panel", async () => {
+    api();
+    renderWithProviders(
+      <RepoProvider>
+        <AgentEditor agent={AGENT} tab="context" onTab={() => {}} />
+      </RepoProvider>,
+    );
+    // The Tabs primitive marks the selected tab by its accent underline, not by ARIA state.
+    const labels = ["Config", "Skills", "Context"].map((name) => screen.getByRole("button", { name }));
+    expect(labels[0]!.compareDocumentPosition(labels[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(labels[1]!.compareDocumentPosition(labels[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(labels[2]!.style.borderBottom).toContain("var(--accent)");
+    expect(labels[0]!.style.borderBottom).not.toContain("var(--accent)");
+    expect(await screen.findByText("Project context from o/r1")).toBeInTheDocument();
   });
 });

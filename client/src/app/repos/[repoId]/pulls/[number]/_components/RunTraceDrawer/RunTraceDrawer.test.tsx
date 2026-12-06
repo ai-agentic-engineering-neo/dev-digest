@@ -117,3 +117,45 @@ describe("Run Trace drawer — intent (M3)", () => {
     expect(screen.queryByText("Intent")).not.toBeInTheDocument();
   });
 });
+
+describe("Run Trace drawer — project context (M5)", () => {
+  const read = (path: string, status: "read" | "missing" | "no_clone" | "over_budget", tokens: number) => ({
+    path,
+    source: "agent",
+    tokens,
+    status,
+  });
+
+  it("shows each document with its tokens and status in text, and the short commit", () => {
+    traceRef.current = {
+      ...TRACE,
+      specs_read: [
+        read("docs/a.md", "read", 120),
+        read("docs/b.md", "missing", 0),
+        read("docs/c.md", "no_clone", 0),
+        read("docs/d.md", "over_budget", 9000),
+      ],
+      context_commit: "abc1234def",
+    };
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    expect(screen.getByText("docs/a.md").textContent).toContain("120 tokens");
+    expect(screen.getByText("docs/a.md").textContent).toContain("read");
+    expect(screen.getByText("docs/b.md").textContent).toContain("missing");
+    expect(screen.getByText("docs/c.md").textContent).toContain("no clone");
+    expect(screen.getByText("docs/d.md").textContent).toContain("over budget");
+    expect(screen.getByText("commit abc1234")).toBeInTheDocument();
+  });
+
+  it("renders legacy string entries as bare paths", () => {
+    traceRef.current = { ...TRACE, specs_read: ["docs/old.md"] };
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    expect(screen.getByText("docs/old.md").textContent).toBe("docs/old.md");
+  });
+
+  it("labels the prompt block as untrusted", () => {
+    traceRef.current = { ...TRACE, prompt_assembly: { ...TRACE.prompt_assembly, specs: "## Project context" } };
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(screen.getByText("Project context (untrusted)")).toBeInTheDocument();
+  });
+});

@@ -1,5 +1,6 @@
 import type {
   Agent,
+  InheritedContextDoc,
   AgentVersion,
   CiFailOn,
   LLMProvider,
@@ -92,3 +93,20 @@ export interface SkillLookup {
  * adapter is built from a secret the user can change at runtime.
  */
 export type ModelCatalog = (provider: Provider) => Promise<Pick<LLMProvider, 'listModels'>>;
+
+/** Repository documents attached to agents (the agents module's own table). */
+export interface AgentContextStore {
+  /** The agent's attached paths for a repository, in `order`. */
+  contextPaths(agentId: string, repoId: string): Promise<string[]>;
+  /**
+   * Replace the agent's paths for a repository (order = index), bump the agent's
+   * version and snapshot its config with the documents, in one transaction.
+   */
+  setContextPaths(agentId: string, repoId: string, paths: readonly string[]): Promise<void>;
+}
+
+/** The repository's current listing of documents (project-context module); a 404 for an unknown repo. */
+export type ContextListing = (workspaceId: string, repoId: string) => Promise<ReadonlySet<string>>;
+
+/** Documents the agent's enabled skills bring for a repository, in the run's order (skills module). */
+export type InheritedContext = (agentId: string, repoId: string) => Promise<InheritedContextDoc[]>;

@@ -47,6 +47,9 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
     events: container.runBus,
     skills: container.skillsService,
     tokens: container.tokenizer,
+    agentContext: container.agentsRepo,
+    skillContext: container.skillsRepo,
+    projectContext: container.projectContextService,
     intent: (workspaceId, prId, log) => container.intentService.forReview(workspaceId, prId, log),
   });
 

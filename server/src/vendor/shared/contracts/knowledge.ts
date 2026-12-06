@@ -342,6 +342,8 @@ export const AgentVersionConfig = z.object({
   skills: z.array(z.string()),
   /** Ordered links with their per-agent flag (M2+); absent on older snapshots. */
   skill_links: z.array(z.object({ skill_id: z.string(), enabled: z.boolean() })).nullish(),
+  /** Project-context documents attached when the version was saved (M5); absent on older snapshots. */
+  context_docs: z.array(z.object({ repo_id: z.string(), paths: z.array(z.string()) })).nullish(),
 });
 export type AgentVersionConfig = z.infer<typeof AgentVersionConfig>;
 

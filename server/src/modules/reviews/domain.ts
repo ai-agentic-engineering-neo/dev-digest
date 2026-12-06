@@ -3,7 +3,14 @@
  * I/O. Side-effect free — no DB, no network, no clock.
  */
 import type { IntentPromptInput } from '@devdigest/reviewer-core';
-import type { PrIntentRecord, RunEvent, RunIntentTrace, RunLogLine, UnifiedDiff } from '@devdigest/shared';
+import type {
+  PrIntentRecord,
+  RunEvent,
+  RunIntentTrace,
+  RunLogLine,
+  RunSpecRead,
+  UnifiedDiff,
+} from '@devdigest/shared';
 
 /**
  * What the intent step handed the run: whatever record is stored after the step
@@ -161,4 +168,55 @@ export function capDiff(
     truncated: true,
     omittedFiles: Math.max(diff.files.length - capped.files.length, 0),
   };
+}
+
+/** A project document an agent run will read, and who attached it (`'agent'` or a skill name). */
+export interface EffectiveContextDoc {
+  path: string;
+  source: string;
+}
+
+/** Agent documents first, then each skill group in order; the first occurrence of a path wins. */
+export function effectiveContextDocs(
+  agentPaths: readonly string[],
+  skillGroups: readonly { source: string; paths: readonly string[] }[],
+): EffectiveContextDoc[] {
+  const seen = new Set<string>();
+  const out: EffectiveContextDoc[] = [];
+  const add = (path: string, source: string) => {
+    if (seen.has(path)) return;
+    seen.add(path);
+    out.push({ path, source });
+  };
+  for (const p of agentPaths) add(p, 'agent');
+  for (const g of skillGroups) for (const p of g.paths) add(p, g.source);
+  return out;
+}
+
+/**
+ * Walk the documents in order with a running total of `read` tokens; a `read`
+ * document that would exceed the budget is left out (`over_budget`, tokens kept)
+ * and the walk goes on. `missing` and `no_clone` count zero tokens.
+ */
+export function applyContextBudget(
+  docs: readonly { path: string; source: string; tokens: number; status: 'read' | 'missing' | 'no_clone' }[],
+  maxTokens: number,
+): RunSpecRead[] {
+  let total = 0;
+  return docs.map((d) => {
+    if (d.status !== 'read') return { path: d.path, source: d.source, tokens: 0, status: d.status };
+    if (total + d.tokens > maxTokens) {
+      return { path: d.path, source: d.source, tokens: d.tokens, status: 'over_budget' as const };
+    }
+    total += d.tokens;
+    return { path: d.path, source: d.source, tokens: d.tokens, status: 'read' as const };
+  });
+}
+
+/** The run log's one line about project context. */
+export function projectContextLogLine(entries: readonly RunSpecRead[]): string {
+  if (entries.length === 0) return 'No project context attached for this repository';
+  const read = entries.filter((e) => e.status === 'read');
+  const tokens = read.reduce((sum, e) => sum + e.tokens, 0);
+  return `Project context: ${read.length} read, ${tokens} tokens, ${entries.length - read.length} left out`;
 }

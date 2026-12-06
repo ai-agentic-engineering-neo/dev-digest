@@ -11,7 +11,12 @@ export const queryKeys = {
   repos: () => ["repos"] as const,
   pulls: (repoId: Id) => ["pulls", repoId] as const,
   pull: (prId: string | number | null | undefined) => ["pull", prId] as const,
-  context: (repoId: Id) => ["context", repoId] as const,
+  contextDocs: (repoId: Id) => ["context-docs", repoId] as const,
+  contextFile: (repoId: Id, path: Id) => ["context-file", repoId, path] as const,
+  /** Prefix of every agent's attached documents (invalidates them all). */
+  agentContextAll: () => ["agent-context"] as const,
+  agentContext: (agentId: Id, repoId: Id) => ["agent-context", agentId, repoId] as const,
+  skillContext: (skillId: Id, repoId: Id) => ["skill-context", skillId, repoId] as const,
   repoIntelState: (repoId: Id) => ["repo-intel-state", repoId] as const,
 
   agents: () => ["agents"] as const,

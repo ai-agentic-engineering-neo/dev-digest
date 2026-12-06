@@ -3,7 +3,7 @@
 - Specs: SPEC-01 — [server](../../server/specs/M5-project-context-folder.md), [client](../../client/specs/M5-project-context-folder.md), [reviewer-core](../../reviewer-core/specs/M5-project-context-folder.md)
 - Packages: server, client, reviewer-core (+ both `@devdigest/shared` copies)
 - Execution mode: multi-agent — chosen by the user on 2026-12-06 (first run of this pipeline; run with `concurrency=2`)
-- Status: approved — 2026-12-06
+- Status: implemented — 2026-12-06 (approved 2026-12-06). Still open: the manual server AC-27 check, `cd client && pnpm build` and `./scripts/e2e.sh` (flows 03, 08) — none run yet
 - Spec notes resolved 2026-12-06: the two non-blocking wording notes this plan sends to the spec-creator (client AC-6 hint: `repoId` in the query; server AC-5: type `doc` for a custom-glob file with no root segment) are now in the specs, as this plan already assumes.
 
 ## Goal and definition of done

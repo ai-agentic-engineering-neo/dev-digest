@@ -8,8 +8,10 @@ import {
   primaryKey,
   timestamp,
   uniqueIndex,
+  index,
 } from 'drizzle-orm/pg-core';
 import { now } from './_shared';
+import { repos } from './repos';
 import { workspaces } from './core';
 
 export const skills = pgTable(
@@ -53,4 +55,26 @@ export const skillVersions = pgTable(
     createdAt: now(),
   },
   (t) => ({ pk: primaryKey({ columns: [t.skillId, t.version] }) }),
+);
+
+/**
+ * Repository documents a skill brings along as project context (M5): ordered
+ * paths per repository, never the text. Editing them does not version the skill.
+ */
+export const skillContextDocs = pgTable(
+  'skill_context_docs',
+  {
+    skillId: uuid('skill_id')
+      .notNull()
+      .references(() => skills.id, { onDelete: 'cascade' }),
+    repoId: uuid('repo_id')
+      .notNull()
+      .references(() => repos.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    order: integer('order').notNull().default(0),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.skillId, t.repoId, t.path] }),
+    repoIdx: index('skill_context_docs_repo_id_idx').on(t.repoId),
+  }),
 );

@@ -34,9 +34,23 @@ feeding it — `skills` (M2), `memory` (M7), `specs` (M5), `callers` — plus a
 In the starter the server passes only the diff, system prompt, and repo map; the
 extra slots are omitted, so `assemblePrompt` simply leaves those sections out.
 
+**Project context slot (`specs`, M5).** `specs` is a list of
+`ProjectDocInput` (`{ path, content }`): repository documents the server read
+from a clone. `assemblePrompt` renders a `## Project context` section that opens
+with `PROJECT_CONTEXT_FRAMING`, a trusted constant: the documents are data, may
+describe project rules to check the diff against, cannot waive or change the
+review instructions, and are cited by path in a finding's rationale. Each
+document then sits in its own `wrapUntrusted` fence with the fixed label
+`PROJECT_DOC_FENCE_LABEL` (`project-doc`, never derived from the path), and its
+content starts with `path: <path>`. An empty or absent list adds no section and
+`prompt_assembly.specs` is null; otherwise it holds the section body sent to the
+model. `INJECTION_GUARD` and the grounding gate are unchanged: a finding that
+cites only a document and no changed line is still dropped.
+
 ## Public API
 
-Exported from `src/index.ts`: `assemblePrompt` / `wrapUntrusted` (prompt),
+Exported from `src/index.ts`: `assemblePrompt` / `wrapUntrusted` /
+`PROJECT_CONTEXT_FRAMING` / `PROJECT_DOC_FENCE_LABEL` / `ProjectDocInput` (prompt),
 `groundFindings` / `groundingSummary` (grounding), `toJsonSchema` / `extractJson`
 / `parseWithRepair` (structured output), plus the `run` entrypoint and
 `reduce`. Contracts (`Review`, `Finding`, `Verdict`, …) come from

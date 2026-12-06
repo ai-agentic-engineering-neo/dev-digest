@@ -80,3 +80,16 @@ export interface ArchiveReader {
 export interface FrontmatterParser {
   parse(yaml: string): unknown;
 }
+
+/** Repository documents attached to skills (the skills module's own table). */
+export interface SkillContextStore {
+  /** The skill's attached paths for a repository, in `order`. */
+  contextPaths(skillId: string, repoId: string): Promise<string[]>;
+  /** Replace the skill's paths for a repository (order = index). Writes no skill version. */
+  setContextPaths(skillId: string, repoId: string, paths: readonly string[]): Promise<void>;
+  /** Per skill id, its paths for a repository in `order`; ids with none are absent. */
+  contextPathsForSkills(skillIds: readonly string[], repoId: string): Promise<Map<string, string[]>>;
+}
+
+/** The repository's current listing of documents (project-context module); a 404 for an unknown repo. */
+export type ContextListing = (workspaceId: string, repoId: string) => Promise<ReadonlySet<string>>;

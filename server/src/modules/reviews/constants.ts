@@ -30,3 +30,6 @@ export const REVIEW_MAX_OUTPUT_TOKENS = 16_384;
  * dropped (never half a hunk) and the run is marked partial.
  */
 export const MAX_DIFF_CHARS = 200_000;
+
+/** Token budget for the project documents injected into one run. */
+export const PROJECT_CONTEXT_MAX_TOKENS = 8000;

@@ -6,8 +6,8 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@devdigest/ui";
 import type { RunTrace, FindingRecord, PromptAssembly, RunIntentTrace } from "@devdigest/shared";
-import { PROMPT_COLORS } from "../../constants";
-import { formatSeconds, formatTokens, intentTraceSummary } from "../../helpers";
+import { PROMPT_COLORS, SPEC_STATUS_KEY } from "../../constants";
+import { formatSeconds, formatTokens, intentTraceSummary, shortCommit, specReadRows } from "../../helpers";
 import { formatCost } from "../../../../../helpers";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
@@ -46,11 +46,18 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
               {trace.specs_read.length === 0 ? (
                 <span style={s.specsNone}>{t("trace.config.none")}</span>
               ) : (
-                trace.specs_read.map((sp, i) => (
+                specReadRows(trace.specs_read).map((sp, i) => (
                   <span key={i} className="mono" style={s.spec}>
-                    {sp}
+                    {sp.path}
+                    {sp.tokens != null && <span style={s.specMeta}>{t("trace.specTokens", { count: sp.tokens })}</span>}
+                    {sp.status && <span style={s.specMeta}>{t(`trace.specStatus.${SPEC_STATUS_KEY[sp.status]}`)}</span>}
                   </span>
                 ))
+              )}
+              {trace.context_commit && (
+                <span className="mono" style={s.specMeta}>
+                  {t("trace.contextCommit", { sha: shortCommit(trace.context_commit) })}
+                </span>
               )}
             </div>
           </Row>

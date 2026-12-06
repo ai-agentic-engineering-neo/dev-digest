@@ -107,6 +107,9 @@ describe('ReviewService with an empty diff', () => {
       events: new RunBus(),
       skills: { effectiveSkills: async () => [] },
       tokens: { count: (s: string) => Math.ceil(s.length / 4) },
+      agentContext: { contextPaths: async () => [] },
+      skillContext: { contextPathsForSkills: async () => new Map() },
+      projectContext: { readForRun: async () => ({ cloned: true, commit: null, docs: [] }) },
     });
 
     await service.runReview('ws-1', pull.id, [agent]);

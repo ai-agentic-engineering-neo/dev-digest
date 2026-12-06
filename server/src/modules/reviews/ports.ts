@@ -13,6 +13,7 @@ import type {
 } from '@devdigest/shared';
 import type { RepoIntel } from '../repo-intel/index.js';
 import type { EffectiveSkill } from '../skills/index.js';
+import type { ContextRunRead } from '../project-context/index.js';
 import type { RunEventBus } from '../../platform/run-logger.js';
 import type { IntentStepResult } from './domain.js';
 
@@ -156,6 +157,21 @@ export type DiffParser = (raw: string) => UnifiedDiff;
 export interface AgentSkills {
   /** Linked, enabled on the link and enabled globally, in link order. */
   effectiveSkills(agentId: string): Promise<EffectiveSkill[]>;
+}
+
+/** The agent's own attached project documents (agents module). */
+export interface AgentContextDocs {
+  contextPaths(agentId: string, repoId: string): Promise<string[]>;
+}
+
+/** The skills' attached project documents (skills module). */
+export interface SkillContextDocs {
+  contextPathsForSkills(skillIds: readonly string[], repoId: string): Promise<Map<string, string[]>>;
+}
+
+/** Reads the attached documents from the repository's clone (project-context module). */
+export interface ProjectContextReader {
+  readForRun(workspaceId: string, repoId: string, paths: readonly string[]): Promise<ContextRunRead>;
 }
 
 /** Counts tokens of a text (the tokenizer adapter's `count`). */

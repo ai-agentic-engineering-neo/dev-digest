@@ -9,6 +9,7 @@ import { ToastProvider } from "@/lib/toast";
 import agents from "../../messages/en/agents.json";
 import blast from "../../messages/en/blast.json";
 import common from "../../messages/en/common.json";
+import context from "../../messages/en/context.json";
 import conventions from "../../messages/en/conventions.json";
 import intent from "../../messages/en/intent.json";
 import prReview from "../../messages/en/prReview.json";
@@ -16,7 +17,7 @@ import runs from "../../messages/en/runs.json";
 import shell from "../../messages/en/shell.json";
 import skills from "../../messages/en/skills.json";
 
-const MESSAGES = { agents, blast, common, conventions, intent, prReview, runs, shell, skills };
+const MESSAGES = { agents, blast, common, context, conventions, intent, prReview, runs, shell, skills };
 
 /** Render inside the app's providers; `rerender(ui)` keeps them (and the query cache). */
 export function renderWithProviders(ui: React.ReactElement) {

@@ -27,14 +27,16 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
-  SKILLS["/skills"] --> SKILL["/skills/:id<br/>config · preview · versions"]
+  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
+  SKILLS["/skills"] --> SKILL["/skills/:id<br/>config · preview · versions · context"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments · /pulls/:id/intent · /pulls/:id/blast · /pulls/:id/prior<br/>POST /pulls/:id/review · /pulls/:id/intent/recompute · /findings/:id/(accept|dismiss)"| API
-  AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
-  SKILLS -->|"/skills · /skills/:id · /versions · /import(/preview)"| API
+  AGENTS -->|"/agents · /agents/:id · /agents/:id/skills · /agents/:id/context"| API
+  SKILLS -->|"/skills · /skills/:id · /versions · /import(/preview) · /skills/:id/context"| API
+  AGENT -->|"/repos/:id/context · /repos/:id/context/file"| API
+  SKILL -->|"/repos/:id/context · /repos/:id/context/file"| API
   SETTINGS -->|"/settings · /providers"| API
 ```
 
@@ -49,6 +51,18 @@ hide only when both lists are empty), risk-area chips from `_components/RiskArea
 (label visible, kind and paths in the `title`; no heading when `risk_areas` is
 empty), the stale notice, a collapsed "Sources (N)" list, and the footer with
 Recompute. Risk areas are hints, never findings. The run trace drawer shows the intent step of each run.
+
+The agent editor and the skill detail each have a Context tab (`?tab=context`)
+that renders one shared component, `ContextDocsPanel` in
+`src/components/context-docs/`. It works on the active repository
+(`useActiveRepo`; with none it links to `/onboarding`). It shows the repository's
+documents from `GET /repos/:id/context` with a file preview
+(`GET /repos/:id/context/file`, rendered through `Markdown`), the ordered list the
+owner attaches (saved with `PUT …/context?repoId=`, optimistic and restored on
+error), the documents an agent inherits from its skills, and an estimated token
+total. Hooks are in `src/lib/hooks/context.ts`; reordering helpers `moveItem` and
+`canMove` are in `src/lib/list-order.ts`. The run trace drawer lists each
+document of `specs_read` with its tokens and status, and the clone commit.
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated

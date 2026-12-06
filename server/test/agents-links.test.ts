@@ -34,6 +34,9 @@ function agentsSetup(initial: LinkSpec[]) {
       summaries: async (_ws, ids) =>
         ids.map((id) => ({ id, name: `name-${id}`, type: 'custom' as const, enabled: id !== 's2' })),
     },
+    context: {} as never,
+    contextListing: async () => new Set(),
+    inherited: async () => [],
   });
   return { service, writes };
 }
@@ -72,6 +75,8 @@ describe('SkillsService.effectiveSkills', () => {
       tokens: { count: () => 0 },
       archive: { list: () => [], inflate: () => new Uint8Array() },
       frontmatter: { parse: () => ({}) },
+      context: {} as never,
+      contextListing: async () => new Set(),
     });
     expect((await service.effectiveSkills('agent-1')).map((s) => s.id)).toEqual(['c', 'a']);
   });

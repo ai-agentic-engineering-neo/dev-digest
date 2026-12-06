@@ -1,0 +1,87 @@
+import type { CSSProperties } from "react";
+
+/** Styles for the Context panel. */
+export const s = {
+  wrap: { maxWidth: 900 } satisfies CSSProperties,
+  header: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    flexWrap: "wrap",
+  } satisfies CSSProperties,
+  h2: { fontSize: 18, fontWeight: 700, margin: 0 } satisfies CSSProperties,
+  filter: {
+    marginLeft: "auto",
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    padding: "7px 10px",
+    borderRadius: 7,
+    border: "1px solid var(--border)",
+    background: "var(--bg-surface)",
+    width: 260,
+  } satisfies CSSProperties,
+  filterIcon: { color: "var(--text-muted)" } satisfies CSSProperties,
+  filterInput: {
+    flex: 1,
+    fontSize: 13,
+    background: "transparent",
+    border: "none",
+    outline: "none",
+    color: "var(--text-primary)",
+  } satisfies CSSProperties,
+  note: {
+    fontSize: 13,
+    color: "var(--text-muted)",
+    margin: "12px 0",
+  } satisfies CSSProperties,
+  list: {
+    listStyle: "none",
+    margin: 0,
+    padding: 0,
+    display: "flex",
+    flexDirection: "column",
+    gap: 8,
+  } satisfies CSSProperties,
+  muted: {
+    fontSize: 13,
+    color: "var(--text-muted)",
+    padding: "8px 0",
+  } satisfies CSSProperties,
+  error: {
+    fontSize: 13,
+    color: "var(--danger)",
+    margin: "8px 0",
+  } satisfies CSSProperties,
+  footer: {
+    marginTop: 16,
+    paddingTop: 12,
+    borderTop: "1px solid var(--border)",
+    display: "flex",
+    flexDirection: "column",
+    gap: 8,
+  } satisfies CSSProperties,
+  total: {
+    fontSize: 13,
+    color: "var(--text-secondary)",
+  } satisfies CSSProperties,
+  serialize: { marginTop: 12 } satisfies CSSProperties,
+  serializeLabel: {
+    fontSize: 12,
+    fontWeight: 600,
+    color: "var(--text-muted)",
+    marginBottom: 6,
+  } satisfies CSSProperties,
+  serializePre: {
+    margin: 0,
+    padding: 12,
+    fontSize: 12,
+    borderRadius: 8,
+    border: "1px solid var(--border)",
+    background: "var(--bg-surface)",
+    color: "var(--text-secondary)",
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+  } satisfies CSSProperties,
+  link: { color: "var(--accent-text)", fontSize: 13 } satisfies CSSProperties,
+} as const;

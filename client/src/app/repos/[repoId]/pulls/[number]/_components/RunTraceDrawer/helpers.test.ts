@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { RunIntentTrace } from "@devdigest/shared";
-import { intentTraceSummary } from "./helpers";
+import { intentTraceSummary, shortCommit, specReadRows } from "./helpers";
 
 const base: RunIntentTrace = { status: "used", cached: false, tokens_in: 1200, tokens_out: 180, sources_used: [] };
 
@@ -38,5 +38,22 @@ describe("intentTraceSummary", () => {
       confidence: null,
       values: {},
     });
+  });
+});
+
+describe("specReadRows", () => {
+  it("keeps tokens and status of an object entry", () => {
+    expect(specReadRows([{ path: "docs/a.md", source: "agent", tokens: 42, status: "over_budget" }])).toEqual([
+      { path: "docs/a.md", tokens: 42, status: "over_budget" },
+    ]);
+  });
+  it("turns a legacy string into a row without tokens or status", () => {
+    expect(specReadRows(["docs/old.md"])).toEqual([{ path: "docs/old.md", tokens: null, status: null }]);
+  });
+});
+
+describe("shortCommit", () => {
+  it("keeps the first 7 characters", () => {
+    expect(shortCommit("abc1234def")).toBe("abc1234");
   });
 });

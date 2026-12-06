@@ -290,7 +290,7 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
         additions: f.additions ?? 0,
         deletions: f.deletions ?? 0,
       }));
-      const latestFindings = (reviews[0]?.findings ?? []).map((f) => ({
+      const latestFindings = reviews.flatMap((r) => r.findings).map((f) => ({
         file: f.file,
         start_line: f.start_line,
       }));

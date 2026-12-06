@@ -1,3 +1,1 @@
-export { classifyFile } from './classifier.js';
-export { buildSmartDiff } from './service.js';
-export { roleLabel } from './example.js';
+export { roleLabel, totalFindings, findingsCoverage, runDiagnostic } from './example.js';

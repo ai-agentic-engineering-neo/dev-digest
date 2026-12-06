@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { LLMProvider, StructuredResult } from '@devdigest/shared';
+import type { LlmCall, LLMProvider, StructuredResult } from '@devdigest/shared';
 import { MockLLMProvider, MockGitClient } from '../../server/src/adapters/mocks.js';
 import { reviewPullRequest } from '../src/index.js';
 
@@ -134,5 +134,46 @@ describe('reviewPullRequest (engine)', () => {
     await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm: recorder, sessionId: 'sess-abc' });
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((s) => s === 'sess-abc')).toBe(true);
+  });
+  it('labels every model call attempt with its chunk and logs one line per attempt', async () => {
+    // A provider that needed a repair retry: attempt 1 failed the schema, attempt 2 passed.
+    const recorder: LLMProvider = {
+      id: 'openrouter',
+      async completeStructured<T>(req): Promise<StructuredResult<T>> {
+        const base = { finish_reason: 'stop', tokens_in: 10, tokens_out: 5, reasoning_tokens: null, reasoning_hidden: false };
+        req.onAttempt?.({ ...base, attempt: 1, generation_id: 'gen-1', reasoning: 'first thought', parsed: false });
+        req.onAttempt?.({ ...base, attempt: 2, generation_id: 'gen-2', reasoning: null, parsed: true });
+        return { data: fixture as unknown as T, model: req.model, tokensIn: 20, tokensOut: 10, costUsd: 0, raw: '', attempts: 2 };
+      },
+      async listModels() {
+        return [];
+      },
+      async complete() {
+        throw new Error('not used');
+      },
+      async embed() {
+        return [];
+      },
+    };
+    const diff = await new MockGitClient().diff();
+    const calls: LlmCall[] = [];
+    const events: string[] = [];
+    await reviewPullRequest({
+      systemPrompt: 's',
+      model: 'm',
+      diff,
+      llm: recorder,
+      onLlmCall: (c) => calls.push(c),
+      onEvent: (e) => events.push(e.msg),
+    });
+    expect(calls.map((c) => [c.chunk, c.attempt, c.generation_id, c.reasoning])).toEqual([
+      ['all files', 1, 'gen-1', 'first thought'],
+      ['all files', 2, 'gen-2', null],
+    ]);
+    const lines = events.filter((m) => m.startsWith('Model call'));
+    expect(lines).toEqual([
+      'Model call all files #1: finish=stop, 10→5 tok, reasoning 13 chars, failed schema',
+      'Model call all files #2: finish=stop, 10→5 tok, no reasoning',
+    ]);
   });
 });

@@ -35,9 +35,9 @@ export function OverviewTab({ prId, prBody, repoId, repoFullName, headSha, onOpe
   const briefShown = !!usePrBrief(prId).data?.brief;
   return (
     <>
+      {prId && <PrBriefCard prId={prId} onOpenFile={openBriefFile} />}
       {prId && (
         <div style={s.cards}>
-          <PrBriefCard prId={prId} onOpenFile={openBriefFile} />
           <IntentCard prId={prId} hideRiskAreas={briefShown} />
           <BlastRadiusCard prId={prId} repoId={repoId} repoFullName={repoFullName} headSha={headSha} />
         </div>

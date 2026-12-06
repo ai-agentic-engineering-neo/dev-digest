@@ -9,7 +9,6 @@
  */
 import { Intent, type IntentExtractionTrace } from '@devdigest/shared';
 import type { Provider } from '@devdigest/shared';
-import { extractJson } from '@devdigest/reviewer-core';
 import { loadPromptTemplate } from '../../platform/prompts.js';
 import type { Container } from '../../platform/container.js';
 import type { RunLogger } from '../../platform/run-logger.js';
@@ -71,10 +70,14 @@ export class IntentExtractor {
       // Load + render the system prompt template (cached after first call)
       const systemPrompt = await getPromptTemplate();
 
-      // Resolve LLM provider and call the completion API
+      // Structured output — works across OpenAI, Anthropic, and OpenRouter.
+      // The provider enforces the Zod schema (json_schema or forced tool-use) and
+      // handles parse-with-repair internally, so we don't manually parse JSON.
       const llm = await container.llm(provider);
-      const result = await llm.complete({
+      const result = await llm.completeStructured({
         model,
+        schema: Intent,
+        schemaName: 'pr_intent',
         maxTokens: 1024,
         messages: [
           { role: 'system', content: systemPrompt },
@@ -82,12 +85,35 @@ export class IntentExtractor {
         ],
       });
 
-      rawText = result.text;
+      rawText = result.raw;
       tokensIn = result.tokensIn;
       tokensOut = result.tokensOut;
       costUsd = result.costUsd;
+
+      runLog.tool('intent.extracted', {
+        tokens_in: tokensIn,
+        tokens_out: tokensOut,
+        cost_usd: costUsd,
+        confidence: result.data.confidence,
+      });
+
+      return {
+        intent: result.data,
+        trace: {
+          model,
+          tokens_in: tokensIn,
+          tokens_out: tokensOut,
+          cost_usd: costUsd,
+          parsed: true,
+          raw_output: rawText,
+          prompt_components: input.prompt_components,
+          sources_used: input.sources_used,
+          cache: meta.cache,
+        },
+      };
     } catch (err) {
-      // LLM call failed — log and return a null intent (review continues without it)
+      // LLM call or structured-output repair-loop failed — log and return null intent.
+      // The provider exhausts internal retries before throwing.
       const msg = (err as Error).message;
       runLog.error(`intent.extracting failed — LLM error: ${msg}`);
       return {
@@ -99,55 +125,12 @@ export class IntentExtractor {
           cost_usd: costUsd,
           parsed: false,
           validation_errors: [`LLM error: ${msg}`],
+          raw_output: rawText,
           prompt_components: input.prompt_components,
           sources_used: input.sources_used,
           cache: meta.cache,
         },
       };
     }
-
-    // Parse JSON from the raw LLM output
-    let parsed: import('@devdigest/shared').Intent | null = null;
-    let validationErrors: string[] | undefined;
-
-    try {
-      const jsonText = extractJson(rawText);
-      const parseResult = Intent.safeParse(JSON.parse(jsonText));
-      if (parseResult.success) {
-        parsed = parseResult.data;
-      } else {
-        validationErrors = parseResult.error.issues.map(
-          (i) => `${i.path.join('.')}: ${i.message}`,
-        );
-      }
-    } catch (err) {
-      validationErrors = [`JSON parse error: ${(err as Error).message}`];
-    }
-
-    if (parsed) {
-      runLog.tool('intent.extracted', {
-        tokens_in: tokensIn,
-        tokens_out: tokensOut,
-        cost_usd: costUsd,
-        confidence: parsed.confidence,
-      });
-    } else {
-      runLog.error(`intent.extracted — parse failed: ${validationErrors?.join('; ')}`);
-    }
-
-    const trace: IntentExtractionTrace = {
-      model,
-      tokens_in: tokensIn,
-      tokens_out: tokensOut,
-      cost_usd: costUsd,
-      parsed: parsed !== null,
-      ...(validationErrors ? { validation_errors: validationErrors } : {}),
-      raw_output: rawText,
-      prompt_components: input.prompt_components,
-      sources_used: input.sources_used,
-      cache: meta.cache,
-    };
-
-    return { intent: parsed, trace };
   }
 }

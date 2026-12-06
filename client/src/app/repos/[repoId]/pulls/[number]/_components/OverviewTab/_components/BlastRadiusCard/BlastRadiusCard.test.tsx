@@ -350,3 +350,118 @@ describe("BlastRadiusCard: step B", () => {
     15000,
   );
 });
+
+/* Step C of the plan (AC-C1, AC-C2, AC-C4, AC-C6, AC-C11): the Tree / Graph switch, the full-screen
+   dialog, the caller name beside file:line, and the Prior PRs section below the card.
+   New texts are the ones of the plan (blast.json, step 9): view.label, view.fullscreen. */
+describe("BlastRadiusCard: step C", () => {
+  const HISTORY = "GET /pulls/p1/history";
+  const TREE = blastMessages.view.tree;
+  const GRAPH = blastMessages.view.graph;
+  const GRAPH_LABEL = blastMessages.graph.ariaLabel;
+  const routes = () => ({ [GET]: () => ok(BLAST), [HISTORY]: () => ({ body: { history: [] } }) });
+
+  it("starts on Tree with aria-pressed, and switches to Graph without another request (AC-C1, AC-C2)", async () => {
+    const http = mockApi(routes());
+    renderWithProviders(<Card />);
+
+    const group = await screen.findByRole("group", { name: "View" });
+    const tree = within(group).getByRole("button", { name: TREE });
+    const graph = within(group).getByRole("button", { name: GRAPH });
+    expect(tree).toHaveAttribute("aria-pressed", "true");
+    expect(graph).toHaveAttribute("aria-pressed", "false");
+    // The tree is as in step B: symbol toggles, no svg.
+    expect(screen.getByRole("button", { name: /helper/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.queryByRole("img", { name: GRAPH_LABEL })).not.toBeInTheDocument();
+
+    fireEvent.click(graph);
+
+    expect(graph).toHaveAttribute("aria-pressed", "true");
+    expect(tree).toHaveAttribute("aria-pressed", "false");
+    const svg = screen.getByRole("img", { name: GRAPH_LABEL });
+    for (const heading of ["Changed", "Callers", "Endpoints", "Crons"]) {
+      expect(within(svg.parentElement as HTMLElement).getByText(heading)).toBeInTheDocument();
+    }
+    // The graph is built from the loaded answer: still one /blast request.
+    expect(http.sent("GET", "/pulls/p1/blast")).toHaveLength(1);
+
+    fireEvent.click(tree);
+
+    expect(tree).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("img", { name: GRAPH_LABEL })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /helper/ })).toBeInTheDocument();
+    expect(http.sent("GET", "/pulls/p1/blast")).toHaveLength(1);
+  });
+
+  it("opens the graph in a dialog from Full screen and closes it with X and with Escape (AC-C4)", async () => {
+    mockApi(routes());
+    renderWithProviders(<Card />);
+
+    await screen.findByRole("group", { name: "View" });
+    // Full screen belongs to the Graph view.
+    expect(screen.queryByRole("button", { name: "Full screen" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: GRAPH }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
+    let dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("img", { name: GRAPH_LABEL })).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
+    dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("img", { name: GRAPH_LABEL })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    // The inline graph stays.
+    expect(screen.getByRole("img", { name: GRAPH_LABEL })).toBeInTheDocument();
+  });
+
+  it("shows the caller name right beside file:line in the tree (AC-C6)", async () => {
+    mockApi(routes());
+    renderWithProviders(<Card />);
+
+    const link = await screen.findByRole("link", { name: /src\/a\.ts:12/ });
+    const row = screen.getAllByRole("listitem").find((li) => li.contains(link));
+    expect(row?.textContent?.replace(/\s+/g, " ").trim()).toMatch(/src\/a\.ts:12\s*runA$/);
+  });
+
+  it("shows Prior PRs collapsed at the bottom of the card, also when the blast failed (AC-C11)", async () => {
+    mockApi({
+      [GET]: () => ({ status: 500, body: { error: { code: "internal", message: "Index is gone" } } }),
+      [HISTORY]: () => ({ body: { history: [] } }),
+    });
+    renderWithProviders(<Card />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Index is gone");
+    const header = screen.getByRole("button", { name: /Prior PRs touching these files/ });
+    expect(header).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("reads the history once for the card and shows the count in the collapsed header (AC-C11)", async () => {
+    const http = mockApi({
+      [GET]: () => ok(BLAST),
+      [HISTORY]: () => ({
+        body: {
+          history: [
+            {
+              pr_number: 3,
+              title: "Fix",
+              merged_at: "2026-03-01T10:00:00Z",
+              author: "alice",
+              files_overlap: ["src/a.ts"],
+              notes: "",
+            },
+          ],
+        },
+      }),
+    });
+    renderWithProviders(<Card />);
+
+    const header = await screen.findByRole("button", { name: /Prior PRs touching these files/ });
+    await waitFor(() => expect(within(header).getByText("1")).toBeInTheDocument());
+    expect(http.sent("GET", "/pulls/p1/history")).toHaveLength(1);
+    expect(http.sent("GET", "/pulls/p1/blast")).toHaveLength(1);
+  });
+});

@@ -1,5 +1,6 @@
-import type { BlastRadius } from '@devdigest/shared';
+import type { BlastRadius, PrHistory } from '@devdigest/shared';
 import type { BlastMap } from '../domain/blast-map.js';
+import type { PriorPull } from '../domain/prior-pulls.js';
 
 export function toBlastDto(map: BlastMap): BlastRadius {
   return {
@@ -15,5 +16,19 @@ export function toBlastDto(map: BlastMap): BlastRadius {
     degraded: map.degraded,
     ...(map.reason ? { reason: map.reason } : {}),
     ...(map.indexedSha !== undefined ? { indexed_sha: map.indexedSha } : {}),
+  };
+}
+
+/** `notes` is for an LLM summary; this route has none. */
+export function toPrHistoryDto(pulls: PriorPull[]): PrHistory {
+  return {
+    history: pulls.map((p) => ({
+      pr_number: p.number,
+      title: p.title,
+      merged_at: p.mergedAt,
+      author: p.author,
+      files_overlap: p.filesOverlap,
+      notes: '',
+    })),
   };
 }

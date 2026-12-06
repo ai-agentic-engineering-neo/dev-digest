@@ -5,11 +5,14 @@
 
 import React, { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Badge, Button, Card, Icon, SectionLabel, Skeleton } from "@devdigest/ui";
-import type { BlastRadius, DownstreamImpact } from "@devdigest/shared";
+import { Badge, Button, Card, Icon, Modal, SectionLabel, Skeleton, type IconName } from "@devdigest/ui";
+import type { BlastRadius } from "@devdigest/shared";
 import { usePrBlastRadius } from "@/lib/hooks/blast";
 import { useReindexBlast } from "./hooks/useReindexBlast";
 import { STAT_ICONS, blastStats, callerHref, isDegradedReason, linkSha } from "./helpers";
+import { BlastGraph } from "./_components/BlastGraph";
+import { BlastTree } from "./_components/BlastTree";
+import { PriorPrs } from "./_components/PriorPrs";
 import { s } from "./styles";
 
 interface BlastRadiusCardProps {
@@ -29,6 +32,13 @@ const STAT_COLORS = {
   endpoints: "var(--accent-text)",
   crons: "var(--warn)",
 } as const;
+
+type BlastView = "tree" | "graph";
+
+const VIEWS = [
+  { key: "tree", icon: "Menu" },
+  { key: "graph", icon: "Workflow" },
+] as const satisfies readonly { key: BlastView; icon: IconName }[];
 
 export function BlastRadiusCard({ prId, repoId, prUpdatedAt, repoFullName, headSha }: BlastRadiusCardProps) {
   const t = useTranslations("blast");
@@ -61,6 +71,7 @@ export function BlastRadiusCard({ prId, repoId, prUpdatedAt, repoFullName, headS
             <Skeleton height={48} />
           </div>
         )}
+        <PriorPrs prId={prId} prUpdatedAt={prUpdatedAt} repoFullName={repoFullName} />
       </Card>
     </section>
   );
@@ -82,14 +93,8 @@ function BlastContent({
   const t = useTranslations("blast");
   const stats = blastStats(blast);
   const sha = linkSha(blast, headSha);
-  // Only the first symbol starts open: it has the highest rank.
-  const [open, setOpen] = useState<Set<string>>(() => new Set(blast.downstream.slice(0, 1).map((g) => g.symbol)));
-  const toggle = (symbol: string) =>
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(symbol)) next.add(symbol);
-      return next;
-    });
+  const [view, setView] = useState<BlastView>("tree");
+  const [fullscreen, setFullscreen] = useState(false);
   const tiles = [
     { key: "symbols", value: stats.symbols },
     { key: "callers", value: stats.callers },
@@ -118,23 +123,37 @@ function BlastContent({
 
       <span style={s.summary}>{blast.summary}</span>
 
-      {blast.downstream.length === 0 ? (
-        <span style={s.note}>
-          {stats.symbols === 0 ? t("noSymbols") : t("noDownstream", { count: stats.symbols })}
-        </span>
-      ) : (
-        <div style={s.groups}>
-          {blast.downstream.map((group) => (
-            <SymbolGroup
-              key={group.symbol}
-              group={group}
-              open={open.has(group.symbol)}
-              onToggle={() => toggle(group.symbol)}
-              repoFullName={repoFullName}
-              sha={sha}
-            />
+      <div style={s.viewBar}>
+        <div role="group" aria-label={t("view.label")} style={s.viewSwitch}>
+          {VIEWS.map(({ key, icon }) => (
+            <Button
+              key={key}
+              size="sm"
+              icon={icon}
+              kind={view === key ? "primary" : "secondary"}
+              aria-pressed={view === key}
+              onClick={() => setView(key)}
+            >
+              {t(`view.${key}`)}
+            </Button>
           ))}
         </div>
+        {view === "graph" && blast.downstream.length > 0 && (
+          <Button size="sm" onClick={() => setFullscreen(true)}>
+            {t("view.fullscreen")}
+          </Button>
+        )}
+      </div>
+
+      {view === "tree" ? (
+        <BlastTree blast={blast} repoFullName={repoFullName} sha={sha} />
+      ) : (
+        <BlastGraph blast={blast} repoFullName={repoFullName} sha={sha} />
+      )}
+      {fullscreen && (
+        <Modal width={1200} title={t("graph.title")} onClose={() => setFullscreen(false)}>
+          <BlastGraph blast={blast} repoFullName={repoFullName} sha={sha} />
+        </Modal>
       )}
     </div>
   );
@@ -169,79 +188,5 @@ function ReindexButton({ repoId, prId }: { repoId: string; prId: string | null }
     <Button size="sm" icon="RefreshCw" loading={running} disabled={running} onClick={start}>
       {t("degraded.reindex")}
     </Button>
-  );
-}
-
-function SymbolGroup({
-  group,
-  open,
-  onToggle,
-  repoFullName,
-  sha,
-}: {
-  group: DownstreamImpact;
-  open: boolean;
-  onToggle: () => void;
-  repoFullName: string | null;
-  sha: string;
-}) {
-  const t = useTranslations("blast");
-  const Chevron = open ? Icon.ChevronDown : Icon.ChevronRight;
-  return (
-    <div style={s.group}>
-      <h4 style={s.symbol}>
-        <button type="button" aria-expanded={open} onClick={onToggle} style={s.symbolToggle}>
-          <Chevron size={14} aria-hidden="true" />
-          <span>{group.symbol}</span>
-          <span style={s.callerCount}>{t("callerCount", { count: group.callers.length })}</span>
-        </button>
-      </h4>
-      {open && (
-        <>
-          <ul style={s.callers}>
-            {group.callers.map((caller) => {
-              const label = t("callerLink", { file: caller.file, line: caller.line });
-              const href = callerHref(repoFullName, sha, caller);
-              return (
-                <li key={`${caller.file}:${caller.line}`} style={s.caller}>
-                  {href ? (
-                    <a href={href} target="_blank" rel="noopener noreferrer" style={s.callerLink}>
-                      {label}
-                    </a>
-                  ) : (
-                    <span>{label}</span>
-                  )}
-                  <span style={s.callerName}>{caller.name}</span>
-                </li>
-              );
-            })}
-          </ul>
-          <ChipGroup
-            label={t("endpoints")}
-            items={group.endpoints_affected}
-            color="var(--accent-text)"
-            bg="var(--accent-bg)"
-          />
-          <ChipGroup label={t("crons")} items={group.crons_affected} color="var(--warn)" bg="var(--warn-bg)" />
-        </>
-      )}
-    </div>
-  );
-}
-
-/** A labelled row of chips (endpoints or cron jobs); nothing when the list is empty. */
-function ChipGroup({ label, items, color, bg }: { label: string; items: string[]; color: string; bg: string }) {
-  if (items.length === 0) return null;
-  return (
-    <div role="group" aria-label={label} style={s.chipGroup}>
-      <span style={s.chipCaption}>{label}</span>
-      <div style={s.chips}>
-        {items.map((item) => (
-          <Badge key={item} color={color} bg={bg}>
-            {item}
-          </Badge>
-        ))}
-      </div>
-    </div>
   );
 }

@@ -1,0 +1,37 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  root: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 10,
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: "var(--border)",
+  } satisfies CSSProperties,
+  toggle: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    width: "100%",
+    padding: 0,
+    background: "transparent",
+    borderWidth: 0,
+    cursor: "pointer",
+    textAlign: "left",
+    fontSize: 13,
+    fontWeight: 600,
+    color: "var(--text-primary)",
+  } satisfies CSSProperties,
+  status: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10, fontSize: 13 } satisfies CSSProperties,
+  note: { fontSize: 13, color: "var(--text-secondary)" } satisfies CSSProperties,
+  list: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 12 } satisfies CSSProperties,
+  item: { display: "flex", flexDirection: "column", gap: 4, fontSize: 13, overflowWrap: "anywhere" } satisfies CSSProperties,
+  link: { color: "var(--accent-text)", textDecoration: "underline", fontWeight: 600 } satisfies CSSProperties,
+  title: { fontWeight: 600, color: "var(--text-primary)" } satisfies CSSProperties,
+  meta: { fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
+  files: { display: "flex", flexWrap: "wrap", gap: 6 } satisfies CSSProperties,
+  file: { fontFamily: "var(--font-mono, monospace)", fontSize: 12, color: "var(--text-secondary)" } satisfies CSSProperties,
+} as const;

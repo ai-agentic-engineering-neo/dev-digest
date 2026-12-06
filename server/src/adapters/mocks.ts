@@ -17,6 +17,7 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  FilePullHistory,
   GitClient,
   CloneOptions,
   UnifiedDiff,
@@ -138,13 +139,16 @@ export interface MockGitHubOptions {
   issues?: Record<string, IssueMeta>;
   /** Repositories (`owner/name`) that are public; all others are private. */
   publicRepos?: string[];
+  /** PR history per path for listPullsTouchingFiles; a path without a key has none. */
+  history?: Record<string, FilePullHistory['pulls']>;
 }
 
 /** One recorded read of linked content. */
 export type MockGitHubRead =
   | { method: 'getIssue'; repo: string; number: number }
   | { method: 'getFileAtRef'; repo: string; path: string; ref: string }
-  | { method: 'isRepoPublic'; repo: string };
+  | { method: 'isRepoPublic'; repo: string }
+  | { method: 'listPullsTouchingFiles'; repo: string; ref: string; paths: string[] };
 
 export class MockGitHubClient implements GitHubClient {
   public posted: { n: number; review: GitHubReviewPayload }[] = [];
@@ -259,6 +263,16 @@ export class MockGitHubClient implements GitHubClient {
     const issue = this.opts.issues[`${name}#${n}`];
     if (!issue) throw Object.assign(new Error('Not Found'), { status: 404 });
     return issue;
+  }
+
+  async listPullsTouchingFiles(
+    repo: RepoRef,
+    ref: string,
+    paths: string[],
+    _perFile: number,
+  ): Promise<FilePullHistory[]> {
+    this.reads.push({ method: 'listPullsTouchingFiles', repo: `${repo.owner}/${repo.name}`, ref, paths });
+    return paths.map((path) => ({ path, pulls: this.opts.history?.[path] ?? [] }));
   }
 
   async getFileAtRef(

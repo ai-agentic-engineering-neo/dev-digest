@@ -74,7 +74,12 @@ export function composeModules(
     llm: (provider) => container.llm(provider),
     logger,
   });
-  const blast = createBlastModule({ db: container.db, repoIntel: repoIntel.facade, logger });
+  const blast = createBlastModule({
+    db: container.db,
+    repoIntel: repoIntel.facade,
+    github: () => container.github(),
+    logger,
+  });
   const reviews = createReviewsModule({
     runtime: container,
     agents: agents.facade,

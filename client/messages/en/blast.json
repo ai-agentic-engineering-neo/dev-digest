@@ -7,13 +7,22 @@
   },
   "view": {
     "tree": "tree",
-    "graph": "graph"
+    "graph": "graph",
+    "label": "View",
+    "fullscreen": "Full screen"
   },
   "callerCount": "{count, plural, one {# caller} other {# callers}}",
   "noDownstream": "{count} changed symbol(s), no downstream callers found.",
   "graph": {
     "empty": "No downstream callers to graph.",
-    "ariaLabel": "Blast radius graph"
+    "ariaLabel": "Blast radius graph",
+    "title": "Blast radius graph",
+    "column": {
+      "changed": "Changed",
+      "callers": "Callers",
+      "endpoints": "Endpoints",
+      "crons": "Crons"
+    }
   },
   "title": "Blast radius",
   "loading": "Reading the code index",
@@ -33,5 +42,15 @@
       "repo_too_large": "The repository is too large to index fully, so callers may be missing.",
       "no_data": "No index data was found for this PR, so callers may be missing."
     }
+  },
+  "prior": {
+    "title": "Prior PRs touching these files",
+    "loading": "Reading PR history from GitHub",
+    "empty": "No merged PRs touched these files.",
+    "noToken": "Connect a GitHub token in Settings to see prior PRs.",
+    "unavailable": "Could not read PR history from GitHub.",
+    "retry": "Retry",
+    "meta": "{author} · merged {date}",
+    "overlap": "{count, plural, one {# file} other {# files}} in common"
   }
 }

@@ -2,6 +2,7 @@ import { z, type ZodType, type ZodTypeDef } from 'zod';
 import { HTTP_TIMEOUT_MS } from './config.js';
 import {
   AgentSchema,
+  BlastSchema,
   ConventionListSchema,
   PrMetaSchema,
   RepoSchema,
@@ -9,6 +10,7 @@ import {
   RunSummarySchema,
   StartReviewSchema,
   type ApiAgent,
+  type ApiBlast,
   type ApiConventionList,
   type ApiPrMeta,
   type ApiRepo,
@@ -123,6 +125,11 @@ export class DevDigestApi {
   /** Opening a PR fills its files and diff on the server side. */
   async getPull(prId: string): Promise<void> {
     await this.request('GET', `/pulls/${prId}`, z.unknown());
+  }
+
+  /** Blast radius of a PR; the API reads the PR's stored files, so call `getPull` first. */
+  getBlast(prId: string): Promise<ApiBlast> {
+    return this.request('GET', `/pulls/${prId}/blast`, BlastSchema);
   }
 
   async startReview(prId: string, agentId: string): Promise<string> {

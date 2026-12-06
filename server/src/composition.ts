@@ -12,6 +12,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { Container } from './platform/container.js';
 import type { Logger } from './kernel/ports.js';
 import { createConventionsModule } from './modules/conventions/index.js';
+import { createBlastModule } from './modules/blast/index.js';
 import { createIntentModule } from './modules/intent/index.js';
 import { createSettingsModule } from './modules/settings/index.js';
 import { createSkillsModule } from './modules/skills/index.js';
@@ -25,7 +26,7 @@ import { createRepoIntelModule, type RepoIntel } from './modules/repo-intel/inde
 
 /** Module-level test doubles (adapter doubles live in `ContainerOverrides`). */
 export interface ModuleOverrides {
-  /** Replaces the repo-intel read facade (reviews + `/index-state`); jobs stay real. */
+  /** Replaces the repo-intel read facade (reviews, blast + `/index-state`); jobs stay real. */
   repoIntel?: RepoIntel;
 }
 
@@ -73,6 +74,7 @@ export function composeModules(
     llm: (provider) => container.llm(provider),
     logger,
   });
+  const blast = createBlastModule({ db: container.db, repoIntel: repoIntel.facade, logger });
   const reviews = createReviewsModule({
     runtime: container,
     agents: agents.facade,
@@ -95,6 +97,7 @@ export function composeModules(
       reviews.routes,
       intent.routes,
       repoIntel.routes,
+      blast.routes,
       conventions.routes,
     ],
     registerJobs() {

@@ -2,7 +2,7 @@
 
 A local stdio [MCP](https://modelcontextprotocol.io) server for DevDigest. It lets an MCP client
 (Claude Code, MCP Inspector) run your DevDigest reviewer agents on a pull request and read their
-findings, a repo's accepted conventions and (later) a PR's blast radius.
+findings, a repo's accepted conventions and a PR's blast radius.
 
 It is a thin adapter over the DevDigest Fastify API (`http://localhost:3001`). It calls the API over
 HTTP only and imports nothing from `server/src`, `vendor/shared` or `reviewer-core`. Nothing outside
@@ -108,11 +108,11 @@ claude mcp add --scope local devdigest -- node /absolute/path/to/dev-digest/mcp-
 | `run_agent_on_pr` | Starts one agent on a PR (paid LLM run), waits, returns `RunResult`. If the wait ends first: `status: "running"` plus `run_id`. | `repo`, `pr`, `agent`, `wait_seconds?` (5-110, default 100) | writes, not idempotent, open world |
 | `get_findings` | Compact verdict and findings of a finished review, same `RunResult` shape. | `repo`, `pr`, `agent?`, `run_id?`, `severity_min?`, `limit?` (1-50, default 20) | read-only |
 | `get_conventions` | Accepted house conventions of a repo with `path:start-end` evidence. | `repo`, `include_pending?`, `limit?` | read-only |
-| `get_blast_radius` | Stub: validates `repo` and `pr`, then answers "not implemented". | `repo`, `pr` | read-only |
+| `get_blast_radius` | Blast radius of a PR from the prebuilt code index (no LLM): changed symbols, `downstream[]` with callers (`file:line`), endpoints and cron jobs, plus `summary`, `degraded`, `reason`, `indexed_sha`. Same data as the Blast radius block on the PR Overview (`GET /pulls/:id/blast`). | `repo`, `pr` | read-only |
 
 `repo` is `owner/name` as imported in DevDigest, `pr` is the PR number, `agent` is a name
 (case-insensitive) or an id from `list_agents`. Every tool replies with `structuredContent` and the same
-JSON as text. Four tools declare an `outputSchema`; `get_blast_radius` does not until its API exists.
+JSON as text. Every tool declares an `outputSchema`.
 
 Errors come back with `isError: true` and a text with the next step: an unknown repo lists the imported
 repos, an unknown PR lists known numbers, an unknown agent lists agent names, an unreachable API gives the
@@ -129,7 +129,7 @@ start command, a 429 says to wait a minute, a failed run gives its `run_id` and 
 - Polling every 4 s of `GET /pulls/:id/runs`, no SSE and no MCP Tasks.
 - `run_agent_on_pr` also runs a disabled agent, because the API allows it; `list_agents` shows `enabled`.
 - Built on SDK 1.x (`@modelcontextprotocol/sdk`), not the v2 line; plan an upgrade when 1.x support ends.
-- `get_blast_radius` waits for the server route `GET /pulls/:id/blast`; the single seam is `fetchBlast`.
+- `get_blast_radius` opens the PR first (`GET /pulls/:id`, best effort), because the server reads the PR's stored files. It returns `downstream` as the API sent it and cuts only `changed_symbols` at 50 (`truncated`). A `degraded` index adds a `next_step`.
 
 ## GitHub MCP, read-only (lab L8)
 

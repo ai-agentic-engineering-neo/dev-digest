@@ -23,6 +23,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** `EXCLUDED_DIRS` in `constants.ts` contains `'vendor'`; `walkDir` in `pipeline/walk.ts` matches the bare directory name (`EXCLUDED_SET.has(name)`) at every depth, not only the repo root. Both full and incremental (`walkClone`) use it.
 **Do instead:** if vendored code should be indexed, change the match to a root-relative path rule (and bump `INDEXER_VERSION`); otherwise accept it. Do not look for the cause in the parser or `.gitignore`.
 
+### 2026-12-06 — `getBlastRadius` caps callers per symbol and attributes endpoints through importers
+**Where:** `server/src/modules/repo-intel/service.ts:218` (`getBlastRadius`), `server/src/modules/repo-intel/service.ts:319` (`persistentBlast`), `server/test/repo-intel-blast-facade.test.ts`
+**Symptom:** it used to cut the whole caller list at `MAX_CALLERS_PER_SYMBOL` (symbols ranked low lost all callers), return `degraded:false` for a `partial` index, and `no_data` when the flag was off.
+**Cause:** one `slice` over the sorted list; `tryGetIndexState` gives `degraded: undefined` for `partial`; the ripgrep branch hard-coded the reason.
+**Do instead:** keep the cap per `viaSymbol`; `factsByFile[callerFile]` holds facts of the file plus files importing it within `BFS_DEPTH` (reverse `getEdges`); reasons: `flag_off`, `index_partial`, the state's `degradedReason`, else `no_data`. The only consumer is `modules/blast`.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks (ast-grep, dependency-cruiser, graphology, ripgrep): name the package and version. -->
 

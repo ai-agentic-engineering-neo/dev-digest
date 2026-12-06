@@ -3,7 +3,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
 import { DevDigestApi } from '../src/api.js';
 import { createServer } from '../src/server.js';
-import { makeFetchDouble } from './fetch-double.js';
+import { jsonResponse, makeFetchDouble } from './fetch-double.js';
 
 const RUN_ID = '11111111-1111-4111-8111-111111111111';
 
@@ -76,7 +76,7 @@ describe('tools/list contract', () => {
     expect(run?.annotations).toMatchObject({ readOnlyHint: false, openWorldHint: true });
     expect(tools.find((t) => t.name === 'list_agents')?.outputSchema).toBeDefined();
     expect(tools.find((t) => t.name === 'get_findings')?.outputSchema).toBeDefined();
-    expect(tools.find((t) => t.name === 'get_blast_radius')?.outputSchema).toBeUndefined();
+    expect(tools.find((t) => t.name === 'get_blast_radius')?.outputSchema).toBeDefined();
   });
 
   it('exposes server name, version and two-sentence instructions', async () => {
@@ -299,13 +299,74 @@ describe('get_conventions', () => {
   });
 });
 
-describe('get_blast_radius (stub)', () => {
-  it('says not implemented for a known PR', async () => {
-    const { client } = await connect(baseRoutes());
-    const r = await client.callTool({ name: 'get_blast_radius', arguments: { repo: 'acme/api', pr: 3 } });
-    expect(r.isError).toBe(true);
-    expect(text(r)).toContain('not implemented');
-    expect(text(r)).toContain('GET /pulls/p3/blast');
+describe('get_blast_radius', () => {
+  const blast = {
+    changed_symbols: [{ name: 'helper', file: 'src/helpers.ts', kind: 'function' }],
+    downstream: [
+      {
+        symbol: 'helper',
+        callers: [
+          { name: 'runA', file: 'src/a.ts', line: 12 },
+          { name: 'runB', file: 'src/b.ts', line: 20 },
+        ],
+        endpoints_affected: ['GET /x'],
+        crons_affected: ['nightly'],
+      },
+    ],
+    summary: '1 changed symbol · 2 callers · 1 endpoint · 1 cron',
+    degraded: false,
+    indexed_sha: 'abc',
+  };
+  const args = { repo: 'acme/api', pr: 3 };
+
+  it('returns the route body as structuredContent, opening the PR before reading the blast', async () => {
+    const { client, d } = await connect(baseRoutes({ 'GET /pulls/p3/blast': blast }));
+    const r = await client.callTool({ name: 'get_blast_radius', arguments: args });
+    expect(r.isError).toBeFalsy();
+    expect(JSON.parse(text(r))).toEqual(r.structuredContent);
+    expect(r.structuredContent).toMatchObject({
+      repo: 'acme/api',
+      pr: 3,
+      summary: blast.summary,
+      degraded: false,
+      reason: null,
+      indexed_sha: 'abc',
+      downstream: blast.downstream,
+      changed_symbols: blast.changed_symbols,
+      truncated: false,
+      next_step: null,
+    });
+    const paths = d.calls.map((c) => c.path);
+    expect(paths.indexOf('/pulls/p3')).toBeGreaterThan(-1);
+    expect(paths.indexOf('/pulls/p3')).toBeLessThan(paths.indexOf('/pulls/p3/blast'));
+  });
+
+  it('still reads the blast when opening the PR fails', async () => {
+    const { client } = await connect(
+      baseRoutes({ 'GET /pulls/p3': jsonResponse({ error: { code: 'x', message: 'boom' } }, 500), 'GET /pulls/p3/blast': blast }),
+    );
+    const r = await client.callTool({ name: 'get_blast_radius', arguments: args });
+    expect(r.isError).toBeFalsy();
+  });
+
+  it('passes degraded and reason through and adds a next_step', async () => {
+    const { client } = await connect(
+      baseRoutes({ 'GET /pulls/p3/blast': { ...blast, degraded: true, reason: 'index_partial' } }),
+    );
+    const r = await client.callTool({ name: 'get_blast_radius', arguments: args });
+    const out = r.structuredContent as Any;
+    expect(out.degraded).toBe(true);
+    expect(out.reason).toBe('index_partial');
+    expect(out.next_step).toContain('The code index is index_partial: callers may be missing.');
+  });
+
+  it('cuts changed_symbols at the limit and says so, leaving downstream as it came', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({ name: `s${i}`, file: 'src/h.ts', kind: 'function' }));
+    const { client } = await connect(baseRoutes({ 'GET /pulls/p3/blast': { ...blast, changed_symbols: many } }));
+    const out = (await client.callTool({ name: 'get_blast_radius', arguments: args })).structuredContent as Any;
+    expect(out.changed_symbols).toHaveLength(50);
+    expect(out.truncated).toBe(true);
+    expect(out.downstream).toEqual(blast.downstream);
   });
 
   it('gives the known PR numbers for an unknown PR', async () => {
@@ -313,5 +374,17 @@ describe('get_blast_radius (stub)', () => {
     const r = await client.callTool({ name: 'get_blast_radius', arguments: { repo: 'acme/api', pr: 42 } });
     expect(r.isError).toBe(true);
     expect(text(r)).toContain('Known PRs: #3, #1');
+  });
+
+  it('answers a 404 from the route with a hint to check the number', async () => {
+    const { client } = await connect(
+      baseRoutes({
+        'GET /pulls/p3/blast': jsonResponse({ error: { code: 'not_found', message: 'Pull request not found' } }, 404),
+      }),
+    );
+    const r = await client.callTool({ name: 'get_blast_radius', arguments: args });
+    expect(r.isError).toBe(true);
+    expect(text(r)).toContain('PR #3 is no longer in DevDigest for acme/api');
+    expect(text(r)).toContain('gh pr list');
   });
 });

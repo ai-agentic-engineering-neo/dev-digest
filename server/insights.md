@@ -177,6 +177,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** a part that can run to the end of the text is retried from every position; `.` does not match U+2028, so `.*$` fails there and backtracks even on one line split by `\n`.
 **Do instead:** time each pattern on 64 KB of its own opening repeated, with tails `a` and `\u2028`; stop a repeated part at the next opening (`(?:(?!!\[)[^\]\n])*`) or write a loop.
 
+### 2026-12-06 — an invalid `:id` answers 422 `validation_error`, not 400
+**Where:** `server/src/app.ts:144` (`validation_error` in `setErrorHandler`), `server/src/modules/_shared/schemas.ts` (`IdParams`), `server/test/blast.it.test.ts:216`
+**Symptom:** a plan or AC that says "invalid id → 400" fails against any route using `IdParams`; the test gets 422.
+**Cause:** the global error handler maps zod validation errors to `validation_error`, which `error-status.ts` serves as 422.
+**Do instead:** check `http/error-status.ts` and `app.ts` before writing a status into an AC; do not change the global handler for one route.
+
 ## Session Notes
 <!-- Dated wrap-ups: what changed, what is left. 2–3 lines each. -->
 

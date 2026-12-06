@@ -11,6 +11,7 @@ export const DEFAULT_LIMIT = 20;
 export const MAX_LIMIT = 50;
 export const DEFAULT_CONVENTIONS_LIMIT = 30;
 export const KNOWN_PRS_MAX = 20;
+export const BLAST_SYMBOLS_MAX = 50;
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 

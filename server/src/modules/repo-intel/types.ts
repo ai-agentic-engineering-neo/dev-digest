@@ -50,8 +50,8 @@ export interface IndexState extends IndexResult {
 }
 
 // ---------------------------------------------------------------------------
-// Blast radius (facade method `getBlastRadius`). Adopted by blast/service.ts in
-// T2; in T1 the facade returns a degraded best-effort over container.codeIndex.
+// Blast radius (facade method `getBlastRadius`), consumed by the `blast` module.
+// Persistent index when usable, otherwise a degraded ripgrep best-effort.
 // ---------------------------------------------------------------------------
 
 export interface BlastChangedSymbol {
@@ -79,11 +79,14 @@ export interface BlastResult {
   /**
    * Per-caller-file precomputed facts, so consumers (blast) can attribute
    * endpoints/crons to the changed symbol whose callers live in that file.
-   * Present on the persistent (non-degraded) path; absent otherwise.
+   * Facts of the caller file plus the files importing it within `BFS_DEPTH`
+   * steps (own facts first). Present on the persistent path; absent otherwise.
    */
   factsByFile?: Record<string, { endpoints: string[]; crons: string[] }>;
   degraded?: boolean;
   reason?: DegradedReason;
+  /** `lastIndexedSha` of the index the rows were read from (persistent path only). */
+  indexedSha?: string;
 }
 
 // ---------------------------------------------------------------------------

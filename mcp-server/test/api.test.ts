@@ -76,4 +76,25 @@ describe('DevDigestApi', () => {
     expect(id).toBe('r1');
     expect(d.calls[0]?.body).toEqual({ agentId: 'a1' });
   });
+
+  it('reads the blast radius of a PR and defaults degraded to false', async () => {
+    const d = makeFetchDouble({
+      'GET /pulls/p1/blast': {
+        changed_symbols: [],
+        downstream: [
+          { symbol: 'h', callers: [{ name: 'a', file: 'src/a.ts', line: 1 }], endpoints_affected: ['GET /x'], crons_affected: [] },
+        ],
+        summary: 's',
+      },
+    });
+    const blast = await new DevDigestApi({ baseUrl: BASE, fetch: d.fetch }).getBlast('p1');
+    expect(blast.degraded).toBe(false);
+    expect(blast.downstream[0]?.endpoints_affected).toEqual(['GET /x']);
+  });
+
+  it('reports an unexpected blast shape as an ApiError', async () => {
+    const d = makeFetchDouble({ 'GET /pulls/p1/blast': { summary: 's' } });
+    const err = await new DevDigestApi({ baseUrl: BASE, fetch: d.fetch }).getBlast('p1').catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'unexpected_response' });
+  });
 });

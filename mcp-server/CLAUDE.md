@@ -1,7 +1,7 @@
 # mcp-server — `@devdigest/mcp-server` (`devdigest-mcp`)
 
 stdio MCP server: a thin driving adapter over the DevDigest Fastify API (`http://localhost:3001`).
-Five tools: `list_agents`, `run_agent_on_pr`, `get_findings`, `get_conventions`, `get_blast_radius` (stub).
+Five tools: `list_agents`, `run_agent_on_pr`, `get_findings`, `get_conventions`, `get_blast_radius`.
 Tool spec (names, descriptions, schemas, annotations, errors): `README.md` and `src/tools/*.ts`.
 
 ## Stack
@@ -30,7 +30,7 @@ Node ≥22 · TypeScript 5.9 strict (NodeNext) · `@modelcontextprotocol/sdk` 1.
 - Every handler catches its own errors and returns `fail(err)` (`isError: true`, text with the next step).
 - `run_agent_on_pr` never cancels a run (a cancel does not stop a review on the server).
 - `DEVDIGEST_API_URL` must be loopback (`localhost`, `127.0.0.1`, `[::1]`), same as the API's Host guard.
-- `get_blast_radius` is a stub: the only seam is `fetchBlast` in `src/tools/get-blast-radius.ts`.
+- `get_blast_radius` proxies `GET /pulls/:id/blast` (seam: `fetchBlast`, opens the PR first). Returns `downstream` unchanged; only `changed_symbols` is cut (`BLAST_SYMBOLS_MAX`).
 - Tool descriptions are English and follow "what it does → when to call → what it returns → what next".
 
 ## Gotchas

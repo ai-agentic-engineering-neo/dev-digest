@@ -88,3 +88,21 @@ export const ConventionListSchema = z.object({
   scan: z.object({ scanned_at: z.string() }).nullable(),
 });
 export type ApiConventionList = z.infer<typeof ConventionListSchema>;
+
+// GET /pulls/:id/blast (the blast radius of a PR, read from the prebuilt code index).
+export const BlastSchema = z.object({
+  changed_symbols: z.array(z.object({ name: z.string(), file: z.string(), kind: z.string() })),
+  downstream: z.array(
+    z.object({
+      symbol: z.string(),
+      callers: z.array(z.object({ name: z.string(), file: z.string(), line: z.number().int() })),
+      endpoints_affected: z.array(z.string()),
+      crons_affected: z.array(z.string()),
+    }),
+  ),
+  summary: z.string(),
+  degraded: z.boolean().default(false),
+  reason: z.string().optional(),
+  indexed_sha: z.string().nullish(),
+});
+export type ApiBlast = z.infer<typeof BlastSchema>;

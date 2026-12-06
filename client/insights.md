@@ -95,6 +95,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** both stick inside the same scroll container (`main`).
 **Do instead:** use `top: var(--pr-header-height, 0px)` with a `zIndex` below the header's 5; never hard-code the height.
 
+### 2026-12-06 — `src/test/render.tsx` lists message namespaces explicitly
+**Where:** `client/src/test/render.tsx:21` (`renderWithProviders`, `messages={{ … }}`)
+**Symptom:** a new card using `useTranslations("blast")` renders `MISSING_MESSAGE` keys in component tests, although `messages/en/blast.json` exists and Next loads it by itself (`i18n/request.ts`).
+**Cause:** the test harness imports each JSON file by hand; nothing picks up new files.
+**Do instead:** import the new `messages/en/<area>.json` into the harness and add it to the `messages` object.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 

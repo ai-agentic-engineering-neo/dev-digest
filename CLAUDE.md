@@ -12,6 +12,7 @@ No workspace: each package has its own `package.json` + lockfile. Run commands f
 | `client/` | Next.js studio UI | pnpm | `client/CLAUDE.md` |
 | `reviewer-core/` | Pure review engine: diff → prompt → LLM → grounded findings | npm | `reviewer-core/CLAUDE.md` |
 | `e2e/` | Deterministic browser e2e (agent-browser) | npm | `e2e/CLAUDE.md` |
+| `mcp-server/` | stdio MCP server `devdigest-mcp` over the API | npm | `mcp-server/CLAUDE.md` |
 
 ## Stack
 Node ≥22 · pnpm ≥10 · TypeScript 5.9 strict · zod 3 · vitest 2 · Postgres 16 + pgvector.
@@ -30,6 +31,7 @@ Only Postgres runs in Docker; API and web run on the host.
   `server` → `../reviewer-core/src`; `reviewer-core` → `../server/src/vendor/shared`.
 - `@devdigest/shared` (Zod contracts) exists as **two copies**: `server/src/vendor/shared` and
   `client/src/vendor/shared`. They have already drifted. Apply a contract change to both copies.
+- `mcp-server/` talks to the API only over HTTP and starts only on its own, never from `dev.sh`.
 - CI is path-filtered per package. A `reviewer-core` change also triggers `server-unit`.
 - Node/pnpm come from nvm; non-interactive shells need `export PATH=~/.nvm/versions/node/<ver>/bin:$PATH`.
 - Single-user mode with no login: the app needs `pnpm db:seed` (system user + default workspace).

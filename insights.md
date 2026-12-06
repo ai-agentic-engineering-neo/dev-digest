@@ -42,6 +42,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** the hook command is a shell `case` that starts `node` only when the input contains one of the listed agent names.
 **Do instead:** add the name to the `case` pattern and to `GUARDED` in `.claude/hooks/agent-guard.test.mjs`, whose `wiring` test checks the pattern only for the names in that list.
 
+### 2026-12-06 — test-writer and doc-writer cannot write into a new package
+**Where:** `.claude/hooks/agent-guard.mjs:26` (`TEST_PATHS`), `.claude/hooks/agent-guard.mjs:39` (`DOC_PATHS`, `DOC_DENIED`)
+**Symptom:** for `mcp-server/` the test-writer is refused on `mcp-server/test/**` and the doc-writer on `mcp-server/README.md`; both lists name only `server|client|reviewer-core|e2e`, and `CLAUDE.md`/`insights.md` are denied to the doc-writer everywhere.
+**Cause:** the guard allow-lists paths per known package; a new package is outside every list.
+**Do instead:** when a plan adds a package, give its tests and package docs to the implementer (or ask the user to extend the guard lists in a separate change); never route them to test-writer/doc-writer until the lists name the package.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
 
@@ -113,6 +119,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Symptom:** a strict YAML parser fails with `mapping values are not allowed here`; headless `claude -p --agent researcher` runs still answered like the agent, so behaviour tests did not show it.
 **Cause:** `description` is an unquoted YAML scalar, where `: ` starts a new mapping.
 **Do instead:** avoid `: ` in unquoted frontmatter values (or quote the value) and after each edit parse the frontmatter, e.g. `python3 -c` with `yaml.safe_load`.
+
+### 2026-12-06 — agent-guard blocks a Bash command that merely contains the word `db:seed` or `seed`
+**Where:** `.claude/hooks/agent-guard.mjs:147` (`words.some(... db:seed ...)`)
+**Symptom:** an implementer's `Bash` call writing a test file or editing docs via heredoc/python was refused with "migrating or seeding the development database is not allowed", although it ran nothing against the DB.
+**Cause:** the hook scans the words of the whole command string, including heredoc bodies and python snippets, not only the program being run.
+**Do instead:** create or edit files that mention `db:seed` with the Write/Edit tools, not through a Bash heredoc or `python3 -`; keep Bash for commands that run.
 
 ## Session Notes
 <!-- Dated wrap-ups: what changed, what is left. 2–3 lines each. -->

@@ -231,6 +231,7 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
                         file={rawFile}
                         commenting={commenting}
                         findingDot={smartFile.finding_lines.length > 0}
+                        findingCount={smartFile.finding_lines.length}
                         findingsByLine={findingsByLine}
                         forceCollapsed={role === "docs" || role === "boilerplate"}
                         collapseKey={collapseKeys[role]}

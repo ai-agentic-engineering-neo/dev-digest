@@ -35,14 +35,17 @@ export function FileCard({
   file,
   commenting,
   findingDot,
+  findingCount,
   findingsByLine,
   forceCollapsed,
   collapseKey,
 }: {
   file: PrFile;
   commenting?: DiffCommentApi;
-  /** When true, renders a small filled dot next to the file path indicating this file has findings. */
+  /** When true, renders a findings badge next to the file stats. */
   findingDot?: boolean;
+  /** Total number of findings in this file — shown in the badge when findingDot is true. */
+  findingCount?: number;
   /** Finding records keyed by "RIGHT:<lineNo>" — passed down to each CodeLine. */
   findingsByLine?: Map<string, FindingRecord[]>;
   /** When true, initialises the card as collapsed regardless of line count. */
@@ -83,6 +86,17 @@ export function FileCard({
         <span className="mono" style={s.filePath}>
           {file.path}
         </span>
+        {findingDot && !!findingCount && (
+          <span
+            aria-label="This file has findings"
+            style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--accent-text)" }}
+          >
+            <span
+              style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--accent)", flexShrink: 0, display: "inline-block" }}
+            />
+            {findingCount}
+          </span>
+        )}
         <span className="mono tnum" style={s.fileStat}>
           <span style={s.addText}>+{file.additions}</span>{" "}
           <span style={s.delText}>−{file.deletions}</span>
@@ -94,19 +108,6 @@ export function FileCard({
             <Icon.MessageSquare size={12} />
             {commentCount}
           </span>
-        )}
-        {findingDot && (
-          <span
-            aria-label="This file has findings"
-            style={{
-              width: 6,
-              height: 6,
-              borderRadius: "50%",
-              background: "var(--accent)",
-              flexShrink: 0,
-              display: "inline-block",
-            }}
-          />
         )}
       </div>
       {open && (

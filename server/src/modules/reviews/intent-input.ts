@@ -13,6 +13,7 @@
 import { wrapUntrusted } from '../../platform/prompt.js';
 import type { PullRow } from '../../db/rows.js';
 import type { IssueMeta } from '@devdigest/shared';
+import { makeSectionMeta, type PromptSectionMeta } from './intent-log.js';
 
 /** Row from `pr_files` table. */
 export interface PrFileRow {
@@ -33,6 +34,12 @@ export interface ExtractorInput {
   prompt_components: Record<string, boolean>;
   /** Human-readable labels for included sources (e.g. "linked_issue:#42"). */
   sources_used: string[];
+  /** Per-section metadata for structured logging (no content — counts + sources only). */
+  sections_meta: PromptSectionMeta[];
+  /** Correlation ID for log/trace correlation (typically the pr_id). */
+  correlation_id: string;
+  /** Total characters in `userPayload`. */
+  total_chars: number;
 }
 
 /** Maximum characters of PR body to send to the extractor. */
@@ -108,52 +115,74 @@ export function buildExtractorInput(
   };
   const sources_used: string[] = [];
   const sections: string[] = [];
+  const sections_meta: PromptSectionMeta[] = [];
 
   // ---- 1. PR Title (always included) -------------------------------------
-  sections.push(`## PR TITLE\n${pull.title}`);
-  prompt_components.pr_title = true;
-  sources_used.push('pr_title');
+  {
+    const rendered = `## PR TITLE\n${pull.title}`;
+    sections.push(rendered);
+    prompt_components.pr_title = true;
+    sources_used.push('pr_title');
+    sections_meta.push(makeSectionMeta('pr_title', 'pull.title', rendered));
+  }
 
   // ---- 2. PR Body -------------------------------------------------------
   if (pull.body && pull.body.trim().length > 0) {
+    const truncated = pull.body.length > MAX_PR_BODY_CHARS;
     const capped = pull.body.slice(0, MAX_PR_BODY_CHARS);
-    sections.push(`## PR BODY\n${wrapUntrusted('pr-body', capped)}`);
+    const rendered = `## PR BODY\n${wrapUntrusted('pr-body', capped)}`;
+    sections.push(rendered);
     prompt_components.pr_body = true;
     sources_used.push('pr_body');
+    sections_meta.push(makeSectionMeta('pr_body', 'pull.body', rendered, { truncated }));
   }
 
   // ---- 3. Plan / Spec section -------------------------------------------
   if (pull.body) {
     const planSpec = extractMarkdownSection(pull.body, 'Plan', 'Spec');
     if (planSpec) {
+      const truncated = planSpec.length > MAX_PLAN_SPEC_CHARS;
       const capped = planSpec.slice(0, MAX_PLAN_SPEC_CHARS);
-      sections.push(`## PLAN / SPEC\n${wrapUntrusted('pr-plan', capped)}`);
+      const rendered = `## PLAN / SPEC\n${wrapUntrusted('pr-plan', capped)}`;
+      sections.push(rendered);
       prompt_components.plan_spec = true;
       sources_used.push('plan_spec');
+      sections_meta.push(makeSectionMeta('plan_spec', 'parsed:## Plan|Spec', rendered, { truncated }));
     }
   }
 
   // ---- 4. Linked Issue --------------------------------------------------
   if (linkedIssue) {
     const issueLines: string[] = [`Issue #${linkedIssue.number}: ${linkedIssue.title}`];
+    let bodyTruncated = false;
     if (linkedIssue.body && linkedIssue.body.trim().length > 0) {
+      bodyTruncated = linkedIssue.body.length > MAX_ISSUE_BODY_CHARS;
       issueLines.push(linkedIssue.body.slice(0, MAX_ISSUE_BODY_CHARS));
     }
-    sections.push(
-      `## LINKED ISSUE\n${wrapUntrusted(`linked-issue-#${linkedIssue.number}`, issueLines.join('\n'))}`,
-    );
+    const rendered = `## LINKED ISSUE\n${wrapUntrusted(`linked-issue-#${linkedIssue.number}`, issueLines.join('\n'))}`;
+    sections.push(rendered);
     prompt_components.linked_issue = true;
     sources_used.push(`linked_issue:#${linkedIssue.number}`);
+    sections_meta.push(
+      makeSectionMeta('linked_issue', `linked_issue:#${linkedIssue.number}`, rendered, { truncated: bodyTruncated }),
+    );
   }
 
   // ---- 5. Commit Messages (first MAX_COMMITS) ---------------------------
   if (commits.length > 0) {
-    const lines = commits
-      .slice(0, MAX_COMMITS)
-      .map((c) => `- ${c.message.split('\n')[0]!.trim()}`);
-    sections.push(`## COMMIT MESSAGES\n${lines.join('\n')}`);
+    const included = commits.slice(0, MAX_COMMITS);
+    const truncated = commits.length > MAX_COMMITS;
+    const lines = included.map((c) => `- ${c.message.split('\n')[0]!.trim()}`);
+    const rendered = `## COMMIT MESSAGES\n${lines.join('\n')}`;
+    sections.push(rendered);
     prompt_components.commit_messages = true;
     sources_used.push('commit_messages');
+    sections_meta.push(
+      makeSectionMeta('commit_messages', 'pr_commits.message', rendered, {
+        truncated,
+        count: included.length,
+      }),
+    );
   }
 
   // ---- 6. File list with hunk headers (NO patch bodies) -----------------
@@ -172,12 +201,26 @@ export function buildExtractorInput(
       fileLines.push(`... (${prFiles.length - MAX_FILES} more files)`);
     }
 
-    sections.push(`## CHANGED FILES WITH HUNK HEADERS\n${fileLines.join('\n')}`);
+    const rendered = `## CHANGED FILES WITH HUNK HEADERS\n${fileLines.join('\n')}`;
+    sections.push(rendered);
     prompt_components.file_list_with_hunk_headers = true;
     sources_used.push('file_list_with_hunk_headers');
+    sections_meta.push(
+      makeSectionMeta('file_list_with_hunk_headers', 'pr_files.hunks', rendered, {
+        truncated,
+        count: files.length,
+      }),
+    );
   }
 
   const userPayload = sections.join('\n\n');
 
-  return { userPayload, prompt_components, sources_used };
+  return {
+    userPayload,
+    prompt_components,
+    sources_used,
+    sections_meta,
+    correlation_id: pull.id,
+    total_chars: userPayload.length,
+  };
 }

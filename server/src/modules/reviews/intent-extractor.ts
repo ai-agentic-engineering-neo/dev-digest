@@ -13,6 +13,7 @@ import { loadPromptTemplate } from '../../platform/prompts.js';
 import type { Container } from '../../platform/container.js';
 import type { RunLogger } from '../../platform/run-logger.js';
 import type { ExtractorInput } from './intent-input.js';
+import { isPromptLogVerbose, type AssembledPromptLog } from './intent-log.js';
 
 export interface ExtractResult {
   intent: import('@devdigest/shared').Intent | null;
@@ -55,6 +56,19 @@ export class IntentExtractor {
         'intent extractor received patch body in userPayload — only hunk headers are allowed',
       );
     }
+
+    // Structured prompt-assembly log — safe fields only (counts, sources, no content).
+    // Verbose mode (DEVDIGEST_PROMPT_LOG_VERBOSE=1) adds per-section hashes + allowlisted previews.
+    const assembledLog: AssembledPromptLog = {
+      correlation_id: input.correlation_id,
+      model,
+      provider,
+      cache: meta.cache,
+      sections: input.sections_meta,
+      total_chars: input.total_chars,
+      verbose: isPromptLogVerbose(),
+    };
+    runLog.tool('intent.prompt.assembled', assembledLog);
 
     runLog.tool('intent.extracting', {
       model,

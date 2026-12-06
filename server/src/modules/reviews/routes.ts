@@ -205,11 +205,14 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
 
       // Fire extraction — user-initiated so we surface errors (503) instead of swallowing
       const extractor = new IntentExtractor();
-      // Minimal RunLogger that forwards errors to the Fastify request log so server
-      // operators can see the real failure reason (recompute is not inside a run).
+      // Minimal RunLogger that forwards structured events to Fastify's request log so
+      // server operators can see prompt-assembly details and failure reasons
+      // (recompute is not inside a run, so no SSE/trace sink is available).
       const reqLog = {
-        info: () => {},
-        tool: () => {},
+        info: (msg: string) => { req.log.info({ feature: 'intent-recompute' }, msg); },
+        tool: (event: string, obj?: object) => {
+          req.log.info({ feature: 'intent-recompute', event, ...obj }, `intent.tool:${event}`);
+        },
         result: () => {},
         error: (msg: string) => { req.log.error({ feature: 'intent-recompute' }, msg); },
         event: () => {},

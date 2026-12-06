@@ -56,8 +56,10 @@ Reader
 - AC-4 The context route SHALL NOT list any file under a `node_modules`, `.git` or `vendor` directory at any depth.
   Verify: unit — `node_modules/x/docs/a.md`, `pkg/vendor/specs/b.md`; neither listed.
 - AC-5 The context route SHALL set type `insight` for a file named `INSIGHTS.md`, and otherwise the type of the
-  `specs`, `docs` or `insights` segment nearest to the file (`spec`, `doc`, `insight`).
-  Verify: unit — table: `docs/specs/a.md` → spec, `specs/docs/b.md` → doc, `server/INSIGHTS.md` → insight.
+  `specs`, `docs` or `insights` segment nearest to the file (`spec`, `doc`, `insight`); a file matched by a
+  configured glob whose path has none of those segments gets type `doc`.
+  Verify: unit — table: `docs/specs/a.md` → spec, `specs/docs/b.md` → doc, `server/INSIGHTS.md` → insight,
+  `notes/a.md` (custom glob) → doc.
 - AC-6 The context route SHALL set a document's title to its first level-1 heading (`# `), or to its file name when
   it has none.
   Verify: unit — one file with `# Invariants`, one without.
@@ -246,3 +248,5 @@ glob types it as `spec` (answer 5); chunks and coverage are a non-goal (answer 1
   `**/INSIGHTS.md`, exclusions, symlinks never listed, 8,000-token budget, clone commit in the trace, agent-only
   versioning, `specs_read` objects; removed the stale "contract copies drift" note; all markers closed (still draft).
 - 2026-12-06 — approved by the user (spec text and the four decisions the spec-creator added: symlinks never listed, list tokens are an estimate, the tab names its repository, the "Project context (untrusted)" block label).
+- 2026-12-06 — AC-5 completed: a file matched by a custom glob with no `specs` / `docs` / `insights` segment is type
+  `doc` (gap found by the implementation-planner; fix approved by the user, status stays approved).

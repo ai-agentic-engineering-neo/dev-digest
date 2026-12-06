@@ -48,7 +48,8 @@ Agent editor
   text, ignoring case.
   Verify: unit (helpers) + component — "perf" leaves one row.
 - AC-6 WHEN the user toggles a checkbox, the Context tab SHALL save the agent's ordered list for the active repository.
-  Verify: component — click; PUT body holds the new ordered paths and the repo id.
+  Verify: component — click; the PUT goes to the route with `?repoId=<active repo>` and its body holds the new
+  ordered paths.
 - AC-7 IF saving fails, THEN the Context tab SHALL restore the previous state and show the error inline.
   Verify: component — PUT 500; checkbox reverts, error text visible.
 - AC-8 The Context tab SHALL let the user move an attached row up or down by drag and by "Move up" / "Move down"
@@ -212,3 +213,5 @@ primitive without raw HTML (`client/src/vendor/ui/primitives/Markdown.tsx`); not
   and gated on load, save on click, drag plus buttons, inherited rows, per-row tokens, Markdown preview, commit and
   status in the trace drawer, stubs replaced; split compound ACs; all markers closed (still draft).
 - 2026-12-06 — approved by the user (spec text and the four decisions the spec-creator added: symlinks never listed, list tokens are an estimate, the tab names its repository, the "Project context (untrusted)" block label).
+- 2026-12-06 — AC-6 verification hint corrected: the repo id travels in the `?repoId=` query, as the server spec's
+  route says, not in the PUT body (found by the implementation-planner; fix approved by the user, status stays approved).

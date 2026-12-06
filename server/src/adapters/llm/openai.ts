@@ -113,6 +113,18 @@ export class OpenAIProvider implements LLMProvider {
       tokensOut += res.usage?.completion_tokens ?? 0;
 
       const parsed = parseWithRepair(req.schema, lastRaw);
+      // Chat Completions returns no reasoning text (only a token count).
+      req.onAttempt?.({
+        attempt,
+        generation_id: res.id ?? null,
+        finish_reason: res.choices?.[0]?.finish_reason ?? null,
+        tokens_in: res.usage?.prompt_tokens ?? 0,
+        tokens_out: res.usage?.completion_tokens ?? 0,
+        reasoning_tokens: res.usage?.completion_tokens_details?.reasoning_tokens ?? null,
+        reasoning: null,
+        reasoning_hidden: false,
+        parsed: parsed.ok,
+      });
       if (parsed.ok) {
         return {
           data: parsed.data,

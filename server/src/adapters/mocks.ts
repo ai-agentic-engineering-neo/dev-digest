@@ -53,6 +53,8 @@ export interface MockLLMOptions {
   structuredBySchema?: Record<string, unknown>;
   completionText?: string;
   embedding?: number[];
+  /** Reasoning text the mock reports for its one structured attempt (default none). */
+  reasoning?: string;
 }
 
 export class MockLLMProvider implements LLMProvider {
@@ -93,6 +95,17 @@ export class MockLLMProvider implements LLMProvider {
     if (!parsed.success) {
       throw new Error(`MockLLMProvider fixture failed schema: ${parsed.error.message}`);
     }
+    req.onAttempt?.({
+      attempt: 1,
+      generation_id: 'mock-gen-1',
+      finish_reason: 'stop',
+      tokens_in: 100,
+      tokens_out: 50,
+      reasoning_tokens: null,
+      reasoning: this.opts.reasoning ?? null,
+      reasoning_hidden: false,
+      parsed: true,
+    });
     return {
       data: parsed.data,
       model: req.model,

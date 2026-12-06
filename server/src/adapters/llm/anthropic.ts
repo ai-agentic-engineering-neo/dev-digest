@@ -126,6 +126,18 @@ export class AnthropicProvider implements LLMProvider {
       lastRaw = toolUse ? JSON.stringify(toolUse.input) : '';
 
       const parsed = parseWithRepair(req.schema, lastRaw);
+      // No reasoning: extended thinking cannot run with the forced tool_choice above.
+      req.onAttempt?.({
+        attempt,
+        generation_id: res.id ?? null,
+        finish_reason: res.stop_reason ?? null,
+        tokens_in: res.usage.input_tokens,
+        tokens_out: res.usage.output_tokens,
+        reasoning_tokens: null,
+        reasoning: null,
+        reasoning_hidden: false,
+        parsed: parsed.ok,
+      });
       if (parsed.ok) {
         return {
           data: parsed.data,

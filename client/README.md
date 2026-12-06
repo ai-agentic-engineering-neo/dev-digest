@@ -54,7 +54,10 @@ hide only when both lists are empty), risk-area chips from `_components/RiskArea
 empty), the stale notice, a collapsed "Sources (N)" list, and the footer with
 Recompute. Risk areas are hints, never findings. The run trace drawer shows the intent step of each run.
 
-The Overview tab starts with the PR Brief block (`PrBriefCard` in
+The Overview tab starts with the PR Brief section, laid out as in the design:
+the verdict banner or summary on top, the Intent card (with the brief's risk
+areas inside it) beside the Blast radius card, and Review focus below
+(`PrBriefCard` in
 `_components/OverviewTab/_components/PrBriefCard/`, hooks in
 `src/lib/hooks/brief.ts`). `usePrBrief` reads the stored brief with
 `GET /pulls/:id/brief`; opening the page never calls the model. The Generate

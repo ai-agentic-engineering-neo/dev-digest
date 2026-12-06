@@ -17,9 +17,11 @@ interface IntentCardProps {
   prId: string;
   /** Hide the risk-area chips (the PR brief shows the risks instead). */
   hideRiskAreas?: boolean;
+  /** Shown inside the card under the intent, after a divider (the PR brief's risk areas). */
+  children?: React.ReactNode;
 }
 
-export function IntentCard({ prId, hideRiskAreas }: IntentCardProps) {
+export function IntentCard({ prId, hideRiskAreas, children }: IntentCardProps) {
   const t = useTranslations("intent");
   const { data, isLoading, isError, refetch } = usePrIntent(prId);
   const recompute = useRecomputeIntent(prId);
@@ -75,6 +77,12 @@ export function IntentCard({ prId, hideRiskAreas }: IntentCardProps) {
             <div role="alert" style={s.alert}>
               {t("card.recomputeFailed", { message: recompute.error.message })}
             </div>
+          )}
+          {children && (
+            <>
+              <hr style={s.divider} />
+              {children}
+            </>
           )}
         </div>
       </Card>

@@ -125,7 +125,7 @@ describe("PrBriefCard", () => {
     setup({ brief: BRIEF });
     expect(await screen.findByText(BRIEF.summary)).toBeInTheDocument();
     expect(screen.getByText("Risk areas")).toBeInTheDocument();
-    expect(screen.getByText("Review focus")).toBeInTheDocument();
+    expect(screen.getByText(/^Review focus/)).toBeInTheDocument();
 
     expect(screen.getByText("Refund amount is not bounded")).toBeInTheDocument();
     expect(screen.getByText("src/a.ts:12-18")).toBeInTheDocument();

@@ -4,7 +4,6 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { SectionLabel } from "@devdigest/ui";
 import { useToast } from "@/lib/toast";
-import { usePrBrief } from "@/lib/hooks/brief";
 import { IntentCard } from "../IntentCard";
 import { BlastRadiusCard } from "./_components/BlastRadiusCard";
 import { PrBriefCard } from "./_components/PrBriefCard";
@@ -32,15 +31,19 @@ export function OverviewTab({ prId, prBody, repoId, repoFullName, headSha, onOpe
     }
     onOpenFile(file, line);
   };
-  const briefShown = !!usePrBrief(prId).data?.brief;
   return (
     <>
-      {prId && <PrBriefCard prId={prId} onOpenFile={openBriefFile} />}
       {prId && (
-        <div style={s.cards}>
-          <IntentCard prId={prId} hideRiskAreas={briefShown} />
-          <BlastRadiusCard prId={prId} repoId={repoId} repoFullName={repoFullName} headSha={headSha} />
-        </div>
+        <PrBriefCard
+          prId={prId}
+          onOpenFile={openBriefFile}
+          renderIntent={(riskAreas) => (
+            <IntentCard prId={prId} hideRiskAreas={riskAreas != null}>
+              {riskAreas}
+            </IntentCard>
+          )}
+          blast={<BlastRadiusCard prId={prId} repoId={repoId} repoFullName={repoFullName} headSha={headSha} />}
+        />
       )}
       {prBody && (
         <section>

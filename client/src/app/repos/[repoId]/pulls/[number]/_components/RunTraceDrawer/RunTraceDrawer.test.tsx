@@ -19,8 +19,10 @@ const TRACE: RunTrace = {
   ],
 };
 
+// Each test may swap the trace the hook returns.
+let current: RunTrace = TRACE;
 vi.mock("../../../../../../../lib/hooks/trace", () => ({
-  useRunTrace: () => ({ data: TRACE, isLoading: false }),
+  useRunTrace: () => ({ data: current, isLoading: false }),
 }));
 vi.mock("../../../../../../../lib/hooks/reviews", () => ({
   useRunEvents: () => ({ events: [], running: false }),
@@ -28,7 +30,10 @@ vi.mock("../../../../../../../lib/hooks/reviews", () => ({
 
 import RunTraceDrawer from "./RunTraceDrawer";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  current = TRACE;
+});
 
 function renderWithIntl(ui: React.ReactElement) {
   return render(
@@ -52,5 +57,61 @@ describe("A5 Run Trace drawer (smoke)", () => {
     fireEvent.click(screen.getByText("log"));
     // LiveLogStream renders its filter input
     expect(screen.getByPlaceholderText("Filter log…")).toBeInTheDocument();
+  });
+
+  it("says no model calls were recorded for a trace saved before llm_calls existed", () => {
+    renderWithIntl(<RunTraceDrawer runId="r1" onClose={() => {}} />);
+    expect(screen.getByText("Model calls")).toBeInTheDocument();
+    expect(screen.getByText("No model calls recorded for this run.")).toBeInTheDocument();
+  });
+});
+
+describe("Run Trace drawer — model calls and reasoning", () => {
+  const base = { finish_reason: "stop", tokens_in: 1200, tokens_out: 300, reasoning_tokens: null, parsed: true };
+  const withCalls: RunTrace = {
+    ...TRACE,
+    llm_calls: [
+      {
+        ...base,
+        chunk: "all files",
+        attempt: 1,
+        generation_id: "gen-abc",
+        reasoning_tokens: 42,
+        reasoning: "Check the config file\nThe secret key looks hardcoded\nVerdict: request changes",
+        reasoning_hidden: false,
+      },
+      { ...base, chunk: "src/a.ts", attempt: 2, generation_id: "gen-def", reasoning: null, reasoning_hidden: false },
+      { ...base, chunk: "src/b.ts", attempt: 1, generation_id: null, reasoning: null, reasoning_hidden: true, parsed: false },
+    ],
+  };
+
+  it("lists each call with its metadata and the no-reasoning states", () => {
+    current = withCalls;
+    renderWithIntl(<RunTraceDrawer runId="r1" onClose={() => {}} />);
+    expect(screen.getByText("all files")).toBeInTheDocument();
+    expect(screen.getByText(/finish: stop · 1200→300 tok · 42 reasoning tok · gen-abc/)).toBeInTheDocument();
+    expect(screen.getByText(/failed schema/)).toBeInTheDocument();
+    expect(screen.getByText("Reasoning")).toBeInTheDocument();
+    expect(screen.getByText("The model returned no reasoning.")).toBeInTheDocument();
+    expect(screen.getByText("Reasoning hidden by the provider.")).toBeInTheDocument();
+  });
+
+  it("copies the full reasoning with one click", () => {
+    current = withCalls;
+    const writeText = vi.fn();
+    Object.assign(navigator, { clipboard: { writeText } });
+    renderWithIntl(<RunTraceDrawer runId="r1" onClose={() => {}} />);
+    fireEvent.click(screen.getByLabelText("Copy"));
+    expect(writeText).toHaveBeenCalledWith(withCalls.llm_calls![0]!.reasoning);
+  });
+
+  it("opens the reasoning in a modal and searches it line by line", () => {
+    current = withCalls;
+    renderWithIntl(<RunTraceDrawer runId="r1" onClose={() => {}} />);
+    fireEvent.click(screen.getByLabelText("Open fullscreen"));
+    fireEvent.change(screen.getByPlaceholderText("Search in this block…"), { target: { value: "secret" } });
+    expect(screen.getByText("1 / 3")).toBeInTheDocument();
+    expect(screen.getByText("secret")).toBeInTheDocument();
+    expect(screen.queryByText(/Check the config file/)).not.toBeInTheDocument();
   });
 });

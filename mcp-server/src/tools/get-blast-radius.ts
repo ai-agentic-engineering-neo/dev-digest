@@ -41,6 +41,7 @@ export function registerGetBlastRadius(server: McpServer, deps: ToolDeps): void 
             callers: z.array(z.object({ name: z.string(), file: z.string(), line: z.number() })),
             endpoints_affected: z.array(z.string()),
             crons_affected: z.array(z.string()),
+            rank: z.number().optional().describe('Highest caller rank; downstream is sorted by it'),
           }),
         ),
         truncated: z.boolean(),

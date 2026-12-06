@@ -9,7 +9,7 @@
     "tree": "tree",
     "graph": "graph"
   },
-  "callerCount": "{count} callers",
+  "callerCount": "{count, plural, one {# caller} other {# callers}}",
   "noDownstream": "{count} changed symbol(s), no downstream callers found.",
   "graph": {
     "empty": "No downstream callers to graph.",
@@ -25,6 +25,7 @@
   "callerLink": "{file}:{line}",
   "degraded": {
     "label": "Index incomplete",
+    "reindex": "Re-index",
     "reason": {
       "flag_off": "Code indexing is switched off, so callers may be missing.",
       "index_failed": "The last indexing run failed, so callers may be missing.",

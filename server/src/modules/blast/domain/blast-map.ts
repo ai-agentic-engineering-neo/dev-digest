@@ -48,6 +48,8 @@ export interface Downstream {
   callers: Caller[];
   endpoints: string[];
   crons: string[];
+  /** Highest rank among the group's callers. */
+  rank: number;
 }
 
 export interface BlastMap {
@@ -87,25 +89,26 @@ export function mapBlast(flat: FlatBlast): BlastMap {
   }
 
   // Map keeps insertion order: the order in which the facade first mentions a symbol.
-  const groups = new Map<string, { callers: Caller[]; seen: Set<string> }>();
+  const groups = new Map<string, { callers: Caller[]; seen: Set<string>; rank: number }>();
   for (const c of flat.callers) {
     if (declFiles.get(c.viaSymbol)?.has(c.file)) continue;
     let group = groups.get(c.viaSymbol);
     if (!group) {
-      group = { callers: [], seen: new Set() };
+      group = { callers: [], seen: new Set(), rank: c.rank };
       groups.set(c.viaSymbol, group);
     }
     const key = `${c.file}:${c.line}`;
     if (group.seen.has(key)) continue;
     group.seen.add(key);
     group.callers.push({ name: c.symbol, file: c.file, line: c.line });
+    if (c.rank > group.rank) group.rank = c.rank;
   }
 
   const downstream: Downstream[] = [];
   const allEndpoints = new Set<string>();
   const allCrons = new Set<string>();
   let callerCount = 0;
-  for (const [symbol, { callers }] of groups) {
+  for (const [symbol, { callers, rank }] of groups) {
     const endpoints = new Set<string>();
     const crons = new Set<string>();
     for (const caller of callers) {
@@ -117,8 +120,10 @@ export function mapBlast(flat: FlatBlast): BlastMap {
     for (const e of endpoints) allEndpoints.add(e);
     for (const k of crons) allCrons.add(k);
     callerCount += callers.length;
-    downstream.push({ symbol, callers, endpoints: [...endpoints], crons: [...crons] });
+    downstream.push({ symbol, callers, endpoints: [...endpoints], crons: [...crons], rank });
   }
+  // Highest rank first; equal ranks by name, so the order does not depend on the facade.
+  downstream.sort((a, b) => b.rank - a.rank || (a.symbol < b.symbol ? -1 : a.symbol > b.symbol ? 1 : 0));
 
   return {
     changedSymbols: flat.changedSymbols,

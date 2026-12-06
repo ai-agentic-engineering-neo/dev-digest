@@ -1,3 +1,4 @@
+import type { IconName } from "@devdigest/ui";
 import type { BlastDegradedReason, BlastRadius } from "@devdigest/shared";
 import { githubBlobUrl } from "@/lib/github-urls";
 
@@ -9,6 +10,14 @@ export const DEGRADED_REASONS = [
   "repo_too_large",
   "no_data",
 ] as const satisfies readonly BlastDegradedReason[];
+
+/** Icon of each stat tile. */
+export const STAT_ICONS = {
+  symbols: "Code",
+  callers: "Users",
+  endpoints: "Globe",
+  crons: "Clock",
+} as const satisfies Record<string, IconName>;
 
 export interface BlastStats {
   symbols: number;

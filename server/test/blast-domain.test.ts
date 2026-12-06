@@ -66,9 +66,11 @@ describe('blast domain: mapBlast', () => {
     const map = mapBlast({
       ...FLAT,
       callers: [
-        call('src/a.ts', 'runA', 'other', 1),
-        call('src/b.ts', 'runB', 'helper', 2),
-        call('src/c.ts', 'runC', 'other', 3),
+        // AC-B2: groups are sorted by rank, so the ranks descend in facade order here and the
+        // order of first mention is still what the test shows (ranks were all 1 before B).
+        call('src/a.ts', 'runA', 'other', 1, 3),
+        call('src/b.ts', 'runB', 'helper', 2, 2),
+        call('src/c.ts', 'runC', 'other', 3, 1),
       ],
     });
     expect(map.downstream.map((g) => g.symbol)).toEqual(['other', 'helper']);
@@ -183,6 +185,60 @@ describe('blast domain: mapBlast', () => {
     expect(plain.reason).toBeUndefined();
     expect(plain.downstream).toEqual([]);
     expect(plain.summary).toBe('0 changed symbols · 0 callers · 0 endpoints · 0 crons');
+  });
+});
+
+/* Step B (AC-B2, item 22): every group carries `rank`, the highest rank of its callers, and
+   `downstream` is sorted by it, highest first, ties by symbol name (ascending). */
+describe('blast domain: rank and ordering (AC-B2)', () => {
+  it('gives each group the highest rank among its callers', () => {
+    const map = mapBlast(FLAT);
+    // helper: callers ranked 9 and 8; other: 7, 6, 5.
+    expect(map.downstream.map((g) => [g.symbol, g.rank])).toEqual([
+      ['helper', 9],
+      ['other', 7],
+    ]);
+  });
+
+  it('sorts downstream by rank, highest first, whatever order the facade mentions the symbols in', () => {
+    const map = mapBlast({
+      changedSymbols: [sym('src/h.ts', 'low'), sym('src/h.ts', 'high'), sym('src/h.ts', 'mid')],
+      callers: [
+        call('src/a.ts', 'runA', 'low', 1, 2),
+        call('src/b.ts', 'runB', 'high', 2, 8),
+        call('src/c.ts', 'runC', 'mid', 3, 5),
+        call('src/d.ts', 'runD', 'low', 4, 1),
+      ],
+      impactedEndpoints: [],
+    });
+    expect(map.downstream.map((g) => g.symbol)).toEqual(['high', 'mid', 'low']);
+    expect(map.downstream.map((g) => g.rank)).toEqual([8, 5, 2]);
+  });
+
+  it('orders groups of equal rank by symbol name', () => {
+    const map = mapBlast({
+      changedSymbols: [sym('src/h.ts', 'zeta'), sym('src/h.ts', 'alpha'), sym('src/h.ts', 'mid')],
+      callers: [
+        call('src/a.ts', 'runA', 'zeta', 1, 5),
+        call('src/b.ts', 'runB', 'alpha', 2, 5),
+        call('src/c.ts', 'runC', 'mid', 3, 5),
+      ],
+      impactedEndpoints: [],
+    });
+    expect(map.downstream.map((g) => g.symbol)).toEqual(['alpha', 'mid', 'zeta']);
+  });
+
+  it('ignores callers dropped for living in the symbol own file when it takes the rank', () => {
+    const map = mapBlast({
+      changedSymbols: [sym('src/h.ts', 'helper')],
+      callers: [
+        call('src/h.ts', 'selfCall', 'helper', 1, 99),
+        call('src/a.ts', 'runA', 'helper', 2, 4),
+      ],
+      impactedEndpoints: [],
+    });
+    expect(map.downstream).toHaveLength(1);
+    expect(map.downstream[0]!.rank).toBe(4);
   });
 });
 

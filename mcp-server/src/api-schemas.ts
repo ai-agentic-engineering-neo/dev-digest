@@ -98,6 +98,7 @@ export const BlastSchema = z.object({
       callers: z.array(z.object({ name: z.string(), file: z.string(), line: z.number().int() })),
       endpoints_affected: z.array(z.string()),
       crons_affected: z.array(z.string()),
+      rank: z.number().optional(),
     }),
   ),
   summary: z.string(),

@@ -161,6 +161,7 @@ export default function PRDetailPage() {
         {tab === "overview" && (
           <OverviewTab
             prId={prId}
+            repoId={repoId}
             prBody={pr.body}
             intent={intent}
             prUpdatedAt={detailUpdatedAt}

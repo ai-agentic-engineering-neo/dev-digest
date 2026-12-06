@@ -33,6 +33,8 @@ export const DownstreamImpact = z.object({
   callers: z.array(BlastCaller),
   endpoints_affected: z.array(z.string()),
   crons_affected: z.array(z.string()),
+  // Highest rank among the group's callers; GET /pulls/:id/blast sorts by it. Optional so PrBrief stays valid.
+  rank: z.number().optional(),
 });
 export type DownstreamImpact = z.infer<typeof DownstreamImpact>;
 

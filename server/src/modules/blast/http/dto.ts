@@ -9,6 +9,7 @@ export function toBlastDto(map: BlastMap): BlastRadius {
       callers: g.callers.map((c) => ({ name: c.name, file: c.file, line: c.line })),
       endpoints_affected: g.endpoints,
       crons_affected: g.crons,
+      rank: g.rank,
     })),
     summary: map.summary,
     degraded: map.degraded,

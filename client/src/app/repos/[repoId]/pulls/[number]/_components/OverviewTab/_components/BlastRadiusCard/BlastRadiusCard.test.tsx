@@ -4,7 +4,7 @@
    Props assumed from the plan (step 11): prId, prUpdatedAt, repoFullName, headSha. */
 import React from "react";
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { screen, cleanup, fireEvent, within, waitFor } from "@testing-library/react";
 import type { BlastRadius } from "@devdigest/shared";
 import { mockApi, renderWithProviders, type ApiReply } from "@/test/render";
 import blastMessages from "../../../../../../../../../../messages/en/blast.json";
@@ -50,16 +50,29 @@ const BLAST: Blast = {
 const GET = "GET /pulls/p1/blast";
 const ok = (body: Blast): ApiReply => ({ body });
 
-function Card(props: { repoFullName?: string | null; headSha?: string; prUpdatedAt?: number }) {
+function Card(props: {
+  repoFullName?: string | null;
+  headSha?: string;
+  prUpdatedAt?: number;
+  repoId?: string | null;
+}) {
   return (
     <BlastRadiusCard
       prId="p1"
+      repoId={props.repoId ?? null}
       prUpdatedAt={props.prUpdatedAt ?? 1}
       repoFullName={props.repoFullName === undefined ? "acme/blast" : props.repoFullName}
       headSha={props.headSha ?? "head1"}
     />
   );
 }
+
+/** Opens every collapsed symbol (AC-B4: only the first one starts open); a no-op while all are open. */
+const expandAll = () =>
+  screen
+    .queryAllByRole("button")
+    .filter((b) => b.getAttribute("aria-expanded") === "false")
+    .forEach((b) => fireEvent.click(b));
 
 /** The text of the stat tile that carries `label`, without spaces: number and label in either order. */
 const stat = (label: string) =>
@@ -79,6 +92,9 @@ describe("BlastRadiusCard", () => {
     expect(stat("callers")).toMatch(/^(5callers|callers5)$/);
     expect(stat("endpoints")).toMatch(/^(2endpoints|endpoints2)$/);
     expect(stat("cron/jobs")).toMatch(/^(1cron\/jobs|cron\/jobs1)$/);
+
+    // AC-B4: symbols collapse, only the first starts open; this test looks at all of them.
+    expandAll();
 
     // A caller: file:line link to the file at the indexed sha (not the PR head, not the diff).
     const link = screen.getByRole("link", { name: /src\/a\.ts:12/ });
@@ -208,4 +224,129 @@ describe("BlastRadiusCard", () => {
     expect((await screen.findAllByText(evil)).length).toBeGreaterThan(0);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
+});
+
+/* Step B of the plan (AC-B1, AC-B3, AC-B4, AC-B5). Props assumed: `repoId: string | null` joins
+   prId, prUpdatedAt, repoFullName, headSha. */
+describe("BlastRadiusCard: step B", () => {
+  const FIRST_ONLY: Blast = { ...BLAST, downstream: [BLAST.downstream[0]!] };
+
+  it("lists cron jobs in their own labelled subsection, apart from the endpoints (AC-B1)", async () => {
+    mockApi({ [GET]: () => ok(FIRST_ONLY) });
+    renderWithProviders(<Card />);
+
+    const crons = await screen.findByRole("group", { name: "Cron jobs" });
+    const endpoints = screen.getByRole("group", { name: "Endpoints" });
+
+    expect(crons).not.toBe(endpoints);
+    expect(crons.contains(endpoints) || endpoints.contains(crons)).toBe(false);
+    expect(within(crons).getByText("nightly")).toBeInTheDocument();
+    expect(within(crons).queryByText("GET /x")).not.toBeInTheDocument();
+    expect(within(endpoints).getByText("GET /x")).toBeInTheDocument();
+    expect(within(endpoints).queryByText("nightly")).not.toBeInTheDocument();
+
+    // Each subsection shows its caption as text, not only as an aria-label.
+    expect(screen.getByText("Cron jobs")).toBeInTheDocument();
+    expect(screen.getByText("Endpoints")).toBeInTheDocument();
+  });
+
+  it("shows how many callers each symbol has, also while it is collapsed (AC-B5)", async () => {
+    mockApi({ [GET]: () => ok(BLAST) });
+    renderWithProviders(<Card />);
+
+    expect(await screen.findByText("2 callers")).toBeInTheDocument();
+    expect(screen.getByText("3 callers")).toBeInTheDocument();
+  });
+
+  it("gives each stat an icon (AC-B5)", async () => {
+    mockApi({ [GET]: () => ok(BLAST) });
+    renderWithProviders(<Card />);
+
+    await screen.findByText("3 changed symbols · 5 callers · 2 endpoints · 1 cron");
+    for (const label of ["symbols", "callers", "endpoints", "cron/jobs"]) {
+      const tile = screen.getByText(label).parentElement as HTMLElement;
+      expect(tile.querySelector("svg"), `icon in the "${label}" stat`).not.toBeNull();
+    }
+  });
+
+  it("collapses and expands the symbols with aria-expanded; the first starts open (AC-B4)", async () => {
+    mockApi({ [GET]: () => ok(BLAST) });
+    renderWithProviders(<Card />);
+
+    const first = await screen.findByRole("button", { name: /helper/ });
+    const second = screen.getByRole("button", { name: /other/ });
+    expect(first).toHaveAttribute("aria-expanded", "true");
+    expect(second).toHaveAttribute("aria-expanded", "false");
+    // Open: its callers show. Collapsed: they do not, but the count stays.
+    expect(screen.getByRole("link", { name: /src\/a\.ts:12/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /src\/c\.ts:30/ })).not.toBeInTheDocument();
+    expect(screen.getByText("3 callers")).toBeInTheDocument();
+
+    fireEvent.click(second);
+    expect(second).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: /src\/c\.ts:30/ })).toBeInTheDocument();
+    expect(first).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(first);
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("link", { name: /src\/a\.ts:12/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /src\/b\.ts:20/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /src\/c\.ts:30/ })).toBeInTheDocument();
+
+    fireEvent.click(first);
+    expect(first).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: /src\/a\.ts:12/ })).toBeInTheDocument();
+  });
+
+  // The index-state poll runs every 1.5 s (`useRepoIntelStatus`), so these wait in real time.
+  it.each([
+    ["lastIndexedSha moves", "sha2", "2026-12-06T10:00:00Z"],
+    ["only updatedAt moves", "sha1", "2026-12-06T10:05:00Z"],
+  ])(
+    "re-indexes from the incomplete-index mark and reads the blast again once the index changes: %s (AC-B3)",
+    async (_name, nextSha, nextAt) => {
+      const state = (lastIndexedSha: string, updatedAt: string) => ({
+        body: { status: "partial", filesIndexed: 10, filesSkipped: 0, lastIndexedSha, updatedAt },
+      });
+      let resynced = false;
+      let readsAfterResync = 0;
+      let blastReads = 0;
+      const http = mockApi({
+        [GET]: () =>
+          ok(blastReads++ === 0 ? { ...BLAST, degraded: true, reason: "index_partial" } : BLAST),
+        "GET /repos/r1/index-state": () => {
+          if (resynced) readsAfterResync += 1;
+          // The first two reads after the click still show the old index.
+          return readsAfterResync > 2
+            ? state(nextSha, nextAt)
+            : state("sha1", "2026-12-06T10:00:00Z");
+        },
+        "POST /repos/r1/resync": () => {
+          resynced = true;
+          return { status: 202, body: { status: "queued" } };
+        },
+      });
+      renderWithProviders(<Card repoId="r1" />);
+
+      await screen.findByText("Index incomplete");
+      const mark = screen
+        .getAllByRole("status")
+        .find((el) => el.textContent?.includes("Index incomplete")) as HTMLElement;
+      expect(http.sent("POST", "/repos/r1/resync")).toHaveLength(0);
+
+      fireEvent.click(within(mark).getByRole("button", { name: /re-index/i }));
+
+      await waitFor(() => expect(http.sent("POST", "/repos/r1/resync")).toHaveLength(1));
+      // Until the index changes the blast is not read again.
+      expect(http.sent("GET", "/pulls/p1/blast")).toHaveLength(1);
+
+      await waitFor(() => expect(http.sent("GET", "/pulls/p1/blast")).toHaveLength(2), {
+        timeout: 9000,
+      });
+      await waitFor(() => expect(screen.queryByText("Index incomplete")).not.toBeInTheDocument());
+      expect(screen.queryByRole("button", { name: /re-index/i })).not.toBeInTheDocument();
+      expect(http.sent("POST", "/repos/r1/resync")).toHaveLength(1);
+    },
+    15000,
+  );
 });

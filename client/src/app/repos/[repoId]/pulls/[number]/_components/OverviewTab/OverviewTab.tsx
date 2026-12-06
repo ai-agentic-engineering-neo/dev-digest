@@ -9,6 +9,8 @@ import { s } from "./styles";
 
 interface OverviewTabProps {
   prId: string | null;
+  /** The PR's repository: the Re-index button of the blast card needs it. */
+  repoId: string | null;
   prBody: string | null | undefined;
   /** Held by the page, so the first computation does not depend on this tab. */
   intent: IntentState;
@@ -18,16 +20,19 @@ interface OverviewTabProps {
   headSha: string;
 }
 
-export function OverviewTab({ prId, prBody, intent, prUpdatedAt, repoFullName, headSha }: OverviewTabProps) {
+export function OverviewTab({ prId, repoId, prBody, intent, prUpdatedAt, repoFullName, headSha }: OverviewTabProps) {
   return (
     <>
-      <IntentCard prId={prId} state={intent} />
-      <BlastRadiusCard
-        prId={prId}
-        prUpdatedAt={prUpdatedAt}
-        repoFullName={repoFullName}
-        headSha={headSha}
-      />
+      <div style={s.cards}>
+        <IntentCard prId={prId} state={intent} />
+        <BlastRadiusCard
+          prId={prId}
+          repoId={repoId}
+          prUpdatedAt={prUpdatedAt}
+          repoFullName={repoFullName}
+          headSha={headSha}
+        />
+      </div>
       {prBody && (
         <section>
           <SectionLabel icon="MessageSquare">Description</SectionLabel>

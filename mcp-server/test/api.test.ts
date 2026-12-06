@@ -92,6 +92,19 @@ describe('DevDigestApi', () => {
     expect(blast.downstream[0]?.endpoints_affected).toEqual(['GET /x']);
   });
 
+  it('passes the optional group rank of the blast radius through', async () => {
+    const group = { symbol: 'h', callers: [], endpoints_affected: [], crons_affected: [] };
+    const d = makeFetchDouble({
+      'GET /pulls/p1/blast': {
+        changed_symbols: [],
+        downstream: [{ ...group, rank: 2.5 }, { ...group, symbol: 'g' }],
+        summary: 's',
+      },
+    });
+    const blast = await new DevDigestApi({ baseUrl: BASE, fetch: d.fetch }).getBlast('p1');
+    expect(blast.downstream.map((g) => g.rank)).toEqual([2.5, undefined]);
+  });
+
   it('reports an unexpected blast shape as an ApiError', async () => {
     const d = makeFetchDouble({ 'GET /pulls/p1/blast': { summary: 's' } });
     const err = await new DevDigestApi({ baseUrl: BASE, fetch: d.fetch }).getBlast('p1').catch((e: unknown) => e);

@@ -44,6 +44,7 @@ describe('toBlastDto', () => {
         ],
         endpoints_affected: ['GET /x'],
         crons_affected: ['nightly'],
+        rank: 2,
       },
     ]);
     expect(dto.summary).toBe('2 changed symbols · 2 callers · 1 endpoint · 1 cron');
@@ -67,6 +68,34 @@ describe('toBlastDto', () => {
     expect(parsed.degraded).toBe(false);
     expect(parsed.reason).toBeUndefined();
     expect(parsed.indexed_sha).toBe('def');
+  });
+
+  // AC-B2 (item 22): `rank` is the highest rank among the group's callers.
+  it('writes the group rank into the wire shape (AC-B2)', () => {
+    const dto = toBlastDto(mapBlast(FLAT));
+    expect((dto.downstream[0] as { rank?: number }).rank).toBe(2);
+  });
+
+  it('keeps downstream sorted by rank, highest first, in the wire shape (AC-B2)', () => {
+    const dto = toBlastDto(
+      mapBlast({
+        changedSymbols: [
+          { file: 'src/h.ts', name: 'low', kind: 'function' },
+          { file: 'src/h.ts', name: 'high', kind: 'function' },
+        ],
+        callers: [
+          { file: 'src/a.ts', symbol: 'runA', viaSymbol: 'low', line: 1, rank: 1 },
+          { file: 'src/b.ts', symbol: 'runB', viaSymbol: 'high', line: 2, rank: 7 },
+        ],
+        impactedEndpoints: [],
+      }),
+    );
+    expect(dto.downstream.map((g) => g.symbol)).toEqual(['high', 'low']);
+  });
+
+  it('survives BlastRadius.parse with the group rank intact (AC-B2)', () => {
+    const parsed = BlastRadius.parse(toBlastDto(mapBlast(FLAT)));
+    expect((parsed.downstream[0] as { rank?: number }).rank).toBe(2);
   });
 
   it('rejects a reason outside the documented set', () => {

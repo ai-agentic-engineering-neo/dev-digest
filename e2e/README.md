@@ -104,4 +104,4 @@ a CI artifact by `.github/workflows/e2e-web.yml`).
 | `05-pr-diff` | PR #482 → Files changed tab → seeded file renders in the diff viewer |
 | `06-onboarding` | `/onboarding` → add-repository form renders (no submit) |
 | `07-settings` | `/settings/api-keys` + `/settings/models` → section titles render |
-| `08-smart-diff` | PR #482 → Files changed → seeded files grouped in Core; findings of the seeded review in the diff; collapse and expand all files of Core (severity badges stay); hide the findings; Original order and back to Smart order; collapsed files stay collapsed across the switch |
+| `08-smart-diff` | PR #482 → Files changed → seeded files grouped in Core; findings of the seeded review in the diff; collapse and expand all files of Core (severity badges stay); hide the findings (each file's out-of-patch block keeps its title and a "1 finding hidden" note); Original order and back to Smart order; collapsed files stay collapsed across the switch |

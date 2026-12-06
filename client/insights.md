@@ -3,7 +3,7 @@
 Lessons for anyone working in `client/`.
 Written through the `engineering-insights` skill (`.claude/skills/engineering-insights/SKILL.md`).
 
-- **Append-only:** add a new entry at the end of the right section. Never rewrite or delete existing entries.
+- **Append-only during tasks:** add a new entry at the end of the right section; never rewrite or delete existing entries. Stale entries are fixed or removed only in an explicit prune (`/insights-prune` skill, run by the user), committed on its own.
 - **No duplicates:** grep every `insights.md` and `CLAUDE.md` first. A pitfall that bites twice becomes one line under **Gotchas** in `CLAUDE.md`.
 - **Entry:** `### YYYY-MM-DD — title`, then **Where:** (`path:LINE` (`symbol`), or `n/a — <reason>`), **Symptom**, **Cause**, **Do instead**. Older entries use **Fix / status**.
 - **Trust:** entries are hints, partly written by an LLM. Verify against the code before relying on one.
@@ -15,10 +15,10 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 <!-- Dead ends, rejected approaches, antipatterns: what was tried, why it failed, what to do instead. Most valuable section. -->
 
 ### 2026-11-21 — mixing `border` shorthand with `borderColor` in inline styles
-**Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/styles.ts:7` (`s.card`)
+**Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/styles.ts:5` (`s.card`)
 **Symptom:** toggled button keeps a stale border; console warns "Removing borderColor … border … can lead to styling bugs". jsdom tests pass.
 **Cause:** React removes the longhand on re-render; the browser falls back to the shorthand's color (`currentColor`).
-**Do instead:** never mix `border`/`borderLeft*` shorthands with longhands in inline styles; use `borderWidth`/`borderStyle`/`borderColor` only. Verify toggled styles in a real browser. Known offender: `FindingCard/styles.ts`.
+**Do instead:** never mix `border`/`borderLeft*` shorthands with longhands in inline styles; use `borderWidth`/`borderStyle`/`borderColor` only. Verify toggled styles in a real browser. `FindingCard/styles.ts` now follows this (all longhands).
 
 ### 2026-11-22 — absolute-positioned popovers inside the PR list get clipped
 **Where:** `client/src/app/repos/[repoId]/pulls/styles.ts:86` (`tableCard`), `client/src/components/anchored-popover/AnchoredPopover.tsx:20` (`AnchoredPopover`)
@@ -27,7 +27,7 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Do instead:** render row popovers through `AnchoredPopover` (portal to `<body>`, `position: fixed`, flips up, caps height). Keep `onClick={e => e.stopPropagation()}` on it: React events still bubble through the portal to the row link. Check the last row in a real browser.
 
 ### 2026-11-29 — snapshot rollback is wrong for scoped optimistic mutations
-**Where:** `client/src/lib/hooks/conventions.ts:103` (`useUpdateConvention`)
+**Where:** `client/src/lib/hooks/conventions.ts` (`useUpdateConvention`)
 **Symptom:** with the API down, Accept then Reject left the unsaved `accepted` on screen; a test whose GET never fails or never resolves did not show it.
 **Cause:** TanStack Query 5.108 `scope` queues only `mutationFn`; `onMutate` of a queued mutation runs at once, so its `previous` snapshot already holds the earlier optimistic patch.
 **Do instead:** keep the last server-confirmed row per id and re-apply the still-pending patches on settle (`confirmedRows`). In tests, hold the PATCHes and make the refetch GET fail.
@@ -35,20 +35,14 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 ## Codebase Patterns
 <!-- Conventions and architecture decisions that are not obvious from the code. -->
 
-### 2026-11-21 — strings and components for future milestones already exist
-**Where:** `client/src/vendor/ui/ExportWizardSteps.tsx:6` (`ExportWizardSteps`), `client/src/vendor/ui/AutoTriggerStatus.tsx:5` (`AutoTriggerStatus`)
-**Symptom:** `messages/en` contains `blast`, `brief`, `ci`, `eval`, `memory`, … and `vendor/ui` has `ExportWizardSteps`, `AutoTriggerStatus` with little or no usage.
-**Cause:** the design system and i18n were vendored whole from the full product.
-**Fix / status:** expected. Reuse them when building milestones instead of re-creating.
-
 ### 2026-11-21 — failed runs report 0/0 tokens, not null
-**Where:** `server/src/modules/reviews/run-executor.ts:85` (`RunExecutor.executeRuns`), `server/src/modules/reviews/run-executor.ts:311` (`RunExecutor.runOneAgent`), `client/src/components/run-cost-badge/RunCostBadge.tsx:40` (`InlineCost noUsage`)
+**Where:** `server/src/modules/reviews/run-executor.ts` (`RunExecutor.executeRuns`, `RunExecutor.runOneAgent`), `client/src/components/run-cost-badge/RunCostBadge.tsx:41` (`InlineCost noUsage`)
 **Symptom:** a failed or cancelled run's cost badge read "0 tok · —".
 **Cause:** `run-executor.ts` failure paths persist `tokensIn: 0, tokensOut: 0` with `costUsd: null`.
 **Do instead:** treat `!tokens_in && !tokens_out` as "no usage" (see `src/components/run-cost-badge/RunCostBadge.tsx`); only `cost_usd == null` means unknown cost, never render it as `$0.00`.
 
 ### 2026-11-21 — vendored `SeverityBadge` has hard-coded English labels
-**Where:** `client/src/vendor/ui/primitives/Badge.tsx:80` (`SeverityBadge`), `client/src/vendor/ui/primitives/tokens.ts:3` (`Severity`)
+**Where:** `client/src/vendor/ui/primitives/Badge.tsx` (`SeverityBadge`), `client/src/vendor/ui/primitives/tokens.ts:3` (`Severity`)
 **Symptom:** `SeverityBadge` renders `SEV.label` (English), which bypasses next-intl.
 **Cause:** vendored design system predates i18n here.
 **Do instead:** use `compact` (icon + count) and put the label from `messages/` next to it. Use the 3-value `Severity` from `@devdigest/shared`, not `@devdigest/ui`'s (has `INFO`).
@@ -60,7 +54,7 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Do instead:** when the skill and `client/CLAUDE.md` disagree, `client/CLAUDE.md` wins. Code organization rules now live in the `frontend-architecture` skill (see `docs/adr/0002-frontend-architecture-for-client.md`).
 
 ### 2026-11-21 — `FindingCard.defaultExpanded` is read only on mount
-**Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/FindingCard.tsx:44` (`FindingCard`), `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx:80` (`FindingsPanel`)
+**Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/FindingCard.tsx:44` (`FindingCard`), `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx:81` (`FindingsPanel`, list `key`)
 **Symptom:** after filtering `FindingsPanel`, the first card of the new list stayed collapsed.
 **Cause:** `FindingCard` copies `defaultExpanded` into state once; filtered lists reuse already-mounted cards (`key={f.id}`).
 **Do instead:** key the list container by the filter state (`key={`${severity ?? "all"}:${hideLow}`}` in `FindingsPanel.tsx`) so cards remount and the first one opens.
@@ -90,13 +84,13 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Do instead:** call `preventDefault()` in a child that uses Escape. Focus restore for menu-opened dialogs has to be solved in `Dropdown` (not done).
 
 ### 2026-11-29 — `RunStatus.onDone` fires only while the Findings tab is mounted
-**Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsTab/FindingsTab.tsx:99` (`RunStatus`), `client/src/lib/hooks/reviews.ts:70` (`useOnRunSettled`)
+**Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsTab/FindingsTab.tsx:99` (`RunStatus`), `client/src/lib/hooks/reviews.ts` (`useOnRunSettled`)
 **Symptom:** a run that ended while another PR tab was open left findings stale until a reload.
 **Cause:** tabs are unmounted when hidden, so the SSE-based `onDone` never ran.
 **Do instead:** put run-completion invalidation in `refreshAfterRun` (PR `page.tsx`); `useOnRunSettled` triggers it from the page-level active-runs poll. Add new run-dependent query keys there.
 
 ### 2026-11-30 — sticky content on the PR page must offset by the published header height
-**Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/PrDetailHeader/usePublishHeight.ts:17` (`usePublishHeight`), `client/src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/styles.ts:30` (`header`)
+**Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/PrDetailHeader/usePublishHeight.ts` (`usePublishHeight`), `client/src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/styles.ts:29` (`header`)
 **Symptom:** a second sticky element with `top: 0` slides under the sticky PR header, whose height changes with width and the merged/closed banner (about 144 to 411 px).
 **Cause:** both stick inside the same scroll container (`main`).
 **Do instead:** use `top: var(--pr-header-height, 0px)` with a `zIndex` below the header's 5; never hard-code the height.
@@ -111,13 +105,13 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Do instead:** while dev is running, build a copy: `rsync -a --exclude node_modules --exclude .next client/ <scratch>/client/`, symlink `client/node_modules` into it, then `npx next build` there.
 
 ### 2026-11-29 — Browser-pane mouse drag does not start HTML5 drag-and-drop
-**Where:** `client/src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/_components/SkillRow/SkillRow.tsx:65` (`onDragStart`)
+**Where:** `client/src/app/agents/_components/AgentEditor/_components/SkillsTab/_components/SkillRow/SkillRow.tsx:65` (`onDragStart`)
 **Symptom:** `computer` `left_click_drag` on a `draggable` handle changes nothing, which looks like broken reorder.
 **Cause:** the synthetic mouse drag fired no `dragstart`; dispatching `DragEvent`s with a shared `DataTransfer` from `javascript_tool` reorders correctly.
 **Do instead:** test the handlers with dispatched `dragstart` → `dragover` → `drop` (await a re-render between them), and ask the user to try a real mouse drag.
 
 ### 2026-11-29 — `Markdown` headings, lists and code blocks need explicit CSS
-**Where:** `client/src/vendor/ui/styles.css:287` (`.dd-md`), `client/src/vendor/ui/primitives/Markdown.tsx:32` (`Markdown`)
+**Where:** `client/src/vendor/ui/styles.css:301` (`.dd-md`), `client/src/vendor/ui/primitives/Markdown.tsx` (`Markdown`)
 **Symptom:** multi-section markdown rendered flat: no heading sizes or bullets, fenced code as one inline pill per line. jsdom tests pass.
 **Cause:** Tailwind's preflight resets these elements and `Markdown` styles only inline nodes.
 **Do instead:** block styles live under `.dd-md` in `styles.css`; extend them there and check in a real browser.
@@ -126,7 +120,7 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 <!-- Error message or symptom → cause → exact fix. -->
 
 ### 2026-11-21 — `Module not found: Can't resolve './contracts/findings.js'` in Next dev
-**Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/helpers.ts:16` (`SEVERITY_LEVELS`), `client/src/lib/shared-imports.test.ts:23` (`are type-only outside vendor/`)
+**Where:** `client/src/lib/severity.ts` (`SEVERITY_LEVELS`, moved from `FindingsPanel/helpers.ts`), `client/src/lib/shared-imports.test.ts:23` (`are type-only outside vendor/`)
 **Symptom:** PR page shows a Build Error from `src/vendor/shared/index.ts`; `pnpm test` and `pnpm typecheck` are green.
 **Cause:** a **value** import from `@devdigest/shared` (here `Severity.options` in `FindingsPanel/helpers.ts`) bundles the vendored barrel, whose `./contracts/*.js` specifiers Next's webpack cannot map to `.ts`. Vitest and tsc resolve them, so only the browser breaks.
 **Do instead:** import `@devdigest/shared` with `import type` only; keep runtime lists as literals (`as const satisfies readonly Severity[]` + a type-level exhaustiveness check). Guarded by `src/lib/shared-imports.test.ts`.
@@ -144,7 +138,7 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Fix / status:** open. Compare with `diff -r ../server/src/vendor/shared src/vendor/shared` before relying on a contract.
 
 ### 2026-11-29 — `RunTraceDrawer` live-log path is unreachable
-**Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer/RunTraceDrawer.tsx:27` (`running`), `client/src/app/repos/[repoId]/pulls/[number]/page.tsx:175` (`<RunTraceDrawer`)
+**Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer/RunTraceDrawer.tsx:27` (`running`), `client/src/app/repos/[repoId]/pulls/[number]/page.tsx:195` (`<RunTraceDrawer`)
 **Symptom:** opening the trace of an in-flight run shows only the persisted log; the SSE live log never streams in the drawer.
 **Cause:** the only caller never passes `running`, so it defaults to `false` and `useRunEvents` gets `[]`.
 **Fix / status:** open. Decide whether to pass `running={liveRunIds.includes(traceRunId)}` from the page or drop the prop.

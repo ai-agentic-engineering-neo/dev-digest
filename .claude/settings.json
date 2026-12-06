@@ -47,7 +47,7 @@
       {
         "matcher": "Bash|Agent|Edit|Write|NotebookEdit",
         "hooks": [
-          { "type": "command", "command": "input=$(cat); case \"$input\" in *planner*|*implementer*|*test-writer*|*doc-writer*|*architecture-reviewer*|*plan-verifier*)printf '%s' \"$input\" | node \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent-guard.mjs\" ;; esac", "timeout": 30, "onFailure": "block", "statusMessage": "agent guard" }
+          { "type": "command", "command": "input=$(cat); case \"$input\" in *planner*|*implementer*|*test-writer*|*doc-writer*|*architecture-reviewer*|*plan-verifier*|*brainstorm*|*security-reviewer*)printf '%s' \"$input\" | node \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent-guard.mjs\" ;; esac", "timeout": 30, "onFailure": "block", "statusMessage": "agent guard" }
         ]
       },
       {

@@ -8,11 +8,13 @@ import {
   buildEvidence,
   cleanBody,
   effectiveFiles,
+  hunkHeaders,
   isSubstantiveDescription,
   truncateDoc,
 } from '../src/modules/intent/domain/evidence.js';
 import type {
   ChangedFile,
+  FileOutline,
   IntentSource,
   LinkedResult,
   PrIntent,
@@ -35,6 +37,7 @@ import {
   canonicalBaseInputs,
   canonicalInputs,
   canonicalPrInputs,
+  INTENT_PROMPT_VERSION,
   isGitHubUnreachable,
 } from '../src/modules/intent/domain/staleness.js';
 
@@ -69,6 +72,23 @@ const file = (path: string, patch: string | null = '@@ -1 +1 @@\n+x'): ChangedFi
   deletions: 0,
   patch,
 });
+
+const outline = (path: string, hunks: string[] = ['@@ -1 +1 @@']): FileOutline => ({
+  path,
+  additions: 1,
+  deletions: 0,
+  hunks,
+});
+
+/** Two hunks; every changed or context line carries `BODY-MARKER`. */
+const MARKED_PATCH = [
+  '@@ -1,2 +1,3 @@ export function limit() {',
+  ' BODY-MARKER-context',
+  '-BODY-MARKER-removed',
+  '+BODY-MARKER',
+  '@@ -40 +41 @@',
+  '+BODY-MARKER-second',
+].join('\n');
 
 describe('parseLinks', () => {
   it('reads a blob URL of the PR repository as a document, keeping its ref', () => {
@@ -294,7 +314,6 @@ describe('evidence', () => {
       'branch',
       'commits',
       'paths',
-      'diff',
     ]);
     expect(deriveConfidence(e.sources, e.substantive)).toBe('low');
   });
@@ -305,37 +324,215 @@ describe('evidence', () => {
     expect(e.sources.find((s) => s.kind === 'description')?.status).toBe('empty');
   });
 
-  it('adds diff fragments only without a read link and a substantive description', () => {
-    const files = [file('src/a.ts')];
-    const read: LinkedResult = { kind: 'issue', ref: '#1', status: 'used', text: 'Issue' };
-    const unread: LinkedResult = { kind: 'issue', ref: '#1', status: 'unavailable', text: '' };
-    const has = (linked: LinkedResult[], body: string | null) =>
-      buildEvidence({ pull: pull({ body }), files, linked, external: [] }).blocks.some(
-        (b) => b.kind === 'diff',
-      );
-    expect(has([], null)).toBe(true);
-    expect(has([unread], 'short')).toBe(true);
-    expect(has([read], null)).toBe(false);
-    expect(has([], SUBSTANTIVE)).toBe(false);
+  it.each<[string, string | null, LinkedResult[]]>([
+    ['a documented PR', SUBSTANTIVE, [{ kind: 'issue', ref: '#1', status: 'used', text: 'Issue' }]],
+    ['an undocumented PR', null, [{ kind: 'issue', ref: '#1', status: 'unavailable', text: '' }]],
+    ['an empty description', '', []],
+    ['a short description', 'Fix it', []],
+  ])('lists files with their hunk headers and no patch body for %s', (_name, body, linked) => {
+    const files = effectiveFiles([
+      { path: 'src/logo.png', additions: 0, deletions: 0, patch: null },
+      { path: 'src/a.ts', additions: 2, deletions: 1, patch: MARKED_PATCH },
+    ]);
+    const e = buildEvidence({ pull: pull({ body }), files, linked, external: [] });
+
+    expect(e.blocks.find((b) => b.kind === 'paths')?.text).toBe(
+      [
+        'src/a.ts +2/-1',
+        '  @@ -1,2 +1,3 @@ export function limit() {',
+        '  @@ -40 +41 @@',
+        'src/logo.png +0/-0',
+      ].join('\n'),
+    );
+    expect(JSON.stringify(e.blocks)).not.toContain('BODY-MARKER');
+    expect(e.blocks.map((b) => b.kind)).not.toContain('diff');
+    expect(e.sources.map((s) => s.kind)).not.toContain('diff');
+    expect(e.sources.find((s) => s.kind === 'paths')).toMatchObject({
+      status: 'used',
+      truncated: false,
+    });
   });
 
-  it('limits diff fragments and skips lockfiles and generated files', () => {
-    const big = `@@ -1 +1 @@\n${'+line of code\n'.repeat(200)}`;
-    const files = [
-      file('pnpm-lock.yaml', big),
-      file('yarn.lock', big),
-      file('dist/out.js', big),
-      file('a.min.js', big),
-      ...Array.from({ length: 25 }, (_, i) => file(`src/f${String(i).padStart(2, '0')}.ts`, big)),
+  /** A header of exactly 100 characters, numbered so that it can be told apart. */
+  const longHeader = (n: number) => `@@ -${n} +${n} @@ `.padEnd(100, 'x');
+  const tenHeaders = (fileIndex: number) =>
+    Array.from({ length: 10 }, (_, i) => longHeader(fileIndex * 100 + i + 1));
+  const pathsOf = (files: FileOutline[]) => {
+    const e = buildEvidence({ pull: pull(), files, linked: [], external: [] });
+    return {
+      lines: e.blocks.find((b) => b.kind === 'paths')!.text.split('\n'),
+      truncated: e.sources.find((s) => s.kind === 'paths')!.truncated,
+    };
+  };
+
+  it('lists at most ten hunk headers per file', () => {
+    const headers = Array.from({ length: 12 }, (_, i) => longHeader(i + 1));
+    const ten = headers.slice(0, 10).map((h) => `  ${h}`);
+
+    expect(pathsOf([outline('a.ts', headers.slice(0, 10))])).toEqual({
+      lines: ['a.ts +1/-0', ...ten],
+      truncated: false,
+    });
+    expect(pathsOf([outline('a.ts', headers), outline('b.ts')])).toEqual({
+      lines: ['a.ts +1/-0', ...ten, 'b.ts +1/-0', '  @@ -1 +1 @@'],
+      truncated: true,
+    });
+  });
+
+  it('stops adding hunk headers after 6000 characters but keeps listing paths', () => {
+    const files = (count: number) =>
+      Array.from({ length: count }, (_, i) => outline(`src/f${i}.ts`, tenHeaders(i)));
+
+    // 5000 header characters: all of them fit.
+    const under = pathsOf(files(5));
+    expect(under.lines.filter((l) => l.startsWith('  @@'))).toHaveLength(50);
+    expect(under.truncated).toBe(false);
+
+    // 8000 header characters, then one more file.
+    const over = pathsOf([...files(8), outline('src/last.ts')]);
+    const headers = over.lines.filter((l) => l.startsWith('  @@')).map((l) => l.slice(2));
+    const used = headers.join('').length;
+    expect(used).toBeLessThanOrEqual(6000);
+    expect(used).toBeGreaterThanOrEqual(5700);
+    expect(headers).toEqual(
+      Array.from({ length: 8 }, (_, i) => tenHeaders(i))
+        .flat()
+        .slice(0, headers.length),
+    );
+    expect(over.lines.filter((l) => !l.startsWith('  '))).toEqual([
+      ...Array.from({ length: 8 }, (_, i) => `src/f${i}.ts +1/-0`),
+      'src/last.ts +1/-0',
+    ]);
+    expect(over.truncated).toBe(true);
+  });
+
+  it('lists lockfiles and generated files without hunk headers', () => {
+    const files = effectiveFiles(
+      ['pnpm-lock.yaml', 'yarn.lock', 'dist/out.js', 'a.min.js', 'src/a.ts'].map((p) => file(p)),
+    );
+    expect(pathsOf(files).lines).toEqual([
+      'a.min.js +1/-0',
+      'dist/out.js +1/-0',
+      'pnpm-lock.yaml +1/-0',
+      'src/a.ts +1/-0',
+      '  @@ -1 +1 @@',
+      'yarn.lock +1/-0',
+    ]);
+  });
+
+  /** A one-hunk patch whose header line has exactly `length` characters. */
+  const headerOf = (length: number) => '@@ -1 +1 @@ '.padEnd(length, 'x');
+  const patched = (path: string, header: string) => effectiveFiles([file(path, `${header}\n+x`)]);
+
+  it('marks the paths source truncated when a hunk header is cut at 160 characters', () => {
+    expect(pathsOf(patched('src/a.ts', headerOf(161)))).toEqual({
+      lines: ['src/a.ts +1/-0', `  ${headerOf(160)}`],
+      truncated: true,
+    });
+  });
+
+  it.each([
+    ['of exactly 160 characters', headerOf(160)],
+    ['of 160 characters before trailing blanks', `${headerOf(160)}  \r`],
+  ])('does not mark the paths source truncated for a header %s', (_name, header) => {
+    expect(pathsOf(patched('src/a.ts', header))).toEqual({
+      lines: ['src/a.ts +1/-0', `  ${headerOf(160)}`],
+      truncated: false,
+    });
+  });
+
+  it('does not mark the paths source truncated for a long header of a generated file', () => {
+    expect(pathsOf(patched('pnpm-lock.yaml', headerOf(161)))).toEqual({
+      lines: ['pnpm-lock.yaml +1/-0'],
+      truncated: false,
+    });
+  });
+
+  /** A one-hunk patch whose header carries `API_KEY=abc` after the second `@@`. */
+  const SECRET_PATCH = '@@ -1 +1 @@ API_KEY=abc\n+API_KEY=changed';
+
+  it.each([
+    '.env',
+    '.env.production',
+    'apps/web/.env.local',
+    '.npmrc',
+    'packages/ui/.npmrc',
+    'certs/server.pem',
+    'certs/tls.key',
+    'infra/prod.tfvars',
+    'id_rsa',
+    'deploy/id_rsa.pub',
+    'config/secrets.yaml',
+    'config/secret.json',
+    'secrets/prod.yml',
+    'gcp/credentials.json',
+    '.aws/credentials',
+    'config/credential/app.yml',
+  ])('keeps only the bare hunk header of the secret-bearing file %s', (path) => {
+    const files = effectiveFiles([file(path, SECRET_PATCH)]);
+    expect(pathsOf(files)).toEqual({
+      lines: [`${path} +1/-0`, '  @@ -1 +1 @@'],
+      truncated: false,
+    });
+    const e = buildEvidence({ pull: pull(), files, linked: [], external: [] });
+    expect(JSON.stringify(e.blocks)).not.toContain('API_KEY');
+  });
+
+  it.each(['src/a.ts', 'src/environment.ts', 'src/keys.ts', 'docs/env.md', 'src/credit.ts'])(
+    'keeps the text after the second @@ for the normal source file %s',
+    (path) => {
+      expect(pathsOf(effectiveFiles([file(path, SECRET_PATCH)]))).toEqual({
+        lines: [`${path} +1/-0`, '  @@ -1 +1 @@ API_KEY=abc'],
+        truncated: false,
+      });
+    },
+  );
+
+  it('strips the context of a secret-bearing file without touching the normal files beside it', () => {
+    const files = effectiveFiles([
+      file('.env.production', SECRET_PATCH),
+      file('src/a.ts', '@@ -1 +1 @@ export function limit() {\n+x'),
+      file('src/b.ts', `${headerOf(161)}\n+x`),
+    ]);
+    expect(pathsOf(files)).toEqual({
+      lines: [
+        '.env.production +1/-0',
+        '  @@ -1 +1 @@',
+        'src/a.ts +1/-0',
+        '  @@ -1 +1 @@ export function limit() {',
+        'src/b.ts +1/-0',
+        `  ${headerOf(160)}`,
+      ],
+      truncated: true,
+    });
+  });
+
+  it('lists at most 150 files, each with its headers', () => {
+    const files = Array.from({ length: 151 }, (_, i) =>
+      outline(`src/f${String(i).padStart(3, '0')}.ts`),
+    );
+    const all = pathsOf(files.slice(0, 150));
+    expect(all.lines).toHaveLength(300);
+    expect(all.truncated).toBe(false);
+
+    const cut = pathsOf(files);
+    expect(cut.lines).toEqual(all.lines);
+    expect(cut.truncated).toBe(true);
+  });
+
+  it('drops every patch in the effective files, keeping path, counts and hunk headers', () => {
+    const changed = { path: 'src/a.ts', additions: 2, deletions: 1, patch: MARKED_PATCH };
+    const expected = [
+      {
+        path: 'src/a.ts',
+        additions: 2,
+        deletions: 1,
+        hunks: ['@@ -1,2 +1,3 @@ export function limit() {', '@@ -40 +41 @@'],
+      },
     ];
-    const e = buildEvidence({ pull: pull(), files: effectiveFiles(files), linked: [], external: [] });
-    const diff = e.blocks.find((b) => b.kind === 'diff')!.text;
-    expect(diff).not.toMatch(/lock|dist\/|min\.js/);
-    const parts = diff.split(/^--- /m).filter(Boolean);
-    expect(parts.length).toBeLessThanOrEqual(20);
-    expect(diff.replace(/^--- .*$/gm, '').replace(/\n/g, '').length).toBeLessThanOrEqual(6000);
-    for (const part of parts) expect(part.length).toBeLessThan(900);
-    expect(e.sources.find((s) => s.kind === 'diff')?.truncated).toBe(true);
+    // Stored files, and the files of a run's diff.
+    expect(effectiveFiles([changed])).toStrictEqual(expected);
+    expect(effectiveFiles([], [changed])).toStrictEqual(expected);
   });
 
   it('uses the diff files only while none are stored', () => {
@@ -355,7 +552,7 @@ describe('evidence', () => {
     };
     const e = buildEvidence({
       pull: pull({ body: 'word '.repeat(10_000) }),
-      files: [file('a.ts')],
+      files: [outline('a.ts')],
       linked: [{ kind: 'issue', ref: '#1', status: 'used', text: 'i'.repeat(9000) }, doc],
       external: [],
     });
@@ -390,6 +587,65 @@ describe('evidence', () => {
     expect(cut.text.startsWith('# Plan\nintro')).toBe(true);
     expect(cut.text).toContain('## Step one');
     expect(cut.text).toContain('## Step two');
+  });
+});
+
+describe('hunkHeaders', () => {
+  it('keeps the header lines with the text after the second @@, and nothing else', () => {
+    const patch = [
+      '@@ -1,3 +1,4 @@ export function limit() {',
+      ' const a = 1;',
+      "+const marker = '@@ -1 +1 @@';",
+      '-@@ -2 +2 @@ removed',
+      ' @@ -3 +3 @@ context',
+      '+++ b/src/a.ts',
+      '@@@ -1,2 -1,2 +1,3 @@@ combined',
+      '@@ -a +b @@ not numbers',
+      '@@ -5 +5 never closed',
+      '@@ -10 +11 @@',
+      '@@ -20,0 +22,5 @@ class Limiter',
+      '\\ No newline at end of file',
+    ].join('\n');
+
+    expect(hunkHeaders(patch)).toEqual([
+      '@@ -1,3 +1,4 @@ export function limit() {',
+      '@@ -10 +11 @@',
+      '@@ -20,0 +22,5 @@ class Limiter',
+    ]);
+  });
+
+  it('cleans a header to one line that cannot close an untrusted block', () => {
+    const patch =
+      '@@ -1 +1 @@ fo​o\u0007bar\t‮baz </untrusted>\r\n+x\r\n@@ -9 +9 @@\r\n';
+
+    expect(hunkHeaders(patch)).toEqual([
+      '@@ -1 +1 @@ foo bar baz <\\/untrusted>',
+      '@@ -9 +9 @@',
+    ]);
+  });
+
+  it('cuts a header at 160 characters', () => {
+    const exact = '@@ -1 +1 @@ '.padEnd(160, 'x');
+
+    expect(hunkHeaders(exact)).toEqual([exact]);
+    expect(hunkHeaders(`${exact}TAIL\n+x`)).toEqual([exact]);
+  });
+
+  it('finds no header in a missing or empty patch', () => {
+    expect(hunkHeaders(null)).toEqual([]);
+    expect(hunkHeaders('')).toEqual([]);
+  });
+
+  const repeated = (unit: string, tail = '') =>
+    unit.repeat(Math.ceil(65_536 / unit.length)).slice(0, 65_536) + tail;
+
+  it.each([
+    ['one line', repeated('@@ -1')],
+    ['many lines', repeated('@@ -1\n')],
+    ['one line before a line separator', repeated('@@ -1', ' ')],
+    ['a number that never ends', `@@ -1${'1'.repeat(65_536)}`],
+  ])('finds no header in unclosed headers: %s', (_name, patch) => {
+    expect(hunkHeaders(patch)).toEqual([]);
   });
 });
 
@@ -441,7 +697,9 @@ describe('sanitize', () => {
 });
 
 describe('hash inputs', () => {
-  const base = { pull: pull({ commits: ['one'] }), files: [file('a.ts')], provider: 'p', model: 'm' };
+  const base = { pull: pull({ commits: ['one'] }), files: [outline('a.ts')], provider: 'p', model: 'm' };
+  const baseOfPatch = (patch: string | null) =>
+    canonicalBaseInputs({ ...base, files: effectiveFiles([file('a.ts', patch)]) });
 
   it('changes the PR string for head SHA, title, body and branch only', () => {
     const original = canonicalPrInputs(base.pull);
@@ -457,13 +715,29 @@ describe('hash inputs', () => {
     const variants = [
       { ...base, pull: { ...base.pull, title: 'x' } },
       { ...base, pull: { ...base.pull, commits: ['two'] } },
-      { ...base, files: [file('b.ts')] },
-      { ...base, files: [file('a.ts', 'other')] },
+      { ...base, files: [outline('b.ts')] },
+      { ...base, files: [outline('a.ts', ['@@ -2 +2 @@'])] },
+      { ...base, files: [outline('a.ts', [])] },
+      { ...base, files: [{ ...outline('a.ts'), additions: 2 }] },
+      { ...base, files: [{ ...outline('a.ts'), deletions: 1 }] },
       { ...base, provider: 'q' },
       { ...base, model: 'n' },
       { ...base, promptVersion: 999 },
     ];
     for (const v of variants) expect(canonicalBaseInputs(v)).not.toBe(original);
+  });
+
+  it('changes the base string with a hunk header, not with a changed line alone', () => {
+    const original = baseOfPatch('@@ -1 +1 @@ limit()\n+BODY-MARKER-one');
+
+    expect(baseOfPatch('@@ -1 +1 @@ limit()\n+BODY-MARKER-two')).toBe(original);
+    expect(baseOfPatch('@@ -1 +1,2 @@ limit()\n+BODY-MARKER-one')).not.toBe(original);
+    expect(baseOfPatch('@@ -1 +1 @@ burst()\n+BODY-MARKER-one')).not.toBe(original);
+    expect(original).not.toContain('BODY-MARKER');
+  });
+
+  it('is on prompt version 2', () => {
+    expect(INTENT_PROMPT_VERSION).toBe(2);
   });
 
   it('changes the input string with linked content', () => {

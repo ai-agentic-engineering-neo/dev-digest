@@ -32,6 +32,12 @@ const SUBSTANTIVE =
   'This change adds a token bucket rate limiter to every public endpoint so that one noisy ' +
   'client can no longer exhaust the shared database connection pool during traffic spikes.';
 
+const HEADER = '@@ -1,2 +1,3 @@ class HEADER-CONTEXT {';
+/** One hunk; every changed or context line carries `BODY-MARKER`. */
+const MARKED_PATCH = [HEADER, ' BODY-MARKER-context', '-BODY-MARKER-removed', '+BODY-MARKER'].join(
+  '\n',
+);
+
 interface World {
   pull?: Partial<PullInputs>;
   github?: MockGitHubOptions;
@@ -353,10 +359,63 @@ describe('EnsurePrIntent', () => {
       prId: PR,
       mode: 'if_changed',
       trigger: 'review',
-      changedFiles: [{ path: 'src/from-diff.ts', additions: 2, deletions: 0, patch: '+hi' }],
+      changedFiles: [{ path: 'src/from-diff.ts', additions: 2, deletions: 1, patch: MARKED_PATCH }],
     });
-    expect(t.prompt()).toContain('src/from-diff.ts +2/-0');
-    expect(t.prompt()).toContain('<untrusted source="diff">');
+    expect(t.prompt()).toContain(`src/from-diff.ts +2/-1\n  ${HEADER}`);
+    expect(JSON.stringify(t.requests()[0]!.messages)).not.toContain('BODY-MARKER');
+    expect(t.prompt()).not.toContain('<untrusted source="diff">');
+    expect(t.stored()!.sources.map((s) => s.kind)).not.toContain('diff');
+  });
+});
+
+describe('EnsurePrIntent: changed files as hunk headers only', () => {
+  const marked = (patch: string = MARKED_PATCH) => [
+    { path: 'src/a.ts', additions: 2, deletions: 1, patch },
+  ];
+
+  it.each<[string, World]>([
+    [
+      'with a used issue',
+      {
+        pull: { body: 'Closes #3', files: marked() },
+        github: {
+          issues: { 'acme/api#3': { number: 3, title: 'Task', body: 'Limit it.', state: 'open' } },
+        },
+      },
+    ],
+    ['without docs', { pull: { body: 'Fix it', files: marked() } }],
+    ['with an empty description', { pull: { body: '', files: marked() } }],
+    ['with a substantive description', { pull: { files: marked() } }],
+  ])('sends the hunk headers and no changed line %s', async (_name, world) => {
+    const t = setup(world);
+    const out = await t.run('if_missing');
+
+    expect(t.requests()).toHaveLength(1);
+    expect(t.prompt()).toContain(`src/a.ts +2/-1\n  ${HEADER}`);
+    expect(JSON.stringify(t.requests()[0]!.messages)).not.toContain('BODY-MARKER');
+    expect(t.prompt()).not.toContain('<untrusted source="diff">');
+    expect(out.intent.sources.map((s) => s.kind)).not.toContain('diff');
+  });
+
+  it('logs neither a hunk header nor a changed line', async () => {
+    const t = setup({ pull: { body: '', files: marked() } });
+    await t.run('if_missing');
+
+    expect(t.logs.length).toBeGreaterThan(0);
+    expect(JSON.stringify(t.logs)).not.toMatch(/BODY-MARKER|HEADER-CONTEXT|@@/);
+    // The header did reach the model, so there was something to leak.
+    expect(t.prompt()).toContain(HEADER);
+  });
+
+  it('a patch body is not part of the input hash: if_changed reuses after a changed line, recomputes after a header change', async () => {
+    const t = setup({ pull: { files: marked() } });
+    await t.run('if_changed');
+
+    t.state.pull.files = marked(MARKED_PATCH.replace('+BODY-MARKER', '+BODY-MARKER-edited'));
+    expect((await t.run('if_changed')).outcome).toBe('reused');
+    t.state.pull.files = marked(MARKED_PATCH.replace('HEADER-CONTEXT', 'HEADER-CONTEXT-moved'));
+    expect((await t.run('if_changed')).outcome).toBe('computed');
+    expect(t.requests()).toHaveLength(2);
   });
 });
 

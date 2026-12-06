@@ -1,11 +1,11 @@
-import type { ChangedFile, LinkedResult, PullInputs } from './intent.js';
+import type { FileOutline, LinkedResult, PullInputs } from './intent.js';
 
 /**
  * Canonical strings the intent hashes are taken of. Bump the version when the
  * system prompt, the budgets or the answer handling change: review runs then
  * recompute. It is not a PR change, so it never marks an intent stale.
  */
-export const INTENT_PROMPT_VERSION = 1;
+export const INTENT_PROMPT_VERSION = 2;
 
 type PrOwnInputs = Pick<PullInputs, 'headSha' | 'title' | 'body' | 'branch'>;
 
@@ -17,7 +17,7 @@ export function canonicalPrInputs(pull: PrOwnInputs): string {
 /** Everything known before any GitHub call (`base_hash`). */
 export function canonicalBaseInputs(input: {
   pull: PrOwnInputs & Pick<PullInputs, 'commits'>;
-  files: readonly ChangedFile[];
+  files: readonly FileOutline[];
   provider: string;
   model: string;
   promptVersion?: number;
@@ -25,7 +25,7 @@ export function canonicalBaseInputs(input: {
   return JSON.stringify([
     canonicalPrInputs(input.pull),
     input.pull.commits,
-    input.files.map((f) => [f.path, f.additions, f.deletions, f.patch]),
+    input.files.map((f) => [f.path, f.additions, f.deletions, f.hunks]),
     input.provider,
     input.model,
     input.promptVersion ?? INTENT_PROMPT_VERSION,

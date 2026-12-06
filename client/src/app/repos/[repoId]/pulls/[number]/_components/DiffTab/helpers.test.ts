@@ -1,7 +1,13 @@
 import { describe, it, expect } from "vitest";
 import type { FindingRecord, PrFile, ReviewRecord, SmartDiff } from "@devdigest/shared";
 import { LATEST_REVIEW_CASES } from "../../../../../../../../../server/test/fixtures/latest-review-cases";
-import { countFilesWithFindings, groupFiles, latestFindings } from "./helpers";
+import {
+  countFilesWithFindings,
+  groupFiles,
+  groupOpensByDefault,
+  latestFindings,
+  roleOfPath,
+} from "./helpers";
 
 const finding = (id: string, extra: Partial<FindingRecord> = {}) =>
   ({ id, file: "a.ts", start_line: 1, dismissed_at: null, ...extra }) as FindingRecord;
@@ -25,6 +31,49 @@ describe("countFilesWithFindings", () => {
       finding("3", { file: "b.ts", dismissed_at: "2026-01-01" }),
     ];
     expect(countFilesWithFindings([file("a.ts"), file("b.ts")], findings)).toBe(1);
+  });
+});
+
+describe("groupOpensByDefault", () => {
+  const files = [file("a.ts"), file("b.ts")];
+  const open = [finding("1", { file: "b.ts" })];
+  const accepted = [finding("1", { accepted_at: "2026-01-01" })];
+  const dismissed = [finding("1", { dismissed_at: "2026-01-01" })];
+  const elsewhere = [finding("1", { file: "other.ts" })];
+
+  it.each([
+    ["core", "no findings", [], true],
+    ["tests", "no findings", [], true],
+    ["wiring", "no findings", [], true],
+    ["core", "only dismissed findings", dismissed, true],
+    ["docs", "no findings", [], false],
+    ["docs", "an open finding on one of its files", open, true],
+    ["docs", "an accepted finding", accepted, true],
+    ["docs", "only dismissed findings", dismissed, false],
+    ["docs", "an open finding on a file outside the group", elsewhere, false],
+    ["boilerplate", "no findings", [], false],
+    ["boilerplate", "an open finding on one of its files", open, true],
+    ["boilerplate", "only dismissed findings", dismissed, false],
+  ] as const)("%s with %s", (role, _name, findings, expected) => {
+    expect(groupOpensByDefault(role, files, [...findings])).toBe(expected);
+  });
+});
+
+describe("roleOfPath", () => {
+  const smartDiff = {
+    groups: [
+      { role: "core", files: [{ path: "a.ts" }] },
+      { role: "docs", files: [{ path: "README.md" }, { path: "docs/x.md" }] },
+    ],
+  } as SmartDiff;
+
+  it("answers the role of the group that lists the path", () => {
+    expect(roleOfPath(smartDiff, "a.ts")).toBe("core");
+    expect(roleOfPath(smartDiff, "docs/x.md")).toBe("docs");
+  });
+
+  it("answers null while there is no grouping", () => {
+    expect(roleOfPath(undefined, "a.ts")).toBeNull();
   });
 });
 

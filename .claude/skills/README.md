@@ -18,7 +18,8 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [typescript-expert](typescript-expert/SKILL.md) | Full-stack | Type-level programming, performance, tooling, migrations |
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
-| [engineering-insights](engineering-insights/SKILL.md) | Shared | Reads and appends non-obvious lessons to the module's `insights.md` (7 sections, no duplicates) |
+| [engineering-insights](engineering-insights/SKILL.md) | Shared | Reads and appends non-obvious lessons to the module's `insights.md` (7 sections, no duplicates); signals when a file needs a cleanup |
+| [insights-prune](insights-prune/SKILL.md) | Shared | User-only `/insights-prune`: verifies `insights.md` entries against the code and removes or rewrites proven-stale ones, committed on its own |
 | [pr-self-review](pr-self-review/SKILL.md) | Shared | Pre-PR gate: routes every changed file to the skills above (`references/routing.json`), runs them as parallel reviewers + deterministic checks, blocks `git push` / `gh pr create|merge` on critical findings via a hook and a `devdigest/self-review` commit status; tests in `scripts/*.test.mjs`, evals in `evals/` |
 
 ## What Are Skills?

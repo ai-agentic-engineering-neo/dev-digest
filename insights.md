@@ -4,19 +4,13 @@ Lessons that span packages or live outside them: `scripts/`, CI workflows, root 
 A lesson about one package goes to that package's `insights.md` instead.
 Written through the `engineering-insights` skill (`.claude/skills/engineering-insights/SKILL.md`).
 
-- **Append-only:** add a new entry at the end of the right section. Never rewrite or delete existing entries.
+- **Append-only during tasks:** add a new entry at the end of the right section; never rewrite or delete existing entries. Stale entries are fixed or removed only in an explicit prune (`/insights-prune` skill, run by the user), committed on its own.
 - **No duplicates:** grep every `insights.md` and `CLAUDE.md` first. A pitfall that bites twice becomes one line in the root `CLAUDE.md` (**Cross-package gotchas**).
 - **Entry:** `### YYYY-MM-DD — title`, then **Where:** (`path:LINE` (`symbol`), or `n/a — <reason>`), **Symptom**, **Cause**, **Do instead**. Older entries use **Fix / status**.
 - **Trust:** entries are hints, partly written by an LLM. Verify against the code before relying on one.
 
 ## What Works
 <!-- Approaches and solutions that proved effective here. -->
-
-### 2026-11-22 — Resolved: clean DB via `./scripts/e2e.sh`, never `docker compose down -v`
-**Where:** `README.md:160` (`Need a clean DB`), `e2e/README.md:46` (`Never docker compose down -v`), `CLAUDE.md:36` (`Do not touch`)
-**Symptom:** answers the Open Question «README advises `docker compose down -v`, e2e README forbids it».
-**Cause:** f4441c1 replaced the root README's "Reset everything" (`docker compose down -v`) with a "Need a clean DB" note pointing to `./scripts/e2e.sh`; all docs now agree.
-**Do instead:** for a clean DB run `./scripts/e2e.sh` (isolated stack, own ports, own DB). `down -v` deletes the `devdigest_pgdata` volume with every imported repo and review; ask the user before touching it.
 
 ## What Doesn't Work
 <!-- Dead ends, rejected approaches, antipatterns: what was tried, why it failed, what to do instead. Most valuable section. -->
@@ -31,7 +25,7 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 <!-- Conventions and architecture decisions that are not obvious from the code. -->
 
 ### 2026-11-29 — `check-layers.mjs` exits 1 both for violations and for a crash
-**Where:** `.claude/skills/pr-self-review/scripts/prepare.mjs:172` (onion-layers check), `.claude/skills/onion-architecture/scripts/check-layers.mjs` (`process.exit`)
+**Where:** `.claude/skills/pr-self-review/scripts/checks.mjs:96` (onion-layers check), `.claude/skills/onion-architecture/scripts/check-layers.mjs:166` (`process.exit`)
 **Symptom:** a caller that treats exit 1 as "violations found" reads a missing/crashing checker (Node prints a stack, exit 1) as a FAIL with zero parsed violations.
 **Cause:** exit 1 is the checker's "new error-level violations" code and also Node's default for an uncaught error or a missing script.
 **Do instead:** accept exit 0/1 only when stdout contains a `check-layers:` line; anything else is `error` (pr-self-review then reports `incomplete`, never a silent pass).
@@ -42,14 +36,14 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** version 1 compared the review's HEAD SHA and dirty flag, while the per-file content cache was ignored by the gate.
 **Do instead:** judge HEAD by blob id against the cache; keep the gate independent of commits, the working tree and files no blocking skill owns.
 
+### 2026-12-03 — a new agent in `agent-guard.mjs` is not guarded until `settings.json` names it too
+**Where:** `.claude/settings.json:50` (agent-guard `case` pattern), `.claude/hooks/agent-guard.mjs:18` (`IN_PLACE`)
+**Symptom:** the hook's `verdict` tests pass for an agent that the live session never sends to the hook (read from the wiring, not reproduced).
+**Cause:** the hook command is a shell `case` that starts `node` only when the input contains one of the listed agent names.
+**Do instead:** add the name to the `case` pattern and to `GUARDED` in `.claude/hooks/agent-guard.test.mjs`, whose `wiring` test checks the pattern only for the names in that list.
+
 ## Tool & Library Notes
 <!-- Dependency and tooling quirks: name the package and version. -->
-
-### 2026-11-21 — `pnpm` / `node` missing in non-interactive shells
-**Where:** n/a — shell environment (nvm loads only in interactive shells), not repo code
-**Symptom:** `pnpm: command not found` when an agent runs `pnpm db:generate` / `pnpm test`.
-**Cause:** Node 22 comes from nvm, which only loads in interactive shells.
-**Do instead:** prefix commands with `export PATH=~/.nvm/versions/node/v22.23.5/bin:$PATH` (check `ls ~/.nvm/versions/node` for the current version).
 
 ### 2026-11-21 — Claude Code shell check blocks `cd`/`cat` into `[repoId]` route folders
 **Where:** n/a — Claude Code harness behavior; the affected paths are the `client/src/app/repos/[repoId]/` folders, no specific line
@@ -82,7 +76,7 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Do instead:** rsync `server client reviewer-core e2e` (no `node_modules`, `.next`, `.env`, clones) to a scratch dir, symlink each `node_modules`, run a throwaway Postgres on :5433, then migrate, seed and start API :3101 and web :3100 from the copy. This worked with the Browser pane.
 
 ### 2026-11-29 — pr-self-review can need more reviewers than can run at once
-**Where:** `.claude/skills/pr-self-review/SKILL.md:55` (`all in one message`)
+**Where:** `.claude/skills/pr-self-review/SKILL.md:62` (`all in one message`)
 **Symptom:** with 33 reviewer groups, only 20 Agent calls started; the rest failed with `Concurrent subagent limit reached`.
 **Cause:** Claude Code caps concurrent subagents (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, 20 in that session).
 **Do instead:** launch the failed groups in waves as slots free up, then check `run/findings/` against `run/prompts/` before finalize.
@@ -129,8 +123,4 @@ Added `.claude/skills/pr-self-review` (routing → parallel skill reviewers + de
 ## Open Questions
 <!-- Unresolved issues. When one is answered, add a new entry in the right section that cites this title. -->
 
-### 2026-11-21 — README advises `docker compose down -v`, e2e README forbids it
-**Where:** `README.md:160` (`Need a clean DB`, formerly "Reset everything"), `e2e/README.md:46` (`Never docker compose down -v`)
-**Symptom:** root README "Reset everything" suggests `down -v`; `e2e/README.md` warns it deletes every imported repo and review.
-**Cause:** docs written at different times.
-**Fix / status:** open. For a clean DB use `./scripts/e2e.sh`. The root README should be aligned.
+- resolved 2026-11-22: «README advises `docker compose down -v`, e2e README forbids it» (asked 2026-11-21) — f4441c1 replaced the root README's "Reset everything" with "Need a clean DB" (`README.md:160`); all docs now agree: clean DB via `./scripts/e2e.sh`, never `down -v` (root `CLAUDE.md`, **Do not touch**).

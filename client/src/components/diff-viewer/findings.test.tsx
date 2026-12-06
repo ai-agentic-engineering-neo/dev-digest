@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type { FindingRecord } from "@devdigest/shared";
 import messages from "../../../messages/en/shell.json";
 import { DiffViewer } from "./DiffViewer";
+import { hasOpenFinding } from "./findings";
 
 afterEach(cleanup);
 
@@ -45,10 +46,39 @@ describe("DiffViewer findings", () => {
     expect(screen.getByText("card outside")).toBeInTheDocument();
   });
 
+  /** The hidden note is an element of its own, outside the title and not upper-cased. */
+  const expectHiddenNote = (text: string) => {
+    const title = screen.getByText("Findings outside this diff");
+    const note = screen.getByText(text);
+    expect(note.tagName).toBe("SPAN");
+    expect(title.contains(note)).toBe(false);
+    for (let el: HTMLElement | null = note; el; el = el.parentElement) {
+      expect(el.style.textTransform).not.toBe("uppercase");
+    }
+  };
+
   it("hides the cards but keeps the markers", () => {
     show(false);
     expect(screen.queryByText(/^card /)).not.toBeInTheDocument();
     expect(screen.getByText("blocker")).toBeInTheDocument();
+    // Only the finding outside the patch is counted: the inline one keeps its line marker.
+    expectHiddenNote("1 finding hidden");
+  });
+
+  it.each([
+    ["a file without a patch", null, [finding("x", 1)], "1 finding hidden"],
+    ["a line that exists only on the removed side", "@@ -6,1 +5,0 @@\n-old six", [finding("x", 6)], "1 finding hidden"],
+    [
+      "two findings outside the hunks, one of them dismissed",
+      "@@ -0,0 +1 @@\n+const a = 1;",
+      [finding("x", 40), finding("y", 50, { dismissed_at: "2026-11-30T00:00:00Z" })],
+      "2 findings hidden",
+    ],
+  ])("keeps the block title and says how many cards are hidden for %s", (_name, patch, items, note) => {
+    showPatch(patch, items, false);
+
+    expect(screen.queryByText(/^card /)).not.toBeInTheDocument();
+    expectHiddenNote(note);
   });
 
   it("paints the file dot in the critical colour", () => {
@@ -128,5 +158,20 @@ describe("DiffViewer findings", () => {
     expect(screen.getByText("Findings outside this diff")).toBeInTheDocument();
     expect(screen.getByText("card x")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Has review findings" })).toBeInTheDocument();
+  });
+});
+
+describe("hasOpenFinding", () => {
+  const dismissed_at = "2026-11-30T00:00:00Z";
+
+  it.each([
+    ["no findings", [], false],
+    ["a finding on the path", [finding("x", 1)], true],
+    ["an accepted finding", [finding("x", 1, { accepted_at: dismissed_at })], true],
+    ["only dismissed findings", [finding("x", 1, { dismissed_at })], false],
+    ["a dismissed and an open finding", [finding("x", 1, { dismissed_at }), finding("y", 2)], true],
+    ["a finding on another path", [finding("x", 1, { file: "b.ts" })], false],
+  ])("looks only at findings on the path that are not dismissed: %s", (_name, items, expected) => {
+    expect(hasOpenFinding("a.ts", items)).toBe(expected);
   });
 });

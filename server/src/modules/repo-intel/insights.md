@@ -3,7 +3,7 @@
 Lessons for anyone working in `server/src/modules/repo-intel/` (the indexer). Other server lessons go to `server/insights.md`.
 Written through the `engineering-insights` skill (`.claude/skills/engineering-insights/SKILL.md`).
 
-- **Append-only:** add a new entry at the end of the right section. Never rewrite or delete existing entries.
+- **Append-only during tasks:** add a new entry at the end of the right section; never rewrite or delete existing entries. Stale entries are fixed or removed only in an explicit prune (`/insights-prune` skill, run by the user), committed on its own.
 - **No duplicates:** grep every `insights.md` and `CLAUDE.md` first. A pitfall that bites twice becomes one line under **Gotchas** in `server/CLAUDE.md`.
 - **Entry:** `### YYYY-MM-DD — title`, then **Where:** (`path:LINE` (`symbol`), or `n/a — <reason>`), **Symptom**, **Cause**, **Do instead**.
 - **Trust:** entries are hints, partly written by an LLM. Verify against the code before relying on one.

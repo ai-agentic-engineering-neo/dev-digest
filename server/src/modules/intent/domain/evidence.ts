@@ -1,6 +1,7 @@
 import type {
   ChangedFile,
   EvidenceBlock,
+  FileOutline,
   IntentSource,
   LinkedResult,
   PullInputs,
@@ -20,14 +21,17 @@ export const EVIDENCE_LIMITS = {
   commits: 30,
   commitChars: 200,
   paths: 150,
-  diffFiles: 20,
-  diffFileChars: 800,
-  diffTotalChars: 6_000,
+  hunksPerFile: 10,
+  hunkHeaderChars: 160,
+  hunkHeadersTotalChars: 6_000,
 } as const;
 
 const SUBSTANTIVE = { chars: 120, words: 15 } as const;
 
 const HEADINGS_MARKER = '\n[… truncated; remaining headings follow …]\n';
+
+/** A two-way hunk header. Anchored, and no two parts can match the same text. */
+const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/;
 
 const GENERATED_PATHS: readonly RegExp[] = [
   /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|go\.sum)$/i,
@@ -36,6 +40,14 @@ const GENERATED_PATHS: readonly RegExp[] = [
   /\.(?:min\.(?:js|css)|map|snap|pb\.go)$/i,
   /\.generated\.[^/]+$|_pb2\.py$/i,
   /(?:^|\/)migrations\/meta\//i,
+];
+
+/** Paths that may hold secrets: their hunk headers keep no text after the second `@@`. */
+const SECRET_PATHS: readonly RegExp[] = [
+  /(?:^|\/)\.(?:env(?:\.[^/]*)?|npmrc)$/i,
+  /\.(?:pem|key|tfvars)$/i,
+  /(?:^|\/)id_rsa[^/]*$/i,
+  /(?:^|[/._-])(?:secrets?|credentials?)(?:[/._-]|$)/i,
 ];
 
 export interface Cut {
@@ -96,34 +108,67 @@ export function truncateDoc(text: string, max: number): Cut {
   return { text: `${head}${HEADINGS_MARKER}${truncateAtLine(tail, room).text}`, truncated: true };
 }
 
-/** The stored files; the diff of a review run stands in while none are stored. */
+/**
+ * The hunk header lines of a file's patch, each with the text after the second
+ * `@@`, cleaned and cut at `max` characters (`bare`: the header alone, for
+ * secret-bearing files). Every other line of the patch is dropped.
+ */
+export function hunkHeaders(
+  patch: string | null,
+  max: number = EVIDENCE_LIMITS.hunkHeaderChars,
+  bare = false,
+): string[] {
+  return (patch ?? '')
+    .split('\n')
+    .filter((line) => HUNK_HEADER.test(line))
+    .map((line) => sanitizeLine(bare ? HUNK_HEADER.exec(line)![0] : line, max));
+}
+
+/**
+ * The stored files; the diff of a review run stands in while none are stored.
+ * Only their outlines go further: a patch ends here.
+ */
 export function effectiveFiles(
   stored: readonly ChangedFile[],
   fromDiff: readonly ChangedFile[] = [],
-): ChangedFile[] {
+): FileOutline[] {
   const files = stored.length > 0 ? stored : fromDiff;
-  return [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  return files
+    .map(({ path, additions, deletions, patch }): FileOutline => {
+      const bare = SECRET_PATHS.some((re) => re.test(path));
+      const hunks = hunkHeaders(patch, undefined, bare);
+      const cut =
+        !bare && hunkHeaders(patch, Infinity).some((whole, i) => whole !== hunks[i]);
+      return { path, additions, deletions, hunks, ...(cut && { hunksCut: true }) };
+    })
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
-function diffFragments(files: readonly ChangedFile[]): Cut {
-  const candidates = files.filter(
-    (f) => f.patch && !GENERATED_PATHS.some((re) => re.test(f.path)),
-  );
-  const parts: string[] = [];
-  let used = 0;
-  let truncated = candidates.length > EVIDENCE_LIMITS.diffFiles;
-  for (const file of candidates.slice(0, EVIDENCE_LIMITS.diffFiles)) {
-    const room = Math.min(EVIDENCE_LIMITS.diffFileChars, EVIDENCE_LIMITS.diffTotalChars - used);
-    if (room <= 0) {
-      truncated = true;
-      break;
+/**
+ * One line per file with its counts, followed by its indented hunk headers.
+ * Generated and lock files get none. Paths are still listed once the header
+ * budget is used up.
+ */
+function changedFileList(files: readonly FileOutline[]): Cut {
+  const lines: string[] = [];
+  let room: number = EVIDENCE_LIMITS.hunkHeadersTotalChars;
+  let full = false;
+  let truncated = files.length > EVIDENCE_LIMITS.paths;
+  for (const file of files.slice(0, EVIDENCE_LIMITS.paths)) {
+    lines.push(`${sanitizeLine(file.path, 300)} +${file.additions}/-${file.deletions}`);
+    if (GENERATED_PATHS.some((re) => re.test(file.path))) continue;
+    truncated ||= file.hunksCut === true || file.hunks.length > EVIDENCE_LIMITS.hunksPerFile;
+    for (const header of file.hunks.slice(0, EVIDENCE_LIMITS.hunksPerFile)) {
+      full ||= header.length > room;
+      if (full) {
+        truncated = true;
+        break;
+      }
+      room -= header.length;
+      lines.push(`  ${header}`);
     }
-    const cut = truncateAtLine(file.patch!, room);
-    truncated ||= cut.truncated;
-    used += cut.text.length;
-    parts.push(`--- ${sanitizeLine(file.path, 300)}\n${cut.text}`);
   }
-  return { text: parts.join('\n'), truncated };
+  return { text: lines.join('\n'), truncated };
 }
 
 export interface Evidence {
@@ -140,7 +185,7 @@ export interface Evidence {
 export function buildEvidence(input: {
   pull: PullInputs;
   /** Effective changed files (see `effectiveFiles`). */
-  files: readonly ChangedFile[];
+  files: readonly FileOutline[];
   linked: readonly LinkedResult[];
   external: readonly ExternalLink[];
 }): Evidence {
@@ -214,17 +259,7 @@ export function buildEvidence(input: {
       commits.some((m) => m.length > EVIDENCE_LIMITS.commitChars),
   });
 
-  add('paths', null, {
-    text: files
-      .slice(0, EVIDENCE_LIMITS.paths)
-      .map((f) => `${sanitizeLine(f.path, 300)} +${f.additions}/-${f.deletions}`)
-      .join('\n'),
-    truncated: files.length > EVIDENCE_LIMITS.paths,
-  });
-
-  // Code fragments only stand in for missing documentation.
-  const documented = linked.some((l) => l.status === 'used');
-  if (!documented && !substantive) add('diff', null, diffFragments(files));
+  add('paths', null, changedFileList(files));
 
   for (const link of external) {
     sources.push({ kind: 'external', ref: link.url, status: 'not_fetched', truncated: false });

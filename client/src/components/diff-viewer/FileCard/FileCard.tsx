@@ -10,17 +10,22 @@ import type { PrFile } from "@/lib/types";
 import { parsePatch, type Line } from "../helpers";
 import {
   buildThreads,
-  cs,
   keysForLine,
   partitionThreads,
   type CommentThread,
   type DiffCommentApi,
 } from "../comments";
-import { findingsForLine, findingsOutsidePatch, type DiffFindingsApi } from "../findings";
+import {
+  findingsForLine,
+  findingsOutsidePatch,
+  hasOpenFinding,
+  type DiffFindingsApi,
+} from "../findings";
 import { opensByDefault } from "../open-state";
 import { s, chevronFor } from "../styles";
 import { CodeLine } from "../CodeLine";
 import { OutdatedComments } from "../OutdatedComments";
+import { OutsideFindings } from "../OutsideFindings";
 import { SeverityCounts } from "../SeverityCounts";
 
 /** Threads anchored to a given parsed line (RIGHT=new, LEFT=old). */
@@ -49,7 +54,7 @@ export function FileCard({
   onToggle?: () => void;
 }) {
   const t = useTranslations("shell");
-  const [ownOpen, setOwnOpen] = React.useState(() => opensByDefault(file));
+  const [ownOpen, setOwnOpen] = React.useState(() => opensByDefault(file, findings?.items));
   const open = controlledOpen ?? ownOpen;
   const toggle = onToggle ?? (() => setOwnOpen((o) => !o));
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
@@ -66,7 +71,7 @@ export function FileCard({
   }, [comments, file.path, lines]);
 
   const fileFindings = (findings?.items ?? []).filter((x) => x.file === file.path);
-  const hasFindings = fileFindings.some((x) => !x.dismissed_at);
+  const hasFindings = hasOpenFinding(file.path, fileFindings);
   const outside = findingsOutsidePatch(lines, fileFindings);
 
   const commentCount = commenting
@@ -122,13 +127,12 @@ export function FileCard({
               />
             ))
           )}
-          {findings?.showCards && outside.length > 0 && (
-            <div style={cs.outdatedWrap}>
-              <span style={cs.outdatedTitle}>{t("diffViewer.findingsOutsideDiff")}</span>
-              {outside.map((x) => (
-                <React.Fragment key={x.id}>{findings.renderCard(x)}</React.Fragment>
-              ))}
-            </div>
+          {findings && (
+            <OutsideFindings
+              title={t("diffViewer.findingsOutsideDiff")}
+              items={outside}
+              findings={findings}
+            />
           )}
           {commenting && commenting.showComments && <OutdatedComments threads={outdated} />}
         </div>

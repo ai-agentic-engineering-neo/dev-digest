@@ -111,6 +111,18 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** the daemon socket lives under `HOME`, and a scratch `HOME` for a keyless `./scripts/e2e.sh` run is long.
 **Do instead:** also set `AGENT_BROWSER_SOCKET_DIR` to a short directory, such as one under `/run/user/<uid>/`.
 
+### 2026-12-06 — the PR gate judges the main checkout, so Claude cannot open a PR for a side test branch
+**Where:** `.claude/skills/pr-self-review/scripts/gate.mjs` (`$CLAUDE_PROJECT_DIR` HEAD), `.claude/settings.json` (`hooks.PreToolUse`)
+**Symptom:** opening a 1-file test PR from a temporary `git worktree` is blocked with the main branch's numbers (31 files, 2025 lines); `cd <worktree> && …` does not help, and even a `printf`/heredoc whose text contains the PR-create command is blocked.
+**Cause:** the gate evaluates the HEAD of `$CLAUDE_PROJECT_DIR`, not the cwd or `--head` branch, and matches the command text.
+**Do instead:** push the test branch (push from the worktree passes), then ask the user to run the PR-create command in their own terminal; write files that mention the command with the Write tool, not Bash.
+
+### 2026-12-06 — `gh pr edit` fails on this fork with a Projects (classic) GraphQL error
+**Where:** n/a — external CLI (`gh`, GitHub GraphQL `repository.pullRequest.projectCards`)
+**Symptom:** `gh pr edit 6 --body …` exits 1: "Projects (classic) is being deprecated … (repository.pullRequest.projectCards)".
+**Cause:** `gh pr edit` still queries `projectCards`, which GitHub now rejects.
+**Do instead:** `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -f body="…"` (or `-f title=…`).
+
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 

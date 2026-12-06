@@ -78,6 +78,39 @@ are in [`../../server/specs/m3-intent.md`](../../server/specs/m3-intent.md).
   `client/src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer/_components/TraceBody/TraceBody.tsx:92`
   (`PromptBlock`).
 
+## Blast radius and prior PRs
+
+The Overview tab renders `BlastRadiusCard` beside `IntentCard`; the page passes `repoId`,
+`prUpdatedAt={detailUpdatedAt}`, `repoFullName` and `headSha`:
+`client/src/app/repos/[repoId]/pulls/[number]/page.tsx:162` (`OverviewTab`). Hooks are in
+`client/src/lib/hooks/blast.ts`. The server side:
+[`../../server/docs/blast-radius.md`](../../server/docs/blast-radius.md); what was built:
+[`../specs/blast-radius.md`](../specs/blast-radius.md).
+
+| Hook | Request | Key | Enabled when | Notes |
+|---|---|---|---|---|
+| `usePrBlastRadius(prId, prUpdatedAt)` | `GET /pulls/:id/blast` | `['pr-blast', prId]` | `prId != null && prUpdatedAt > 0` | no toast (`meta.silent`); the card shows the error with Retry. `client/src/lib/hooks/blast.ts:17` |
+| `usePrPriorPulls(prId, prUpdatedAt)` | `GET /pulls/:id/history` | `['pr-history', prId]` | same condition | `retry: false`, `staleTime` 5 min, no refetch on window focus, no toast; the section has its own Retry. `client/src/lib/hooks/blast.ts:31` |
+| `useReindexBlast(repoId, prId)` | `POST /repos/:id/resync`, then polls `GET /repos/:id/index-state` | invalidates `['pr-blast', prId]` | on click of Re-index | `client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/BlastRadiusCard/hooks/useReindexBlast.ts:13` |
+
+- **`prUpdatedAt > 0` is the gate.** It is `dataUpdatedAt` of the PR detail query, so both reads start after
+  `GET /pulls/:id` has stored the PR and its files; the server takes the changed files from the stored PR.
+  Before that the card shows its loading state. The blast is not re-read on later PR refreshes, only on
+  reload, Retry or Re-index.
+- **Prior PRs load at page open**, not on expanding, so the collapsed header can show the count:
+  `client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/BlastRadiusCard/BlastRadiusCard.tsx:74`
+  (`PriorPrs` is rendered whatever the state of the blast). A failed history never affects the blast part.
+- **Re-index** appears only inside the incomplete-index mark (`degraded: true`) and when `repoId` is known. It
+  has no completion event: the hook takes the `lastIndexedSha|updatedAt` stamp as a baseline and
+  re-reads the blast when it changes.
+- **Views are local state.** Tree and Graph (`useState`) read the same loaded answer, so switching sends no
+  request; caller links point to `/blob/<indexed_sha ?? headSha>/<file>#L<line>`:
+  `client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/BlastRadiusCard/helpers.ts:48`
+  (`linkSha`).
+- **Test harness.** `client/src/test/render.tsx:15` lists message namespaces explicitly and `blast` is one
+  of them; a `mockApi` route that is not listed answers 404, so a card test needs `GET /pulls/p1/history`
+  or the Prior PRs section shows its "unavailable" text.
+
 ## Live progress: SSE only where a log is shown
 
 `useRunEvents(runIds)` opens one `EventSource` per run, accumulates `RunEvent`s, and sets

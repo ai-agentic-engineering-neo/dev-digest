@@ -7,7 +7,7 @@ Adapters (LLM, GitHub, git, ast-grep, …) sit behind a DI container so they can
 swapped for mocks in tests.
 
 > This is the **starter** module set. Later milestones add their own modules
-> (blast, brief/context/onboarding, eval/ci/hooks,
+> (brief/context/onboarding, eval/ci/hooks,
 > memory, plugins, …) — each is a self-contained `modules/<name>/` plugin plus,
 > usually, a slot it starts feeding the reviewer prompt. The DB schema already
 > contains **every** table; the unused ones simply sit empty until a milestone fills
@@ -84,6 +84,7 @@ flowchart TB
   end
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
+    blast["blast<br/>GET /pulls/:id/blast · GET /pulls/:id/history"]
   end
   subgraph Platform["Platform"]
     settings["settings<br/>/settings · /providers"]
@@ -91,6 +92,13 @@ flowchart TB
   end
   HEALTH["/health (liveness) · /health/ready (DB ping → 200/503)"]
 ```
+
+- **`blast`** (`modules/blast/`, onion rings): `GET /pulls/:id/blast` reads the prebuilt repo-intel index
+  through the facade once and groups callers by changed symbol (no model, no re-parsing);
+  `GET /pulls/:id/history` reads earlier merged PRs that touched the same files from GitHub with one
+  GraphQL query. Both answer 404 for a PR outside the workspace and 422 for an `:id` that is not a uuid;
+  `/history` also answers 400 `github_unavailable` (no token) and 502 `external_service_error`. Flow, limits
+  and degraded rules: [`docs/blast-radius.md`](docs/blast-radius.md).
 
 ## Environment
 

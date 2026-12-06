@@ -26,3 +26,4 @@ Add a row when a spec is created.
 | [grounding-model-findings.md](grounding-model-findings.md) | — (audit BE-3) | built |
 | [M2-skills.md](M2-skills.md) | M2 | draft |
 | [M3-intent-layer.md](M3-intent-layer.md) | M3 | built (incl. follow-up: risk areas in prompt) |
+| [M5-project-context-folder.md](M5-project-context-folder.md) (SPEC-01) | M5 | approved |

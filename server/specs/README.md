@@ -30,4 +30,5 @@ Add a row when a spec is created.
 | [M3-intent-layer.md](M3-intent-layer.md) | M3 | built (incl. follow-up: risk areas) |
 | [M3-smart-diff.md](M3-smart-diff.md) | M3 | built |
 | [M4-blast-radius.md](M4-blast-radius.md) | M4 | draft |
+| [M5-project-context-folder.md](M5-project-context-folder.md) (SPEC-01) | M5 | approved |
 | [M6-eval-dashboard.md](M6-eval-dashboard.md) | M6 | draft (not scheduled) |

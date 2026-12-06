@@ -16,11 +16,13 @@ edit it.
 
 <!-- Lasting facts about the module, promoted from the sections below. -->
 
-### 2026-11-21 — The two `@devdigest/shared` copies have already drifted
+### 2026-11-21 — The two `@devdigest/shared` copies can drift (identical again as of 2026-12-06)
 
-**What happened:** `server/src/vendor/shared` and `client/src/vendor/shared`
-differ in five files (`adapters.ts`, and `contracts/eval-ci.ts`,
-`knowledge.ts`, `productionize.ts`, `trace.ts`).
+**What happened:** on 2026-11-21 `server/src/vendor/shared` and
+`client/src/vendor/shared` differed in five files (`adapters.ts`, and
+`contracts/eval-ci.ts`, `knowledge.ts`, `productionize.ts`, `trace.ts`). On
+2026-12-06 `diff -rq` of the two folders prints nothing: they were resynced,
+and `scripts/check.sh contracts` runs that diff.
 
 **Why:** the contracts are vendored per package, and nothing checks that the
 copies match.

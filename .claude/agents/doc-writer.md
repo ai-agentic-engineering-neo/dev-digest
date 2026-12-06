@@ -62,7 +62,7 @@ instead of adding a parallel one.
 | tests, CI | `TESTING.md` |
 | a new repo-level doc | `docs/<name>.md` + row in `docs/README.md` "Repo-level" |
 | one significant decision with its rationale | ADR `docs/decisions/NNNN-<slug>.md` + row in `docs/decisions/README.md` |
-| a feature to build | a spec — the planner's, not yours |
+| a feature to build | a spec — the spec-creator's, not yours |
 | a lesson or lasting fact | `INSIGHTS.md` via `engineering-insights` — propose only |
 | a rule agents must always follow | one line in the nearest `AGENTS.md` — propose only |
 

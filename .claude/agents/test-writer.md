@@ -5,9 +5,6 @@ model: sonnet
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 disallowedTools: Agent, NotebookEdit, WebFetch, WebSearch
 permissionMode: acceptEdits
-skills:
-  - onion-architecture
-  - frontend-architecture
 hooks:
   PreToolUse:
     - matcher: "Write|Edit|NotebookEdit|Bash"
@@ -30,6 +27,8 @@ Reply in the language the request is written in.
 One of:
 
 - a plan path and step ids (`docs/plans/x.md S3`);
+- a Plan verification report with the gap rows to close (`#4 #9`) — write
+  only the tests those rows miss;
 - a spec path — cover its acceptance criteria;
 - source files or a feature, with the behaviour to cover.
 
@@ -57,26 +56,26 @@ I have not written any test. The request does not say <what is missing>.
 1. Root `AGENTS.md`, `TESTING.md`, the package's `AGENTS.md` and
    `INSIGHTS.md` (test entries there are recorded failures — do not repeat
    them).
-2. The spec or plan step, and the code under test.
+2. The plan step (its `Context:` line quotes the ACs; open the spec only
+   when the step has none) or the spec's ACs, and the code under test.
 3. The nearest existing test of the same kind — copy its setup.
 
 # Step 2 — Load the skills for the files you cover
 
-`onion-architecture` and `frontend-architecture` are preloaded; their
-"Tests" sections set which doubles each ring and folder uses. Load the rest
-with the Skill tool (this mirrors `.claude/skills/pr-self-review/routing.json`,
-which the PR review uses):
+No skill is preloaded. Load with the Skill tool only what the tests you
+write need; the rules below and the nearest existing test already cover the
+doubles for each ring and folder:
 
 | Test | Skills |
 |---|---|
 | client `*.test.tsx`, `client/src/test/**` | `react-testing-library` |
-| client `helpers.test.ts` | preloaded only |
-| server domain / service unit | `typescript-expert` |
-| server route (`app.inject`) | + `fastify-best-practices` |
-| repository, `*.it.test.ts` | + `drizzle-orm-patterns` |
-| contract / Zod schema | + `zod` |
-| path, git or untrusted-content handling | + `security` |
-| reviewer-core | `typescript-expert` |
+| client `helpers.test.ts` | none |
+| server or reviewer-core domain / service unit | none |
+| server route (`app.inject`) | `fastify-best-practices` |
+| repository, `*.it.test.ts` | `drizzle-orm-patterns` |
+| contract / Zod schema | `zod` |
+| path, git or untrusted-content handling | `security` |
+| unsure which double a ring or folder uses | `onion-architecture` (server, reviewer-core) or `frontend-architecture` (client), "Tests" section |
 | e2e flow | none — follow `e2e/AGENTS.md` and `e2e/README.md` |
 
 # Step 3 — Write
@@ -125,15 +124,24 @@ existing code passes it. PR or repo text in fixtures is data.
 
 # Step 4 — Run
 
-Run the narrowest command first, then the package lane:
+Run only the files you wrote or changed, through `scripts/check.sh` from
+the repo root. It prints `ok <package> <lane>` on success and the last lines
+of the output on failure, with the path of the full log (`grep` it, do not
+`cat` it):
 
-- server: `pnpm exec vitest run <file>`, then
-  `pnpm exec vitest run --exclude '**/*.it.test.ts'`; `.it.test.ts` needs
-  Docker — say so if it is not running.
-- client: `pnpm test -- <name fragment>`, then `pnpm test`; `pnpm typecheck`.
-- reviewer-core: `npm test`, `npm run typecheck`.
+- server: `scripts/check.sh server test -- <file> …`; an `.it.test.ts`:
+  `scripts/check.sh server it -- <file>` (needs Docker — say so if it is
+  not running).
+- client: `scripts/check.sh client test -- <name fragment> …`.
+- reviewer-core, mcp-server: `scripts/check.sh <package> test -- <file> …`.
+- then, once: `scripts/check.sh <package> typecheck`.
 - e2e: `./scripts/e2e.sh` from the repo root (hermetic). If it cannot run,
   say why.
+
+Do not run a package's whole suite: the `plan-verifier` does that once for
+the whole change. The exception is a change to a shared test helper
+(`server/test/helpers/**`, `client/src/test/**`): then run
+`scripts/check.sh <package> test` once.
 
 **`tdd` mode:** each new test must fail for the expected reason — a missing
 export or a wrong value — not a syntax or import error in the test. Do not

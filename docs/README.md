@@ -12,7 +12,8 @@ quick start are in the [main README](../README.md).
 | [agent-prompts/](agent-prompts/README.md) | editing reviewer system prompts or choosing a model |
 | [../TESTING.md](../TESTING.md) | writing tests or touching CI |
 | [improvement-plan.md](improvement-plan.md) | picking what to fix next: the 2026-11-27 audit of every package against the project skills |
-| [plans/](plans/README.md) | building a feature from a Development Plan written by the `planner` agent |
+| [plans/](plans/README.md) | building a feature from a Development Plan written by the `implementation-planner` agent from specs written by the `spec-creator` |
+| [retros/ledger.md](retros/ledger.md) | seeing what past pipeline runs cost (tokens, cost, duration) and which actions each retro named; appended by the `workflow-retro` skill |
 | [decisions/](decisions/README.md) | asking why the code is built a certain way, or recording a significant decision (ADRs) |
 
 ## Per package

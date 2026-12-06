@@ -19,6 +19,9 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |
 | [engineering-insights](engineering-insights/SKILL.md) | Shared | Append non-obvious lessons to the touched module's `INSIGHTS.md` at wrap-up or as they happen |
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
+| [run-plan](run-plan/SKILL.md) | Workflow | Runs an approved `docs/plans/<slug>.md` through the project subagents in a fixed order: implementer per package lane, plan-verifier, fixes, reviewers, doc-writer |
+| [workflow-retro](workflow-retro/SKILL.md) | Workflow | Measures a pipeline run from the session logs on disk (tokens, cache read, tool calls, duration, concurrency, per agent, subagents included in `deep` mode), turns it into concrete actions and appends a row to `docs/retros/ledger.md` |
+| [pr-self-review](pr-self-review/SKILL.md) | Workflow | The gate before a pull request: reviewers per skill lens from `routing.json`, a script-made verdict, and a hook that refuses to open a PR without it. User-invoked only |
 
 ## What Are Skills?
 

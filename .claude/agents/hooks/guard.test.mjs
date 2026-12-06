@@ -9,25 +9,43 @@ const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
 const allowed = (role, input) => assert.equal(decide(role, input, ROOT), null, JSON.stringify(input));
 const denied = (role, input) => assert.notEqual(decide(role, input, ROOT), null, JSON.stringify(input));
 
-test('planner writes only specs and plans', () => {
-  allowed('planner', write('/repo/server/specs/M3-cost.md'));
-  allowed('planner', write('client/specs/README.md'));
-  allowed('planner', write('/repo/docs/plans/cost-badge.md'));
-  allowed('planner', write('/repo/.claude/worktrees/feat-x/docs/plans/cost-badge.md'));
-  denied('planner', write('/repo/server/specs/_template.md'));
-  denied('planner', write('/repo/server/src/modules/x/service.ts'));
-  denied('planner', write('/elsewhere/notes.md'));
+test('spec-creator writes only package specs and their index', () => {
+  allowed('spec-creator', write('/repo/server/specs/M3-cost.md'));
+  allowed('spec-creator', write('client/specs/README.md'));
+  allowed('spec-creator', edit('/repo/reviewer-core/specs/M2-skills.md'));
+  allowed('spec-creator', write('/repo/.claude/worktrees/feat-x/client/specs/M4-x.md'));
+  denied('spec-creator', write('/repo/server/specs/_template.md'));
+  denied('spec-creator', edit('/repo/client/specs/_template.md'));
+  denied('spec-creator', write('/repo/e2e/specs/README.md'));
+  denied('spec-creator', write('/repo/docs/plans/cost-badge.md'));
+  denied('spec-creator', write('/repo/server/specs/nested/M3-x.md'));
+  denied('spec-creator', write('/repo/server/src/modules/x/service.ts'));
+  denied('spec-creator', write('/repo/docs/design/x.md'));
+  denied('spec-creator', write('/elsewhere/notes.md'));
 });
 
-test('planner shell stays read-only', () => {
-  allowed('planner', bash('git log --oneline -5 2>/dev/null'));
-  allowed('planner', bash('grep -rn "wrapUntrusted" server/src >/dev/null && echo found'));
-  allowed('planner', bash('grep -ln "routes" server/src/modules'));
-  denied('planner', bash('cat a > docs/plans/x.md'));
-  denied('planner', bash('pnpm install'));
-  denied('planner', bash('rm -rf server/src'));
-  denied('planner', bash('cd server && ln -s a b'));
+test('implementation-planner writes only plans, never specs', () => {
+  allowed('implementation-planner', write('/repo/docs/plans/cost-badge.md'));
+  allowed('implementation-planner', write('/repo/.claude/worktrees/feat-x/docs/plans/cost-badge.md'));
+  denied('implementation-planner', write('/repo/server/specs/M3-cost.md'));
+  denied('implementation-planner', edit('/repo/client/specs/README.md'));
+  denied('implementation-planner', write('/repo/server/src/modules/x/service.ts'));
+  denied('implementation-planner', write('/elsewhere/notes.md'));
 });
+
+for (const role of ['spec-creator', 'implementation-planner']) {
+  test(`${role} shell stays read-only`, () => {
+    allowed(role, bash('git log --oneline -5 2>/dev/null'));
+    allowed(role, bash('git grep -h "Spec ID: SPEC-" -- \'*/specs/*.md\''));
+    allowed(role, bash('grep -rn "wrapUntrusted" server/src >/dev/null && echo found'));
+    allowed(role, bash('grep -ln "routes" server/src/modules'));
+    denied(role, bash('cat a > server/specs/x.md'));
+    denied(role, bash('pnpm install'));
+    denied(role, bash('rm -rf server/src'));
+    denied(role, bash('cd server && ln -s a b'));
+    denied(role, bash('git commit -m x'));
+  });
+}
 
 test('implementer is kept out of protected paths', () => {
   allowed('implementer', write('/repo/server/src/modules/x/service.ts'));
@@ -159,14 +177,24 @@ test('dangerous commands are denied for every role', () => {
 
 test('unknown role and unparsable tool input are denied', () => {
   denied('reviewer', write('/repo/server/specs/M3-x.md'));
+  denied('planner', write('/repo/docs/plans/x.md'));
   denied('implementer', { tool_name: 'Write', tool_input: {} });
 });
 
 test('mcp-server specs, tests and docs are writable by their roles', () => {
-  allowed('planner', write('/repo/mcp-server/specs/M5-x.md'));
-  denied('planner', write('/repo/mcp-server/specs/_template.md'));
+  allowed('spec-creator', write('/repo/mcp-server/specs/M5-x.md'));
+  denied('spec-creator', write('/repo/mcp-server/specs/_template.md'));
   allowed('test-writer', write('/repo/mcp-server/test/x.test.ts'));
   denied('test-writer', write('/repo/mcp-server/src/x.ts'));
   allowed('doc-writer', write('/repo/mcp-server/README.md'));
   allowed('doc-writer', write('/repo/mcp-server/docs/architecture.md'));
+});
+
+test('scripts/check.sh is allowed to the roles that run checks', () => {
+  for (const role of ['implementer', 'test-writer', 'plan-verifier']) {
+    allowed(role, bash('scripts/check.sh contracts'));
+    allowed(role, bash('scripts/check.sh server typecheck deps test -- test/blast-domain.test.ts'));
+    allowed(role, bash('scripts/check.sh client test -- BlastRadius OverviewTab'));
+  }
+  denied('plan-verifier', bash('cd client && pnpm build'));
 });

@@ -205,16 +205,17 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
 
       // Fire extraction — user-initiated so we surface errors (503) instead of swallowing
       const extractor = new IntentExtractor();
-      // Build a minimal RunLogger that just no-ops (recompute is not inside a run)
-      const nopLog = {
+      // Minimal RunLogger that forwards errors to the Fastify request log so server
+      // operators can see the real failure reason (recompute is not inside a run).
+      const reqLog = {
         info: () => {},
         tool: () => {},
         result: () => {},
-        error: () => {},
+        error: (msg: string) => { req.log.error({ feature: 'intent-recompute' }, msg); },
         event: () => {},
         step: async <T>(_: string, fn: () => Promise<T>) => fn(),
         logFor: () => [],
-        forRun: function(this: typeof nopLog) { return this; },
+        forRun: function(this: typeof reqLog) { return this; },
       } as unknown as import('../../platform/run-logger.js').RunLogger;
 
       const extractResult = await extractor.extract(
@@ -222,17 +223,22 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
         featureModel.model,
         featureModel.provider,
         container,
-        nopLog,
+        reqLog,
         { cache: 'recompute' },
       );
 
       if (!extractResult.intent) {
-        // Extraction failed — surface as 503 (user-initiated, not review-triggered)
+        // Extraction failed — surface the actual reason (validation_errors from trace)
+        const detail = extractResult.trace.validation_errors?.join('; ') ?? 'unknown';
+        req.log.error(
+          { feature: 'intent-recompute', model: featureModel.model, provider: featureModel.provider, detail },
+          'intent recompute failed',
+        );
         reply.status(503);
         return {
           error: {
             code: 'extraction_failed',
-            message: 'Intent extraction failed — LLM error or invalid JSON response',
+            message: `Intent extraction failed (${featureModel.provider}/${featureModel.model}): ${detail}`,
           },
         };
       }

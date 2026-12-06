@@ -29,6 +29,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 
+### 2026-12-06 — the session's `devdigest` MCP tools keep serving the old `dist/` after a rebuild
+**Where:** n/a — Claude Code starts `node mcp-server/dist/index.js` from `.mcp.json` once per session
+**Symptom:** after `npm run build`, `mcp__devdigest__get_blast_radius` in the same Claude Code session still shows the old description ("Not implemented yet") and returns the stub error.
+**Cause:** the stdio server process was spawned when the session started and holds the old code in memory; a rebuild does not restart it.
+**Do instead:** check the new build without the session's tools: spawn `node mcp-server/dist/index.js` yourself and write JSON-RPC lines (`initialize`, `notifications/initialized`, `tools/list`, `tools/call`) to its stdin. This needs no `npx @modelcontextprotocol/inspector` download. For the Claude Code check, open a new session.
+
 ## Session Notes
 <!-- Dated wrap-ups: what changed, what is left. 2–3 lines each. -->
 

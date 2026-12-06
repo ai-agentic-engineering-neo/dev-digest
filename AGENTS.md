@@ -27,6 +27,15 @@ Prerequisites: Node ≥ 22 · pnpm ≥ 10 · Docker. No keys required to boot �
 - **Migrations not auto-applied on boot.** Run `cd server && pnpm db:migrate` or use `./scripts/dev.sh`. Missing migrations → "relation does not exist" errors.
 - **Secrets off-repo.** Keys live in `~/.devdigest/secrets.json` (mode 0600) or `process.env` fallback. Never in git or the DB.
 
+## Agent orchestration — diff protocol
+When invoking review-grade sub-agents (`plan-verifier`, `architecture-reviewer`), the parent SHOULD pre-compute `git diff HEAD` (or the relevant range) once and embed it in the prompt as a fenced block:
+```
+<diff>
+<raw git diff output here>
+</diff>
+```
+Both reviewer agents are instructed to parse this block instead of re-running `git diff`. This avoids the same diff being fetched independently by two downstream agents (~20k duplicated tokens per review pass). Agents still have `git show <ref>:<path>` and `git log` in their allowlist for targeted follow-up lookups — only the full-diff fetch moves to the parent.
+
 ## Documentation
 - README: [`./README.md`](./README.md)
 - Testing strategy: [`./TESTING.md`](./TESTING.md)

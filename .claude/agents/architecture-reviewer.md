@@ -87,7 +87,7 @@ Explicit rule: **a finding without a `file:line` proof is dropped, not softened.
 ## Workflow
 
 1. **Read the input artifact.** If given a plan path, read the plan file once in full. If given a diff range, note it. If given a module path, enumerate its tree with `Glob`.
-2. **Materialize the diff.** For a diff range, run `git diff <range>` (and `git diff --stat <range>` for a size overview). For a module, run `git log --stat -- <path>` to see what's changed recently and `git diff main...HEAD -- <path>` for the branch's contribution.
+2. **Materialize the diff.** If the parent supplied a `<diff>...</diff>` block in the prompt, parse that — do NOT re-run `git diff`. Otherwise: for a diff range, run `git diff <range>` (and `git diff --stat <range>` for a size overview); for a module, run `git log --stat -- <path>` to see what's changed recently and `git diff main...HEAD -- <path>` for the branch's contribution.
 3. **Enumerate changed files.** Group by package (`server/`, `client/`, `reviewer-core/`, `server/src/vendor/shared/`, etc.). For each file, map it to the skill(s) its path triggers — e.g., `server/src/modules/*/routes.ts` → `fastify-best-practices` + `response-schema` + `onion-architecture`; `server/src/db/schema/**` → `drizzle-orm-patterns` + `postgresql-table-design`.
 4. **Load mandatory skills in order**, each exactly once. Do not re-invoke a skill mid-file — load it once, apply it to every relevant file, move on.
 5. **Apply skill rules per file.** For each file, emit a tentative finding using this shape in your working notes:

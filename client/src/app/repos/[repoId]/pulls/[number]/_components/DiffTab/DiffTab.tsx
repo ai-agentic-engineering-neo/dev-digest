@@ -15,6 +15,7 @@ import { SEV } from "@/vendor/ui/primitives/tokens";
 const ROLE_ORDER: SmartDiffRole[] = ["core", "tests", "wiring", "docs", "boilerplate"];
 
 const SEV_RANK: Record<Severity, number> = { CRITICAL: 3, WARNING: 2, SUGGESTION: 1, INFO: 0 };
+const SEV_ORDER: Severity[] = ["CRITICAL", "WARNING", "SUGGESTION", "INFO"];
 
 function highestSeverityColor(findings: FindingRecord[]): string {
   let top: Severity = "INFO";
@@ -23,6 +24,18 @@ function highestSeverityColor(findings: FindingRecord[]): string {
     if (SEV_RANK[sev] > SEV_RANK[top]) top = sev;
   }
   return SEV[top].c;
+}
+
+/** Returns [{severity, count, color}] in descending severity order, omitting zeros. */
+function severityCounts(findings: FindingRecord[]) {
+  const counts = new Map<Severity, number>();
+  for (const f of findings) {
+    const sev = f.severity as Severity;
+    counts.set(sev, (counts.get(sev) ?? 0) + 1);
+  }
+  return SEV_ORDER
+    .filter((s) => (counts.get(s) ?? 0) > 0)
+    .map((s) => ({ severity: s, count: counts.get(s)!, color: SEV[s].c }));
 }
 
 interface DiffTabProps {
@@ -161,7 +174,7 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
             const totalFindings = group.files.reduce((sum, f) => sum + f.finding_lines.length, 0);
             const roleLabel = t(`smartDiff.${roleLabelKey[role]}` as Parameters<typeof t>[0]);
             const groupFindings = allFindings.filter((f) => group.files.some((gf) => gf.path === f.file));
-            const groupDotColor = groupFindings.length > 0 ? highestSeverityColor(groupFindings) : "var(--accent)";
+            const groupSevCounts = severityCounts(groupFindings);
 
             return [
               <div key={role}>
@@ -198,29 +211,18 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
                   >
                     {t("smartDiff.filesCount", { count: group.files.length })}
                   </span>
-                  {totalFindings > 0 && (
+                  {groupSevCounts.map(({ severity, count, color }) => (
                     <span
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 4,
-                        fontSize: 11,
-                        color: groupDotColor,
-                      }}
+                      key={severity}
+                      style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color }}
                     >
                       <span
-                        style={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: "50%",
-                          background: groupDotColor,
-                          display: "inline-block",
-                        }}
+                        style={{ width: 6, height: 6, borderRadius: "50%", background: color, display: "inline-block" }}
                         aria-hidden="true"
                       />
-                      {totalFindings}
+                      {count}
                     </span>
-                  )}
+                  ))}
                   <Button
                     kind="ghost"
                     size="sm"

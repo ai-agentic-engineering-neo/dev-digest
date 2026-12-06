@@ -1,6 +1,7 @@
 # Spec: Project Context Folder (client) | Spec ID: SPEC-01 | Status: approved
 
 Supersedes: none
+Superseded by: [SPEC-02](M5-project-context-page.md) (draft) — the non-goals "standalone Project Context page and a sidebar item" and "Used by N agents" (D1 read-only part only — Edit, add, folder, upload, coverage and chunks stay out; D8)
 Milestone: M5 · Related specs: [server](../../server/specs/M5-project-context-folder.md), [reviewer-core](../../reviewer-core/specs/M5-project-context-folder.md)
 Design: four PNGs from the request session: `3.png` Project Context page, `4.png` agent editor Context tab,
 `5.png` skill editor Context tab, `6.png` run trace drawer
@@ -215,3 +216,5 @@ primitive without raw HTML (`client/src/vendor/ui/primitives/Markdown.tsx`); not
 - 2026-12-06 — approved by the user (spec text and the four decisions the spec-creator added: symlinks never listed, list tokens are an estimate, the tab names its repository, the "Project context (untrusted)" block label).
 - 2026-12-06 — AC-6 verification hint corrected: the repo id travels in the `?repoId=` query, as the server spec's
   route says, not in the PUT body (found by the implementation-planner; fix approved by the user, status stays approved).
+- 2026-12-06 — added the `Superseded by: SPEC-02` pointer (Project Context page lifts the page and used-by
+  non-goals); no AC of this spec changed.

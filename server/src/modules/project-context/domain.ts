@@ -2,7 +2,7 @@
  * Project-context rules (M5, SPEC-01): glob matching, document type and title,
  * the listing selection and the path-safety rules. Pure — no I/O, no clock.
  */
-import type { ContextDocType } from '@devdigest/shared';
+import type { ContextDocAgent, ContextDocType } from '@devdigest/shared';
 import { EXCLUDED_DIRS, MAX_CONTEXT_DOCS, MAX_CONTEXT_DOC_BYTES } from './constants.js';
 
 /** What a run read for the attached paths of one repository. */
@@ -132,4 +132,44 @@ export function dedupePaths(paths: readonly string[]): string[] {
 /** Order-sensitive comparison of two attached path lists. */
 export function contextPathsChanged(prev: readonly string[], next: readonly string[]): boolean {
   return prev.length !== next.length || prev.some((p, i) => p !== next[i]);
+}
+
+/** A direct attachment: an agent reads this document of the repository. */
+export type UsageDirect = { agent: ContextDocAgent; path: string };
+/** An enabled link from an agent to a skill. */
+export type UsageLink = { agent: ContextDocAgent; skillId: string };
+
+function byNameThenId(a: ContextDocAgent, b: ContextDocAgent): number {
+  const an = a.name.toLowerCase();
+  const bn = b.name.toLowerCase();
+  if (an !== bn) return an < bn ? -1 : 1;
+  if (a.id === b.id) return 0;
+  return a.id < b.id ? -1 : 1;
+}
+
+/**
+ * Agents that read each document: direct attachments plus paths inherited
+ * through enabled skills. One entry per agent per path, sorted by name
+ * (ignoring case) then id.
+ */
+export function usedByPath(input: {
+  direct: UsageDirect[];
+  links: UsageLink[];
+  enabledSkillIds: ReadonlySet<string>;
+  skillDocs: ReadonlyMap<string, readonly string[]>;
+}): Map<string, ContextDocAgent[]> {
+  const byPath = new Map<string, Map<string, ContextDocAgent>>();
+  const add = (path: string, agent: ContextDocAgent) => {
+    const agents = byPath.get(path) ?? new Map<string, ContextDocAgent>();
+    agents.set(agent.id, { id: agent.id, name: agent.name });
+    byPath.set(path, agents);
+  };
+  for (const d of input.direct) add(d.path, d.agent);
+  for (const l of input.links) {
+    if (!input.enabledSkillIds.has(l.skillId)) continue;
+    for (const path of input.skillDocs.get(l.skillId) ?? []) add(path, l.agent);
+  }
+  const out = new Map<string, ContextDocAgent[]>();
+  for (const [path, agents] of byPath) out.set(path, [...agents.values()].sort(byNameThenId));
+  return out;
 }

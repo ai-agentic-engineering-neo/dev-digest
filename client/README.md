@@ -29,6 +29,7 @@ flowchart TD
 
   AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
   SKILLS["/skills"] --> SKILL["/skills/:id<br/>config · preview · versions · context"]
+  CTX["/repos/:repoId/context<br/>project documents (?path=)"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
@@ -37,6 +38,7 @@ flowchart TD
   SKILLS -->|"/skills · /skills/:id · /versions · /import(/preview) · /skills/:id/context"| API
   AGENT -->|"/repos/:id/context · /repos/:id/context/file"| API
   SKILL -->|"/repos/:id/context · /repos/:id/context/file"| API
+  CTX -->|"/repos/:id/context · /repos/:id/context/file"| API
   SETTINGS -->|"/settings · /providers"| API
 ```
 
@@ -63,6 +65,17 @@ error), the documents an agent inherits from its skills, and an estimated token
 total. Hooks are in `src/lib/hooks/context.ts`; reordering helpers `moveItem` and
 `canMove` are in `src/lib/list-order.ts`. The run trace drawer lists each
 document of `specs_read` with its tokens and status, and the clone commit.
+
+The Project Context page (`src/app/repos/[repoId]/context/`, sidebar item
+"Project Context" under WORKSPACE) is read-only. `ProjectContextView` shows the
+listing as a filterable folder tree (`DocTree`) and the selected document in
+`DocPane`, rendered through `Markdown`. The open document lives in `?path=`;
+only a click writes it, and without it the first file is shown. `DocPane`
+shows "Used by N agents" from `used_by` and expands to links to
+`/agents/:id?tab=context`. Tree building and selection are in the route's
+`helpers.ts`; `filterDocs`, `fileName` and `dirName` are shared with
+`ContextDocsPanel` in `src/lib/context-docs.ts`. The listing waits for the repo
+list, and a 404 on the file request shows "Document not found".
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated

@@ -282,4 +282,13 @@ export class SkillsRepository implements SkillStore, SkillContextStore {
     for (const r of rows) out.set(r.skillId, [...(out.get(r.skillId) ?? []), r.path]);
     return out;
   }
+
+  async enabledIds(ids: readonly string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select({ id: t.skills.id })
+      .from(t.skills)
+      .where(and(inArray(t.skills.id, [...ids]), eq(t.skills.enabled, true)));
+    return rows.map((r) => r.id);
+  }
 }

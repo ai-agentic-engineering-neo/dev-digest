@@ -27,7 +27,7 @@ describe("SkillDetail — Context tab (M5)", () => {
       if (path === "/repos") return [{ id: "r1", full_name: "o/r1" }];
       if (path === "/repos/r1/context") {
         return {
-          documents: [{ path: "docs/a.md", type: "doc", title: "A", size_bytes: 40, tokens: 10 }],
+          documents: [{ path: "docs/a.md", type: "doc", title: "A", size_bytes: 40, tokens: 10, used_by: [], used_by_count: 0 }],
           truncated: false,
           reason: null,
           globs: ["docs"],

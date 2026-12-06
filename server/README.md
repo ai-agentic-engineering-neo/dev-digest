@@ -186,12 +186,12 @@ its clone, and the `agents` and `skills` modules store which paths each uses.
 The review run reads the attached documents and passes them to the model as
 fenced untrusted data (see the [module internals](docs/architecture.md#project-context-m5)).
 Shapes are the Zod schemas in `src/vendor/shared/contracts/platform.ts`
-(`ContextListing`, `ContextFileContent`, `ContextAttachmentInput`,
+(`ContextListing`, `ContextDocument`, `ContextDocAgent`, `ContextFileContent`, `ContextAttachmentInput`,
 `ContextAttachment`, `AgentContextAttachment`) and `trace.ts` (`RunSpecRead`).
 
 | Route | What it does |
 |-------|--------------|
-| `GET /repos/:id/context` | Lists documents in the clone that match `PROJECT_CONTEXT_GLOBS`: `{ documents, truncated, reason, globs }`. Each document has `path`, `type` (`spec`, `doc`, `insight`), `title`, `size_bytes` and `tokens` (an estimate, `ceil(size_bytes / 4)`). Only `.md` files up to 2 MiB are listed, never under `node_modules`, `.git` or `vendor`, never symlinks, at most 1,000 sorted by path (`truncated: true` beyond that). No clone → 200 with `documents: []` and `reason: "no_clone"`. |
+| `GET /repos/:id/context` | Lists documents in the clone that match `PROJECT_CONTEXT_GLOBS`: `{ documents, truncated, reason, globs }`. Each document has `path`, `type` (`spec`, `doc`, `insight`), `title`, `size_bytes`, `tokens` (an estimate, `ceil(size_bytes / 4)`), `used_by` and `used_by_count`. `used_by` is `{ id, name }[]`: the workspace's agents whose effective documents for this repository contain the path, either attached directly or inherited through an enabled link to an enabled skill. Each agent appears once, sorted by name (ignoring case), then id; `used_by_count` is its length. Only `.md` files up to 2 MiB are listed, never under `node_modules`, `.git` or `vendor`, never symlinks, at most 1,000 sorted by path (`truncated: true` beyond that). No clone → 200 with `documents: []` and `reason: "no_clone"`. |
 | `GET /repos/:id/context/file?path=` | Returns `{ path, content }` for a listed document. 404 for any other path. |
 | `GET /agents/:id/context?repoId=` | Returns `{ repo_id, paths, inherited }`: the agent's ordered paths and the paths its enabled skills bring (`inherited`, in run order). |
 | `PUT /agents/:id/context?repoId=` | Body `{ paths }`. Replaces the agent's list for that repository. A real change bumps the agent version and snapshots the paths in `AgentVersionConfig.context_docs`; an identical list writes nothing. |

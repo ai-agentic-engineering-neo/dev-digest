@@ -142,6 +142,7 @@ export class Container {
       fs: new NodeDocFileSystem(),
       head: (repo) => this.git.currentHead(repo).catch(() => null),
       globs: this.config.projectContextGlobs,
+      usage: { agents: this.agentsRepo, skills: this.skillsRepo },
     }));
   }
 

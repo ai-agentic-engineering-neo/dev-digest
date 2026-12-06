@@ -18,6 +18,8 @@ const doc = (
   title: path,
   size_bytes: tokens * 4,
   tokens,
+  used_by: [],
+  used_by_count: 0,
 });
 const SEC = "specs/security-baseline.md";
 const PERF = "docs/perf-guide.md";

@@ -66,7 +66,7 @@ d('GET /repos/:id/context', () => {
     const list = await app.inject({ method: 'GET', url: `/repos/${clonedId}/context` });
     expect(list.statusCode).toBe(200);
     expect(list.json().documents).toEqual([
-      { path: 'docs/a.md', type: 'doc', title: 'Doc A', size_bytes: 13, tokens: 4 },
+      { path: 'docs/a.md', type: 'doc', title: 'Doc A', size_bytes: 13, tokens: 4, used_by: [], used_by_count: 0 },
     ]);
     const file = await app.inject({ method: 'GET', url: `/repos/${clonedId}/context/file?path=docs/a.md` });
     expect(file.statusCode).toBe(200);

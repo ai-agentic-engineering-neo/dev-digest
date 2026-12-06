@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { ProjectContextService } from '../src/modules/project-context/service.js';
-import type { ContextRepoLookup, DocFileSystem } from '../src/modules/project-context/ports.js';
+import type { AgentContextUsage, ContextRepoLookup, DocFileSystem, SkillContextUsage } from '../src/modules/project-context/ports.js';
 import { loadConfig } from '../src/platform/config.js';
 import { NotFoundError } from '../src/platform/errors.js';
 
@@ -36,8 +36,43 @@ function makeFs(files: Record<string, string | null>, opts: { exists?: boolean }
 
 const CLONED: Row = { owner: 'acme', name: 'api', clone_path: '/clones/acme/api' };
 
-function service(files: Record<string, string | null>, globs: readonly string[] = DEFAULTS, row: Row | null = CLONED, opts: { exists?: boolean } = {}) {
+type Usage = Awaited<ReturnType<AgentContextUsage['contextUsage']>>;
+
+/** In-memory usage ports that count their calls. */
+function makeUsage(
+  data: Usage = { direct: [], links: [] },
+  enabled: string[] = [],
+  skillDocs: Map<string, string[]> = new Map(),
+) {
+  const calls = { contextUsage: 0, enabledIds: 0, contextPathsForSkills: 0 };
+  const agents: AgentContextUsage = {
+    contextUsage: async () => {
+      calls.contextUsage++;
+      return data;
+    },
+  };
+  const skills: SkillContextUsage = {
+    enabledIds: async (ids) => {
+      calls.enabledIds++;
+      return ids.filter((id) => enabled.includes(id));
+    },
+    contextPathsForSkills: async () => {
+      calls.contextPathsForSkills++;
+      return skillDocs;
+    },
+  };
+  return { calls, usage: { agents, skills } };
+}
+
+function service(
+  files: Record<string, string | null>,
+  globs: readonly string[] = DEFAULTS,
+  row: Row | null = CLONED,
+  opts: { exists?: boolean } = {},
+  usage: ReturnType<typeof makeUsage>['usage'] = makeUsage().usage,
+) {
   return new ProjectContextService({
+    usage,
     repos: makeRepos(row ?? undefined),
     fs: makeFs(files, opts),
     head: async () => 'deadbeef',
@@ -76,6 +111,8 @@ describe('ProjectContextService.list', () => {
         title: 'b.md',
         size_bytes: 17,
         tokens: 5,
+        used_by: [],
+        used_by_count: 0,
       },
       {
         path: 'specs/a.md',
@@ -83,8 +120,41 @@ describe('ProjectContextService.list', () => {
         title: 'Spec A',
         size_bytes: 13,
         tokens: 4,
+        used_by: [],
+        used_by_count: 0,
       },
     ]);
+  });
+
+  it('puts direct and inherited agents on the right documents with a count', async () => {
+    const ann = { id: 'a1', name: 'Ann' };
+    const bob = { id: 'b1', name: 'Bob' };
+    const { usage } = makeUsage(
+      { direct: [{ agent: bob, path: 'specs/a.md' }], links: [{ agent: ann, skillId: 's1' }] },
+      ['s1'],
+      new Map([['s1', ['specs/a.md', 'docs/x/y/b.md']]]),
+    );
+    const listing = await service({ 'specs/a.md': '# A', 'docs/x/y/b.md': 'b' }, DEFAULTS, CLONED, {}, usage).list(WS, REPO);
+    const byPath = Object.fromEntries(listing.documents.map((d) => [d.path, d]));
+    expect(byPath['specs/a.md']?.used_by).toEqual([ann, bob]);
+    expect(byPath['specs/a.md']?.used_by_count).toBe(2);
+    expect(byPath['docs/x/y/b.md']?.used_by).toEqual([ann]);
+    expect(byPath['docs/x/y/b.md']?.used_by_count).toBe(1);
+  });
+
+  it('does not look up usage when there is no clone', async () => {
+    const { usage, calls } = makeUsage();
+    const listing = await service({}, DEFAULTS, CLONED, { exists: false }, usage).list(WS, REPO);
+    expect(listing.documents).toEqual([]);
+    expect(calls.contextUsage).toBe(0);
+  });
+
+  it('reads usage a fixed number of times for three documents', async () => {
+    const { usage, calls } = makeUsage({ direct: [], links: [{ agent: { id: 'a1', name: 'Ann' }, skillId: 's1' }] }, ['s1']);
+    const files = { 'docs/a.md': '#a', 'docs/b.md': '#b', 'docs/c.md': '#c' };
+    const listing = await service(files, DEFAULTS, CLONED, {}, usage).list(WS, REPO);
+    expect(listing.documents).toHaveLength(3);
+    expect(calls).toEqual({ contextUsage: 1, enabledIds: 1, contextPathsForSkills: 1 });
   });
 
   it('lists only custom-glob files when PROJECT_CONTEXT_GLOBS is set', async () => {

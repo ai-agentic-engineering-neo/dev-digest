@@ -1,6 +1,7 @@
 # Spec: Project Context Folder (server) | Spec ID: SPEC-01 | Status: approved
 
 Supersedes: none
+Superseded by: [SPEC-02](M5-project-context-page.md) (draft) — the non-goals "a standalone Project Context page" and "Used by N agents"
 Milestone: M5 · Related specs: [client](../../client/specs/M5-project-context-folder.md), [reviewer-core](../../reviewer-core/specs/M5-project-context-folder.md)
 Design: four PNGs (Project Context page, agent editor Context tab, skill editor Context tab, run trace drawer), session images `3.png`–`6.png`; analysed in the client spec
 
@@ -250,3 +251,5 @@ glob types it as `spec` (answer 5); chunks and coverage are a non-goal (answer 1
 - 2026-12-06 — approved by the user (spec text and the four decisions the spec-creator added: symlinks never listed, list tokens are an estimate, the tab names its repository, the "Project context (untrusted)" block label).
 - 2026-12-06 — AC-5 completed: a file matched by a custom glob with no `specs` / `docs` / `insights` segment is type
   `doc` (gap found by the implementation-planner; fix approved by the user, status stays approved).
+- 2026-12-06 — added the `Superseded by: SPEC-02` pointer (Project Context page lifts the standalone-page and
+  "Used by N agents" non-goals; editing stays a non-goal); no AC of this spec changed.

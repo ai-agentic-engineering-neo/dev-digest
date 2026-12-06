@@ -14,14 +14,12 @@ import {
   useRepoContextDocs,
   useSkillContext,
 } from "@/lib/hooks/context";
+import { dirName, fileName, filterDocs } from "@/lib/context-docs";
 import { canMove, moveItem } from "@/lib/list-order";
 import { useActiveRepo } from "@/lib/repo-context";
 import { IMPORT_ROUTE } from "./constants";
 import {
-  dirName,
   effectiveTokenTotal,
-  fileName,
-  filterDocs,
   missingPaths,
   serializeAs,
   togglePath,

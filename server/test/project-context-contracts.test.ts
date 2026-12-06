@@ -64,14 +64,37 @@ describe('RunTrace specs_read', () => {
   });
 });
 
+const DOC = {
+  path: 'docs/a.md',
+  type: 'doc',
+  title: 'A',
+  size_bytes: 10,
+  tokens: 3,
+  used_by: [] as { id: string; name: string }[],
+  used_by_count: 0,
+};
+
 describe('ContextListing', () => {
   it('parses a no_clone listing', () => {
     const listing = {
-      documents: [{ path: 'docs/a.md', type: 'doc', title: 'A', size_bytes: 10, tokens: 3 }],
+      documents: [DOC],
       truncated: false,
       reason: 'no_clone',
       globs: ['**/INSIGHTS.md'],
     };
     expect(() => ContextListing.parse(listing)).not.toThrow();
+  });
+
+  it('keeps used_by and its count on a document', () => {
+    const doc = { ...DOC, used_by: [{ id: 'a1', name: 'Alpha' }], used_by_count: 1 };
+    const parsed = ContextListing.parse({ documents: [doc], truncated: false, reason: null, globs: [] });
+    expect(parsed.documents[0]).toMatchObject({ used_by: [{ id: 'a1', name: 'Alpha' }], used_by_count: 1 });
+  });
+
+  it('rejects a document without used_by', () => {
+    const { used_by: _omit, ...bare } = DOC;
+    expect(() =>
+      ContextListing.parse({ documents: [bare], truncated: false, reason: null, globs: [] }),
+    ).toThrow();
   });
 });

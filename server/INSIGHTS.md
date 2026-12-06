@@ -164,6 +164,8 @@ also uses.
 
 - 2026-12-06 — Built M5 Project Context Folder (server) through `/run-plan`: `project-context` module, `adapters/context-docs`, attachment tables (migration 0020), agent/skill context routes, the run executor's project-context step and trace entries. Unit and the five plan-named `it` files green; manual AC-27 (real model) not run.
 
+- 2026-12-06 — Built "Used by" for the Project Context page (SPEC-02, server) through `/run-plan`: `usedByPath` in `project-context/domain.ts`, `AgentsRepository.contextUsage`, `SkillsRepository.enabledIds` (ids only, so a listing does not load skill bodies), required `used_by` / `used_by_count` on `ContextDocument`. Unit and the three plan-named `it` files green.
+
 ## Open Questions
 
 <!-- What is still unresolved. -->

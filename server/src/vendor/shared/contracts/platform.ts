@@ -280,12 +280,17 @@ export type PrCommentInput = z.infer<typeof PrCommentInput>;
 export const ContextDocType = z.enum(['spec', 'doc', 'insight']);
 export type ContextDocType = z.infer<typeof ContextDocType>;
 
+export const ContextDocAgent = z.object({ id: z.string(), name: z.string() });
+export type ContextDocAgent = z.infer<typeof ContextDocAgent>;
+
 export const ContextDocument = z.object({
   path: z.string(),
   type: ContextDocType,
   title: z.string(),
   size_bytes: z.number().int().nonnegative(),
   tokens: z.number().int().nonnegative(),
+  used_by: z.array(ContextDocAgent),
+  used_by_count: z.number().int().nonnegative(),
 });
 export type ContextDocument = z.infer<typeof ContextDocument>;
 

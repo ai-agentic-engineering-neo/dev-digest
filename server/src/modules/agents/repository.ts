@@ -325,4 +325,30 @@ export class AgentsRepository implements AgentStore, AgentContextStore {
       if (row) await this.snapshotVersion(tx, row);
     });
   }
+
+  /** Direct context attachments for a repo and enabled skill links of the workspace's agents. */
+  async contextUsage(
+    workspaceId: string,
+    repoId: string,
+  ): Promise<{
+    direct: { agent: { id: string; name: string }; path: string }[];
+    links: { agent: { id: string; name: string }; skillId: string }[];
+  }> {
+    const [directRows, linkRows] = await Promise.all([
+      this.db
+        .select({ id: t.agents.id, name: t.agents.name, path: t.agentContextDocs.path })
+        .from(t.agentContextDocs)
+        .innerJoin(t.agents, eq(t.agents.id, t.agentContextDocs.agentId))
+        .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agentContextDocs.repoId, repoId))),
+      this.db
+        .select({ id: t.agents.id, name: t.agents.name, skillId: t.agentSkills.skillId })
+        .from(t.agentSkills)
+        .innerJoin(t.agents, eq(t.agents.id, t.agentSkills.agentId))
+        .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agentSkills.enabled, true))),
+    ]);
+    return {
+      direct: directRows.map((r) => ({ agent: { id: r.id, name: r.name }, path: r.path })),
+      links: linkRows.map((r) => ({ agent: { id: r.id, name: r.name }, skillId: r.skillId })),
+    };
+  }
 }

@@ -154,6 +154,8 @@ flowchart LR
   SK["skills/service.ts"] -->|"project-context/index.ts"| DOM
   SVC --> DOM
   SVC -->|"DocFileSystem"| FS["adapters/context-docs<br/>NodeDocFileSystem"]
+  SVC -->|"AgentContextUsage"| AGR
+  SVC -->|"SkillContextUsage"| SKR
   AGR["agents/repository.ts"] --> T1[("agent_context_docs")]
   SKR["skills/repository.ts"] --> T2[("skill_context_docs")]
 ```
@@ -164,8 +166,18 @@ flowchart LR
   glob matcher is an own pure function in `domain.ts`, because `path.matchesGlob`
   skips dot-directories such as `.devdigest/specs`. The listing estimates tokens
   from file size and reads only the first 8 KiB of each file to find its title.
+- **Used by.** `list` also fills `used_by` and `used_by_count` on each
+  document. The service declares two ports in `ports.ts`, `AgentContextUsage`
+  (`contextUsage`) and `SkillContextUsage` (`enabledIds`,
+  `contextPathsForSkills`); `AgentsRepository` and `SkillsRepository` satisfy
+  them structurally over their own tables. The merge rule is the pure
+  `usedByPath` in `domain.ts`: direct attachments plus the paths of enabled
+  skills reached through enabled links, one entry per agent, sorted by name then
+  id. A listing makes a fixed number of queries (four) however many documents
+  it has, and none when there is no clone or no document. No table is added.
 - **Wiring.** `Container.projectContextService` is shared by the routes and
-  the executor, with `globs` from `AppConfig.projectContextGlobs` and the clone
+  the executor, with `globs` from `AppConfig.projectContextGlobs`, the usage
+  ports (`agentsRepo`, `skillsRepo`) and the clone
   commit from `git.currentHead` (null on failure). The reviews module declares
   its own ports (`ProjectContextReader`, `AgentContextDocs`,
   `SkillContextDocs`) and does not import the module. `agents` and `skills`

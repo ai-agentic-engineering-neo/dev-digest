@@ -43,5 +43,15 @@
   "saveError": "Couldn’t save the attached documents. The previous list was restored.",
   "previewTitle": "Preview of {path}",
   "previewError": "Couldn’t load the document",
-  "close": "Close"
+  "close": "Close",
+  "page": {
+    "crumbWorkspace": "Workspace",
+    "crumbContext": "Project Context",
+    "filterLabel": "Filter documents",
+    "refresh": "Refresh",
+    "headerGlobs": "Documents matching",
+    "notFound": "Document not found",
+    "usedBy": "{count, plural, =0 {Not used by any agent} one {Used by 1 agent} other {Used by # agents}}",
+    "usedByList": "Agents using this document"
+  }
 }

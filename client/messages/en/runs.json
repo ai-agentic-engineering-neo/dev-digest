@@ -23,6 +23,14 @@
     "toolCalls": "Tool calls",
     "rawOutput": "Raw output",
     "noToolCalls": "No tool calls recorded.",
+    "specTokens": "{count} tokens",
+    "contextCommit": "commit {sha}",
+    "specStatus": {
+      "read": "read",
+      "missing": "missing",
+      "noClone": "no clone",
+      "overBudget": "over budget"
+    },
     "findings": "Findings",
     "noFindings": "No findings for this run.",
     "suggestedFix": "Suggested fix:",
@@ -34,11 +42,13 @@
       "memoryPulled": "Memory pulled",
       "specsRead": "Specs read",
       "items": "{count, plural, one {# item} other {# items}}",
-      "none": "none"
+      "none": "none",
+      "intent": "Intent"
     },
     "stat": {
       "duration": "DURATION",
       "tokens": "TOKENS",
+      "cost": "COST",
       "findings": "FINDINGS"
     },
     "prompt": {
@@ -46,18 +56,36 @@
       "skills": "Skills (dynamic)",
       "memory": "Memory (dynamic)",
       "repoMap": "Repo skeleton — repo-intel (dynamic)",
-      "specs": "Project context (dynamic)",
+      "specs": "Project context (untrusted)",
       "callers": "Callers of changed symbols — repo-intel (dynamic)",
       "user": "User / diff (dynamic)",
       "copy": "Copy",
       "fullscreen": "Open fullscreen",
       "search": "Search in this block…",
-      "noMatches": "No matches for “{q}”."
+      "noMatches": "No matches for “{q}”.",
+      "skillsTokens": "+{count} tokens",
+      "skillChip": "{name} v{version}",
+      "intent": "PR intent (dynamic)"
     },
     "tools": {
       "args": "args",
       "result": "result",
       "previewTruncated": "(preview truncated)"
+    },
+    "intent": {
+      "cached": "{confidence} · cached",
+      "cachedNoConfidence": "cached",
+      "classified": "{confidence} · {tokens} tokens · {cost}",
+      "classifiedNoConfidence": "{tokens} tokens · {cost}",
+      "confidence": {
+        "explicit": "linked docs",
+        "inferred": "from description",
+        "weak": "weak"
+      },
+      "absent": "absent — {note}",
+      "absentNoNote": "absent",
+      "failed": "failed — {note}",
+      "failedNoNote": "failed"
     }
   },
   "drawer": {
@@ -67,7 +95,7 @@
     "running": "running",
     "completed": "completed",
     "copyRawOutput": "Copy raw output",
-  "copied": "Copied!",
+    "copied": "Copied!",
     "tracePending": "Trace is written when the run completes — see the Live log tab.",
     "loadingTrace": "Loading trace…",
     "noTrace": "No trace available yet."

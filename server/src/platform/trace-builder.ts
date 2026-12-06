@@ -3,6 +3,7 @@ import type {
   PromptAssembly,
   RunLogLine,
   RunStats,
+  RunSpecRead,
   RunTrace,
   ToolCall,
 } from '@devdigest/shared';
@@ -30,7 +31,9 @@ export interface BuildTraceInput {
   toolCalls: ToolCall[];
   rawOutput: string;
   memoryPulled: MemoryPulled[];
-  specsRead: string[];
+  specsRead: RunSpecRead[];
+  /** HEAD commit of the clone the project documents were read from; null with no clone. */
+  contextCommit?: string | null;
   log: RunLogLine[];
 }
 
@@ -50,6 +53,7 @@ export function buildRunTrace(input: BuildTraceInput): RunTrace {
     raw_output: input.rawOutput,
     memory_pulled: input.memoryPulled,
     specs_read: input.specsRead,
+    context_commit: input.contextCommit ?? null,
     log: input.log,
   };
   // Validate so a malformed trace fails loudly at write-time, not read-time.
@@ -58,5 +62,5 @@ export function buildRunTrace(input: BuildTraceInput): RunTrace {
 
 /** An empty prompt-assembly for detectors that don't call an LLM. */
 export function emptyPromptAssembly(system: string, user: string): PromptAssembly {
-  return { system, skills: null, memory: null, specs: null, user };
+  return { system, skills: null, skills_tokens: null, skills_used: null, memory: null, specs: null, user };
 }

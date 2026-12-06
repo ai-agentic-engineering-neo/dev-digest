@@ -1,0 +1,1 @@
+export { DocPane } from "./DocPane";

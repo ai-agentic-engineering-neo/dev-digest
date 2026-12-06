@@ -27,14 +27,55 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config)"]
+  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
+  SKILLS["/skills"] --> SKILL["/skills/:id<br/>config · preview · versions · context"]
+  CTX["/repos/:repoId/context<br/>project documents (?path=)"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
-  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
-  AGENTS -->|"/agents · /agents/:id"| API
+  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments · /pulls/:id/intent · /pulls/:id/blast · /pulls/:id/prior<br/>POST /pulls/:id/review · /pulls/:id/intent/recompute · /findings/:id/(accept|dismiss)"| API
+  AGENTS -->|"/agents · /agents/:id · /agents/:id/skills · /agents/:id/context"| API
+  SKILLS -->|"/skills · /skills/:id · /versions · /import(/preview) · /skills/:id/context"| API
+  AGENT -->|"/repos/:id/context · /repos/:id/context/file"| API
+  SKILL -->|"/repos/:id/context · /repos/:id/context/file"| API
+  CTX -->|"/repos/:id/context · /repos/:id/context/file"| API
   SETTINGS -->|"/settings · /providers"| API
 ```
+
+The PR detail Overview tab shows the `IntentCard` and, beside it, the `BlastRadiusCard`
+(`_components/OverviewTab/_components/BlastRadiusCard/`, `GET /pulls/:id/blast` through
+`src/lib/hooks/blast.ts`: summary stats, one section per changed symbol with linked
+callers and endpoint/cron chips, a banner with a Resync button when the index is degraded, a Tree/Graph toggle, and a Prior PRs accordion loaded on open). The IntentCard (`_components/IntentCard/`,
+data from `src/lib/hooks/intent.ts`). A ready record renders top to bottom: the
+header with change-type and confidence badges, the intent as an italic quote,
+the In scope and Out of scope columns (an empty column says "None stated"; both
+hide only when both lists are empty), risk-area chips from `_components/RiskAreas`
+(label visible, kind and paths in the `title`; no heading when `risk_areas` is
+empty), the stale notice, a collapsed "Sources (N)" list, and the footer with
+Recompute. Risk areas are hints, never findings. The run trace drawer shows the intent step of each run.
+
+The agent editor and the skill detail each have a Context tab (`?tab=context`)
+that renders one shared component, `ContextDocsPanel` in
+`src/components/context-docs/`. It works on the active repository
+(`useActiveRepo`; with none it links to `/onboarding`). It shows the repository's
+documents from `GET /repos/:id/context` with a file preview
+(`GET /repos/:id/context/file`, rendered through `Markdown`), the ordered list the
+owner attaches (saved with `PUT …/context?repoId=`, optimistic and restored on
+error), the documents an agent inherits from its skills, and an estimated token
+total. Hooks are in `src/lib/hooks/context.ts`; reordering helpers `moveItem` and
+`canMove` are in `src/lib/list-order.ts`. The run trace drawer lists each
+document of `specs_read` with its tokens and status, and the clone commit.
+
+The Project Context page (`src/app/repos/[repoId]/context/`, sidebar item
+"Project Context" under WORKSPACE) is read-only. `ProjectContextView` shows the
+listing as a filterable folder tree (`DocTree`) and the selected document in
+`DocPane`, rendered through `Markdown`. The open document lives in `?path=`;
+only a click writes it, and without it the first file is shown. `DocPane`
+shows "Used by N agents" from `used_by` and expands to links to
+`/agents/:id?tab=context`. Tree building and selection are in the route's
+`helpers.ts`; `filterDocs`, `fileName` and `dirName` are shared with
+`ContextDocsPanel` in `src/lib/context-docs.ts`. The listing waits for the repo
+list, and a 404 on the file request shows "Document not found".
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated
@@ -47,3 +88,7 @@ mocked, so they need neither the API nor a browser. The real browser journeys
 (client + API + seeded DB) are covered by the deterministic agent-browser suite
 in [`../e2e`](../e2e/README.md) and the `e2e-web.yml` workflow. See
 [`../TESTING.md`](../TESTING.md).
+
+## More
+
+[Docs](docs/README.md) · [Repo docs](../docs/README.md) · [Specs](specs/README.md) · [Insights](INSIGHTS.md) · [Main README](../README.md)

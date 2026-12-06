@@ -1,12 +1,10 @@
-import { eq } from 'drizzle-orm';
 import {
   FEATURE_MODELS,
   FeatureModelChoice,
   type FeatureModelId,
 } from '@devdigest/shared';
-import type { Container } from '../../platform/container.js';
-import * as t from '../../db/schema.js';
-import { rowsToSettings } from './helpers.js';
+import { isBatchModelId } from './domain.js';
+import type { SettingsStore } from './ports.js';
 
 /**
  * Per-feature model configuration.
@@ -22,36 +20,37 @@ const DEFAULTS = Object.fromEntries(
   FEATURE_MODELS.map((f) => [f.id, { provider: f.defaultProvider, model: f.defaultModel }]),
 ) as Record<FeatureModelId, FeatureModelChoice>;
 
+/** The one thing these lookups need: read a workspace's settings. */
+export type SettingsReader = Pick<SettingsStore, 'get'>;
+
 /** The registry default (provider+model) for a feature — no DB read. */
 export function defaultFeatureModel(id: FeatureModelId): FeatureModelChoice {
   return DEFAULTS[id];
 }
 
 /**
- * The workspace's override for `id`, or `undefined` when unset/invalid. Callers
+ * The workspace's override for `id`, or `undefined` when unset, invalid or a batch model. Callers
  * that keep their own dynamic default (e.g. conventions) use this directly so
  * that default is preserved; callers with a static default use
  * `resolveFeatureModel` instead.
  */
 export async function getFeatureModelOverride(
-  container: Container,
+  settings: SettingsReader,
   workspaceId: string,
   id: FeatureModelId,
 ): Promise<FeatureModelChoice | undefined> {
-  const rows = await container.db
-    .select({ key: t.settings.key, value: t.settings.value })
-    .from(t.settings)
-    .where(eq(t.settings.workspaceId, workspaceId));
-  const fm = (rowsToSettings(rows) as { feature_models?: Record<string, unknown> }).feature_models;
+  const stored = await settings.get(workspaceId);
+  const fm = (stored as { feature_models?: Record<string, unknown> }).feature_models;
   const parsed = FeatureModelChoice.safeParse(fm?.[id]);
-  return parsed.success ? parsed.data : undefined;
+  // A batch model cannot serve a synchronous feature: treat it as unset.
+  return parsed.success && !isBatchModelId(parsed.data.model) ? parsed.data : undefined;
 }
 
 /** Resolve `id` to a concrete provider+model: workspace override, else registry default. */
 export async function resolveFeatureModel(
-  container: Container,
+  settings: SettingsReader,
   workspaceId: string,
   id: FeatureModelId,
 ): Promise<FeatureModelChoice> {
-  return (await getFeatureModelOverride(container, workspaceId, id)) ?? DEFAULTS[id];
+  return (await getFeatureModelOverride(settings, workspaceId, id)) ?? DEFAULTS[id];
 }

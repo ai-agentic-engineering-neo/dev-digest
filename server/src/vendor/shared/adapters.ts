@@ -5,6 +5,7 @@ import type {
   IssueMeta,
   PrReviewComment,
 } from './contracts/platform.js';
+import type { PriorEntry } from './contracts/brief.js';
 
 /**
  * Adapter interfaces. ALL external calls go behind these interfaces.
@@ -59,8 +60,11 @@ export interface StructuredRequest<T> {
   messages: ChatMessage[];
   temperature?: number;
   maxTokens?: number;
+  /** Per-HTTP-request deadline, enforced by the provider SDK (which aborts the request). */
   timeoutMs?: number;
   maxRetries?: number;
+  /** Aborts the in-flight provider request (e.g. the user cancelled the run). */
+  signal?: AbortSignal;
   /**
    * OpenRouter session id — groups related generations (e.g. all map-reduce
    * chunks of one review) into a session in the OpenRouter dashboard. Sent as
@@ -77,6 +81,14 @@ export interface StructuredResult<T> {
   costUsd: number | null;
   raw: string;
   attempts: number;
+}
+
+/** Token usage and cost of one or more LLM calls. */
+export interface LlmUsage {
+  tokensIn: number;
+  tokensOut: number;
+  /** USD; null when unknown. */
+  costUsd: number | null;
 }
 
 export interface LLMProvider {
@@ -140,6 +152,13 @@ export interface CommitFilesPayload {
   files: CommitFile[];
 }
 
+/** A reference to an issue, possibly in another repository. */
+export interface IssueRef {
+  owner: string;
+  name: string;
+  number: number;
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
   getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
@@ -162,6 +181,23 @@ export interface GitHubClient {
   /** The open PR whose head is `branch`, if any (so re-publish reuses it). */
   findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null>;
   getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
+  /** Issues GitHub itself links as closed by PR `n` (GraphQL closingIssuesReferences). */
+  listClosingIssues(repo: RepoRef, n: number): Promise<IssueRef[]>;
+  /**
+   * Text of one file at `ref` through the contents API. `null` when missing, a
+   * directory/symlink/submodule, or larger than `maxBytes` (refused before decoding).
+   */
+  getFileContent(repo: RepoRef, path: string, ref: string, maxBytes: number): Promise<string | null>;
+  /**
+   * Earlier PRs that touched `files` (commit history per file → the PRs those
+   * commits belong to), newest merge first (unmerged last), without PR
+   * `excludeNumber`, at most `limit`. Each entry lists the given files it touched.
+   */
+  listPullsTouchingFiles(
+    repo: RepoRef,
+    files: string[],
+    opts: { excludeNumber: number; limit: number },
+  ): Promise<PriorEntry[]>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }
@@ -225,6 +261,8 @@ export interface GitClient {
   log(repo: RepoRef, path?: string): Promise<GitCommit[]>;
   readFile(repo: RepoRef, path: string): Promise<string>;
   clonePathFor(repo: RepoRef): string;
+  /** Delete the repo's clone directory (contained in the clone root). No-op if absent. */
+  removeClone(repo: RepoRef): Promise<void>;
 }
 
 // ---------- CodeIndex (ripgrep + tree-sitter) ----------

@@ -5,9 +5,10 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@devdigest/ui";
-import type { RunTrace, FindingRecord } from "@devdigest/shared";
-import { PROMPT_COLORS } from "../../constants";
-import { formatSeconds, formatTokens } from "../../helpers";
+import type { RunTrace, FindingRecord, PromptAssembly, RunIntentTrace } from "@devdigest/shared";
+import { PROMPT_COLORS, SPEC_STATUS_KEY } from "../../constants";
+import { formatSeconds, formatTokens, intentTraceSummary, shortCommit, specReadRows } from "../../helpers";
+import { formatCost } from "../../../../../helpers";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
 import { ToolCallRow } from "../ToolCallRow";
@@ -35,16 +36,28 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
           <Row label={t("trace.config.memoryPulled")}>
             <span>{t("trace.config.items", { count: trace.memory_pulled.length })}</span>
           </Row>
+          {trace.intent && (
+            <Row label={t("trace.config.intent")}>
+              <IntentRowValue intent={trace.intent} />
+            </Row>
+          )}
           <Row label={t("trace.config.specsRead")}>
             <div style={s.specsWrap}>
               {trace.specs_read.length === 0 ? (
                 <span style={s.specsNone}>{t("trace.config.none")}</span>
               ) : (
-                trace.specs_read.map((sp, i) => (
+                specReadRows(trace.specs_read).map((sp, i) => (
                   <span key={i} className="mono" style={s.spec}>
-                    {sp}
+                    {sp.path}
+                    {sp.tokens != null && <span style={s.specMeta}>{t("trace.specTokens", { count: sp.tokens })}</span>}
+                    {sp.status && <span style={s.specMeta}>{t(`trace.specStatus.${SPEC_STATUS_KEY[sp.status]}`)}</span>}
                   </span>
                 ))
+              )}
+              {trace.context_commit && (
+                <span className="mono" style={s.specMeta}>
+                  {t("trace.contextCommit", { sha: shortCommit(trace.context_commit) })}
+                </span>
               )}
             </div>
           </Row>
@@ -63,6 +76,7 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
         <div style={s.statsRow}>
           <Stat label={t("trace.stat.duration")} val={formatSeconds(stats.duration_ms)} />
           <Stat label={t("trace.stat.tokens")} val={formatTokens(stats.tokens_in, stats.tokens_out)} />
+          <Stat label={t("trace.stat.cost")} val={formatCost(stats.cost_usd)} />
           <Stat label={t("trace.stat.findings")} val={stats.findings} />
         </div>
       </TraceSection>
@@ -72,7 +86,15 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
       <TraceSection icon="FileText" title={t("trace.promptAssembly")} defaultOpen={false}>
         <PromptBlock label={t("trace.prompt.system")} text={trace.prompt_assembly.system} color={PROMPT_COLORS.system} />
         {trace.prompt_assembly.skills != null && (
-          <PromptBlock label={t("trace.prompt.skills")} text={trace.prompt_assembly.skills} color={PROMPT_COLORS.skills} />
+          <PromptBlock
+            label={t("trace.prompt.skills")}
+            text={trace.prompt_assembly.skills}
+            color={PROMPT_COLORS.skills}
+            meta={<SkillsMeta assembly={trace.prompt_assembly} />}
+          />
+        )}
+        {trace.prompt_assembly.intent != null && (
+          <PromptBlock label={t("trace.prompt.intent")} text={trace.prompt_assembly.intent} color={PROMPT_COLORS.intent} />
         )}
         {trace.prompt_assembly.memory != null && (
           <PromptBlock label={t("trace.prompt.memory")} text={trace.prompt_assembly.memory} color={PROMPT_COLORS.memory} />
@@ -108,4 +130,30 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
       </TraceSection>
     </>
   );
+}
+
+/** `+T tokens` and one `name vN` chip per loaded skill; nothing for a pre-M2 trace. */
+function SkillsMeta({ assembly }: { assembly: PromptAssembly }) {
+  const t = useTranslations("runs");
+  if (assembly.skills_tokens == null) return null;
+  return (
+    <span style={s.skillsMeta}>
+      <span className="mono" style={s.skillsTokens}>
+        {t("trace.prompt.skillsTokens", { count: assembly.skills_tokens })}
+      </span>
+      {(assembly.skills_used ?? []).map((sk) => (
+        <span key={sk.id} className="mono" style={s.skillChip}>
+          {t("trace.prompt.skillChip", { name: sk.name, version: sk.version })}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** "linked docs · cached", "from description · 1.2K→180 tokens · $0.0004", or "absent/failed — note". */
+function IntentRowValue({ intent }: { intent: RunIntentTrace }) {
+  const t = useTranslations("runs");
+  const { key, confidence, values } = intentTraceSummary(intent);
+  const all = confidence ? { ...values, confidence: t(`trace.intent.confidence.${confidence}`) } : values;
+  return <span>{t(`trace.intent.${key}`, all)}</span>;
 }

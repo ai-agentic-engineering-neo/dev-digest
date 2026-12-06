@@ -1,24 +1,57 @@
 {
-  "title": "Project Context",
-  "chunks": "{count} chunks",
-  "reindex": "Re-index",
-  "indexing": "Indexing…",
-  "resync": "Resync",
-  "resyncing": "Resyncing…",
-  "indexStatus": "Index status: {status}",
-  "loadError": "Couldn’t load specs",
-  "kb": "{kb}kb",
+  "header": "Project context from {repo}",
+  "attachedCount": "{n} of {m} attached",
+  "filterPlaceholder": "Filter documents by path or title",
+  "noMatch": "No documents match “{q}”.",
+  "list": "Project documents",
+  "preview": "Preview {path}",
+  "moveUp": "Move up {path}",
+  "moveDown": "Move down {path}",
+  "detach": "Detach {path}",
+  "dragHandle": "Reorder {path}",
+  "type": {
+    "spec": "spec",
+    "doc": "doc",
+    "insight": "insight"
+  },
+  "tokens": "{count} tokens",
+  "missing": "missing from the repository",
+  "inheritedFrom": "inherited from {skill}",
+  "totalTokens": "Total: {count} estimated tokens",
+  "untrustedNote": "Attached documents are injected into every run as an untrusted ## Project context block.",
+  "loading": "Loading project documents…",
+  "loadError": "Couldn’t load project documents",
+  "noRepo": {
+    "title": "No repository yet",
+    "body": "Import a repository to attach its documents.",
+    "import": "Import a repository"
+  },
+  "noClone": {
+    "title": "Repository not cloned",
+    "body": "The repository has no local clone yet, so its documents can’t be listed."
+  },
   "empty": {
-    "title": "No spec files yet",
-    "body": "Drop your PRDs, tech specs, and acceptance criteria under .devdigest/specs/. Every agent and the PR brief read them as grounding context."
+    "title": "No project documents found",
+    "body": "Nothing matched under {roots}."
   },
-  "mode": {
-    "preview": "preview",
-    "edit": "edit"
+  "truncated": "Showing only the first 1,000 documents.",
+  "skill": {
+    "header": "Project context to use — {n} attached",
+    "inheritNote": "Any agent that uses this skill inherits these documents.",
+    "serializesAs": "Serializes as"
   },
-  "editor": {
-    "loadError": "Couldn’t load spec",
-    "save": "Save",
-    "saving": "Saving…"
+  "saveError": "Couldn’t save the attached documents. The previous list was restored.",
+  "previewTitle": "Preview of {path}",
+  "previewError": "Couldn’t load the document",
+  "close": "Close",
+  "page": {
+    "crumbWorkspace": "Workspace",
+    "crumbContext": "Project Context",
+    "filterLabel": "Filter documents",
+    "refresh": "Refresh",
+    "headerGlobs": "Documents matching",
+    "notFound": "Document not found",
+    "usedBy": "{count, plural, =0 {Not used by any agent} one {Used by 1 agent} other {Used by # agents}}",
+    "usedByList": "Agents using this document"
   }
 }

@@ -1,0 +1,10 @@
+# Workflow retro ledger
+
+One row per pipeline run, appended by the `workflow-retro` skill
+(`.claude/skills/workflow-retro/`). Tokens are fresh input + cache write +
+cache read + output, for the main session and every subagent (deep mode).
+
+| Date | Feature | Session | Tokens | Cache read | Cost | Duration | Agents (peak concurrency) | Top-3 actions |
+|---|---|---|---|---|---|---|---|---|
+| 2026-12-06 | m5-project-context-folder (/run-plan, concurrency=2) | `789eef0c` | 15.48M | 14.41M (94%) | n/a | 18m18s | 13 (3) | 1) server lane as one implementer = 6.10M tokens (40%), peak ctx 156.6k, 63 tool calls: have the implementation-planner split a lane over ~4 steps into two calls (S7-S10, S11-S14) in the plan's Execution; 2) main session 2.92M (19%), startup 56.3k: plan-verifier and reviewers return full matrices and dismissed lists — in .claude/agents/plan-verifier.md return counts for closed rows and only open rows in full on the first run too; 3) three one-test cover/fix test-writer calls cost 384k at ~22k startup each for 3-8 tool calls, and the plan file was read by 5 agents (67.3k): batch verifier gaps into one test-writer call per run, and let tdd runs see all failures (scripts/check.sh --bail=1 showed only the first) |
+| 2026-12-06 | m5-project-context-page (/run-plan, concurrency=2) | `789eef0c` | 10.28M | 9.72M (95%) | n/a | 9m02s | 10 (2) | 1) main session = 6.26M tokens (63%) at 241.6k startup context because the run reused a session that already held the previous run, a self-review and the spec/plan interviews: start /run-plan after /clear (the 3.72M of subagent work is the real cost of this plan); 2) splitting the client lane worked: calls A/B peaked at 53.4k and 69.1k context vs 112.7k for the single client call of the previous run — keep the planner's split for lanes over ~4 steps; 3) a tdd test file passed vitest but failed typecheck (noUncheckedIndexedAccess) and blocked the implementer's check: add 'run typecheck on new test files' to .claude/agents/test-writer.md |

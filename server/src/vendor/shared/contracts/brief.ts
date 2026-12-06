@@ -6,10 +6,22 @@ import { z } from 'zod';
  */
 
 // ---- Intent ----
+export const IntentConfidence = z.enum(['high', 'medium', 'low']);
+export type IntentConfidence = z.infer<typeof IntentConfidence>;
+
 export const Intent = z.object({
-  intent: z.string(),
+  summary: z.string(),                                              // RENAMED from `intent` per REQ (v2)
   in_scope: z.array(z.string()),
   out_of_scope: z.array(z.string()),
+  // --- v2 scope-filter glob patterns ---
+  in_scope_paths: z.array(z.string()).optional(),                   // glob patterns; used by scope filter
+  out_of_scope_paths: z.array(z.string()).optional(),               // glob patterns; used by scope filter
+  // --- observability fields (all optional — backward-compatible with existing callers) ---
+  change_type: z.string().optional(),
+  acceptance_criteria: z.array(z.string()).optional(),
+  confidence: IntentConfidence.optional(),
+  confidence_reasoning: z.string().optional(),
+  sparse: z.boolean().optional(),
 });
 export type Intent = z.infer<typeof Intent>;
 

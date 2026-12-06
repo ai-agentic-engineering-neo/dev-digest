@@ -176,4 +176,32 @@ export class ReviewService {
   async getRunTrace(runId: string): Promise<RunTrace | undefined> {
     return this.repo.getRunTrace(runId);
   }
+
+  // ===========================================================================
+  // Intent reads (used by routes — avoids exposing repo directly)
+  // ===========================================================================
+
+  async getIntent(prId: string) {
+    return this.repo.getIntent(prId);
+  }
+
+  async upsertIntent(
+    prId: string,
+    intent: import('@devdigest/shared').Intent,
+    meta: import('./repository.js').IntentMeta,
+  ) {
+    return this.repo.upsertIntent(prId, intent, meta);
+  }
+
+  async getPull(workspaceId: string, prId: string) {
+    return this.repo.getPull(workspaceId, prId);
+  }
+
+  async getPrFiles(prId: string) {
+    return this.repo.getPrFiles(prId);
+  }
+
+  async getPrCommits(prId: string) {
+    return this.repo.getPrCommits(prId);
+  }
 }

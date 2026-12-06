@@ -1,11 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { RunRequest } from '@devdigest/shared';
+import { RunRequest, PrIntentRecord, ApiErrorBody } from '@devdigest/shared';
 import type { RunEvent } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
 import { ReviewService } from './service.js';
+import { IntentExtractor } from './intent-extractor.js';
+import { buildExtractorInput } from './intent-input.js';
+import { resolveFeatureModel } from '../settings/feature-models.js';
 
 /**
  * reviews module.
@@ -147,4 +150,103 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
       return result;
     });
   }
+
+  // ---- GET /pulls/:id/intent (B9, REQ-7) ----------------------------------
+  // Returns the latest extracted intent for a PR. 404 if none has been extracted.
+  app.get(
+    '/pulls/:id/intent',
+    {
+      schema: {
+        params: IdParams,
+        response: {
+          200: PrIntentRecord,
+          404: ApiErrorBody,
+        },
+      },
+    },
+    async (req) => {
+      await getContext(container, req);
+      const intent = await service.getIntent(req.params.id);
+      if (!intent) throw new NotFoundError('No intent extracted for this PR yet');
+      return { ...intent, pr_id: req.params.id };
+    },
+  );
+
+  // ---- POST /pulls/:id/intent/recompute (B12, REQ-13) ---------------------
+  // Force-runs extraction and replaces the stored pr_intent row.
+  // Rate-limited tighter than default (10/min per workspace — cost-incurring call).
+  app.post(
+    '/pulls/:id/intent/recompute',
+    {
+      schema: {
+        params: IdParams,
+        response: {
+          200: PrIntentRecord,
+          404: ApiErrorBody,
+          503: ApiErrorBody,
+        },
+      },
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+    },
+    async (req, reply) => {
+      const { workspaceId } = await getContext(container, req);
+
+      // Verify the PR exists (workspace-scoped)
+      const pull = await service.getPull(workspaceId, req.params.id);
+      if (!pull) throw new NotFoundError('Pull request not found');
+
+      // Resolve the cheap model (workspace override or registry default)
+      const featureModel = await resolveFeatureModel(container, workspaceId, 'review_intent');
+
+      // Build extractor input (strips patch bodies — REQ-11)
+      const prFiles = await service.getPrFiles(pull.id);
+      const commits = await service.getPrCommits(pull.id);
+      const extractorInput = buildExtractorInput(pull, prFiles, commits, null);
+
+      // Fire extraction — user-initiated so we surface errors (503) instead of swallowing
+      const extractor = new IntentExtractor();
+      // Build a minimal RunLogger that just no-ops (recompute is not inside a run)
+      const nopLog = {
+        info: () => {},
+        tool: () => {},
+        result: () => {},
+        error: () => {},
+        event: () => {},
+        step: async <T>(_: string, fn: () => Promise<T>) => fn(),
+        logFor: () => [],
+        forRun: function(this: typeof nopLog) { return this; },
+      } as unknown as import('../../platform/run-logger.js').RunLogger;
+
+      const extractResult = await extractor.extract(
+        extractorInput,
+        featureModel.model,
+        featureModel.provider,
+        container,
+        nopLog,
+        { cache: 'recompute' },
+      );
+
+      if (!extractResult.intent) {
+        // Extraction failed — surface as 503 (user-initiated, not review-triggered)
+        reply.status(503);
+        return {
+          error: {
+            code: 'extraction_failed',
+            message: 'Intent extraction failed — LLM error or invalid JSON response',
+          },
+        };
+      }
+
+      // Persist the new intent (upserts the row)
+      await service.upsertIntent(pull.id, extractResult.intent, {
+        model: featureModel.model,
+        tokensIn: extractResult.trace.tokens_in,
+        tokensOut: extractResult.trace.tokens_out,
+        costUsd: extractResult.trace.cost_usd,
+        extractedAt: new Date(),
+      });
+
+      return { ...extractResult.intent, pr_id: req.params.id };
+    },
+  );
 }

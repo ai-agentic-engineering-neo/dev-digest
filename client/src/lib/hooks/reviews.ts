@@ -4,7 +4,7 @@
 
 import React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, API_BASE } from "../api";
+import { api, API_BASE, ApiError } from "../api";
 import { notify } from "../toast";
 import type {
   FindingActionKind,
@@ -156,6 +156,37 @@ export function useFindingAction() {
       ),
     onSuccess: (_d, { prId }) => {
       if (prId) qc.invalidateQueries({ queryKey: ["reviews", prId] });
+    },
+  });
+}
+
+// ---- PR Intent: query + recompute mutation ----
+
+/** Latest extracted intent for a PR. Returns undefined when no intent exists (404). */
+export function usePrIntent(prId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["pr-intent", prId],
+    queryFn: async () => {
+      try {
+        return await api.get<import("@devdigest/shared").PrIntentRecord>(`/pulls/${prId}/intent`);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return undefined;
+        throw err;
+      }
+    },
+    enabled: !!prId,
+  });
+}
+
+/** Trigger a fresh intent extraction for a PR (POST /pulls/:id/intent/recompute).
+ *  Invalidates the pr-intent query on success so IntentCard refetches automatically. */
+export function useRecomputeIntent(prId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api.post<import("@devdigest/shared").PrIntentRecord>(`/pulls/${prId}/intent/recompute`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["pr-intent", prId] });
     },
   });
 }

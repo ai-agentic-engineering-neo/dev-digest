@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { pgTable, uuid, text, integer, jsonb, timestamp, doublePrecision } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, integer, jsonb, timestamp, doublePrecision, boolean } from 'drizzle-orm/pg-core';
 import { now } from './_shared';
 import { workspaces } from './core';
 import { pullRequests } from './pulls';
@@ -49,9 +49,24 @@ export const prIntent = pgTable('pr_intent', {
   prId: uuid('pr_id')
     .primaryKey()
     .references(() => pullRequests.id, { onDelete: 'cascade' }),
-  intent: text('intent').notNull(),
+  // RENAMED from `intent` → `summary` (REQ v2). Column rename preserves data.
+  summary: text('summary').notNull(),
   inScope: jsonb('in_scope').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   outOfScope: jsonb('out_of_scope').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  // --- v2 scope-filter glob patterns (nullable) ---
+  inScopePaths: jsonb('in_scope_paths').$type<string[]>(),
+  outOfScopePaths: jsonb('out_of_scope_paths').$type<string[]>(),
+  // --- v2 observability fields (all nullable — safe for existing rows) ---
+  changeType: text('change_type'),
+  acceptanceCriteria: jsonb('acceptance_criteria').$type<string[]>(),
+  confidence: text('confidence', { enum: ['high', 'medium', 'low'] }),
+  confidenceReasoning: text('confidence_reasoning'),
+  sparse: boolean('sparse'),
+  model: text('model'),
+  tokensIn: integer('tokens_in'),
+  tokensOut: integer('tokens_out'),
+  costUsd: doublePrecision('cost_usd'),
+  extractedAt: timestamp('extracted_at', { withTimezone: true }),
 });
 
 export const prBrief = pgTable('pr_brief', {

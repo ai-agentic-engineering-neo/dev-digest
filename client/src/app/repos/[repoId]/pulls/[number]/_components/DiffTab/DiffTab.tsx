@@ -8,9 +8,22 @@ import { FileCard } from "@/components/diff-viewer/FileCard";
 import { usePrComments, useCreatePrComment, usePrSmartDiff, usePrReviews } from "@/lib/hooks/reviews";
 import { notify } from "@/lib/toast";
 import type { PrFile, FindingRecord, SmartDiffRole } from "@devdigest/shared";
+import type { Severity } from "@/vendor/ui/primitives/tokens";
+import { SEV } from "@/vendor/ui/primitives/tokens";
 
 /** Fixed display order for smart-diff role groups. */
 const ROLE_ORDER: SmartDiffRole[] = ["core", "tests", "wiring", "docs", "boilerplate"];
+
+const SEV_RANK: Record<Severity, number> = { CRITICAL: 3, WARNING: 2, SUGGESTION: 1, INFO: 0 };
+
+function highestSeverityColor(findings: FindingRecord[]): string {
+  let top: Severity = "INFO";
+  for (const f of findings) {
+    const sev = f.severity as Severity;
+    if (SEV_RANK[sev] > SEV_RANK[top]) top = sev;
+  }
+  return SEV[top].c;
+}
 
 interface DiffTabProps {
   prId: string | null;
@@ -145,7 +158,10 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
             if (!group || group.files.length === 0) return [];
 
             const filesWithFindings = group.files.filter((f) => f.finding_lines.length > 0).length;
+            const totalFindings = group.files.reduce((sum, f) => sum + f.finding_lines.length, 0);
             const roleLabel = t(`smartDiff.${roleLabelKey[role]}` as Parameters<typeof t>[0]);
+            const groupFindings = allFindings.filter((f) => group.files.some((gf) => gf.path === f.file));
+            const groupDotColor = groupFindings.length > 0 ? highestSeverityColor(groupFindings) : "var(--accent)";
 
             return [
               <div key={role}>
@@ -182,14 +198,14 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
                   >
                     {t("smartDiff.filesCount", { count: group.files.length })}
                   </span>
-                  {filesWithFindings > 0 && (
+                  {totalFindings > 0 && (
                     <span
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
                         gap: 4,
                         fontSize: 11,
-                        color: "var(--accent-text)",
+                        color: groupDotColor,
                       }}
                     >
                       <span
@@ -197,12 +213,12 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
                           width: 6,
                           height: 6,
                           borderRadius: "50%",
-                          background: "var(--accent)",
+                          background: groupDotColor,
                           display: "inline-block",
                         }}
                         aria-hidden="true"
                       />
-                      {filesWithFindings}
+                      {totalFindings}
                     </span>
                   )}
                   <Button
@@ -224,6 +240,8 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
                       smartFile.finding_lines.length > 0
                         ? buildFindingsByLine(smartFile.path, smartFile.finding_lines, allFindings)
                         : undefined;
+                    const fileFindings = allFindings.filter((f) => f.file === smartFile.path);
+                    const fileDotColor = fileFindings.length > 0 ? highestSeverityColor(fileFindings) : "var(--accent)";
 
                     return (
                       <FileCard
@@ -232,6 +250,7 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
                         commenting={commenting}
                         findingDot={smartFile.finding_lines.length > 0}
                         findingCount={smartFile.finding_lines.length}
+                        findingColor={fileDotColor}
                         findingsByLine={findingsByLine}
                         forceCollapsed={role === "docs" || role === "boilerplate"}
                         collapseKey={collapseKeys[role]}

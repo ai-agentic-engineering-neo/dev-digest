@@ -36,6 +36,7 @@ export function FileCard({
   commenting,
   findingDot,
   findingCount,
+  findingColor = "var(--accent)",
   findingsByLine,
   forceCollapsed,
   collapseKey,
@@ -46,6 +47,8 @@ export function FileCard({
   findingDot?: boolean;
   /** Total number of findings in this file — shown in the badge when findingDot is true. */
   findingCount?: number;
+  /** CSS color for the findings dot — reflects highest severity. */
+  findingColor?: string;
   /** Finding records keyed by "RIGHT:<lineNo>" — passed down to each CodeLine. */
   findingsByLine?: Map<string, FindingRecord[]>;
   /** When true, initialises the card as collapsed regardless of line count. */
@@ -89,10 +92,10 @@ export function FileCard({
         {findingDot && !!findingCount && (
           <span
             aria-label="This file has findings"
-            style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--accent-text)" }}
+            style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: findingColor }}
           >
             <span
-              style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--accent)", flexShrink: 0, display: "inline-block" }}
+              style={{ width: 6, height: 6, borderRadius: "50%", background: findingColor, flexShrink: 0, display: "inline-block" }}
             />
             {findingCount}
           </span>

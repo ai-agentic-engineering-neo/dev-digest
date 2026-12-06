@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { LlmCall } from './contracts/trace.js';
 import type {
   PrMeta,
   PrDetail,
@@ -67,6 +68,12 @@ export interface StructuredRequest<T> {
    * the `session_id` body field; ignored by providers that don't support it.
    */
   sessionId?: string;
+  /**
+   * Called once per attempt (incl. ones that fail the schema), so a caller
+   * sees every attempt even when the call finally throws. The chunk label is
+   * the caller's to add.
+   */
+  onAttempt?: (call: Omit<LlmCall, 'chunk'>) => void;
 }
 
 export interface StructuredResult<T> {

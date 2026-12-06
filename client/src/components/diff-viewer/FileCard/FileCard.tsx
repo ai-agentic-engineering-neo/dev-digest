@@ -6,6 +6,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
 import type { PrFile } from "@/lib/types";
+import type { FindingRecord } from "@devdigest/shared";
 import { AUTO_EXPAND_MAX_LINES } from "../constants";
 import { parsePatch, type Line } from "../helpers";
 import {
@@ -30,10 +31,25 @@ function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): Commen
   return out;
 }
 
-export function FileCard({ file, commenting }: { file: PrFile; commenting?: DiffCommentApi }) {
+export function FileCard({
+  file,
+  commenting,
+  findingDot,
+  findingsByLine,
+  forceCollapsed,
+}: {
+  file: PrFile;
+  commenting?: DiffCommentApi;
+  /** When true, renders a small filled dot next to the file path indicating this file has findings. */
+  findingDot?: boolean;
+  /** Finding records keyed by "RIGHT:<lineNo>" — passed down to each CodeLine. */
+  findingsByLine?: Map<string, FindingRecord[]>;
+  /** When true, initialises the card as collapsed regardless of line count. */
+  forceCollapsed?: boolean;
+}) {
   const t = useTranslations("shell");
   const [open, setOpen] = React.useState(
-    (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
+    forceCollapsed ? false : (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
 
@@ -72,6 +88,19 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
             {commentCount}
           </span>
         )}
+        {findingDot && (
+          <span
+            aria-label="This file has findings"
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: "50%",
+              background: "var(--accent)",
+              flexShrink: 0,
+              display: "inline-block",
+            }}
+          />
+        )}
       </div>
       {open && (
         <div style={s.fileBody}>
@@ -85,6 +114,7 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
                 path={file.path}
                 threads={threadsForLine(ln, matched)}
                 commenting={commenting}
+                findingsByLine={findingsByLine}
               />
             ))
           )}

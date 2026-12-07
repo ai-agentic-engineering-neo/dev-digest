@@ -1,4 +1,5 @@
 import type { ModelInfo } from '@devdigest/shared';
+import { rollupRunCosts, type RunCostRow } from '../modules/pulls/cost.js';
 
 type Estimator = (model: string, tokensIn: number, tokensOut: number) => number | null;
 
@@ -36,6 +37,11 @@ export class PriceBook {
     const p = this.prices.get(model);
     if (p) return (tokensIn * p.in + tokensOut * p.out) / 1_000_000;
     return this.fallback(model, tokensIn, tokensOut);
+  }
+
+  /** Total cost in USD of one PR's finished runs, or null when no run has a known cost. */
+  totalForPr(prId: string, rows: RunCostRow[]): number | null {
+    return rollupRunCosts(rows).get(prId)?.total_usd ?? null;
   }
 
   /** Force a synchronous-await refresh (e.g. to warm the cache). Never throws. */

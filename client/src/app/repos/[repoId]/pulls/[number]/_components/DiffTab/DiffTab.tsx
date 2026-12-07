@@ -256,6 +256,7 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
                         findingsByLine={findingsByLine}
                         forceCollapsed={role === "docs" || role === "boilerplate"}
                         collapseKey={collapseKeys[role]}
+                        prId={prId ?? undefined}
                       />
                     );
                   })}

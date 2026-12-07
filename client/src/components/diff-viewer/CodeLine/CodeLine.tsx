@@ -17,12 +17,14 @@ export function CodeLine({
   threads,
   commenting,
   findingsByLine,
+  prId,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
   commenting?: DiffCommentApi;
   findingsByLine?: Map<string, FindingRecord[]>;
+  prId?: string;
 }) {
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
@@ -87,7 +89,7 @@ export function CodeLine({
       {/* Inline finding cards — only on add/context lines that have a newNo */}
       {ln.newNo !== undefined &&
         (findingsByLine?.get(`RIGHT:${ln.newNo}`) ?? []).map((finding) => (
-          <FindingInlineCard key={finding.id} finding={finding} />
+          <FindingInlineCard key={finding.id} finding={finding} prId={prId} />
         ))}
     </div>
   );

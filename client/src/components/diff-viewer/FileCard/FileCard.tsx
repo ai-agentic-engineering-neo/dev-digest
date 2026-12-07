@@ -40,6 +40,7 @@ export function FileCard({
   findingsByLine,
   forceCollapsed,
   collapseKey,
+  prId,
 }: {
   file: PrFile;
   commenting?: DiffCommentApi;
@@ -55,6 +56,8 @@ export function FileCard({
   forceCollapsed?: boolean;
   /** Increment this value to collapse the card from the outside. */
   collapseKey?: number;
+  /** PR id for cache invalidation after accept/dismiss actions on inline findings. */
+  prId?: string;
 }) {
   const t = useTranslations("shell");
   const [open, setOpen] = React.useState(
@@ -126,6 +129,7 @@ export function FileCard({
                 threads={threadsForLine(ln, matched)}
                 commenting={commenting}
                 findingsByLine={findingsByLine}
+                prId={prId}
               />
             ))
           )}

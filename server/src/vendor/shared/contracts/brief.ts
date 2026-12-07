@@ -33,13 +33,29 @@ export const DownstreamImpact = z.object({
   callers: z.array(BlastCaller),
   endpoints_affected: z.array(z.string()),
   crons_affected: z.array(z.string()),
+  // Highest rank among the group's callers; GET /pulls/:id/blast sorts by it. Optional so PrBrief stays valid.
+  rank: z.number().optional(),
 });
 export type DownstreamImpact = z.infer<typeof DownstreamImpact>;
+
+/** Why a blast answer may be incomplete (mirrors repo-intel's `DegradedReason`). */
+export const BlastDegradedReason = z.enum([
+  'flag_off',
+  'index_failed',
+  'index_partial',
+  'repo_too_large',
+  'no_data',
+]);
+export type BlastDegradedReason = z.infer<typeof BlastDegradedReason>;
 
 export const BlastRadius = z.object({
   changed_symbols: z.array(ChangedSymbol),
   downstream: z.array(DownstreamImpact),
   summary: z.string(),
+  // Filled by GET /pulls/:id/blast; optional so PrBrief stays valid.
+  degraded: z.boolean().optional(),
+  reason: BlastDegradedReason.optional(),
+  indexed_sha: z.string().nullable().optional(),
 });
 export type BlastRadius = z.infer<typeof BlastRadius>;
 

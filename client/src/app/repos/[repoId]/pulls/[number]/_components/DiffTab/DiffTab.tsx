@@ -5,7 +5,7 @@ import { SectionLabel, Button, Skeleton } from "@devdigest/ui";
 import { useTranslations } from "next-intl";
 import {
   DiffViewer,
-  opensByDefault,
+  OutsideFindings,
   type DiffCommentApi,
   type DiffFindingsApi,
   type DiffOpenApi,
@@ -18,11 +18,12 @@ import {
   useFindingAction,
 } from "@/lib/hooks/reviews";
 import { notify } from "@/lib/toast";
-import type { PrFile, SmartDiffRole } from "@devdigest/shared";
+import type { PrFile } from "@devdigest/shared";
 import { FindingCard } from "../FindingCard";
 import { SmartGroup } from "./_components/SmartGroup";
-import { COLLAPSED_ROLES, ROLE_META } from "./constants";
+import { ROLE_META } from "./constants";
 import { countFilesWithFindings, groupFiles, latestFindings, latestReviews } from "./helpers";
+import { useDiffOpenState } from "./hooks/useDiffOpenState";
 import { s } from "./styles";
 
 interface DiffTabProps {
@@ -37,18 +38,21 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
   const { data: comments } = usePrComments(prId);
   const create = useCreatePrComment(prId);
   const t = useTranslations("prReview");
+  const tShell = useTranslations("shell");
   const { data: reviews } = usePrReviews(prId);
   // A new set of PR files (new commits) needs a new grouping.
   const smartDiff = useSmartDiff(prId, files.map((f) => f.path).join("\n"));
   const action = useFindingAction();
   const [order, setOrder] = React.useState<"smart" | "original">("smart");
-  // Kept here so that opened and collapsed groups survive an order switch.
-  const [openRoles, setOpenRoles] = React.useState<Partial<Record<SmartDiffRole, boolean>>>({});
-  // Likewise for file cards, by path. A file that is not listed is in its default state.
-  const [openFiles, setOpenFiles] = React.useState<ReadonlyMap<string, boolean>>(() => new Map());
-  // Findings on files outside the PR are drawn nowhere, so they do not count.
+  // Findings on files outside the PR have no file card; they get a block of their own.
   const paths = new Set(files.map((f) => f.path));
-  const items = latestFindings(reviews ?? []).filter((f) => paths.has(f.file));
+  const latest = latestFindings(reviews ?? []);
+  const items = latest.filter((f) => paths.has(f.file));
+  const orphans = latest.filter((f) => !paths.has(f.file));
+  const { isFileOpen, isGroupOpen, setFilesOpen, setGroupOpen, pin } = useDiffOpenState(
+    items,
+    smartDiff.data,
+  );
   const noReview = !!reviews && latestReviews(reviews).length === 0;
 
   // Until toggled: finding cards are shown and GitHub comments are hidden.
@@ -56,7 +60,7 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
   const showCards = visibility ?? true;
   const showComments = visibility ?? false;
   const commentCount = comments?.length ?? 0;
-  const toggleCount = commentCount + items.length;
+  const toggleCount = commentCount + items.length + orphans.length;
   const somethingHidden = visibility === null ? commentCount > 0 : !visibility;
 
   const commenting: DiffCommentApi = {
@@ -84,20 +88,15 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
         f={f}
         defaultExpanded
         pending={action.isPending && action.variables?.findingId === f.id}
-        onAction={(kind) =>
-          prId && action.mutate({ findingId: f.id, action: kind, prId })
-        }
+        onAction={(kind) => {
+          if (!prId) return;
+          if (paths.has(f.file)) pin(f.file); // acting on a card must not collapse what shows it
+          action.mutate({ findingId: f.id, action: kind, prId });
+        }}
       />
     ),
   };
 
-  const isFileOpen = (file: PrFile) => openFiles.get(file.path) ?? opensByDefault(file);
-  const setFilesOpen = (changed: PrFile[], open: boolean) =>
-    setOpenFiles((current) => {
-      const next = new Map(current);
-      for (const file of changed) next.set(file.path, open);
-      return next;
-    });
   const openState: DiffOpenApi = {
     isOpen: isFileOpen,
     onToggle: (file) => setFilesOpen([file], !isFileOpen(file)),
@@ -165,9 +164,7 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
         <div style={s.groups}>
           {groups.map((g) => {
             const meta = ROLE_META[g.role];
-            const open = openRoles[g.role] ?? !COLLAPSED_ROLES.includes(g.role);
-            const setOpen = (value: boolean) =>
-              setOpenRoles((roles) => ({ ...roles, [g.role]: value }));
+            const open = isGroupOpen(g.role, g.files);
             const anyFileOpen = g.files.some(isFileOpen);
             return (
               <SmartGroup
@@ -178,13 +175,13 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
                 filesCount={g.files.length}
                 findingFiles={countFilesWithFindings(g.files, items)}
                 open={open}
-                onToggle={() => setOpen(!open)}
+                onToggle={() => setGroupOpen(g.role, !open)}
                 allFiles={{
                   anyOpen: anyFileOpen,
                   // Also opens a closed group, so that the result is on screen.
                   onToggle: () => {
                     setFilesOpen(g.files, !anyFileOpen);
-                    setOpen(true);
+                    setGroupOpen(g.role, true);
                   },
                 }}
               >
@@ -207,6 +204,11 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
           openState={openState}
         />
       )}
+      <OutsideFindings
+        title={tShell("diffViewer.findingsOutsideFiles")}
+        items={orphans}
+        findings={findings}
+      />
     </section>
   );
 }

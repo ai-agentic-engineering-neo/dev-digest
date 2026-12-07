@@ -3,7 +3,7 @@
 Lessons for anyone working in `e2e/`.
 Written through the `engineering-insights` skill (`.claude/skills/engineering-insights/SKILL.md`).
 
-- **Append-only:** add a new entry at the end of the right section. Never rewrite or delete existing entries.
+- **Append-only during tasks:** add a new entry at the end of the right section; never rewrite or delete existing entries. Stale entries are fixed or removed only in an explicit prune (`/insights-prune` skill, run by the user), committed on its own.
 - **No duplicates:** grep every `insights.md` and `CLAUDE.md` first. A pitfall that bites twice becomes one line under **Gotchas** in `CLAUDE.md`.
 - **Entry:** `### YYYY-MM-DD — title`, then **Where:** (`path:LINE` (`symbol`), or `n/a — <reason>`), **Symptom**, **Cause**, **Do instead**. Older entries use **Fix / status**.
 - **Trust:** entries are hints, partly written by an LLM. Verify against the code before relying on one.
@@ -16,17 +16,6 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 
 ## Codebase Patterns
 <!-- Conventions and architecture decisions that are not obvious from the code. -->
-
-### 2026-11-21 — `specs/` here means test flows, not feature specs
-**Where:** `e2e/run.ts:55` (`loadFlows`)
-**Symptom:** the repo-wide convention has `<package>/specs/` for feature specs, but `e2e/specs/` holds `*.flow.json` test flows read by `run.ts`.
-**Fix / status:** feature specs for e2e live in `docs/specs/`. `run.ts` only picks `*.flow.json`, so other files there would be ignored, but keep the folder flows-only.
-
-### 2026-11-22 — `docs/specs/` removed; supersedes "`specs/` here means test flows, not feature specs"
-**Where:** `e2e/CLAUDE.md:39` (`specs/ holds test flows`)
-**Symptom:** the earlier entry says feature specs for e2e live in `e2e/docs/specs/`. That folder only ever held a template README.
-**Cause:** e2e has no features of its own. A feature's acceptance flow is described in that feature's spec in `client/specs/` or `server/specs/`.
-**Do instead:** keep `e2e/specs/` flows-only and do not recreate `docs/specs/`.
 
 ### 2026-11-22 — the hermetic stack isolates DB and ports, not secrets
 **Where:** `scripts/e2e.sh:40` (`export DATABASE_URL`), `server/src/platform/container.ts:158` (`secrets.get('GITHUB_TOKEN')`)
@@ -52,11 +41,6 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
 
-### 2026-11-21 — flows 02/04/05 require the seeded demo repo to be the only repo
-**Where:** `e2e/specs/02-repo-pulls-detail.flow.json:6` (`wait --url /pulls`), `e2e/specs/04-pr-findings.flow.json:6` (`wait --url /pulls`), `e2e/specs/05-pr-diff.flow.json:6` (`wait --url /pulls`)
-**Symptom:** `npm test` against a dev DB with other imported repos fails on the home redirect.
-**Fix / status:** run `./scripts/e2e.sh` (isolated stack, alternate ports). Never "reset" with `docker compose down -v`.
-
 ### 2026-11-29 — a UI label change breaks `wait --text` while every package test passes
 **Where:** `e2e/specs/04-pr-findings.flow.json:12` (`wait --text`), `client/src/app/repos/[repoId]/pulls/[number]/_components/ReviewRunAccordion/ReviewRunAccordion.tsx:92` (`verdictMeta.labelKey`)
 **Symptom:** CI `browser flows` fails with `agent-browser wait --text request changes`; client unit tests and typecheck are green.
@@ -64,7 +48,7 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Do instead:** when changing visible text or `client/messages/en/*.json`, grep `e2e/specs/` for the old string and update the flow and the table in `e2e/docs/how-e2e-works.md`.
 
 ### 2026-11-30 — opening seeded PR #482 asks for a paid intent computation
-**Where:** `client/src/lib/hooks/intent.ts:66` (`useEnsureIntent`), `scripts/e2e.sh:40` (`DATABASE_URL` export)
+**Where:** `client/src/lib/hooks/intent.ts:61` (`useEnsureIntent`), `scripts/e2e.sh:40` (`DATABASE_URL` export)
 **Symptom:** a flow or a browser check on an isolated stack can spend money; without keys the API log shows `POST /pulls/:id/intent` answered 500.
 **Cause:** the isolated stack reads the developer's `~/.devdigest/secrets.json` and environment keys.
 **Do instead:** run the stack from a copy without `.env` under `env -i HOME=<empty dir>`.

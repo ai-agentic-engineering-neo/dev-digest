@@ -11,8 +11,10 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  FilePullHistory,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
+import { buildPathHistoryQuery, parsePathHistory } from './path-history-query.js';
 import { GitHubFileError, MAX_FILE_BYTES } from './file-error.js';
 
 const TIMEOUT = 30_000;
@@ -362,6 +364,28 @@ export class OctokitGitHubClient implements GitHubClient {
       body: res.data.body,
       state: res.data.state,
     };
+  }
+
+  async listPullsTouchingFiles(
+    repo: RepoRef,
+    ref: string,
+    paths: string[],
+    perFile: number,
+  ): Promise<FilePullHistory[]> {
+    if (paths.length === 0) return [];
+    const { query, variables } = buildPathHistoryQuery(paths, perFile);
+    const data = await withRetry(() =>
+      withTimeout(
+        this.octokit.graphql(query, {
+          ...variables,
+          owner: repo.owner,
+          name: repo.name,
+          ref: `refs/heads/${ref}`,
+        }),
+        TIMEOUT,
+      ),
+    );
+    return parsePathHistory(data, paths);
   }
 
   async getFileAtRef(

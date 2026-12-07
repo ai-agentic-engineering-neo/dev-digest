@@ -1,4 +1,6 @@
 import type { FindingRecord, PrFile, ReviewRecord, SmartDiff, SmartDiffRole } from "@devdigest/shared";
+import { hasOpenFinding } from "@/components/diff-viewer";
+import { COLLAPSED_ROLES } from "./constants";
 
 /**
  * The latest reviews (`reviews` is newest-first): only `kind: "review"`, one
@@ -40,5 +42,19 @@ export function groupFiles(files: PrFile[], smartDiff: SmartDiff): FileGroup[] {
 
 /** How many of these files have a finding that is not dismissed. */
 export function countFilesWithFindings(files: PrFile[], findings: FindingRecord[]): number {
-  return files.filter((file) => findings.some((f) => f.file === file.path && !f.dismissed_at)).length;
+  return files.filter((file) => hasOpenFinding(file.path, findings)).length;
+}
+
+/** Whether a group is open before anyone has toggled it. */
+export function groupOpensByDefault(
+  role: SmartDiffRole,
+  files: PrFile[],
+  findings: FindingRecord[],
+): boolean {
+  return !COLLAPSED_ROLES.includes(role) || countFilesWithFindings(files, findings) > 0;
+}
+
+/** The role of the group that lists the path; null without a grouping or when no group lists it. */
+export function roleOfPath(smartDiff: SmartDiff | undefined, path: string): SmartDiffRole | null {
+  return smartDiff?.groups.find((g) => g.files.some((f) => f.path === path))?.role ?? null;
 }

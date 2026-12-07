@@ -68,6 +68,63 @@ describe("FileCard without `open` and `onToggle`", () => {
   });
 });
 
+describe("FileCard without `open` and `onToggle`, with findings", () => {
+  const big = (path: string) => file(path, { additions: AUTO_EXPAND_MAX_LINES + 1 });
+  const finding = (id: string, path: string, extra: Partial<FindingRecord> = {}) =>
+    ({
+      id,
+      file: path,
+      start_line: 1,
+      severity: "CRITICAL",
+      accepted_at: null,
+      dismissed_at: null,
+      ...extra,
+    }) as FindingRecord;
+  const DISMISSED = "2026-11-30T00:00:00Z";
+  const ITEMS = [
+    finding("open", "open.ts"),
+    finding("gone", "dismissed.ts", { dismissed_at: DISMISSED }),
+  ];
+  const api: DiffFindingsApi = {
+    items: ITEMS,
+    showCards: true,
+    renderCard: (f) => <div>card {f.id}</div>,
+  };
+  const paths = ["open.ts", "dismissed.ts", "clean.ts"];
+
+  it.each([
+    [
+      "FileCard",
+      (findings: DiffFindingsApi) => (
+        <>
+          {paths.map((p) => (
+            <FileCard key={p} file={big(p)} findings={findings} />
+          ))}
+        </>
+      ),
+    ],
+    [
+      "DiffViewer",
+      (findings: DiffFindingsApi) => <DiffViewer files={paths.map(big)} findings={findings} />,
+    ],
+  ])(
+    "%s starts a file over the line limit open only for a finding that is not dismissed",
+    (_name, ui) => {
+      const view = render(ui(api), { wrapper });
+      expect(body("open.ts")).toBeInTheDocument();
+      expect(screen.getByText("card open")).toBeInTheDocument();
+      expect(body("dismissed.ts")).not.toBeInTheDocument();
+      expect(body("clean.ts")).not.toBeInTheDocument();
+
+      // A header click is kept when the findings change.
+      clickHeader("open.ts");
+      expect(body("open.ts")).not.toBeInTheDocument();
+      view.rerender(ui({ ...api, items: [...ITEMS, finding("more", "open.ts")] }));
+      expect(body("open.ts")).not.toBeInTheDocument();
+    },
+  );
+});
+
 describe("FileCard controlled by `open` and `onToggle`", () => {
   it("follows `open` and only asks to toggle on a header click", () => {
     const onToggle = vi.fn();
@@ -304,11 +361,14 @@ describe("FileCard severity counters", () => {
 
     expect(screen.queryByText(/^card /)).not.toBeInTheDocument();
     expect(body("a.ts")).toBeInTheDocument();
-    expect(body("big.ts")).not.toBeInTheDocument();
+    // Over the line limit, but it has a finding, so it starts open; hidden cards do not matter.
+    expect(body("big.ts")).toBeInTheDocument();
     expect(badgesByFile(paths)).toEqual(expected);
 
     clickHeader("a.ts");
+    clickHeader("big.ts");
     expect(body("a.ts")).not.toBeInTheDocument();
+    expect(body("big.ts")).not.toBeInTheDocument();
     expect(badgesByFile(paths)).toEqual(expected);
   });
 });

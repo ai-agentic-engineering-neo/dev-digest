@@ -34,12 +34,18 @@ flowchart TD
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
-  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments · /pulls/:id/intent · /pulls/:id/smart-diff<br/>POST /pulls/:id/comments · /pulls/:id/review · /findings/:id/(accept|dismiss) · /pulls/:id/intent (+ /recompute)"| API
+  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments · /pulls/:id/intent · /pulls/:id/smart-diff · /pulls/:id/blast · /pulls/:id/history<br/>POST /pulls/:id/comments · /pulls/:id/review · /findings/:id/(accept|dismiss) · /pulls/:id/intent (+ /recompute)"| API
   AGENTS -->|"/agents · /agents/:id (+ /skills) · /providers/:id/models · /skills · /skills/count-tokens"| API
   SKILLS -->|"/skills · /skills/:id (versions · stats) · /skills/import · /skills/count-tokens"| API
   SETTINGS -->|"/settings · /providers"| API
   CONV -->|"/repos · /repos/:id/conventions (extract · :conventionId · skill-preview · skill) · /skills/count-tokens"| API
 ```
+
+The Overview tab of the PR page shows the intent and, beside it, the Blast radius card: it reads
+`/pulls/:id/blast` (changed symbols, callers, endpoints, crons; Tree or Graph view) and
+`/pulls/:id/history` (prior merged PRs touching the same files). Details:
+[`docs/pr-page-data-flow.md`](docs/pr-page-data-flow.md#blast-radius-and-prior-prs),
+[`specs/blast-radius.md`](specs/blast-radius.md).
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated

@@ -69,7 +69,7 @@ runs, and the boot reaper marks them failed (see [run-events-and-trace.md](run-e
 After the diff, the executor asks for the PR intent **once** for the whole set of runs, so every
 agent gets the same snapshot: `server/src/modules/reviews/run-executor.ts:119` (`deriveIntent`).
 
-- It goes through the `ReviewIntent` port (`server/src/modules/reviews/application/ports.ts:81`),
+- It goes through the `ReviewIntent` port (`server/src/modules/reviews/application/ports.ts:89`),
   which `composition.ts` fills with the intent module's facade: `server/src/composition.ts:81`
   (`intent`). Without a wired port the step does not run:
   `server/src/modules/reviews/run-executor.ts:176` (`deriveIntent`).
@@ -78,17 +78,17 @@ agent gets the same snapshot: `server/src/modules/reviews/run-executor.ts:119` (
   then reuses the stored intent when the hash of all inputs is unchanged, or when GitHub is
   unreachable and the inputs known before any GitHub call are unchanged. Otherwise it makes one
   model call and stores the result:
-  `server/src/modules/intent/application/ensure-pr-intent.ts:152` (`compute`).
+  `server/src/modules/intent/application/ensure-pr-intent.ts:153` (`compute`).
 - "GitHub is unreachable" means every attempted linked read is `unavailable`, or one that is now
   `unavailable` was `used` in the stored intent:
   `server/src/modules/intent/domain/staleness.ts:46` (`isGitHubUnreachable`). Only reads actually
   made count as attempted: not `skipped_limit` entries, documents `unsupported` by their extension
-  (`server/src/modules/intent/application/ensure-pr-intent.ts:285`, `notRead`) or `not_fetched`
+  (`server/src/modules/intent/application/ensure-pr-intent.ts:286`, `notRead`) or `not_fetched`
   ones. A source that was `used` counts as lost only if it is now `unavailable`, not on another
   answer such as `not_found`.
 - The executor passes the diff's files and their hunks. They stand in only while the PR has no
   stored `pr_files` rows: `server/src/modules/reviews/helpers.ts:97` (`changedFilesOf`),
-  `server/src/modules/intent/domain/evidence.ts:100` (`effectiveFiles`).
+  `server/src/modules/intent/domain/evidence.ts:131` (`effectiveFiles`).
 - The step never fails a run. On an error, or after `INTENT_DEADLINE_MS = 45_000`
   (`server/src/modules/reviews/constants.ts:15`), the run log gets an `info` line and the review
   goes on without an intent: `server/src/modules/reviews/run-executor.ts:168` (`deriveIntent`).

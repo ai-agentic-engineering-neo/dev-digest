@@ -38,13 +38,22 @@ touch the pipeline internals:
 - `getRepoMap(repoId)` → the cached repo skeleton (fed into the **review prompt**).
 - `getFileRank(repoId, files)` → importance percentile per changed file.
 - `getCallerSignatures(repoId, files, limit)` → callers of changed symbols.
-- `getBlastRadius(repoId, files)` → impacted symbols / callers (used by L04).
+- `getBlastRadius(repoId, files)` → changed symbols, callers, endpoints and crons (consumed by `modules/blast`,
+  route `GET /pulls/:id/blast`; flow in [`../../../docs/blast-radius.md`](../../../docs/blast-radius.md)):
+  - at most `MAX_CALLERS_PER_SYMBOL` (20) callers **per changed symbol**, highest rank first
+    (`service.ts:383`);
+  - endpoints and crons of a caller file include those of the files that import it within `BFS_DEPTH` (2)
+    steps (`service.ts:392`), returned as `factsByFile`;
+  - `indexedSha` is the index's `lastIndexedSha`, persistent path only;
+  - `degraded` / `reason`: `full` gives `false`; `partial` gives `true` / `index_partial` with data;
+    otherwise a ripgrep scan of the clone with `true` and `flag_off` (switched off), the state's own reason
+    or `index_failed` (failed or degraded state), or `no_data` (no state, no clone, no changed files).
 - `getUnresolvedReferences(repoId, …)` → phantom-symbol detection (used by L06).
 - `getConventionSamples(repoId)` → top-ranked files for convention extraction (L02).
 
-In the starter, only `getRepoMap` / `getFileRank` / `getCallerSignatures` are
-wired — into `modules/reviews/run-executor.ts`, which adds the repo map and a
-high-blast-radius note to the prompt. Toggled by `REPO_INTEL_ENABLED` (global)
+`getRepoMap` / `getFileRank` / `getCallerSignatures` are wired into
+`modules/reviews/run-executor.ts`, which adds the repo map and a
+high-blast-radius note to the prompt; `getBlastRadius` is read by `modules/blast`. Toggled by `REPO_INTEL_ENABLED` (global)
 and a per-agent `repo_intel` flag.
 
 ## Routes

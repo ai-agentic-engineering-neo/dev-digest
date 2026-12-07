@@ -3,6 +3,7 @@ import { deriveConfidence } from '../domain/confidence.js';
 import { buildEvidence, cleanBody, effectiveFiles } from '../domain/evidence.js';
 import type {
   ChangedFile,
+  FileOutline,
   IntentSource,
   LinkedResult,
   PrIntent,
@@ -73,7 +74,7 @@ interface Flight {
 interface Job {
   command: EnsurePrIntentCommand;
   pull: PullInputs;
-  files: ChangedFile[];
+  files: FileOutline[];
   model: ModelChoice;
   baseHash: string;
 }

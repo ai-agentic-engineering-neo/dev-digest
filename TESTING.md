@@ -1,6 +1,6 @@
 # Testing & CI strategy
 
-DevDigest is four independent packages (no workspace), so testing is organised
+DevDigest is five independent packages (no workspace), so testing is organised
 as **one suite per package**, each with its own CI workflow, runner, and path
 filter. A package's suite runs only when that package (or a package it depends
 on at type-check time) changes.
@@ -31,22 +31,30 @@ If a test wouldn't catch a class of regression we care about, we don't write it.
 | server-integration | `server/` | integration (real Postgres) | vitest | `server-integration.yml` | **yes** |
 | reviewer-core | `reviewer-core/` | unit (engine) | vitest | `reviewer-core.yml` | no |
 | e2e web | `e2e/` | browser e2e (deterministic) | agent-browser + `run.ts` | `e2e-web.yml` | yes (stack) |
+| mcp-server | `mcp-server/` | unit (fetch double, no network) | vitest | `mcp-server.yml` | no |
 
 ## What each suite covers
 
 **client** — components render and react to interaction (React Testing Library
 + jsdom). `fetch` is mocked; no API, DB, or browser. Covers the PR-review
-surface (list, diff, findings, run controls) and the agent editor.
+surface (list, diff, findings, run controls), the Blast radius card (Tree, Graph, Prior PRs,
+`src/lib/hooks/blast.test.tsx`) and the agent editor.
 
 **server-unit** — the DB-free majority: adapters, prompt assembly, grounding,
-repo-intel ranking & indexing, pricing, route smoke. The `typecheck` job also
+repo-intel ranking & indexing, pricing, route smoke, and Blast radius / Prior PRs
+(`blast-domain`, `blast-use-case`, `blast-dto`, `repo-intel-blast-facade`, `prior-pulls-domain`,
+`prior-pulls-use-case`, `prior-pulls-source`, `github-path-history-query`; GitHub is a fake port,
+no network). The `typecheck` job also
 runs on Windows, which doubles as the `@ast-grep/napi` prebuilt gate (install
 fails there if the win32 prebuilt is missing).
 
 **server-integration** — the `*.it.test.ts` files. Each starts a real Postgres
 (pgvector) via testcontainers, builds the Fastify app, migrates + seeds, and
 drives routes end-to-end: reviews + run lifecycle (incl. grounding), agents CRUD,
-repo-intel symbol clamping, pulls comments, Smart Diff grouping, settings models. They self-skip when
+repo-intel symbol clamping, pulls comments, Smart Diff grouping, settings models, and the
+Blast radius routes (`blast.it.test.ts`: `GET /pulls/:id/blast`, a real `partial` index state;
+`prior-pulls.it.test.ts`: `GET /pulls/:id/history` with `MockGitHubClient`, and that `/blast` makes no
+GitHub call). They self-skip when
 Docker is unavailable.
 
 **reviewer-core** — the pure engine: `toReview` selection, prompt construction,
@@ -57,12 +65,21 @@ main journeys (boot → PR list → PR detail, including Files changed with Smar
 agents) against a real seeded stack.
 No `chat`, no model key.
 
+**mcp-server** — the stdio MCP adapter over the API. Vitest with a `fetch` double
+(a route table returning `Response`), so no network, no Docker, no running API.
+Covers the API client (success, API errors, API unavailable), name→id resolution
+and its cache, response compaction, the run wait loop (poll, timeout, abort),
+and the `tools/list` contract with tool annotations. It also checks that
+`run_agent_on_pr` and `get_findings` return the same `RunResult` shape, and that
+errors carry a next step. Run it with `cd mcp-server && npm test`.
+
 ## Running locally
 
 ```sh
 # per package
 cd client        && pnpm test           # + pnpm typecheck
 cd reviewer-core && npm test
+cd mcp-server    && npm test
 
 # server — the unit/integration split (see note below)
 cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'   # unit, no Docker

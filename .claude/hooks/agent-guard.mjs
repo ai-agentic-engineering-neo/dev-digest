@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // PreToolUse guard for the project agents (wired in .claude/settings.json).
 // - Agent calls: the agents in IN_PLACE must run in the current working tree, so `isolation` is refused.
-// - architecture-reviewer, plan-verifier: Edit, Write, NotebookEdit and Bash are refused.
+// - brainstorm, security-reviewer, architecture-reviewer, plan-verifier: Edit, Write, NotebookEdit and Bash
+//   are refused.
 // - doc-writer: Edit/Write only on DOC_PATHS (an existing ADR is not overwritten); Bash and NotebookEdit refused.
 // - test-writer: Edit/Write/NotebookEdit only on test paths of the project or in a session scratchpad.
 // - Bash calls made by `implementer`: git is read-only; gh, dev-DB writes and `docker compose down` are refused.
@@ -16,8 +17,9 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 
 const IN_PLACE = new Set([
   'planner', 'implementer', 'test-writer', 'doc-writer', 'architecture-reviewer', 'plan-verifier',
+  'brainstorm', 'security-reviewer',
 ]);
-const READ_ONLY = new Set(['architecture-reviewer', 'plan-verifier']);
+const READ_ONLY = new Set(['architecture-reviewer', 'plan-verifier', 'brainstorm', 'security-reviewer']);
 const WRITE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit']);
 
 // Project-relative POSIX paths.

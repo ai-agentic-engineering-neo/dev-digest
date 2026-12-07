@@ -85,6 +85,7 @@ means editing the flows.
 | 08 | "4 files" counted in "Core" | the four seeded `pr_files`, all classified `core`: `server/src/db/seed.ts:120` (`prFiles`) |
 | 08 | both finding titles, "Hide comments (2)" / "Show comments (2)" | the two findings of the seeded review: `server/src/db/seed.ts:150` (`findings`) |
 | 08 | "FINDINGS OUTSIDE THIS DIFF", the Core explanation | `client/messages/en/shell.json` (`diffViewer.findingsOutsideDiff`), `client/messages/en/prReview.json` (`smartDiff.coreHint`) |
+| 08 | while the cards are hidden, "FINDINGS OUTSIDE THIS DIFF" twice and "1 finding hidden" twice | `client/messages/en/shell.json` (`diffViewer.findingsOutsideDiff`, `diffViewer.findingsOutsideDiffHidden`); one seeded finding in each of two files: `server/src/db/seed.ts:153` and `server/src/db/seed.ts:165` (`file`) |
 | 08 | buttons "Collapse all files" / "Expand all files" | `client/messages/en/prReview.json` (`smartDiff.collapseAll`, `smartDiff.expandAll`) |
 | 08 | one badge "Blocker findings: 1" and one "Warning findings: 1", each showing `1` | `client/messages/en/shell.json` (`diffViewer.severityCount`); the severities of the two seeded findings: `server/src/db/seed.ts:156` and `server/src/db/seed.ts:168` (`severity`) |
 | 08 | "No diff text available (binary or unfetched patch)." four times while the files are open, absent while they are collapsed | `client/messages/en/shell.json` (`diffViewer.noDiffText`); the seeded `pr_files` have no `patch` |
@@ -100,12 +101,15 @@ What flow 08 additionally depends on (see
 [`../../server/docs/smart-diff.md`](../../server/docs/smart-diff.md)):
 
 - **The seeded `pr_files` have no `patch`** (`server/src/db/seed.ts:120`, `prFiles`), so both cards
-  appear under "Findings outside this diff". With a patch containing those lines they would sit
-  under the lines and that heading would be gone. The "No diff text available" body is also how the
-  flow tells an open file card from a collapsed one, so a seeded patch breaks those steps too.
+  appear under "Findings outside this diff", one block per file. With a patch containing those lines
+  the cards would sit under the lines, and that heading and its hidden note would be gone. The "No
+  diff text available" body is also how the flow tells an open file card from a collapsed one, so a
+  seeded patch breaks those steps too.
 - **All seeded files have at most 200 changed lines** (`server/src/db/seed.ts:120`, `prFiles`), so
-  all four start open (`client/src/components/diff-viewer/open-state.ts:13`, `opensByDefault`). A
-  larger seeded file would start collapsed and break the count of four.
+  all four start open (`client/src/components/diff-viewer/open-state.ts:15`, `opensByDefault`). A
+  file with a finding that is not dismissed, here `src/config.ts` and `src/api/users.ts`, would
+  start open at any size; a larger seeded file without such a finding would start collapsed and
+  break the count of four.
 - **Only Core has files**, so there is exactly one group button, which the flow finds by its name
   (`client/src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/_components/SmartGroup/SmartGroup.tsx:50`,
   `allFiles`). A seeded file in a second group would add another button.
@@ -116,10 +120,12 @@ What flow 08 additionally depends on (see
   answers an empty list: `server/src/modules/pulls/routes.ts:322` (`serving no PR comments`).
 - **CSS upper case.** `wait --text` must use the text as rendered: the heading has
   `textTransform: "uppercase"` (`client/src/components/diff-viewer/comments.ts:166`,
-  `outdatedTitle`), so the flow asserts it in capitals.
+  `outdatedTitle`), so the flow asserts it in capitals. The "1 finding hidden" note is not upper
+  case (`client/src/components/diff-viewer/OutsideFindings/OutsideFindings.tsx:28`, `cs.hint`).
 - **`wait --fn`** is used where text is not enough: which group holds the count, the group button
   and open or collapsed files, the badges by `role="img"` and `aria-label`, that hidden cards are
-  gone, and `aria-pressed` on the order switch.
+  gone while both block titles and both hidden notes stay (counted in `innerText`), and
+  `aria-pressed` on the order switch.
 
 PR detail and Files changed work offline because `GET /pulls/:id` falls back to the stored
 `pr_files` when GitHub fails: [`../../server/docs/repo-and-pr-ingestion.md`](../../server/docs/repo-and-pr-ingestion.md).

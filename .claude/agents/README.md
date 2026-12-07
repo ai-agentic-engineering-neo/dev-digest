@@ -8,39 +8,51 @@ disagree, the file wins.
 | Agent | Responsibility | Not its job | Model |
 |---|---|---|---|
 | [researcher](researcher.md) | Answers one question from the repository, external sources or both, with evidence | Changing files, running commands, implementing | `sonnet` |
+| [brainstorm](brainstorm.md) | Compares implementation options before planning and recommends one | Plan steps, code, web research, any write or command | `opus` |
 | [planner](planner.md) | Turns a feature or multi-file change into a Development Plan | Changing files, running commands, reviews | `opus` |
 | [implementer](implementer.md) | Executes an approved plan and verifies its own changes | Architecture and security review, commit, push | `sonnet` |
 | [test-writer](test-writer.md) | Writes tests for the four packages and proves each new test can fail | Product code, configs, dependencies | `sonnet` |
 | [architecture-reviewer](architecture-reviewer.md) | Checks a change against the written boundary rules, with evidence | Style, security, correctness, any write or command | `opus` |
+| [security-reviewer](security-reviewer.md) | Looks for exploitable problems in a change and rates their severity | Style, architecture, correctness, the push/PR gate, any write or command | `opus` |
 | [plan-verifier](plan-verifier.md) | Checks the finished work against every item of the plan and requirements | Advice, quality or architecture review, any write or command | `opus` |
 | [doc-writer](doc-writer.md) | Documents implemented features and turns plans or notes into docs with diagrams | Code, `CLAUDE.md`, `insights.md`, agent prompts | `sonnet` |
 
-Security review is not an agent here: it stays with the `security` skill and `/pr-self-review`.
+`security-reviewer` runs whenever the diff touches an attack surface listed in its file. Its result is
+advisory: it does not replace `/pr-self-review` (which still applies the `security` skill) and does not satisfy
+the push/PR gate.
 
 ## Flow
+
+The lab pipeline is `brainstorm → planner → implementer → (architecture-reviewer ∥ test-writer) → plan-verifier`.
+This repository realises it like this:
 
 ```text
 question ──> researcher ──> research report
 
-task ──> planner ──> Development Plan (reply)
+task ──> brainstorm  (optional, only when real options exist) ──> Options Brief
+                        │  user picks an option
+                        v
+           planner ──> Development Plan (reply)
                         │  main session saves docs/plans/<date>-<slug>.md, user approves
                         v
-           implementer  (+ test-writer and doc-writer for steps with that owner)
+           implementer  (+ test-writer and doc-writer for steps with that owner, one at a time)
                         │  main session collects .claude/agent-runs/<slug>/evidence.md
                         v
-           plan-verifier  ∥  architecture-reviewer     (read-only, fresh context)
-                        │  main session relays gaps and findings to implementer, then verifies again
+           architecture-reviewer  ∥  security-reviewer  ∥  plan-verifier     (read-only, fresh context)
+                        │  fix loop: main session relays gaps and findings to implementer, then verifies again
                         v
            doc-writer ──> user runs /pr-self-review
 ```
 
+In the lab, `test-writer` runs beside the architecture review; here it writes into the shared tree, so it runs before the evidence pack, and `security-reviewer` joins only when the diff touches an attack surface.
+
 - `researcher` is independent: no other agent calls it, and no agent can start another.
 - Subagents cannot ask the user. The main session relays questions and sends the answers to the same agent.
-- `planner`, `implementer`, `test-writer`, `doc-writer` and both reviewers run in the current tree: a hook
-  refuses `isolation`. Run the writing agents one at a time when their files can overlap, and do not switch
-  branches while they work.
-- Reviewers do not save files. The main session saves their replies as `.claude/agent-runs/<slug>/<agent>.md`.
-  The folder is git-ignored.
+- `brainstorm`, `planner`, `implementer`, `test-writer`, `doc-writer`, `architecture-reviewer`,
+  `security-reviewer` and `plan-verifier` run in the current tree: a hook refuses `isolation`. Run the writing
+  agents one at a time when their files can overlap, and do not switch branches while they work.
+- `brainstorm` and the reviewers do not save files. The main session saves their replies as
+  `.claude/agent-runs/<slug>/<agent>.md`. The folder is git-ignored.
 - Use this flow for medium and large tasks, not for one-line fixes.
 
 ### Evidence pack
@@ -55,6 +67,7 @@ The reviewers cannot run commands, so the main session writes `.claude/agent-run
   - `pnpm arch:check` (`server`)
   - `pnpm test src/lib/architecture.test.ts src/lib/shared-imports.test.ts` (`client`)
   - `git diff --stat <base> -- server/src/vendor/shared client/src/vendor/shared`
+- for `security-reviewer`: the base, status, stat and diff above are its input; no extra command is required;
 - for `plan-verifier`: the output and exit code of every step `verify` and of the package checks, plus the
   git log, so that rules such as "no commit" can be decided.
 
@@ -67,25 +80,30 @@ Put no secrets in the pack.
 | Agent | Input | Output | Statuses |
 |---|---|---|---|
 | researcher | A concrete question | Repository or external research report, or a round of questions | none |
+| brainstorm | A task, its constraints, optionally a researcher report | `Options Brief`: criteria, 2 to 4 options, comparison, recommendation, or a round of questions | `ready`, `needs-input` |
 | planner | A task with its goal and limits | `Development Plan`: acceptance criteria, scope, constraints, steps (with optional `owner`), test plan, notes for reviewers | `ready`, `needs-input` |
 | implementer | A plan file path or the plan text | Changes in the tree, `insights.md` entries, `Implementation Report` | `done`, `partial`, `blocked` |
 | test-writer | A requirement or its ids, and target files or behaviour | Test files, `Test Report` with red and green evidence | `done`, `partial`, `blocked`, `needs-input` |
 | architecture-reviewer | Evidence pack | `Architecture Review`: tool results, findings with rule id and `file:line`, unknowns | `pass`, `findings`, `incomplete` |
+| security-reviewer | Evidence pack | `Security Review`: attack surfaces, findings with severity, `file:line`, quote and exploit scenario, items for manual check | `pass`, `findings`, `incomplete` |
 | plan-verifier | Plan, task, evidence pack, optionally the reports | `Plan Verification`: one row per item, unplanned changes, unbacked claims | `complete`, `gaps`, `incomplete` |
 | doc-writer | Source material and what to document | Documentation files, `Documentation Report` with claims and evidence | `done`, `partial`, `blocked`, `needs-input` |
 
-The templates are at the end of each agent file. Only `implementer` records `insights.md` entries; the new four
-return "Candidate lessons" or nothing, and the main session records them through `engineering-insights`.
+The templates are at the end of each agent file. Only `implementer` records `insights.md` entries. The others
+return candidate or possible lessons, or nothing, and the main session records them through
+`engineering-insights`.
 
 ## Permissions
 
 | Agent | `tools` | `disallowedTools` | Writes | Bash |
 |---|---|---|---|---|
 | researcher | `Read, Grep, Glob, WebSearch, WebFetch` | `Write, Edit, NotebookEdit` | no | no |
+| brainstorm | `Read, Grep, Glob` | `Write, Edit, NotebookEdit, Bash` | no | no |
 | planner | `Read, Grep, Glob` | none | no | no |
 | implementer | `Read, Grep, Glob, Edit, Write, Bash, Skill` | none | yes | guarded |
 | test-writer | `Read, Grep, Glob, Edit, Write, Bash, Skill` | none | test paths and scratchpad | guarded, stricter |
 | architecture-reviewer | `Read, Grep, Glob` | `Write, Edit, NotebookEdit, Bash` | no | no |
+| security-reviewer | `Read, Grep, Glob` | `Write, Edit, NotebookEdit, Bash` | no | no |
 | plan-verifier | `Read, Grep, Glob` | `Write, Edit, NotebookEdit, Bash` | no | no |
 | doc-writer | `Read, Grep, Glob, Edit, Write` | `NotebookEdit, Bash` | documentation paths | no |
 
@@ -96,10 +114,12 @@ or frontmatter `hooks`. Agents with Bash search through it (see the root `insigh
 
 | Agent | Preloaded | On demand |
 |---|---|---|
+| brainstorm | `onion-architecture`, `frontend-architecture` | none |
 | planner | `onion-architecture`, `frontend-architecture`, `fastify-best-practices`, `drizzle-orm-patterns`, `zod`, `react-best-practices`, `next-best-practices` | `postgresql-table-design`, `react-testing-library`, `typescript-expert` (read as files) |
 | implementer | same list as planner | the same three through Skill, plus `engineering-insights` |
 | test-writer | `react-testing-library`, `onion-architecture`, `frontend-architecture` | `fastify-best-practices`, `drizzle-orm-patterns`, `zod`, `next-best-practices`, `react-best-practices`, `typescript-expert` |
 | architecture-reviewer | `onion-architecture`, `frontend-architecture` | none |
+| security-reviewer | `security` | none |
 | plan-verifier | none | reads the rule a plan item names |
 | doc-writer | `mermaid-diagram` | none |
 
@@ -110,14 +130,14 @@ Keep the planner and implementer preload lists identical, so the plan and the co
 | Limit | Enforced by | Strength |
 |---|---|---|
 | Which tools an agent has | `tools` and `disallowedTools` in its frontmatter | hard |
-| Reviewers cannot edit, write or run commands | frontmatter, then [agent-guard.mjs](../hooks/agent-guard.mjs) | hard, with a second line |
-| No `isolation` for the six agents that work in the current tree | `agent-guard.mjs` | hook |
+| `brainstorm`, `architecture-reviewer`, `security-reviewer` and `plan-verifier` cannot edit, write or run commands | frontmatter, then [agent-guard.mjs](../hooks/agent-guard.mjs) | hard, with a second line |
+| No `isolation` for the eight agents that work in the current tree | `agent-guard.mjs` | hook |
 | `doc-writer` writes only documentation; an existing ADR is not overwritten | `agent-guard.mjs`, resolved real path | hook |
 | `test-writer` Edit and Write stay on test paths; not the two client architecture tests | `agent-guard.mjs`, resolved real path | hook |
 | `implementer` only reads git state; no `gh`, dev-DB migrate or seed, `docker compose down` | `agent-guard.mjs` | hook on command text |
 | `test-writer` Bash: the above, no dependency changes, baselines, snapshot updates, in-place edits or shell writes outside its paths | `agent-guard.mjs` | hook on command text, bypassable |
 | Secrets files, force push, `down -v` and other `deny` rules | [settings.json](../settings.json), all sessions | permission rule on tool call patterns |
-| Not weakening tests on allowed paths; no tests against the dev DB; review boundaries; `.claude/` config | agent prompt | instruction only |
+| Not weakening tests on allowed paths; no tests against the dev DB; review boundaries; no plan or code from `brainstorm`; `.claude/` config | agent prompt | instruction only |
 
 This is not a sandbox. The hook reads command text: it does not follow `cd`, expand variables or see what a
 script, `node -e` or a test run writes. Wrappers such as `stdbuf` or `setsid` and tools such as `patch`, `tar`
@@ -208,12 +228,29 @@ tool's summary of the page. Rules are quoted from the plan in its language.
 copy; the verdicts `Implemented`, `Partial`, `Missing`, `Not verifiable` and the rule that rows equal items;
 the `implemented` / `planned` / `unverified` labels; refusing worktree isolation; the evidence pack.
 
+## Sources behind `brainstorm` and `security-reviewer`
+
+The course page (read from a saved copy) and the two project files were checked on 2026-12-03. Other rules these
+agents use are in the tables above. `text` means the wording was found in the source.
+
+| Rule | Applied in | Source | Checked |
+|---|---|---|---|
+| `brainstorm` compares options before implementation; `security-reviewer` looks for exploitable problems and rates severity; the pipeline order | both agents, Flow | [Course lab, Intent Layer](https://www.edu.goit.global/uk/learn/54741856/53167848/53167993/training?blockId=53197535) (needs a course login) | text |
+| Trace the data flow, confirm that the attacker controls the input, report only high confidence, note medium for manual checks | security-reviewer's workflow | [security skill](../skills/security/SKILL.md) | text |
+| The four-level severity scale and the conditions for `critical` | security-reviewer's findings | [severity.md](../skills/pr-self-review/references/severity.md) | text |
+
+**Project decisions without an external source:** model and preload choice, the criteria and templates of
+`brainstorm`, no web access for it, the project checklist of `security-reviewer`, when it runs and that its
+result is advisory.
+
 ## Changing the set
 
 - Parse the frontmatter after editing; an unquoted `: ` inside `description` breaks the YAML.
 - A trial run should list the agent's tools: on native builds an agent with `Bash` does not get `Grep` and `Glob`.
 - A new project skill goes into the `skills` lists here if the agents need it, and into
   [routing.json](../skills/pr-self-review/references/routing.json) for review.
+- A new guarded agent goes into `IN_PLACE` (and `READ_ONLY` when it must not write) in the hook and into the
+  agent-guard `case` pattern in `settings.json`; without the pattern the hook never runs for it.
 - After changing `agent-guard.mjs`, run `node --test .claude/hooks/agent-guard.test.mjs` and check both refused
   and allowed calls.
 - A new test or documentation location goes into `TEST_PATHS` or `DOC_PATHS` in the hook and into the agent file.

@@ -221,7 +221,7 @@ describe("DiffTab: findings and GitHub comments", () => {
     finding("below", { start_line: 99, end_line: 99 }),
     finding("elsewhere", { file: "not/in/pr.ts" }),
   ];
-  const CARD_TITLES = ["Finding inline", "Finding dismissed", "Finding below"];
+  const CARD_TITLES = ["Finding inline", "Finding dismissed", "Finding below", "Finding elsewhere"];
   const expectCards = (shown: boolean) => {
     for (const title of CARD_TITLES) {
       if (shown) expect(screen.getByText(title)).toBeInTheDocument();
@@ -243,25 +243,24 @@ describe("DiffTab: findings and GitHub comments", () => {
     await screen.findByRole("button", { name: /Core/ });
     await loaded(client);
 
-    // 2 comments + 3 findings on PR files (the dismissed one counts, the one outside does not).
-    expect(toggleButton()).toHaveAccessibleName("Show comments (5)");
+    // 2 comments + 4 findings (the dismissed one and the one on a file outside the PR count).
+    expect(toggleButton()).toHaveAccessibleName("Show comments (6)");
     expectCards(true);
     expectComments(false);
-    expect(screen.queryByText("Finding elsewhere")).not.toBeInTheDocument();
 
-    press("Show comments (5)");
-    expect(toggleButton()).toHaveAccessibleName("Hide comments (5)");
+    press("Show comments (6)");
+    expect(toggleButton()).toHaveAccessibleName("Hide comments (6)");
     expectCards(true);
     expectComments(true);
 
-    press("Hide comments (5)");
-    expect(toggleButton()).toHaveAccessibleName("Show comments (5)");
+    press("Hide comments (6)");
+    expect(toggleButton()).toHaveAccessibleName("Show comments (6)");
     expectCards(false);
     expectComments(false);
     // The line marker stays without the cards.
     expect(screen.getByText("blocker")).toBeInTheDocument();
 
-    press("Show comments (5)");
+    press("Show comments (6)");
     expectCards(true);
     expectComments(true);
   });
@@ -271,16 +270,16 @@ describe("DiffTab: findings and GitHub comments", () => {
     await screen.findByText("Finding inline");
     await loaded(client);
 
-    expect(toggleButton()).toHaveAccessibleName("Hide comments (3)");
+    expect(toggleButton()).toHaveAccessibleName("Hide comments (4)");
     expectCards(true);
 
-    press("Hide comments (3)");
-    expect(toggleButton()).toHaveAccessibleName("Show comments (3)");
+    press("Hide comments (4)");
+    expect(toggleButton()).toHaveAccessibleName("Show comments (4)");
     expectCards(false);
     expect(screen.getByText("blocker")).toBeInTheDocument();
 
-    press("Show comments (3)");
-    expect(toggleButton()).toHaveAccessibleName("Hide comments (3)");
+    press("Show comments (4)");
+    expect(toggleButton()).toHaveAccessibleName("Hide comments (4)");
     expectCards(true);
   });
 
@@ -296,14 +295,21 @@ describe("DiffTab: findings and GitHub comments", () => {
     expect(toggleButton()).toHaveAccessibleName("Show comments (1)");
   });
 
-  it("offers no button when the only findings are on files outside the PR", async () => {
+  it("counts findings on files outside the PR in the button, also when they are the only ones", async () => {
     const { client } = show({
       reviews: [review([finding("elsewhere", { file: "not/in/pr.ts" })])],
     });
     await screen.findByRole("button", { name: /Core/ });
     await loaded(client);
 
-    expect(toggleButton()).not.toBeInTheDocument();
+    expect(toggleButton()).toHaveAccessibleName("Hide comments (1)");
+    expect(screen.getByText("Finding elsewhere")).toBeInTheDocument();
+
+    press("Hide comments (1)");
+    expect(toggleButton()).toHaveAccessibleName("Show comments (1)");
+    expect(screen.queryByText("Finding elsewhere")).not.toBeInTheDocument();
+    expect(screen.getByText("Findings on files not in this diff")).toBeInTheDocument();
+    expect(screen.getByText("1 finding hidden")).toBeInTheDocument();
   });
 
   async function postComment(client: QueryClient) {
@@ -853,5 +859,329 @@ describe("DiffTab: collapse and expand the files of a group", () => {
     fireEvent.click(groupHeader("Core"));
     expect(openFiles()).toEqual(others);
     expect(groupButton("Core")).toHaveAccessibleName(EXPAND);
+  });
+});
+
+/** A reviews route whose findings the test replaces later. */
+function changingReviews(initial: FindingRecord[]) {
+  let findings = initial;
+  const routes: Record<string, ApiHandler> = {
+    [`GET ${REVIEWS_PATH}`]: () => ({ body: [review(findings)] }),
+  };
+  return { routes, set: (next: FindingRecord[]) => void (findings = next) };
+}
+
+const expandedStates = () => groupHeaders().map((b) => b.getAttribute("aria-expanded"));
+const onScreen = (text: string) => screen.queryByText(text) !== null;
+/** Wait until the tab shows this many findings and comments on its button. */
+const counted = (count: number) =>
+  screen.findByRole("button", { name: new RegExp(`comments \\(${count}\\)`) });
+
+describe("DiffTab: files with findings open themselves", () => {
+  const DISMISSED = "2026-11-30T01:00:00Z";
+  const onReadme = (id = "readme", extra: Partial<FindingRecord> = {}) =>
+    finding(id, { file: "README.md", ...extra });
+  const onLock = (id = "lock", extra: Partial<FindingRecord> = {}) =>
+    finding(id, { file: "pnpm-lock.yaml", ...extra });
+  const withAdditions = (path: string, additions: number) =>
+    FILES.map((f) => (f.path === path ? { ...f, additions } : f));
+  // Group headers in order: Core, Tests, Wiring, Docs, Boilerplate.
+  const DEFAULT = ["true", "true", "true", "false", "false"];
+  const DOCS_OPEN = ["true", "true", "true", "true", "false"];
+  const BOILERPLATE_OPEN = ["true", "true", "true", "false", "true"];
+  const ALL_OPEN = ["true", "true", "true", "true", "true"];
+  const README_LINE = "# Title";
+  const LOCK_LINE = "lockfileVersion: 9";
+  const APP_LINE = "register(a);";
+
+  async function showWith(
+    reviews: ReturnType<typeof changingReviews>,
+    count: number,
+    options: Parameters<typeof show>[0] = {},
+  ) {
+    const view = show({ ...options, routes: { ...reviews.routes, ...options.routes } });
+    await screen.findByRole("button", { name: /Core/ });
+    await loaded(view.client);
+    if (count > 0) await counted(count);
+    return view;
+  }
+
+  async function rereadReviews(client: QueryClient) {
+    await client.invalidateQueries({ queryKey: ["reviews", "p1"] });
+    await loaded(client);
+  }
+
+  it.each([
+    ["an open finding", onReadme()],
+    ["an accepted finding", onReadme("readme", { accepted_at: DISMISSED })],
+  ])("opens Docs and the card of a README with %s, and leaves Boilerplate collapsed", async (_n, f) => {
+    await showWith(changingReviews([f]), 1);
+
+    expect(expandedStates()).toEqual(DOCS_OPEN);
+    expect(onScreen(README_LINE)).toBe(true);
+    expect(onScreen("Finding readme")).toBe(true);
+    expect(onScreen(LOCK_LINE)).toBe(false);
+    expect(onScreen("Findings on files not in this diff")).toBe(false);
+  });
+
+  it("opens Boilerplate and a lock file over the line limit that has a finding", async () => {
+    await showWith(changingReviews([onLock()]), 1, {
+      files: withAdditions("pnpm-lock.yaml", 500),
+    });
+
+    expect(expandedStates()).toEqual(BOILERPLATE_OPEN);
+    expect(onScreen(LOCK_LINE)).toBe(true);
+    expect(onScreen("Finding lock")).toBe(true);
+    expect(onScreen(README_LINE)).toBe(false);
+  });
+
+  it("leaves a README with only a dismissed finding collapsed", async () => {
+    await showWith(changingReviews([onReadme("readme", { dismissed_at: DISMISSED })]), 1);
+
+    expect(expandedStates()).toEqual(DEFAULT);
+    expect(onScreen(README_LINE)).toBe(false);
+
+    // Opening the group by hand shows the file by the size rule, with the dismissed card.
+    fireEvent.click(groupHeader("Docs"));
+    expect(onScreen(README_LINE)).toBe(true);
+    expect(onScreen("Finding readme")).toBe(true);
+  });
+
+  it("opens untouched groups and files for findings that arrive after the first render", async () => {
+    const reviews = changingReviews([]);
+    const { client } = await showWith(reviews, 0, { files: withAdditions("src/app.ts", 500) });
+    expect(expandedStates()).toEqual(DEFAULT);
+    expect(onScreen(APP_LINE)).toBe(false);
+    const docs = groupHeader("Docs");
+
+    reviews.set([onReadme(), finding("app", { file: "src/app.ts" })]);
+    await rereadReviews(client);
+    await counted(2);
+
+    expect(expandedStates()).toEqual(DOCS_OPEN);
+    expect(onScreen(README_LINE)).toBe(true);
+    expect(onScreen(APP_LINE)).toBe(true);
+    // The same node: nothing was mounted again.
+    expect(groupHeader("Docs")).toBe(docs);
+  });
+
+  it("keeps a group and a file the user collapsed when findings arrive for them", async () => {
+    const reviews = changingReviews([]);
+    const { client } = await showWith(reviews, 0);
+    // Docs: open it, collapse the readme, collapse the group. Core: collapse one file.
+    fireEvent.click(groupHeader("Docs"));
+    fireEvent.click(screen.getByText("README.md"));
+    fireEvent.click(groupHeader("Docs"));
+    fireEvent.click(screen.getByText("src/a.ts"));
+    expect(expandedStates()).toEqual(DEFAULT);
+
+    reviews.set([onReadme(), finding("a"), onLock()]);
+    await rereadReviews(client);
+    await counted(3);
+
+    // Only Boilerplate, which nobody touched, opens.
+    expect(expandedStates()).toEqual(BOILERPLATE_OPEN);
+    expect(onScreen(LOCK_LINE)).toBe(true);
+    expect(onScreen("const a = 1;")).toBe(false);
+    fireEvent.click(groupHeader("Docs"));
+    expect(onScreen("README.md")).toBe(true);
+    expect(onScreen(README_LINE)).toBe(false);
+  });
+
+  it("keeps an auto-opened group and file closed after the user closes them and the findings change", async () => {
+    const reviews = changingReviews([onReadme()]);
+    const { client } = await showWith(reviews, 1);
+    expect(expandedStates()).toEqual(DOCS_OPEN);
+    fireEvent.click(screen.getByText("README.md"));
+    fireEvent.click(groupHeader("Docs"));
+
+    reviews.set([onReadme(), onReadme("second")]);
+    await rereadReviews(client);
+    await counted(2);
+
+    expect(expandedStates()).toEqual(DEFAULT);
+    fireEvent.click(groupHeader("Docs"));
+    expect(onScreen("README.md")).toBe(true);
+    expect(onScreen(README_LINE)).toBe(false);
+  });
+
+  it("keeps the files of an auto-opened group collapsed after the all-files button", async () => {
+    const reviews = changingReviews([onReadme()]);
+    const { client } = await showWith(reviews, 1);
+    expect(expandedStates()).toEqual(DOCS_OPEN);
+
+    const docsRow = groupHeader("Docs").parentElement!;
+    fireEvent.click(within(docsRow).getByRole("button", { name: "Collapse all files" }));
+    expect(expandedStates()).toEqual(DOCS_OPEN);
+    expect(onScreen(README_LINE)).toBe(false);
+
+    reviews.set([onReadme(), onReadme("second")]);
+    await rereadReviews(client);
+    await counted(2);
+
+    expect(expandedStates()).toEqual(DOCS_OPEN);
+    expect(onScreen("README.md")).toBe(true);
+    expect(onScreen(README_LINE)).toBe(false);
+  });
+
+  /** The reviews route plus the action route, which stamps the finding as the server would. */
+  function acting(action: "accept" | "dismiss") {
+    const reviews = changingReviews([onReadme()]);
+    const path = `/findings/readme/${action}`;
+    const stamp = action === "accept" ? { accepted_at: DISMISSED } : { dismissed_at: DISMISSED };
+    reviews.routes[`POST ${path}`] = () => {
+      const changed = onReadme("readme", stamp);
+      reviews.set([changed]);
+      return { body: { finding: changed } };
+    };
+    return { reviews, path };
+  }
+
+  /** Press the card's action and wait until the stamped finding has been read back. */
+  async function act(view: ReturnType<typeof show>, action: "accept" | "dismiss", path: string) {
+    const reads = view.http.sent("GET", REVIEWS_PATH).length;
+    press(action === "accept" ? "Accept" : "Dismiss");
+    await waitFor(() => expect(view.http.sent("POST", path)).toHaveLength(1));
+    await waitFor(() => expect(view.http.sent("GET", REVIEWS_PATH).length).toBeGreaterThan(reads));
+    await loaded(view.client);
+  }
+
+  it.each(["Smart order", "Original order"])(
+    "keeps the README and Docs open after Dismiss in %s",
+    async (order) => {
+      const { reviews, path } = acting("dismiss");
+      const view = await showWith(reviews, 1);
+      press(order);
+      expect(onScreen(README_LINE)).toBe(true);
+
+      await act(view, "dismiss", path);
+      expect(await screen.findByText("dismissed")).toBeInTheDocument();
+      expect(onScreen(README_LINE)).toBe(true);
+
+      press("Smart order");
+      expect(expandedStates()).toEqual(DOCS_OPEN);
+      expect(onScreen(README_LINE)).toBe(true);
+      expect(onScreen("Finding readme")).toBe(true);
+    },
+  );
+
+  it("keeps the README and Docs open after Accept, also when a later review has no finding there", async () => {
+    const { reviews, path } = acting("accept");
+    const view = await showWith(reviews, 1);
+    expect(expandedStates()).toEqual(DOCS_OPEN);
+
+    await act(view, "accept", path);
+    expect(await screen.findByText("accepted")).toBeInTheDocument();
+
+    reviews.set([]);
+    await rereadReviews(view.client);
+    await waitFor(() => expect(toggleButton()).not.toBeInTheDocument());
+
+    expect(expandedStates()).toEqual(DOCS_OPEN);
+    expect(onScreen(README_LINE)).toBe(true);
+  });
+
+  it("does not reopen a group the user closed when a card is accepted in Original order", async () => {
+    const { reviews, path } = acting("accept");
+    const view = await showWith(reviews, 1);
+    // Make sure Docs ends up closed by the user's own click, whatever it started as.
+    if (groupHeader("Docs").getAttribute("aria-expanded") === "false") {
+      fireEvent.click(groupHeader("Docs"));
+    }
+    fireEvent.click(groupHeader("Docs"));
+
+    press("Original order");
+    await act(view, "accept", path);
+    press("Smart order");
+
+    expect(expandedStates()).toEqual(DEFAULT);
+  });
+
+  it("changes nothing that is open when the visibility button is pressed", async () => {
+    const reviews = changingReviews([onReadme()]);
+    const { client } = await showWith(reviews, 1);
+    const open = ["src/a.ts", "src/a.test.ts", "src/app.ts", "README.md"];
+    expect(expandedStates()).toEqual(DOCS_OPEN);
+    expect(shownFiles()).toEqual(open);
+
+    press("Hide comments (1)");
+    expect(onScreen("Finding readme")).toBe(false);
+    expect(expandedStates()).toEqual(DOCS_OPEN);
+    expect(shownFiles()).toEqual(open);
+    expect(onScreen(README_LINE)).toBe(true);
+
+    // Hidden cards do not stop findings that arrive from opening their group and file.
+    reviews.set([onReadme(), onLock()]);
+    await rereadReviews(client);
+    await counted(2);
+    expect(expandedStates()).toEqual(ALL_OPEN);
+    expect(onScreen(LOCK_LINE)).toBe(true);
+
+    press("Show comments (2)");
+    expect(expandedStates()).toEqual(ALL_OPEN);
+    expect(onScreen(README_LINE)).toBe(true);
+    expect(onScreen(LOCK_LINE)).toBe(true);
+  });
+
+  it("opens a file over the line limit that has a finding in Original order", async () => {
+    const big = FILES.map((f) =>
+      f.path === "src/app.ts" || f.path === "pnpm-lock.yaml" ? { ...f, additions: 900 } : f,
+    );
+    await showWith(changingReviews([finding("app", { file: "src/app.ts" })]), 1, { files: big });
+
+    press("Original order");
+
+    expect(onScreen(APP_LINE)).toBe(true);
+    expect(onScreen("Finding app")).toBe(true);
+    expect(onScreen(LOCK_LINE)).toBe(false);
+  });
+});
+
+describe("DiffTab: findings on files not in the PR", () => {
+  const TITLE = "Findings on files not in this diff";
+  const follows = (first: Element, second: Element) =>
+    first.compareDocumentPosition(second) === Node.DOCUMENT_POSITION_FOLLOWING;
+
+  it("lists them at the end of the tab in both orders, and says how many are hidden", async () => {
+    const { client } = show({
+      reviews: [
+        review([
+          finding("elsewhere", { file: "not/in/pr.ts" }),
+          finding("gone", { file: "deleted/old.ts", dismissed_at: "2026-11-30T01:00:00Z" }),
+        ]),
+        // An older review of the same agent: not among the latest ones.
+        review([finding("stale", { file: "stale.ts" })], { id: "rv0" }),
+      ],
+    });
+    await screen.findByRole("button", { name: /Core/ });
+    await loaded(client);
+    await counted(2);
+
+    const expectBlock = (last: () => Element, hidden: boolean) => {
+      const title = screen.getByText(TITLE);
+      expect(follows(last(), title)).toBe(true);
+      expect(screen.queryByText("Findings outside this diff")).not.toBeInTheDocument();
+      for (const name of ["Finding elsewhere", "Finding gone"]) {
+        if (hidden) expect(screen.queryByText(name)).not.toBeInTheDocument();
+        else expect(follows(title, screen.getByText(name))).toBe(true);
+      }
+      if (hidden) expect(screen.getByText("2 findings hidden")).toBeInTheDocument();
+      else expect(screen.queryByText(/findings? hidden/)).not.toBeInTheDocument();
+      expect(screen.queryByText("Finding stale")).not.toBeInTheDocument();
+    };
+    const lastGroup = () => groupHeader("Boilerplate");
+    const lastFile = () => screen.getByText("src/app.ts");
+
+    expectBlock(lastGroup, false);
+    press("Original order");
+    expectBlock(lastFile, false);
+
+    press("Hide comments (2)");
+    expectBlock(lastFile, true);
+    press("Smart order");
+    expectBlock(lastGroup, true);
+
+    press("Show comments (2)");
+    expectBlock(lastGroup, false);
   });
 });

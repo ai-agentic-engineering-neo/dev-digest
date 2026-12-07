@@ -65,7 +65,7 @@ are in [`../../server/specs/m3-intent.md`](../../server/specs/m3-intent.md).
   until the card's Retry button calls `refetch`; `gcTime: 0` drops it with the page, so the next
   opening tries again: `client/src/lib/hooks/intent.ts:61` (`useEnsureIntent`).
 - **No toast** for that attempt either (`meta.silent`): `client/src/lib/providers.tsx:36`
-  (`onError`).
+  (`query.meta?.silent`).
 - **Recompute.** `useRecomputeIntent` is a mutation; its pending state and error are read from the
   mutation cache, so they survive a tab switch: `client/src/lib/hooks/intent.ts:83`
   (`useRecomputeIntent`). A stale intent is not recomputed by viewing.
@@ -75,8 +75,41 @@ are in [`../../server/specs/m3-intent.md`](../../server/specs/m3-intent.md).
   `client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/IntentCard/IntentCard.tsx:183`
   (`SourceList`).
 - The run trace drawer shows `prompt_assembly.intent` as its own prompt block:
-  `client/src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer/_components/TraceBody/TraceBody.tsx:91`
+  `client/src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer/_components/TraceBody/TraceBody.tsx:92`
   (`PromptBlock`).
+
+## Blast radius and prior PRs
+
+The Overview tab renders `BlastRadiusCard` beside `IntentCard`; the page passes `repoId`,
+`prUpdatedAt={detailUpdatedAt}`, `repoFullName` and `headSha`:
+`client/src/app/repos/[repoId]/pulls/[number]/page.tsx:162` (`OverviewTab`). Hooks are in
+`client/src/lib/hooks/blast.ts`. The server side:
+[`../../server/docs/blast-radius.md`](../../server/docs/blast-radius.md); what was built:
+[`../specs/blast-radius.md`](../specs/blast-radius.md).
+
+| Hook | Request | Key | Enabled when | Notes |
+|---|---|---|---|---|
+| `usePrBlastRadius(prId, prUpdatedAt)` | `GET /pulls/:id/blast` | `['pr-blast', prId]` | `prId != null && prUpdatedAt > 0` | no toast (`meta.silent`); the card shows the error with Retry. `client/src/lib/hooks/blast.ts:17` |
+| `usePrPriorPulls(prId, prUpdatedAt)` | `GET /pulls/:id/history` | `['pr-history', prId]` | same condition | `retry: false`, `staleTime` 5 min, no refetch on window focus, no toast; the section has its own Retry. `client/src/lib/hooks/blast.ts:31` |
+| `useReindexBlast(repoId, prId)` | `POST /repos/:id/resync`, then polls `GET /repos/:id/index-state` | invalidates `['pr-blast', prId]` | on click of Re-index | `client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/BlastRadiusCard/hooks/useReindexBlast.ts:13` |
+
+- **`prUpdatedAt > 0` is the gate.** It is `dataUpdatedAt` of the PR detail query, so both reads start after
+  `GET /pulls/:id` has stored the PR and its files; the server takes the changed files from the stored PR.
+  Before that the card shows its loading state. The blast is not re-read on later PR refreshes, only on
+  reload, Retry or Re-index.
+- **Prior PRs load at page open**, not on expanding, so the collapsed header can show the count:
+  `client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/BlastRadiusCard/BlastRadiusCard.tsx:74`
+  (`PriorPrs` is rendered whatever the state of the blast). A failed history never affects the blast part.
+- **Re-index** appears only inside the incomplete-index mark (`degraded: true`) and when `repoId` is known. It
+  has no completion event: the hook takes the `lastIndexedSha|updatedAt` stamp as a baseline and
+  re-reads the blast when it changes.
+- **Views are local state.** Tree and Graph (`useState`) read the same loaded answer, so switching sends no
+  request; caller links point to `/blob/<indexed_sha ?? headSha>/<file>#L<line>`:
+  `client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/BlastRadiusCard/helpers.ts:48`
+  (`linkSha`).
+- **Test harness.** `client/src/test/render.tsx:15` lists message namespaces explicitly and `blast` is one
+  of them; a `mockApi` route that is not listed answers 404, so a card test needs `GET /pulls/p1/history`
+  or the Prior PRs section shows its "unavailable" text.
 
 ## Live progress: SSE only where a log is shown
 
@@ -165,7 +198,9 @@ flowchart TD
   DT -->|"usePrComments"| COM["GET /pulls/:id/comments  ['pr-comments', prId]"]
   DT -->|"usePrReviews"| REV["GET /pulls/:id/reviews  ['reviews', prId]"]
   DT -->|"useSmartDiff(prId, filesKey)"| SD["GET /pulls/:id/smart-diff  ['smart-diff', prId, filesKey]"]
-  REV -->|"latestFindings, PR files only"| ITEMS["items"]
+  REV -->|"latestFindings, on PR files"| ITEMS["items"]
+  REV -->|"latestFindings, on other files"| ORPH["orphans"]
+  ORPH -->|"block at the end of the tab"| OUT["OutsideFindings"]
   SD -->|"groupFiles"| GR["SmartGroup per role"]
   ITEMS -->|"counter per group"| GR
   GR -->|"files of the group"| DV["DiffViewer"]
@@ -177,26 +212,28 @@ flowchart TD
 
 - **Grouping query.** `filesKey` is the PR's file paths joined by newlines, so a new set of files
   reads the grouping again. The same PR's previous groups stay as placeholder data meanwhile;
-  another PR's never do: `client/src/lib/hooks/reviews.ts:65` (`useSmartDiff`), `DT/DiffTab.tsx:42`
+  another PR's never do: `client/src/lib/hooks/reviews.ts:65` (`useSmartDiff`), `DT/DiffTab.tsx:44`
   (`useSmartDiff`).
 - **Only group membership comes from it.** The files themselves (with patches) are `pr.files`;
   inside a group they follow the response order, and a file the response does not list goes to
-  `core`: `DT/helpers.ts:29` (`groupFiles`). The client does not read `finding_lines`.
+  `core`: `DT/helpers.ts:31` (`groupFiles`). The client does not read `finding_lines`.
 - **Findings come from the reviews query.** `latestFindings` takes `kind: "review"` records, one
-  newest per `agent_id`, reviews without an agent forming one group: `DT/helpers.ts:9`
+  newest per `agent_id`, reviews without an agent forming one group: `DT/helpers.ts:11`
   (`latestReviews`). It is the server's rule, tested against the same table
-  (`server/test/fixtures/latest-review-cases.ts`). Findings on files outside the PR are dropped:
-  `DT/DiffTab.tsx:51` (`items`).
+  (`server/test/fixtures/latest-review-cases.ts`). The tab splits them by path: `items` are on PR
+  files, `orphans` are on other files: `DT/DiffTab.tsx:50` (`items`), `DT/DiffTab.tsx:51`
+  (`orphans`).
 
 ### What is on screen
 
 | Case | Result | Where |
 |---|---|---|
-| Smart order, no grouping data, query pending | skeleton, no file list | `DT/DiffTab.tsx:108` (`isGrouping`) |
-| Smart order, no grouping data, query not pending (it failed) | error note, Retry, flat list | `DT/DiffTab.tsx:109` (`groupingFailed`) |
-| Smart order with data | one `SmartGroup` per group of the response | `DT/DiffTab.tsx:107` (`groups`) |
-| Original order | flat list in `pr.files` order | `DT/DiffTab.tsx:203` (`DiffViewer`) |
-| Reviews loaded and none is a `review` | "No review has been run yet." | `DT/DiffTab.tsx:52` (`noReview`) |
+| Smart order, no grouping data, query pending | skeleton, no file list | `DT/DiffTab.tsx:107` (`isGrouping`) |
+| Smart order, no grouping data, query not pending (it failed) | error note, Retry, flat list | `DT/DiffTab.tsx:108` (`groupingFailed`) |
+| Smart order with data | one `SmartGroup` per group of the response | `DT/DiffTab.tsx:106` (`groups`) |
+| Original order | flat list in `pr.files` order | `DT/DiffTab.tsx:200` (`DiffViewer`) |
+| Reviews loaded and none is a `review` | "No review has been run yet." | `DT/DiffTab.tsx:56` (`noReview`) |
+| There are findings on files not in the PR, in any case above | block "Findings on files not in this diff" at the end of the tab | `DT/DiffTab.tsx:207` (`OutsideFindings`) |
 
 - A failed read with data already cached keeps the groups. After a change of the file set the new
   key has no data of its own, so a failure there drops the previous groups.
@@ -205,61 +242,75 @@ flowchart TD
   groups, applies again.
 - The grouping query uses the default query options, so a network or 5xx failure also raises the
   global toast: `client/src/lib/providers.tsx:34` (`queryCache`).
-- Roles `docs` and `boilerplate` start collapsed (`DT/constants.ts:12`, `COLLAPSED_ROLES`). Which
-  groups are open is state of `DiffTab`, so it survives an order switch: `DT/DiffTab.tsx:46`
-  (`openRoles`). Order, group state, file state and visibility reset when the tab is left, since
-  the page renders `DiffTab` only for `tab=diff`.
+- Roles `docs` and `boilerplate` start collapsed (`DT/constants.ts:12`, `COLLAPSED_ROLES`), unless
+  one of the group's files has a finding that is not dismissed: `DT/helpers.ts:49`
+  (`groupOpensByDefault`). The groups the user has set are state held for `DiffTab`, so they survive
+  an order switch: `DT/hooks/useDiffOpenState.ts:10` (`openRoles`). Order, group state, file state
+  and visibility reset when the tab is left, since the page renders `DiffTab` only for `tab=diff`:
+  `client/src/app/repos/[repoId]/pulls/[number]/page.tsx:184` (`tab`).
 - A collapsed group does not render its files (`DT/_components/SmartGroup/SmartGroup.tsx:62`,
   `open`), and the two orders are different trees. File cards keep their open state through both,
   because `DiffTab` holds it (see below). A comment draft is still lost: it is local state of the
   composer inside the open card (`DV/CodeLine/CodeLine.tsx:33`, `composing`;
   `DV/InlineComposer/InlineComposer.tsx:26`, `text`).
 - The header counter is the number of the group's files with a finding that is not dismissed:
-  `DT/helpers.ts:42` (`countFilesWithFindings`). Names, explanations and colours:
+  `DT/helpers.ts:44` (`countFilesWithFindings`). Names, explanations and colours:
   `DT/constants.ts:4` (`ROLE_META`).
 
-### Which file cards are open
+### Which groups and file cards are open
 
-- The default is one function, `opensByDefault`: open up to `AUTO_EXPAND_MAX_LINES` (200) changed
-  lines, collapsed above it: `DV/open-state.ts:13` (`opensByDefault`), `DV/constants.ts:4`
-  (`AUTO_EXPAND_MAX_LINES`).
+- The file default is one function, `opensByDefault`: open when the file has a finding that is not
+  dismissed, otherwise open up to `AUTO_EXPAND_MAX_LINES` (200) changed lines and collapsed above
+  it: `DV/open-state.ts:15` (`opensByDefault`), `DV/findings.ts:17` (`hasOpenFinding`),
+  `DV/constants.ts:4` (`AUTO_EXPAND_MAX_LINES`).
 - `DiffViewer` takes an optional `openState` (`DiffOpenApi`: `isOpen`, `onToggle`) and passes it to
-  each card; without it a `FileCard` keeps its own state: `DV/DiffViewer/DiffViewer.tsx:40`
-  (`openState`), `DV/FileCard/FileCard.tsx:52` (`ownOpen`).
-- `DiffTab` holds the toggled files in a `Map` by path, with the default for the rest, and passes
-  the same `openState` to the groups and to the flat list: `DT/DiffTab.tsx:48` (`openFiles`),
-  `DT/DiffTab.tsx:101` (`openState`).
+  each card; without it a `FileCard` keeps its own state, which reads the findings only at mount:
+  `DV/DiffViewer/DiffViewer.tsx:40` (`openState`), `DV/FileCard/FileCard.tsx:57` (`ownOpen`).
+- `DiffTab` controls its cards through `useDiffOpenState`. The hook stores only what has been set,
+  the groups by role and the files in a `Map` by path, and derives the rest from the current
+  findings on every render, so findings that arrive later open their untouched file and group:
+  `DT/hooks/useDiffOpenState.ts:14` (`isFileOpen`), `DT/hooks/useDiffOpenState.ts:15`
+  (`isGroupOpen`). The same `openState` goes to the groups and to the flat list:
+  `DT/DiffTab.tsx:100` (`openState`).
+- Accept or Dismiss on a card first pins its file open, and its group when the grouping lists the
+  file; a value that is already set stays: `DT/DiffTab.tsx:93` (`pin`),
+  `DT/hooks/useDiffOpenState.ts:28` (`pin`), `DT/helpers.ts:58` (`roleOfPath`).
 - The group header's second button collapses all files of the group if any of them is open,
-  otherwise expands all, and in both cases opens the group: `DT/DiffTab.tsx:182` (`allFiles`). It
+  otherwise expands all, and in both cases opens the group: `DT/DiffTab.tsx:179` (`allFiles`). It
   sits next to the group toggle, not inside it, and an empty group has none:
   `DT/_components/SmartGroup/SmartGroup.tsx:50` (`allFiles`).
 
 ### Findings inside the diff
 
 `DiffViewer` takes findings through `DiffFindingsApi` (items, `showCards`, a `renderCard` slot,
-filled with `FindingCard`): `DV/findings.ts:9` (`DiffFindingsApi`), `DT/DiffTab.tsx:79`
+filled with `FindingCard`): `DV/findings.ts:9` (`DiffFindingsApi`), `DT/DiffTab.tsx:83`
 (`findings`).
 
-- A line shows the findings keyed `RIGHT:start_line`: `DV/findings.ts:17` (`findingsForLine`). The
+- A line shows the findings keyed `RIGHT:start_line`: `DV/findings.ts:22` (`findingsForLine`). The
   left bar and the label take the most severe finding that is not dismissed
-  (`DV/findings.ts:30`, `topSeverity`; `DV/CodeLine/CodeLine.tsx:76`, `severity`).
-- Findings whose line is not in the patch, or whose file has none, are listed under "Findings
-  outside this diff" inside the open file card: `DV/FileCard/FileCard.tsx:125` (`outside`).
+  (`DV/findings.ts:35`, `topSeverity`; `DV/CodeLine/CodeLine.tsx:46`, `severity`).
+- Findings whose `RIGHT:start_line` is not drawn (no patch, a line outside the hunks, or a number
+  only on the removed side) form the out-of-patch block of the open file card, titled "Findings
+  outside this diff": `DV/findings.ts:29` (`findingsOutsidePatch`), `DV/FileCard/FileCard.tsx:131`
+  (`OutsideFindings`).
+- The same component draws the block for `orphans`, "Findings on files not in this diff":
+  `DT/DiffTab.tsx:207` (`OutsideFindings`). It renders nothing for an empty list; with `showCards`
+  off it keeps the title and replaces the cards with "N finding(s) hidden":
+  `DV/OutsideFindings/OutsideFindings.tsx:21` (`items`),
+  `DV/OutsideFindings/OutsideFindings.tsx:25` (`showCards`).
 - The red dot by a file path means a finding that is not dismissed:
-  `DV/FileCard/FileCard.tsx:69` (`hasFindings`).
+  `DV/FileCard/FileCard.tsx:74` (`hasFindings`).
 - On the right of the file row, before the line counts, `SeverityCounts` draws one icon and number
   per severity with a finding that is not dismissed. It is part of the header, so it shows for a
-  collapsed card and does not depend on `showCards`: `DV/FileCard/FileCard.tsx:93`
+  collapsed card and does not depend on `showCards`: `DV/FileCard/FileCard.tsx:98`
   (`SeverityCounts`), `DV/SeverityCounts/SeverityCounts.tsx:15` (`counts`).
-- A collapsed card hides its finding cards too.
 
 ### One visibility button
 
-State `visibility` is `null` until the first click: cards shown, GitHub comments hidden. A click
-then shows or hides both. The label is "Show comments (N)" when something is hidden (before the
-first click: when the PR has GitHub comments), otherwise "Hide comments (N)":
-`DT/DiffTab.tsx:55` (`visibility`). N counts all GitHub comments plus `items`, dismissed findings
-included, and the button is absent when N is 0. Posting a comment sets everything visible.
+State `visibility` is `null` until the first click (cards shown, GitHub comments hidden); a click
+then shows or hides both: `DT/DiffTab.tsx:59` (`visibility`). The label and N are in the
+[spec](../specs/m3-smart-diff.md); N is `toggleCount`, GitHub comments plus `items` and `orphans`
+(`DT/DiffTab.tsx:63`). The button changes only `visibility`, not what is open.
 
 ### Sticky group headers
 

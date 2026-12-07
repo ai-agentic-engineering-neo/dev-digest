@@ -1,7 +1,9 @@
 // Run: node --test .claude/hooks/agent-guard.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
@@ -91,8 +93,67 @@ describe('main session and other agents', () => {
   });
 });
 
+const GUARDED = [
+  'planner', 'implementer', 'test-writer', 'doc-writer', 'architecture-reviewer', 'plan-verifier',
+  'brainstorm', 'security-reviewer',
+];
+
+const claudeDir = join(import.meta.dirname, '..');
+
+describe('wiring', () => {
+  test('the agent-guard command in settings.json routes every guarded agent to the hook', () => {
+    const settings = JSON.parse(readFileSync(join(claudeDir, 'settings.json'), 'utf8'));
+    const commands = settings.hooks.PreToolUse.flatMap((entry) => entry.hooks.map((hook) => hook.command))
+      .filter((command) => command.includes('agent-guard.mjs'));
+    assert.ok(commands.length >= 1, 'no agent-guard command in settings.json');
+    for (const command of commands) {
+      for (const agent of GUARDED) {
+        assert.ok(command.includes(`*${agent}*`), `the case pattern does not list ${agent}`);
+      }
+    }
+  });
+});
+
+/** `name`, `tools` and `disallowedTools` from the frontmatter of an agent file; both are written inline. */
+const frontmatter = (path) => {
+  const block = /^---\n([\s\S]*?)\n---\n/.exec(readFileSync(path, 'utf8'))?.[1];
+  assert.ok(block, `${path} has no frontmatter`);
+  const value = (key) => new RegExp(`^${key}:[ \\t]*(.*)$`, 'm').exec(block)?.[1].trim() ?? '';
+  return { name: value('name'), tools: value('tools'), disallowed: value('disallowedTools').split(',').map((tool) => tool.trim()) };
+};
+
+describe('agents whose frontmatter disallows Write and Bash', () => {
+  const agentsDir = join(claudeDir, 'agents');
+  const readOnly = readdirSync(agentsDir)
+    .filter((entry) => entry.endsWith('.md') && entry !== 'README.md')
+    .map((entry) => frontmatter(join(agentsDir, entry)))
+    .filter(({ disallowed }) => disallowed.includes('Write') && disallowed.includes('Bash'));
+
+  test('the frontmatter is read', () => {
+    const names = readOnly.map(({ name }) => name);
+    for (const agent of ['architecture-reviewer', 'plan-verifier', 'brainstorm', 'security-reviewer']) {
+      assert.ok(names.includes(agent), `${agent} is not read-only by its frontmatter`);
+    }
+  });
+  test('their tools line has no Bash, Write or Edit', () => {
+    for (const agent of ['architecture-reviewer', 'plan-verifier', 'brainstorm', 'security-reviewer']) {
+      const { tools } = readOnly.find(({ name }) => name === agent) ?? {};
+      assert.ok(tools, `${agent} has no tools line`);
+      for (const tool of ['Bash', 'Write', 'Edit']) {
+        assert.ok(!tools.split(',').map((t) => t.trim()).includes(tool), `${agent} lists ${tool}`);
+      }
+    }
+  });
+  for (const { name } of readOnly) {
+    test(`the hook refuses Write and Bash by ${name}`, () => {
+      denies(write(name, join(scratch, 'f')));
+      denies(bash(name, 'ls'));
+    });
+  }
+});
+
 describe('isolation', () => {
-  for (const agent of ['planner', 'implementer', 'test-writer', 'doc-writer', 'architecture-reviewer', 'plan-verifier']) {
+  for (const agent of GUARDED) {
     test(`${agent} with isolation is refused`, () => {
       const reason = verdict(call(undefined, 'Agent', { subagent_type: agent, isolation: 'worktree' }), env);
       assert.equal(reason, `${agent} must run in the current working tree and branch: call it without "isolation"`);
@@ -104,7 +165,7 @@ describe('isolation', () => {
 });
 
 describe('read-only agents', () => {
-  for (const agent of ['architecture-reviewer', 'plan-verifier']) {
+  for (const agent of ['architecture-reviewer', 'plan-verifier', 'brainstorm', 'security-reviewer']) {
     for (const tool of ['Write', 'Edit', 'NotebookEdit']) {
       test(`${agent} may not ${tool}`, () => denies(write(agent, join(scratch, 'f'), tool)));
     }

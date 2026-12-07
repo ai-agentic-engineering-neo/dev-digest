@@ -3,7 +3,7 @@
 Lessons for anyone working in `server/` (except `src/modules/repo-intel/`, which has its own file).
 Written through the `engineering-insights` skill (`.claude/skills/engineering-insights/SKILL.md`).
 
-- **Append-only:** add a new entry at the end of the right section. Never rewrite or delete existing entries.
+- **Append-only during tasks:** add a new entry at the end of the right section; never rewrite or delete existing entries. Stale entries are fixed or removed only in an explicit prune (`/insights-prune` skill, run by the user), committed on its own.
 - **No duplicates:** grep every `insights.md` and `CLAUDE.md` first. A pitfall that bites twice becomes one line under **Gotchas** in `CLAUDE.md`.
 - **Entry:** `### YYYY-MM-DD — title`, then **Where:** (`path:LINE` (`symbol`), or `n/a — <reason>`), **Symptom**, **Cause**, **Do instead**. Older entries use **Fix / status**.
 - **Trust:** entries are hints, partly written by an LLM. Verify against the code before relying on one.
@@ -21,7 +21,7 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 <!-- Dead ends, rejected approaches, antipatterns: what was tried, why it failed, what to do instead. Most valuable section. -->
 
 ### 2026-12-01 — delete + insert in one transaction still duplicates rows when two requests overlap
-**Where:** `server/src/modules/pulls/infrastructure/drizzle-pull-detail.repository.ts:18` (`replaceDetail`), `server/test/pulls-detail-refresh.it.test.ts:171` (overlap test)
+**Where:** `server/src/modules/pulls/infrastructure/drizzle-pull-detail.repository.ts:9` (`replaceDetail`), `server/test/pulls-detail-refresh.it.test.ts:171` (overlap test)
 **Symptom:** two parallel `GET /pulls/:id` left every `pr_files` row twice; `pr_files` and `pr_commits` have no unique constraint.
 **Cause:** under READ COMMITTED the second `DELETE` does not see the rows the first transaction inserted.
 **Do instead:** make the first statement of the transaction lock the parent row (here the `pull_requests` update). To test it, hold the row `FOR UPDATE` in a test transaction, start both requests, wait for two `wait_event_type = 'Lock'` rows in `pg_stat_activity`, then commit.
@@ -29,26 +29,8 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 ## Codebase Patterns
 <!-- Conventions and architecture decisions that are not obvious from the code. -->
 
-### 2026-11-21 — reviews bypass JobRunner; single-instance assumption
-**Where:** `server/src/modules/reviews/service.ts:133` (`ReviewService.runReview → executeRuns`), `server/src/modules/reviews/service.ts:93` (`ReviewService.reapStaleRuns`), `server/src/platform/sse.ts:103` (`runBus`)
-**Symptom:** clone/index jobs live in the `jobs` table, review runs do not.
-**Cause:** `ReviewService.runReview` fires `executeRuns` without awaiting (fire-and-forget); progress goes over `runBus` (in memory).
-**Fix / status:** by design for the starter. A restart loses in-flight runs; `reapStaleRuns` marks them failed on boot. Multiple API replicas are not supported.
-
-### 2026-11-21 — job handlers are registered as a side effect of route registration
-**Where:** `server/src/modules/repos/routes.ts:24` (`registerCloneJobHandler`), `server/src/modules/repo-intel/routes.ts:30` (`registerIndexJobHandlers`), `server/src/modules/repos/service.ts:69` (`RepoService.registerCloneJobHandler → jobs.enqueue`), `server/src/platform/jobs.ts:49` (`JobRunner.enqueue`)
-**Symptom:** `jobs.enqueue(kind)` throws if the handler for `kind` is not registered; the clone job swallows that error when enqueuing indexing.
-**Cause:** `registerCloneJobHandler` / `registerIndexJobHandlers` are called from module `routes.ts`.
-**Fix / status:** keep in mind when adding job kinds or disabling modules.
-
-### 2026-11-21 — DB schema and contracts cover all future milestones
-**Where:** `server/src/db/schema/ci.ts:14` (`ciRuns`), `server/src/db/schema/eval.ts:7` (`evalCases`), `server/src/db/schema/context.ts:120` (`onboarding`), `server/src/db/schema/reviews.ts:57` (`prBrief`), `server/src/db/schema/ops.ts:41` (`digests`), `server/src/db/schema/ops.ts:29` (`installedPlugins`), `server/src/db/schema/runs.ts:42` (`multiAgentRuns`), `server/src/db/schema/knowledge.ts:31` (`conventions`)
-**Symptom:** tables like `ci_runs`, `eval_*`, `onboarding`, `pr_brief`, `digests`, `installed_plugins`, `multi_agent_runs`, `conventions` are never referenced by modules; contracts `brief`, `eval-ci`, `why`, `productionize` are unused; `src/prompts/onboarding.system.md` exists before M5.
-**Cause:** the starter ships the full schema so milestones only add modules.
-**Fix / status:** expected. Do not delete them as dead code.
-
 ### 2026-11-21 — README says LLM calls go "via OpenRouter", code has three providers
-**Where:** `server/src/platform/container.ts:165` (`Container.llm`)
+**Where:** `server/src/platform/container.ts` (`Container.llm`), `README.md:58` (`via OpenRouter`)
 **Symptom:** `container.llm()` resolves `openai`, `anthropic` or `openrouter` by the agent's provider.
 **Fix / status:** trust the code; the README sentence is a simplification.
 
@@ -58,44 +40,44 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Fix / status:** expected.
 
 ### 2026-11-22 — PR-list SCORE and FINDINGS use different bases
-**Where:** `server/src/modules/pulls/routes.ts:121` (`latestReviewByPr`), `server/src/modules/pulls/findings.ts:39` (`pickLatestRunPerAgent`)
+**Where:** `server/src/modules/pulls/routes.ts` (`latestReviewByPr`), `server/src/modules/pulls/findings.ts:39` (`pickLatestRunPerAgent`)
 **Symptom:** with two agents, the list's SCORE ring reflects one agent while FINDINGS sums both.
 **Cause:** SCORE = the single newest `kind='review'` row for the PR; FINDINGS = the latest `status='done'` run of each agent, summed (product decision, `server/specs/m1-findings-column.md`). Runs link to findings only via `reviews.run_id` (no FK).
 **Do instead:** do not "unify" one into the other without a spec change; to join run → findings use `reviews.run_id`, never `reviews.agent_id`/`created_at`.
 
 ### 2026-11-22 — PR list syncs on GET; `/poll` has no client caller; seed review has no run
-**Where:** `server/src/modules/pulls/routes.ts:47` (`listPullRequests`), `server/src/modules/polling/routes.ts:20` (`/repos/:id/poll`), `server/src/db/seed.ts:137` (`insert(t.reviews)`)
+**Where:** `server/src/modules/pulls/routes.ts:32` (`GET /repos/:id/pulls`), `server/src/modules/polling/routes.ts:20` (`/repos/:id/poll`), `server/src/db/seed.ts:137` (`insert(t.reviews)`)
 **Symptom:** you look for the "import PRs" step and find only `POST /repos/:id/poll`. On a fresh seed, PR #482 shows score 61 but no cost and no findings.
 **Cause:** `GET /repos/:id/pulls` upserts from GitHub and backfills stats on every read (the client refetches every 60 s). The seed inserts a `review` with no `agent_runs` row and no `run_id`, and cost and findings are built from runs.
 **Do instead:** change PR sync in `pulls/routes.ts`, not `polling/`. Do not treat the seed's null cost/findings as a bug. Details: `server/docs/repo-and-pr-ingestion.md`, `server/docs/pr-list-aggregates.md`.
 
 ### 2026-11-22 — a `done` run can have no review (DELETE /reviews/:id)
-**Where:** `server/src/modules/reviews/routes.ts:135` (`/reviews/:id`), `server/src/modules/pulls/routes.ts:167` (`innerJoin` reviews)
+**Where:** `server/src/modules/reviews/routes.ts:134` (`/reviews/:id`), `server/src/modules/pulls/routes.ts:171` (`innerJoin` reviews)
 **Symptom:** after deleting a review, the PR list showed FINDINGS `0` instead of the agent's previous result (or «—»).
 **Cause:** `DELETE /reviews/:id` removes the review and its findings but leaves the `agent_runs` row `done`; a "latest done run" picked from `agent_runs` alone selects the now-empty run.
 **Do instead:** any run-based aggregate that reads review content must inner-join `reviews` on `reviews.run_id = agent_runs.id AND kind = 'review'` before picking the latest run. Cost stays run-based (the money was spent). Test: `server/test/pulls-findings.it.test.ts`.
 
 ### 2026-11-28 — clone dirs are shared by every workspace that adds the same repo
-**Where:** `server/src/adapters/git/simple-git.ts:124` (`SimpleGitClient.clonePathFor`), `server/src/db/schema/repos.ts:22` (`repos_ws_fullname_uq`)
+**Where:** `server/src/adapters/git/simple-git.ts:125` (`SimpleGitClient.clonePathFor`), `server/src/db/schema/repos.ts:22` (`repos_ws_fullname_uq`)
 **Symptom:** deleting a repo's clone on `DELETE /repos/:id` would break the same repo in another workspace.
 **Cause:** the clone path is `<cloneDir>/<owner>/<name>` with no workspace segment, while `repos` is unique only per `(workspace_id, full_name)`.
 **Do instead:** before removing or rewriting a clone, check that no other `repos` row (any workspace) still has that `owner/name`.
 
 ### 2026-11-29 — a review of a PR whose base is not in the clone has an empty diff until the PR page was opened
-**Where:** `server/src/modules/reviews/diff-loader.ts:12` (`loadDiff`), `server/src/modules/pulls/routes.ts:233` (`/pulls/:id`)
-**Symptom:** a listed PR with a base such as `v5` has 0 rows in `pr_files`, so a run started before its page was opened would review nothing (read from the code and the dev DB, not reproduced).
+**Where:** `server/src/modules/reviews/diff-loader.ts:12` (`loadDiff`), `server/src/modules/pulls/routes.ts:237` (`/pulls/:id`)
+**Symptom:** a listed PR with a base such as `v5` has 0 rows in `pr_files`, so a run started before its page was opened would review nothing. unverified (2026-12-06): read from the code and the dev DB, not reproduced.
 **Cause:** clones are shallow, `git diff base...head` fails or is empty, and the fallback rebuilds the diff from `pr_files`, which only `GET /pulls/:id` fills.
 **Do instead:** open the PR page (or call `GET /pulls/:id`) and check the file list before running a review on such a PR.
 
 ### 2026-11-29 — a new LLM step in the review run makes integration suites use the developer's real keys
-**Where:** `server/test/reviews.it.test.ts:130` (`appWith`), `server/test/skills.it.test.ts:95`, `server/src/adapters/secrets/local.ts:37` (`LocalSecretsProvider.get`)
-**Symptom:** suites that override only `llm.openai` stay green while the intent step resolves `openrouter` with the key from `~/.devdigest/secrets.json` or the environment (read from the code; both suites now override it).
+**Where:** `server/test/reviews.it.test.ts:119` (`appWith`), `server/test/skills.it.test.ts:95`, `server/src/adapters/secrets/local.ts:37` (`LocalSecretsProvider.get`)
+**Symptom:** suites that override only `llm.openai` stay green while the intent step resolves `openrouter` with the key from `~/.devdigest/secrets.json` or the environment. unverified (2026-12-06): read from the code, not reproduced; both suites now override it.
 **Cause:** an adapter without an override is built from real secrets, and the step swallows its own errors, so no test fails.
 **Do instead:** every `buildApp` in a suite that starts a run passes `secrets: new MockSecretsProvider()` and `github: new MockGitHubClient()`.
 
 ### 2026-11-29 — `adapters/mocks.ts` must not import npm-dependent server files
 **Where:** `server/src/adapters/mocks.ts:36` (`GitHubFileError` import), `.github/workflows/reviewer-core.yml:45` (`npm ci`)
-**Symptom:** a value import from `github/octokit.js` would make reviewer-core tests need `octokit`, which its CI job does not install (read from the workflow, not reproduced).
+**Symptom:** a value import from `github/octokit.js` would make reviewer-core tests need `octokit`, which its CI job does not install. unverified (2026-12-06): read from the workflow, not reproduced.
 **Cause:** `reviewer-core/test/run.test.ts` imports the server mocks, and that job installs only `reviewer-core/`.
 **Do instead:** put anything the mocks share with a real adapter in a dependency-free file, as `github/file-error.ts` does.
 
@@ -115,19 +97,13 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 <!-- Dependency and tooling quirks: name the package and version. -->
 
 ### 2026-11-21 — `server/package.json` skip-worktree is a per-developer convention
-**Where:** `TESTING.md:83` (`server/package.json is skip-worktree`)
+**Where:** `TESTING.md:84` (`server/package.json is skip-worktree`)
 **Symptom:** `TESTING.md` says the file is `skip-worktree`, but `git ls-files -v` shows a normal `H` flag locally.
 **Cause:** the flag is local git state, not committed.
 **Fix / status:** CI calls `pnpm exec vitest run …` directly, so it does not depend on local scripts.
 
-### 2026-11-22 — `platform/model-router.ts` contains a NUL byte, so grep skips it
-**Where:** `server/src/platform/model-router.ts:36` (`hashKey`)
-**Symptom:** `grep -n PromptCache platform/model-router.ts` prints nothing; `file` reports `data`.
-**Cause:** `hashKey` joins its parts with a raw NUL byte typed into the source (not the `'\0'` escape), so grep treats the file as binary.
-**Do instead:** use `grep -a` (or the Grep tool) for this file.
-
 ### 2026-11-28 — dependency-cruiser `exclude` silently disables rules on excluded targets
-**Where:** `.claude/skills/onion-architecture/assets/dependency-cruiser.cjs:110` (`options.doNotFollow`)
+**Where:** `.claude/skills/onion-architecture/assets/dependency-cruiser.cjs:124` (`options.doNotFollow`)
 **Symptom:** a rule forbidding `domain/` → `@devdigest/shared` (or → `drizzle-orm` types) never fired, although such imports existed.
 **Cause:** modules matched by `options.exclude` (e.g. `^src/vendor/`, `\.d\.ts$`) are dropped from the graph, so no dependency points at them and `to:` rules cannot match.
 **Do instead:** put such paths in `doNotFollow`, keep `exclude` for things nothing should depend on (`src/db/migrations`). Verify a new rule with a fixture import before trusting a green run.
@@ -139,7 +115,7 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Do instead:** when a change touches tests or test helpers, also run `pnpm exec tsc --noEmit -p tsconfig.json` with the test files added (e.g. a temporary `tsconfig.test.json` extending it with `"include": ["src", "test"]`), or rely on the tests actually executing the changed paths.
 
 ### 2026-11-29 — a route plugin with a second parameter is not a `FastifyPluginAsync`
-**Where:** `server/src/modules/repos/index.ts:18` (`createReposModule` → `routes`)
+**Where:** `server/src/modules/repos/index.ts:37` (`createReposModule` → `routes`)
 **Symptom:** `app.register(reposRoutes)` fails to type-check (`TS2322 … not assignable to FastifyPluginAsync`) once the plugin is `(app, service) => …`.
 **Cause:** Fastify passes plugin *options* as the second argument; a service parameter there is not options.
 **Do instead:** keep `routes(app, deps)` a plain function and expose `routes: async (app: FastifyInstance) => routes(app, service)` from the module factory; register that in `src/composition.ts`.
@@ -169,7 +145,7 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Do instead:** make the schema cover every field the client reads, use `z.date()` for a `Date` value, and assert the fields in an integration test.
 
 ### 2026-11-29 — the openai SDK `timeout` stops counting once response headers arrive
-**Where:** `reviewer-core/src/llm/openrouter.ts:78` (`OpenRouterProvider` constructor, `timeout`)
+**Where:** `reviewer-core/src/llm/openrouter.ts:81` (`OpenRouterProvider` constructor, `timeout`)
 **Symptom:** the 90 s limit does not bound a response whose headers came early and whose body is slow.
 **Cause:** openai 4.104.0 `fetchWithTimeout` (`core.js`) clears the timer as soon as `fetch` resolves. This narrows the reviewer-core insight "`OpenRouterProvider` ignores the per-request `timeoutMs`", which says a long generation is cut at 90 s.
 **Do instead:** do not rely on it as a total deadline; bound the answer with `maxTokens`, or pass an abort signal if a hard limit is needed.
@@ -180,20 +156,8 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** tests are never type-checked (see "`pnpm typecheck` does not type-check `server/test/**`").
 **Do instead:** read the output for the files you touched; zero errors overall is not the baseline.
 
-### 2026-11-29 — a failed Drizzle query puts its parameters into the error message
-**Where:** `server/src/modules/intent/index.ts:102` (`forReview` catch)
-**Symptom:** logging `err.message` after a failed write would print stored author or model text.
-**Cause:** drizzle-orm 0.45 `DrizzleQueryError` builds the message as `Failed query: <sql>` plus `params: <values>`.
-**Do instead:** where logs must stay free of content, log `err.name` (or an `AppError` message) for unknown errors.
-
 ## Recurring Errors & Fixes
 <!-- Error message or symptom → cause → exact fix. -->
-
-### 2026-11-22 — API process exits after "Refresh" on the demo repo (any failed job killed it)
-**Where:** `server/src/platform/jobs.ts:113` (`JobRunner.enqueue` → `done.catch`), `server/src/modules/repos/service.ts:115` (`RepoService.refresh`), `server/test/jobs-failure.test.ts:36` (`does not leave an unhandled rejection`)
-**Symptom:** UI shows "Cannot reach the DevDigest engine at http://localhost:3001"; the last request fails with `ERR_EMPTY_RESPONSE`; the dev terminal ends with simple-git `fatal: repository 'https://github.com/acme/payments-api.git/' not found` and `Node.js v22…`. `tsx watch` stays alive but restarts the API only when a source file's content changes.
-**Cause:** a failed job re-throws into its `done` promise, and fire-and-forget callers (`refresh`, `add`) never handle `done`, so Node 22 exits on the unhandled rejection. The seeded `acme/payments-api` is not on GitHub, so its clone always fails; a real repo with a network or auth error failed the same way.
-**Do instead:** fixed: `enqueue` now attaches `done.catch(onError)` (default `console.error`), the `jobs` row still records `failed` + error, and `done` still rejects for callers that await it. Never return a rejecting promise from a fire-and-forget API without handling it inside.
 
 ### 2026-11-29 — server unit tests that call `buildApp` write to the dev database
 **Where:** `server/src/app.ts:90` (`reapStaleRuns`), `server/test/routes-smoke.test.ts:15` (`buildApp`)
@@ -213,6 +177,12 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Cause:** a part that can run to the end of the text is retried from every position; `.` does not match U+2028, so `.*$` fails there and backtracks even on one line split by `\n`.
 **Do instead:** time each pattern on 64 KB of its own opening repeated, with tails `a` and `\u2028`; stop a repeated part at the next opening (`(?:(?!!\[)[^\]\n])*`) or write a loop.
 
+### 2026-12-06 — an invalid `:id` answers 422 `validation_error`, not 400
+**Where:** `server/src/app.ts:144` (`validation_error` in `setErrorHandler`), `server/src/modules/_shared/schemas.ts` (`IdParams`), `server/test/blast.it.test.ts:216`
+**Symptom:** a plan or AC that says "invalid id → 400" fails against any route using `IdParams`; the test gets 422.
+**Cause:** the global error handler maps zod validation errors to `validation_error`, which `error-status.ts` serves as 422.
+**Do instead:** check `http/error-status.ts` and `app.ts` before writing a status into an AC; do not change the global handler for one route.
+
 ## Session Notes
 <!-- Dated wrap-ups: what changed, what is left. 2–3 lines each. -->
 
@@ -226,19 +196,19 @@ Written through the `engineering-insights` skill (`.claude/skills/engineering-in
 **Fix / status:** open. Either delete the server copy or bind it to loopback too. Use the root file.
 
 ### 2026-11-22 — cancelling a running review does not stop it (single-pass or map-reduce)
-**Where:** `server/src/modules/reviews/service.ts:87` (`ReviewService.cancelRun`: `runBus.cancel` → `cancelRunIfRunning` → `runBus.complete`), `server/src/platform/sse.ts:79` (`RunBus.complete` → `cancelled.delete`), `server/src/modules/reviews/run-executor.ts:217` (`checkCancelled`), `reviewer-core/src/review/run.ts:164` (`checkCancelled`), `server/src/modules/reviews/repository/run.repo.ts:142` (`completeAgentRun`)
-**Symptom:** (found by reading the code, not reproduced) a cancelled run keeps going and later shows `done`, with a review and findings.
+**Where:** `server/src/modules/reviews/service.ts:103` (`ReviewService.cancelRun`: `runBus.cancel` → `cancelRunIfRunning` → `runBus.complete`), `server/src/platform/sse.ts:79` (`RunBus.complete` → `cancelled.delete`), `server/src/modules/reviews/run-executor.ts:287` (`checkCancelled`), `reviewer-core/src/review/run.ts:168` (`checkCancelled`), `server/src/modules/reviews/repository/run.repo.ts:142` (`completeAgentRun`)
+**Symptom:** unverified (2026-12-06), read from the code, not reproduced: a cancelled run keeps going and later shows `done`, with a review and findings.
 **Cause:** `cancelRun` sets the cancel flag, awaits `cancelRunIfRunning`, then immediately calls `runBus.complete`, which deletes the flag. The runner reads the flag only synchronously at chunk checkpoints, so it sees it only if a checkpoint lands inside that one-UPDATE window. Every later checkpoint (all map-reduce chunks, the single-pass one if not yet reached) sees `false`. When the runner finishes, `completeAgentRun` (no `status = 'running'` guard) overwrites `cancelled` with `done`.
 **Do instead:** open. Keep the flag until the runner exits (do not clear it in `complete`, or clear it from the executor's `finally`), and guard `completeAgentRun('done')` with `status = 'running'`. Documented in `server/docs/run-events-and-trace.md` (Pitfalls).
 
 ### 2026-11-29 — a conventions scan can fail once and the cause is only in the API log
-**Where:** `server/src/modules/conventions/infrastructure/llm-convention.extractor.ts:64` (`LlmConventionExtractor.extract`, `maxTokens: 4000`)
+**Where:** `server/src/modules/conventions/infrastructure/llm-convention.extractor.ts:96` (`LlmConventionExtractor.extract`, `maxTokens: 4000`)
 **Symptom:** on `pmndrs/zustand` with `deepseek/deepseek-v4-flash`, 1 of 3 scans ended in `conventions_extraction_failed` after tens of seconds; the other two succeeded with the same input.
 **Cause:** unknown (the log line was not read). Candidates: JSON truncated at `maxTokens`, the 90 s OpenRouter cut, or a schema miss with `maxRetries: 0`.
 **Do instead:** open. Read the `conventions: extraction failed` log line first; raise `maxTokens` to 6000 only if it shows truncated JSON (`specs/m2-conventions.md`).
 
 ### 2026-12-01 — the intent evidence reader can mix two PR refreshes
 **Where:** `server/src/modules/intent/infrastructure/drizzle-pull-evidence.reader.ts:11` (`DrizzlePullEvidenceReader.load`)
-**Symptom:** (read from the code, not reproduced) the PR row and its commits and files may come from different refreshes.
+**Symptom:** unverified (2026-12-06), read from the code, not reproduced: the PR row and its commits and files may come from different refreshes.
 **Cause:** `load` runs three separate statements; the atomic write (`replaceDetail`) only guarantees that each statement sees a whole refresh.
 **Fix / status:** open. Read all three in one `repeatable read` transaction.

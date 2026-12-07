@@ -43,6 +43,8 @@
     "outdatedTitle": "{count} comment(s) on older revisions",
     "hasFindings": "Has review findings",
     "findingsOutsideDiff": "Findings outside this diff",
+    "findingsOutsideDiffHidden": "{count, plural, one {# finding hidden} other {# findings hidden}}",
+    "findingsOutsideFiles": "Findings on files not in this diff",
     "severity": {
       "CRITICAL": "blocker",
       "WARNING": "warning",

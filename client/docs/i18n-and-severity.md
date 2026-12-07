@@ -27,8 +27,10 @@ flowchart LR
   `client/src/app/repos/[repoId]/pulls/_components/FindingsCell/FindingsCell.tsx:18` (`useTranslations`).
 
 Namespaces with a `useTranslations` caller today: `agents`, `brief`, `common`, `conventions`,
-`prReview`, `runs`, `settings`, `shell`, `skills`. The other files in `messages/en/` (`blast`, `ci`,
-`eval`, `memory`, …) are vendored ahead of their milestones.
+`prReview`, `runs`, `settings`, `shell`, `skills`, and `blast` (the Blast radius card on the PR Overview tab:
+`client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/BlastRadiusCard/BlastRadiusCard.tsx:44`
+(`useTranslations`); the tests list it in `client/src/test/render.tsx:21`). The other files in `messages/en/`
+(`ci`, `eval`, `memory`, …) are vendored ahead of their milestones.
 
 One screen can draw on two files. On Files changed, the tab's own strings (group names and
 explanations, order switch, visibility button, the group button's "Collapse all files" / "Expand

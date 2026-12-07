@@ -70,6 +70,17 @@ export interface ChangedFile {
   patch: string | null;
 }
 
+/** What the intent is derived from for a changed file: no changed or context lines. */
+export interface FileOutline {
+  path: string;
+  additions: number;
+  deletions: number;
+  /** The hunk header lines of its diff, cleaned and cut (see `hunkHeaders`). */
+  hunks: string[];
+  /** Present only when the cut shortened one of `hunks`. */
+  hunksCut?: true;
+}
+
 /** Everything stored about a pull request that the intent is derived from. */
 export interface PullInputs {
   prId: string;

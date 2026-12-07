@@ -13,6 +13,11 @@ export interface DiffFindingsApi {
   renderCard: (finding: FindingRecord) => ReactNode;
 }
 
+/** Whether the file at `path` has a finding that is not dismissed. */
+export function hasOpenFinding(path: string, items: readonly FindingRecord[]): boolean {
+  return items.some((f) => f.file === path && !f.dismissed_at);
+}
+
 /** Findings anchored to this line: `RIGHT:start_line`. */
 export function findingsForLine(ln: Line, items: FindingRecord[]): FindingRecord[] {
   if (items.length === 0) return [];

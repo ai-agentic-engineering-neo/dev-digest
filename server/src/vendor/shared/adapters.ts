@@ -140,6 +140,12 @@ export interface CommitFilesPayload {
   files: CommitFile[];
 }
 
+/** Pull requests associated with the commits that touched one path (see `GitHubClient.listPullsTouchingFiles`). */
+export interface FilePullHistory {
+  path: string;
+  pulls: { number: number; title: string; author: string; merged_at: string | null }[];
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
   getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
@@ -162,6 +168,16 @@ export interface GitHubClient {
   /** The open PR whose head is `branch`, if any (so re-publish reuses it). */
   findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null>;
   getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
+  /**
+   * Read-only: merged and unmerged PRs associated with the last `perFile` commits touching each
+   * path on branch `ref`. One call, one GraphQL query; paths travel as variables.
+   */
+  listPullsTouchingFiles(
+    repo: RepoRef,
+    ref: string,
+    paths: string[],
+    perFile: number,
+  ): Promise<FilePullHistory[]>;
   /**
    * A text file at a commit SHA or branch (contents API); `null` when it does not
    * exist. Throws an error carrying a `fileProblem` of `'too_large'` or

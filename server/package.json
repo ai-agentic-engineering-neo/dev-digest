@@ -32,6 +32,7 @@
     "graphology": "^0.26.0",
     "graphology-metrics": "^2.4.2",
     "js-tiktoken": "^1.0.21",
+    "lru-cache": "^10.4.3",
     "octokit": "^4.1.4",
     "openai": "^4.104.0",
     "p-queue": "^8.1.1",

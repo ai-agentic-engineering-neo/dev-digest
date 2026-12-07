@@ -59,6 +59,9 @@ importers:
       js-tiktoken:
         specifier: ^1.0.21
         version: 1.0.21
+      lru-cache:
+        specifier: ^10.4.3
+        version: 10.4.3
       octokit:
         specifier: ^4.1.4
         version: 4.1.4

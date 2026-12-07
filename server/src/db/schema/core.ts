@@ -13,6 +13,8 @@ export const users = pgTable('users', {
 export const workspaces = pgTable('workspaces', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
+  /** URL-safe handle used by the `x-devdigest-workspace` header. */
+  slug: text('slug').unique(),
   createdAt: now(),
 });
 

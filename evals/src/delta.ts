@@ -52,10 +52,29 @@ function metricRow(label: string, a: Stats, b: Stats): void {
   console.log(`      ${label}: ${a.mean.toFixed(0)} -> ${b.mean.toFixed(0)}  ${col}(${sign}${d.toFixed(0)})${RESET}`);
 }
 
+/** 3+ labels: one row per test and per practice, one pass-rate column per labeled series. */
+function matrix(labels: string[]): void {
+  const runs = labels.map(load);
+  const cell = (s?: Series) => `${fmtRate(rate(s))}%`.padStart(Math.max(6, ...labels.map((l) => l.length)) + 2);
+  const head = labels.map((l) => l.padStart(Math.max(6, ...labels.map((x) => x.length)) + 2)).join("");
+  const nodeids = [...new Set(runs.flatMap((r) => Object.keys(r.tests)))].sort();
+  for (const id of nodeids) {
+    console.log(`\n${head}  ${DIM}(${runs.map((r) => `${r.times} runs`).join(" / ")})${RESET}`);
+    console.log(`${runs.map((r) => cell(r.tests[id]?.pass)).join("")}  ${id.split(" > ").slice(-1)[0]}`);
+    const practices = [...new Set(runs.flatMap((r) => Object.keys(r.tests[id]?.practices ?? {})))];
+    for (const text of practices) {
+      const t = text.length > 70 ? text.slice(0, 67) + "…" : text;
+      console.log(`${runs.map((r) => cell(r.tests[id]?.practices[text])).join("")}    ${DIM}${t}${RESET}`);
+    }
+  }
+}
+
 function main(): void {
-  const [labelA, labelB] = process.argv.slice(2);
+  const labels = process.argv.slice(2);
+  if (labels.length > 2) return matrix(labels);
+  const [labelA, labelB] = labels;
   if (!labelA || !labelB) {
-    console.error("usage: pnpm eval:delta <baseline-label> <candidate-label>");
+    console.error("usage: pnpm eval:delta <baseline-label> <candidate-label> [more-labels…]   (3+ labels print a matrix)");
     process.exit(1);
   }
   const a = load(labelA);

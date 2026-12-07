@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { RunRequest, PrIntentRecord, ApiErrorBody } from '@devdigest/shared';
+import { RunRequest, PrIntentRecord, ApiErrorBody, SmartDiffResponse } from '@devdigest/shared';
 import type { RunEvent } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
@@ -9,6 +9,7 @@ import { ReviewService } from './service.js';
 import { IntentExtractor } from './intent-extractor.js';
 import { buildExtractorInput } from './intent-input.js';
 import { resolveFeatureModel } from '../settings/feature-models.js';
+import { buildSmartDiff } from './smart-diff/service.js';
 
 /**
  * reviews module.
@@ -256,6 +257,45 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
       });
 
       return { ...extractResult.intent, pr_id: req.params.id };
+    },
+  );
+
+  // ---- GET /pulls/:id/smart-diff (REQ-3) ----------------------------------
+  // Returns the SmartDiff payload: files grouped by role, inline finding lines,
+  // and a split suggestion (always too_big: false per plan non-goals).
+  app.get(
+    '/pulls/:id/smart-diff',
+    {
+      schema: {
+        params: IdParams,
+        response: {
+          200: SmartDiffResponse,
+          404: ApiErrorBody,
+        },
+      },
+    },
+    async (req) => {
+      const { workspaceId } = await getContext(container, req);
+      const pull = await service.getPull(workspaceId, req.params.id);
+      if (!pull) throw new NotFoundError('Pull request not found');
+
+      const [prFiles, reviews] = await Promise.all([
+        service.getPrFiles(pull.id),
+        service.reviewsForPull(workspaceId, pull.id),
+      ]);
+
+      // Project to minimal shapes — avoids leaking Drizzle row internals into the domain function
+      const mappedFiles = prFiles.map((f) => ({
+        path: f.path,
+        additions: f.additions ?? 0,
+        deletions: f.deletions ?? 0,
+      }));
+      const latestFindings = reviews.flatMap((r) => r.findings).map((f) => ({
+        file: f.file,
+        start_line: f.start_line,
+      }));
+
+      return buildSmartDiff(mappedFiles, latestFindings);
     },
   );
 }

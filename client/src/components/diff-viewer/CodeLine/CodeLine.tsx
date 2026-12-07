@@ -8,17 +8,23 @@ import { type Line } from "../helpers";
 import { s, lineRowFor, lineSignFor } from "../styles";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
+import { FindingInlineCard } from "../FindingInlineCard";
+import type { FindingRecord } from "@devdigest/shared";
 
 export function CodeLine({
   ln,
   path,
   threads,
   commenting,
+  findingsByLine,
+  prId,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
   commenting?: DiffCommentApi;
+  findingsByLine?: Map<string, FindingRecord[]>;
+  prId?: string;
 }) {
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
@@ -79,6 +85,12 @@ export function CodeLine({
           onClose={() => setComposing(false)}
         />
       )}
+
+      {/* Inline finding cards — only on add/context lines that have a newNo */}
+      {ln.newNo !== undefined &&
+        (findingsByLine?.get(`RIGHT:${ln.newNo}`) ?? []).map((finding) => (
+          <FindingInlineCard key={finding.id} finding={finding} prId={prId} />
+        ))}
     </div>
   );
 }

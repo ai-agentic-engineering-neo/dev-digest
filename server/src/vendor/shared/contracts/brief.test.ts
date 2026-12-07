@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Intent, IntentConfidence, PrIntentRecord } from '../index.js';
+import { Intent, IntentConfidence, PrIntentRecord, SmartDiffRole } from '../index.js';
 
 describe('Intent schema', () => {
   it('parses with summary and all new optional fields (REQ-4)', () => {
@@ -110,5 +110,25 @@ describe('PrIntentRecord', () => {
         out_of_scope: [],
       }),
     ).toThrow();
+  });
+});
+
+describe('SmartDiffRole enum (REQ-1)', () => {
+  it('accepts new role: tests', () => {
+    expect(SmartDiffRole.parse('tests')).toBe('tests');
+  });
+
+  it('accepts new role: docs', () => {
+    expect(SmartDiffRole.parse('docs')).toBe('docs');
+  });
+
+  it('accepts existing roles: core, wiring, boilerplate', () => {
+    expect(SmartDiffRole.parse('core')).toBe('core');
+    expect(SmartDiffRole.parse('wiring')).toBe('wiring');
+    expect(SmartDiffRole.parse('boilerplate')).toBe('boilerplate');
+  });
+
+  it('rejects unknown role', () => {
+    expect(SmartDiffRole.safeParse('unknown').success).toBe(false);
   });
 });

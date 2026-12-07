@@ -117,17 +117,20 @@ export class ReviewRunExecutor {
       // Cache check (REQ-14)
       const cachedIntent = await this.repo.getIntent(pull.id);
       if (cachedIntent) {
-        runLog.info('intent.cached', { source: 'pr_intent' });
+        runLog.info('PR intent: using cached result');
         extractedIntent = cachedIntent;
         // No extraction trace on cache hit (intentExtractionTrace stays undefined)
       } else {
         // Cache miss: resolve feature model, build input, extract
+        runLog.info('Deriving PR intent');
         const featureModel = await resolveFeatureModel(this.container, workspaceId, 'review_intent');
         const prFiles = await this.repo.getPrFiles(pull.id);
         const commits = await this.repo.getPrCommits(pull.id);
         // linked_issue is not stored in PullRow (it's fetched live from GitHub at PR import time)
         // Pass null — the assembler handles this gracefully (REQ-11: linked_issue is optional)
         const extractorInput = buildExtractorInput(pull, prFiles, commits, null);
+        runLog.info(`intent input: estimated ${Math.round(extractorInput.total_chars / 4)} tokens`);
+        runLog.info(`calling model ${featureModel.model}`);
 
         const extractor = new IntentExtractor();
         const extractResult = await extractor.extract(
@@ -143,6 +146,7 @@ export class ReviewRunExecutor {
 
         if (extractResult.intent) {
           extractedIntent = extractResult.intent;
+          runLog.info('Deriving PR intent done');
           await this.repo.upsertIntent(pull.id, extractResult.intent, {
             model: featureModel.model,
             tokensIn: extractResult.trace.tokens_in,

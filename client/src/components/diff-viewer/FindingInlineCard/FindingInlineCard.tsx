@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { SeverityBadge, Button, type Severity } from "@devdigest/ui";
+import { SeverityBadge, Button, Markdown, type Severity } from "@devdigest/ui";
 import type { FindingRecord } from "@devdigest/shared";
 import { useFindingAction } from "@/lib/hooks/reviews";
 
@@ -72,6 +72,31 @@ export function FindingInlineCard({ finding, prId }: { finding: FindingRecord; p
             >
               {finding.rationale}
             </div>
+            {finding.suggestion && (
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: "8px 10px",
+                  background: "var(--bg-hover)",
+                  borderRadius: 4,
+                  fontSize: 12,
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.05em",
+                    color: "var(--text-muted)",
+                    marginBottom: 4,
+                  }}
+                >
+                  Suggested fix
+                </div>
+                <Markdown>{finding.suggestion}</Markdown>
+              </div>
+            )}
           </div>
           <div style={{ flexShrink: 0, paddingTop: 1 }}>
             <SeverityBadge severity={finding.severity as Severity} compact />

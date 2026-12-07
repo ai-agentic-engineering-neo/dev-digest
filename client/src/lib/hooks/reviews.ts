@@ -4,7 +4,7 @@
 
 import React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, API_BASE } from "../api";
+import { api, API_BASE, ApiError } from "../api";
 import { notify } from "../toast";
 import type {
   FindingActionKind,
@@ -13,6 +13,7 @@ import type {
   ReviewRunResponse,
   RunEvent,
   RunSummary,
+  SmartDiffResponse,
 } from "@devdigest/shared";
 
 // ---- Active (in-flight) runs — server-side source of truth ----
@@ -66,6 +67,7 @@ export function useDeleteRun(prId: string | null | undefined) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["pr-runs", prId] });
       qc.invalidateQueries({ queryKey: ["reviews", prId] });
+      qc.invalidateQueries({ queryKey: ["smart-diff", prId] });
     },
   });
 }
@@ -131,6 +133,7 @@ export function useRunReview() {
       }),
     onSuccess: (_d, { prId }) => {
       qc.invalidateQueries({ queryKey: ["reviews", prId] });
+      qc.invalidateQueries({ queryKey: ["smart-diff", prId] });
     },
   });
 }
@@ -157,6 +160,48 @@ export function useFindingAction() {
     onSuccess: (_d, { prId }) => {
       if (prId) qc.invalidateQueries({ queryKey: ["reviews", prId] });
     },
+  });
+}
+
+// ---- PR Intent: query + recompute mutation ----
+
+/** Latest extracted intent for a PR. Returns undefined when no intent exists (404). */
+export function usePrIntent(prId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["pr-intent", prId],
+    queryFn: async () => {
+      try {
+        return await api.get<import("@devdigest/shared").PrIntentRecord>(`/pulls/${prId}/intent`);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return undefined;
+        throw err;
+      }
+    },
+    enabled: !!prId,
+  });
+}
+
+/** Trigger a fresh intent extraction for a PR (POST /pulls/:id/intent/recompute).
+ *  Invalidates the pr-intent query on success so IntentCard refetches automatically. */
+export function useRecomputeIntent(prId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api.post<import("@devdigest/shared").PrIntentRecord>(`/pulls/${prId}/intent/recompute`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["pr-intent", prId] });
+    },
+  });
+}
+
+// ---- Smart Diff grouping data for a PR ----
+/** Smart-diff group data for a PR — groups files by functional role.
+ *  Shares TanStack Query cache with the smart-diff route; re-fetches only once. */
+export function usePrSmartDiff(prId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["smart-diff", prId],
+    queryFn: () => api.get<SmartDiffResponse>(`/pulls/${prId}/smart-diff`),
+    enabled: !!prId,
   });
 }
 

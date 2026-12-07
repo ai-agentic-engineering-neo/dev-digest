@@ -39,3 +39,6 @@ Fastify 5 API server: imports repos and PRs, indexes codebases via repo-intel, s
 - `reviewer-core` uses `npm ci` (not pnpm) — `scripts/dev.sh` handles this; bare `pnpm dev` skips it.
 - `app.ts` reaps orphaned runs on boot — single-instance assumption; replicas would need heartbeats.
 - Secrets go through `SecretsProvider` → `~/.devdigest/secrets.json`; `process.env` is fallback.
+
+## Debug toggles (local only)
+- `DEVDIGEST_PROMPT_LOG_VERBOSE=1` — enables verbose fields on the `intent.prompt.assembled` log event: sha256:8 hash per section and 60-char preview for public-allowlisted sections (`pr_title`, `commit_messages_header`). Content of `pr_body`, `plan_spec`, and `linked_issue` body is NEVER included even in verbose mode — only counts, sources, and hashes. Set in your developer shell only; never in a shared or production environment. Defined in `server/src/modules/reviews/intent-log.ts:isPromptLogVerbose()`.

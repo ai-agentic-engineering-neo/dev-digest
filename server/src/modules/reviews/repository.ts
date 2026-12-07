@@ -1,6 +1,8 @@
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { Finding, Intent, RunSummary, RunTrace } from '@devdigest/shared';
+import type { IntentMeta } from './repository/pull.repo.js';
+export type { IntentMeta } from './repository/pull.repo.js';
 
 /**
  * A2 — review data-access. The ONLY layer touching the DB for the review
@@ -37,6 +39,10 @@ export class ReviewRepository {
 
   getPrFiles(prId: string): Promise<(typeof t.prFiles.$inferSelect)[]> {
     return pullRepo.getPrFiles(this.db, prId);
+  }
+
+  getPrCommits(prId: string): Promise<(typeof t.prCommits.$inferSelect)[]> {
+    return pullRepo.getPrCommits(this.db, prId);
   }
 
   // ---- reviews + findings -------------------------------------------------
@@ -127,8 +133,8 @@ export class ReviewRepository {
 
   // ---- intent -------------------------------------------------------------
 
-  upsertIntent(prId: string, intent: Intent): Promise<void> {
-    return pullRepo.upsertIntent(this.db, prId, intent);
+  upsertIntent(prId: string, intent: Intent, meta?: IntentMeta): Promise<void> {
+    return pullRepo.upsertIntent(this.db, prId, intent, meta);
   }
 
   getIntent(prId: string): Promise<Intent | undefined> {

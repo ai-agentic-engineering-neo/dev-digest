@@ -27,7 +27,13 @@
       "Bash(pnpm lint *)",
       "Bash(echo \"EXIT=$?\")",
       "Read(//tmp/**)",
-      "Bash(git restore *)"
+      "Bash(git restore *)",
+      "Bash(pnpm -C server test server/src/vendor/shared/contracts/brief.test.ts)",
+      "Bash(pnpm -C server test -- --reporter verbose)",
+      "Bash(pnpm -C server test -- src/vendor/shared/contracts/brief.test.ts --reporter verbose)",
+      "Bash(pnpm -C server exec vitest run src/vendor/shared/contracts/brief.test.ts --reporter verbose)",
+      "Bash(pnpm -C server exec vitest run src/modules/reviews/smart-diff/classifier.test.ts --reporter verbose)",
+      "Bash(pnpm *)"
     ]
   }
 }

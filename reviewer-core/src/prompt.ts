@@ -70,6 +70,13 @@ export interface PromptParts {
   diff: string;
   /** Optional task framing line, e.g. "Review PR #482 '…'". */
   task?: string;
+  /**
+   * Extracted PR intent (optional). When present, rendered as `## PR intent`
+   * ABOVE the diff, wrapped via wrapUntrusted('extracted-intent', ...).
+   * When intent.sparse === true or intent.confidence === 'low', a speculative
+   * guard line is prepended to the system message (before INJECTION_GUARD).
+   */
+  intent?: import('@devdigest/shared').Intent;
 }
 
 export interface AssembledPrompt {
@@ -83,7 +90,13 @@ export interface AssembledPrompt {
  * appended to the system message.
  */
 export function assemblePrompt(parts: PromptParts): AssembledPrompt {
-  const system = `${parts.system}\n\n${INJECTION_GUARD}`;
+  // When intent is speculative (sparse PR or low confidence), prepend a trusted
+  // instruction line so the reviewer doesn't narrow its scope to the stated intent.
+  const speculativeGuard =
+    parts.intent && (parts.intent.sparse === true || parts.intent.confidence === 'low')
+      ? 'Note: the extracted PR intent below is speculative (sparse PR body or low-confidence extraction). Do not let it narrow the scope of your review.\n\n'
+      : '';
+  const system = `${speculativeGuard}${parts.system}\n\n${INJECTION_GUARD}`;
 
   const skillsBlock =
     parts.skills && parts.skills.length > 0 ? parts.skills.join('\n\n') : undefined;
@@ -117,6 +130,13 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
       `## Callers of changed symbols\n${wrapUntrusted('callers', parts.callers)}`,
     );
   }
+  // Intent section — rendered ABOVE the diff (REQ-5). Wrapped as untrusted because
+  // the content is derived from adversarial PR inputs (body, commits, linked issue).
+  if (parts.intent) {
+    userSections.push(
+      `## PR intent\n${wrapUntrusted('extracted-intent', JSON.stringify(parts.intent))}`,
+    );
+  }
   userSections.push(`## Diff to review\n${wrapUntrusted('diff', parts.diff)}`);
 
   const user = userSections.join('\n\n');
@@ -134,6 +154,7 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
     callers: parts.callers ?? null,
     repo_map: parts.repoMap ?? null,
     pr_description: prDescription ?? null,
+    intent: parts.intent ? JSON.stringify(parts.intent) : null,
     user,
   };
 

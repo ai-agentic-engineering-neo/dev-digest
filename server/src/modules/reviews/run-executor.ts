@@ -1,5 +1,5 @@
 import type { Container } from '../../platform/container.js';
-import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
+import type { Intent, Provider, Review, RunTrace, UnifiedDiff, IntentExtractionTrace, ScopeFilterTrace } from '@devdigest/shared';
 import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import * as schema from '../../db/schema.js';
@@ -8,6 +8,10 @@ import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './reposit
 import { REVIEW_STRATEGY } from './constants.js';
 import { taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
+import { IntentExtractor } from './intent-extractor.js';
+import { buildExtractorInput } from './intent-input.js';
+import { applyScopeFilter } from './scope-filter.js';
+import { resolveFeatureModel } from '../settings/feature-models.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -104,6 +108,61 @@ export class ReviewRunExecutor {
     }
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
+    // ---- Intent pre-work (REQ-1, REQ-14) ----------------------------------
+    // Runs ONCE before the agent fan-out. Cache hit skips extraction entirely.
+    let extractedIntent: Intent | undefined;
+    let intentExtractionTrace: IntentExtractionTrace | undefined;
+
+    try {
+      // Cache check (REQ-14)
+      const cachedIntent = await this.repo.getIntent(pull.id);
+      if (cachedIntent) {
+        runLog.info('PR intent: using cached result');
+        extractedIntent = cachedIntent;
+        // No extraction trace on cache hit (intentExtractionTrace stays undefined)
+      } else {
+        // Cache miss: resolve feature model, build input, extract
+        runLog.info('Deriving PR intent');
+        const featureModel = await resolveFeatureModel(this.container, workspaceId, 'review_intent');
+        const prFiles = await this.repo.getPrFiles(pull.id);
+        const commits = await this.repo.getPrCommits(pull.id);
+        // linked_issue is not stored in PullRow (it's fetched live from GitHub at PR import time)
+        // Pass null — the assembler handles this gracefully (REQ-11: linked_issue is optional)
+        const extractorInput = buildExtractorInput(pull, prFiles, commits, null);
+        runLog.info(`intent input: estimated ${Math.round(extractorInput.total_chars / 4)} tokens`);
+        runLog.info(`calling model ${featureModel.model}`);
+
+        const extractor = new IntentExtractor();
+        const extractResult = await extractor.extract(
+          extractorInput,
+          featureModel.model,
+          featureModel.provider,
+          this.container,
+          runLog,
+          { cache: 'miss' },
+        );
+
+        intentExtractionTrace = extractResult.trace;
+
+        if (extractResult.intent) {
+          extractedIntent = extractResult.intent;
+          runLog.info('Deriving PR intent done');
+          await this.repo.upsertIntent(pull.id, extractResult.intent, {
+            model: featureModel.model,
+            tokensIn: extractResult.trace.tokens_in,
+            tokensOut: extractResult.trace.tokens_out,
+            costUsd: extractResult.trace.cost_usd,
+            extractedAt: new Date(),
+          });
+        }
+      }
+    } catch (err) {
+      // Intent pre-work failure must NOT block the review (REQ-3)
+      runLog.error(`intent pre-work failed — ${(err as Error).message}`);
+      extractedIntent = undefined;
+      intentExtractionTrace = undefined;
+    }
+
     for (const { agent, runId } of jobs) {
       const agentStart = Date.now();
       logger?.info(
@@ -111,7 +170,7 @@ export class ReviewRunExecutor {
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog);
+        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, extractedIntent, intentExtractionTrace);
         logger?.info(
           {
             runId,
@@ -143,6 +202,8 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     runId: string,
     parentLog: RunLogger,
+    extractedIntent?: Intent,
+    intentTrace?: IntentExtractionTrace,
   ): Promise<RunOutcome> {
     const start = Date.now();
     // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
@@ -211,6 +272,9 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        // Extracted PR intent (REQ-5) — optional; assemblePrompt wraps it
+        // as untrusted and prepends speculative guard when sparse/low-confidence.
+        ...(extractedIntent ? { intent: extractedIntent } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
@@ -221,7 +285,13 @@ export class ReviewRunExecutor {
       const { tokensIn, tokensOut, grounding } = outcome;
       const costUsd = this.container.priceBook.estimate(agent.model, tokensIn, tokensOut);
 
-      const keptFindings = outcome.review.findings;
+      // ---- Scope filter (REQ-15): applied AFTER grounding -------------------
+      const { findings: scopedFindings, trace: scopeTrace } = applyScopeFilter(
+        outcome.review.findings,
+        extractedIntent,
+        runLog,
+      );
+      const keptFindings = scopedFindings;
 
       // ---- Persist review + findings ----------------------------------------
       const review = await this.repo.insertReview({
@@ -292,6 +362,13 @@ export class ReviewRunExecutor {
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),
+        // Intent extraction trace (REQ-6) — absent on cache hits and when
+        // extraction was not attempted (e.g. pre-work failure).
+        ...(intentTrace ? { intent_extraction: intentTrace } : {}),
+        // Scope filter trace (REQ-15) — present when intent had out_of_scope_paths.
+        ...(extractedIntent?.out_of_scope_paths?.length
+          ? { scope_filter: scopeTrace }
+          : {}),
       };
       runLog.info('Run complete; trace persisted');
       await this.repo.saveRunTrace(runId, trace);

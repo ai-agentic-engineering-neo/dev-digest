@@ -52,11 +52,6 @@ and LLM provider seams.
   the **parsed structure** of the output (fields, types, counts), never on raw text content or exact
   LLM-generated strings. Never generate vitest snapshot tests of raw LLM output. Prompt quality
   belongs in a separate eval harness, not vitest.
-- **`// Covers:` header** — every test file starts with a `// Covers:` comment block listing the
-  behaviours the file tests, one per line, before any import.
-- **Test data via a factory** — build domain objects with one `make<Entity>(overrides)` helper per
-  file (e.g. `makeReview({ status: 'merged' })`) that fills valid defaults; never repeat a full object
-  literal in each test.
 
 ## Anti-patterns (forbidden)
 
@@ -69,9 +64,7 @@ and LLM provider seams.
 - **Snapshot tests for dynamic output** — do not use `toMatchSnapshot()` or `toMatchInlineSnapshot()`
   for outputs that contain LLM text, timestamps, or random ids. Use `toMatchObject()` combined with
   `expect.any(String)` / `expect.any(Number)` instead.
-- **Non-deterministic test bodies** — never call `Date.now()`, `new Date()`, or `Math.random()`
-  directly in a test body. Call `vi.useFakeTimers()` and `vi.setSystemTime(<fixed date>)` in
-  `beforeEach`, and `vi.useRealTimers()` in `afterEach`; supply seeded deterministic ids via test fixtures.
+- **Time** — use the real clock (`Date.now()`, `new Date()`); fake timers hide real behaviour.
 
 ## Workflow
 

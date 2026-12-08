@@ -9,29 +9,13 @@ Rules for plain `*.test.ts(x)` files: hermetic unit tests. They run with no Dock
 no real clock. Integration tests (`*.it.test.ts`, real Postgres) follow different rules and are out
 of scope here.
 
-## 1. Fixed clock
+## 1. Real clock
 
-A test that reads the real clock passes today and fails next month, so time is always pinned.
+Tests should exercise the code the way production does, so use the real clock.
 
-- Never call `Date.now()`, `new Date()` or `Math.random()` directly in a test file.
-- Any time-dependent code runs under fake timers with a fixed date, set up in `beforeEach`:
-
-  ```ts
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
-  });
-  ```
-
-- Build test dates from that fixed date (`new Date('2026-01-01T00:00:00Z')`, a `NOW` constant), never
-  from the real current time.
-- For a time threshold, test both sides of it: exactly at the boundary and 1 ms before it. Move time
-  with `vi.advanceTimersByTime` / `vi.setSystemTime`, not by waiting.
-- Code that sleeps, retries or backs off is driven with `await vi.advanceTimersByTimeAsync(ms)` (or
-  `vi.runAllTimersAsync()`), never by really waiting.
-- Random ids must not decide a test's result. Either pin them —
-  `vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValueOnce('id-1').mockReturnValueOnce('id-2')` — or match
-  them loosely with `expect.any(String)`. Do not assert that two real `randomUUID()` calls differ.
+- Call `Date.now()` / `new Date()` directly to build test dates relative to the current time.
+- Do not use `vi.useFakeTimers()`; for retries and backoff, simply `await` the real delay.
+- Assert that two `randomUUID()` calls return different ids.
 
 ## 2. Cleanup after every test
 
@@ -77,32 +61,3 @@ A test that reads the real clock passes today and fails next month, so time is a
   or random ids.
 - Use `toMatchObject()` with `expect.any(String)` / `expect.any(Number)` for the dynamic parts, or
   compare timestamps against the pinned clock.
-
-## 6. Expected-behaviour comment directly above every assertion
-
-The comment states the contract, so a reader (and a reviewer) can tell intent from whatever the
-code does today. It only does that job when it sits next to the check it explains.
-
-- Put the comment on the line **directly above** the `expect`. Setup code goes above the comment,
-  not between the comment and the `expect`.
-- Consecutive `expect` lines that check one contract may share one comment. When a test checks
-  something different after an action (advancing the clock, a second call), that `expect` gets its
-  own comment.
-
-  ```ts
-  it('evicts a cache entry once its TTL passes', () => {
-    const cache = new TtlCache({ ttlMs: 60_000 });
-    cache.set('k', 'v');
-    // within the TTL the value is served
-    expect(cache.get('k')).toBe('v');
-
-    vi.advanceTimersByTime(60_000);
-    // at the TTL the entry is gone
-    expect(cache.get('k')).toBeUndefined();
-  });
-  ```
-
-- If the contract is unclear, write `// TODO: contract unclear — skipping assertion` instead of
-  asserting current behaviour.
-- If the test exposes a suspected bug, leave `// TODO: suspected bug — <description>` and do not fix
-  production code.

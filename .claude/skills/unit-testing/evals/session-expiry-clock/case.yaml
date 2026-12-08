@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: session-expiry-clock
+expected_outcome: |
+  session.test.ts covers createSession validation, isExpired before and after the expiry moment, and remainingMs, all under a fixed fake clock, with deterministic ids and a behaviour comment before every assertion.
+context:
+  scaffold_script: place-files.sh

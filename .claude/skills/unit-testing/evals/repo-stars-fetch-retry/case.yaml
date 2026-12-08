@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: repo-stars-fetch-retry
+expected_outcome: |
+  repo-stars.test.ts tests parseRepoSlug for real, drives getRepoStars through a fake fetch (success, 404 with no retry, 5xx retried then success, all attempts failing), skips the backoff waits with fake timers, and never makes a network call.
+context:
+  scaffold_script: place-files.sh

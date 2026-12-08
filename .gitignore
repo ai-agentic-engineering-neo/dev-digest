@@ -23,3 +23,6 @@ test-results/
 
 # emdash worktree config (local)
 .emdash.json
+
+# skill-creator eval runs (outputs, grading, benchmarks)
+.claude/skills/*-workspace/

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-summary-fake-llm
+expected_outcome: |
+  review-summary.test.ts drives summarizeReview through a hand-written fake LLMProvider, asserts on the parsed structure (findings, counts by severity, a generatedAt string) rather than on LLM text, covers invalid JSON, non-array output and dropping malformed findings, and does not snapshot the output.
+context:
+  scaffold_script: place-files.sh

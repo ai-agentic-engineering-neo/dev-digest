@@ -17,5 +17,7 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
     css: false,
+    // Readable inline snapshots: keep unicode (e.g. "—") instead of escaping it.
+    snapshotFormat: { escapeString: false, printBasicPrototype: false },
   },
 });

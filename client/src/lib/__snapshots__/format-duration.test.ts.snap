@@ -1,0 +1,11 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`formatDuration > keeps the trace-drawer scale stable 1`] = `
+[
+  "0ms",
+  "999ms",
+  "1.0s",
+  "1m 01s",
+  "2h 00m",
+]
+`;

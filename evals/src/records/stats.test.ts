@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test } from "vitest";
-import { calcStats, computeFlags } from "./stats.js";
+import { aggregate, calcStats, computeFlags, filterByRunIds, type EvalRecord } from "./stats.js";
 
 const series = (passed: number, total: number) => ({ passed, total, rate: total ? passed / total : 0 });
 
@@ -55,5 +55,22 @@ describe("computeFlags", () => {
     expect(computeFlags(series(5, 5), series(5, 5), { candTokens: 120, baseTokens: 100 })).not.toContain(
       "cost_regression",
     );
+  });
+});
+
+describe("filterByRunIds", () => {
+  const rec = (run_id: string, config: string, outcome: boolean) =>
+    ({ run_id, config, nodeid: "t", label: "t", outcome, practices: [] }) as unknown as EvalRecord;
+
+  test("drops records of a concurrent run that is not part of the benchmark", () => {
+    const rows = [
+      rec("A", "candidate", true),
+      rec("STRAY", "candidate", false), // another vitest process appending in between
+      rec("B", "candidate", true),
+      rec("C", "baseline", false),
+    ];
+    const kept = filterByRunIds(rows, new Set(["A", "B", "C"]));
+    expect(kept.map((r) => r.run_id)).toEqual(["A", "B", "C"]);
+    expect(aggregate(kept.filter((r) => r.config === "candidate"))["t"].pass).toEqual({ passed: 2, total: 2, rate: 1 });
   });
 });

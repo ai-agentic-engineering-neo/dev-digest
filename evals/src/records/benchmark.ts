@@ -22,6 +22,7 @@ import {
   byConfig,
   calcStats,
   computeFlags,
+  filterByRunIds,
   loadRecords,
   recordCount,
   type EvalRecord,
@@ -34,12 +35,14 @@ import {
 /** Run one config N times, with a live spinner per run. Each run prints one outcome line read
  *  from the records it wrote; full per-run trace is suppressed (EVAL_QUIET) and lives in
  *  results/outputs/. */
-async function runConfig(config: string, times: number, vitestArgs: string[]): Promise<void> {
+async function runConfig(config: string, times: number, vitestArgs: string[], runIds: Set<string>): Promise<void> {
   let line = recordCount();
   for (let i = 1; i <= times; i++) {
     const label = `${config.padEnd(9)} ${i}/${times}`;
-    const captured = await runVitestOnce(label, vitestArgs, { EVAL_CONFIG: config });
-    const fresh = loadRecords(line);
+    const runId = `${new Date().toISOString().replace(/[-:]/g, "").replace(/\..+/, "")}-${config}-${i}`;
+    runIds.add(runId);
+    const captured = await runVitestOnce(label, vitestArgs, { EVAL_CONFIG: config, EVAL_RUN_ID: runId });
+    const fresh = filterByRunIds(loadRecords(line), new Set([runId]));
     line = recordCount();
     if (fresh.length === 0) {
       console.log(`  ${label}  ${RED}no records — run crashed${RESET}`);
@@ -100,10 +103,11 @@ async function main(): Promise<void> {
     `  ${nCases ?? "?"} test case(s) × ${times} runs × 2 configs = ${(nCases ?? 0) * times * 2} sessions`,
   );
   console.log(`  ${GREEN}candidate${RESET} = artifact injected (with skill)   ${DIM}·${RESET}   ${YELLOW}baseline${RESET} = raw model, no artifact\n`);
-  await runConfig("candidate", times, vitestArgs);
-  await runConfig("baseline", times, vitestArgs);
+  const runIds = new Set<string>();
+  await runConfig("candidate", times, vitestArgs, runIds);
+  await runConfig("baseline", times, vitestArgs, runIds);
 
-  const configs = byConfig(loadRecords(startLine));
+  const configs = byConfig(filterByRunIds(loadRecords(startLine), runIds));
   const cand = configs.candidate ?? [];
   const base = configs.baseline ?? [];
   const candAgg = aggregate(cand);

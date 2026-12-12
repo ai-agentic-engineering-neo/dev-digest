@@ -71,6 +71,11 @@ export function loadRecords(sinceLine = 0): EvalRecord[] {
     .map((l) => JSON.parse(l) as EvalRecord);
 }
 
+/** Keep only records written by the given runs (a benchmark's own run ids). */
+export function filterByRunIds(records: EvalRecord[], runIds: ReadonlySet<string>): EvalRecord[] {
+  return records.filter((r) => runIds.has(r.run_id));
+}
+
 export interface Series {
   passed: number;
   total: number;

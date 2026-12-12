@@ -19,8 +19,9 @@ import type { Verdict } from "../scoring/llm-judge.js";
 const RECORDS = join(RESULTS_DIR, "records.jsonl");
 const OUTPUTS = join(RESULTS_DIR, "outputs");
 
-// One id per process (per vitest run), same format as the trend reporter.
-const RUN_ID = new Date().toISOString().replace(/[-:]/g, "").replace(/\..+/, "");
+// One id per process (per vitest run). A benchmark passes EVAL_RUN_ID so it can aggregate only
+// the runs it started, ignoring any other vitest process appending to the same records.jsonl.
+const RUN_ID = process.env.EVAL_RUN_ID ?? new Date().toISOString().replace(/[-:]/g, "").replace(/\..+/, "");
 const { sha: GIT_SHA, dirty: DIRTY } = gitInfo();
 
 const slugify = (s: string): string =>

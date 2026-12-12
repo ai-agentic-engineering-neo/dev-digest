@@ -22,6 +22,12 @@ alphabetical within its group) in the same change as the spec that needs it.
 | the conventions extractor | The server part that runs a convention scan: picks files by code, makes one `conventions` model call and grounds the evidence of each convention candidate. |
 | the Conventions page | The repo-scoped studio page (`/repos/:repoId/conventions`) that runs convention scans, shows convention candidates and creates skills from accepted ones. |
 | the PR Brief block | The block at the top of the PR page Overview tab that generates, shows and regenerates the PR brief. |
+| the eval runner | The server part that executes one eval run in the background: calls the review engine for each case of the run's snapshot with the run config and stores case results. |
+| the eval scorer | The server part that scores one case result by code only (same file, overlapping lines); never calls a model. |
+| the Evals tab | The agent editor tab (`?tab=evals`) with the agent's eval cases, metric cards, run action, run history and Compare. |
+| the eval case modal | The modal that previews, edits and saves an eval case from a finding, and edits a stored case. |
+| the Compare view | The modal that compares two `done` eval runs of one agent: metric deltas, fixed and regressed cases, config and system prompt diff. |
+| the Eval Dashboard | The workspace page (`/eval`, SKILLS LAB) with every agent's latest eval run and the recent eval runs of all agents. |
 | reviewer | The human who reviews a PR in DevDigest. |
 | workspace user | Any user of the workspace who configures agents, skills and settings. |
 | coding agent | An MCP client (for example Claude Code) that calls the MCP server. |
@@ -59,6 +65,13 @@ alphabetical within its group) in the same change as the spec that needs it.
 | PR brief | The latest stored brief of a PR: a summary (what and why), risk areas and review focus items, with the status of each brief input and the head SHA it was built for. |
 | brief input | One fact source of a PR brief (`title`, `description`, `files`, `intent`, `blast`, `linked_issue`, `specs`) with its status `used`, `used_stale`, `truncated` or `missing` and a reason. |
 | risk area | One risk of a PR brief: `kind` (`IntentRiskKind`), title, explanation, `severity` `high` / `medium` / `low` and at least one grounded file. |
+| eval case | A frozen test for one agent: input diff, PR title and body captured at save time, 1–20 expectations, name, notes and the source finding, if any. |
+| expectation | One labelled location of an eval case: `must_find` (the agent must report a finding there) or `must_not_flag` (a finding there is a false positive), with file and line range. |
+| dataset version | A per-agent integer that grows by 1 on every create, update or delete of one of its eval cases. |
+| eval run | One run of an agent on a frozen snapshot of its eval cases and its config; status `queued`, `running`, `done` or `failed`; holds metrics, cost and the snapshot hash. |
+| case result | The outcome of one eval case in an eval run: `scored` or `errored`, passed, found, false positives, unlabelled findings, invalid citations, cost. |
+| invalid citation | A finding the review engine dropped because its lines do not intersect the diff. |
+| unlabelled finding | A grounded finding in an eval run that matches no expectation; it changes neither recall nor precision. |
 | review focus | The ordered "read these first" list of a PR brief: items of `file:line` and a reason, each on a new-side diff line of a PR file. |
 
 ## Spec vocabulary

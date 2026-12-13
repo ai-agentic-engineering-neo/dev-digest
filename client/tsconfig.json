@@ -24,7 +24,8 @@
       "@devdigest/shared": ["./src/vendor/shared/index.ts"],
       "@devdigest/shared/*": ["./src/vendor/shared/*"],
       "@devdigest/ui": ["./src/vendor/ui/index.ts"],
-      "@devdigest/ui/*": ["./src/vendor/ui/*"]
+      "@devdigest/ui/*": ["./src/vendor/ui/*"],
+      "@messages/*": ["./messages/*"]
     },
     "noEmit": true,
     "allowJs": true,

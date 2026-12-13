@@ -11,7 +11,8 @@ import { DiffViewer } from "@/components/diff-viewer";
 import { useSkillVersion } from "@/lib/hooks/skills";
 import { toDraft } from "../../../../helpers";
 import { MODAL_WIDTH } from "./constants";
-import { fieldChanges, lineDiffToPatch } from "./helpers";
+import { lineDiffToPatch } from "@/lib/line-diff";
+import { fieldChanges } from "./helpers";
 import { s } from "./styles";
 
 export function VersionDiffModal({ skill, version, onClose }: { skill: Skill; version: number; onClose: () => void }) {

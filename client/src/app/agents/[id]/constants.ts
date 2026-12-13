@@ -9,12 +9,13 @@ export interface EditorTab {
 
 /**
  * Agent editor tabs, in display order; the active one lives in `?tab=`.
- * Evals, Stats and CI arrive with their own milestones.
+ * Stats and CI arrive with their own milestones.
  */
 export const TABS = [
   { key: "config", labelKey: "editor.tabs.config", icon: "Settings" },
   { key: "skills", labelKey: "editor.tabs.skills", icon: "Sparkles" },
   { key: "context", labelKey: "editor.tabs.context", icon: "Folder" },
+  { key: "evals", labelKey: "editor.tabs.evals", icon: "FlaskConical" },
 ] as const satisfies readonly EditorTab[];
 
 export type AgentTab = (typeof TABS)[number]["key"];

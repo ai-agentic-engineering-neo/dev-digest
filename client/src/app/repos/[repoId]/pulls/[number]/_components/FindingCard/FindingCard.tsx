@@ -5,6 +5,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import {
   Icon,
@@ -18,8 +19,11 @@ import {
   type Category,
 } from "@devdigest/ui";
 import type { FindingRecord, FindingActionKind } from "@devdigest/shared";
+import { EvalCaseEditor } from "@/components/eval-case-editor";
+import { ApiError } from "@/lib/api";
+import { useEvalCaseDraft } from "@/lib/hooks/evals";
 import { SEV_COLOR, SEV_COLOR_FALLBACK } from "./constants";
-import { lineLabel } from "./helpers";
+import { canTurnIntoCase, existingCaseOwnerId, lineLabel } from "./helpers";
 import { isInteractiveTarget } from "../../../../../../../lib/keyboard";
 import { githubBlobUrl } from "../../../../../../../lib/github-urls";
 import { s } from "./styles";
@@ -42,6 +46,8 @@ export function FindingCard({
   headSha?: string | null;
 }) {
   const t = useTranslations("prReview");
+  const te = useTranslations("eval");
+  const draft = useEvalCaseDraft();
   const [expanded, setExpanded] = React.useState(defaultExpanded ?? false);
   const sevColor = SEV_COLOR[f.severity] ?? SEV_COLOR_FALLBACK;
   const fileHref =
@@ -124,7 +130,35 @@ export function FindingCard({
             >
               {t("finding.dismiss")}
             </Button>
+            <Button
+              kind="ghost"
+              size="sm"
+              icon="Plus"
+              disabled={!canTurnIntoCase(f) || draft.isPending}
+              onClick={() => draft.mutate(f.id)}
+            >
+              {te("findingAction.turnIntoCase")}
+            </Button>
+            {!canTurnIntoCase(f) && <span style={s.actionHint}>{te("findingAction.triageFirst")}</span>}
           </div>
+          {draft.error &&
+            (draft.error instanceof ApiError && draft.error.code === "eval_case_exists" ? (
+              <p role="status" style={s.actionNote}>
+                {te("findingAction.alreadyCase")}{" "}
+                {existingCaseOwnerId(draft.error.details) && (
+                  <Link href={`/agents/${existingCaseOwnerId(draft.error.details)}?tab=evals`} style={s.actionLink}>
+                    {te("findingAction.openCases")}
+                  </Link>
+                )}
+              </p>
+            ) : (
+              <p role="alert" style={s.actionError}>
+                {draft.error.message}
+              </p>
+            ))}
+          {draft.data && !draft.isPending && (
+            <EvalCaseEditor agentId={draft.data.owner_id} initial={draft.data} onClose={() => draft.reset()} />
+          )}
         </div>
       )}
     </div>

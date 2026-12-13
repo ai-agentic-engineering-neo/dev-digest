@@ -132,3 +132,24 @@ export function useSetAgentSkills() {
     },
   });
 }
+
+/**
+ * Make an older version the active one (the server writes a new version with
+ * its prompt and links). Refreshes the agent, its versions and every eval view.
+ */
+export function usePromoteAgentVersion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ agentId, version }: { agentId: string; version: number }) =>
+      api.post<Agent>(`/agents/${agentId}/versions/${version}/promote`),
+    onSuccess: (agent) => {
+      qc.setQueryData(queryKeys.agent(agent.id), agent);
+      qc.invalidateQueries({ queryKey: queryKeys.agents() });
+      qc.invalidateQueries({ queryKey: queryKeys.agentSkills(agent.id) });
+      qc.invalidateQueries({ queryKey: queryKeys.evalRuns(agent.id) });
+      qc.invalidateQueries({ queryKey: queryKeys.evalSummaryAll() });
+      qc.invalidateQueries({ queryKey: queryKeys.evalDashboard() });
+    },
+    meta: { errorUi: "inline" },
+  });
+}

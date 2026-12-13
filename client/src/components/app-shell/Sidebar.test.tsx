@@ -14,3 +14,20 @@ describe("Sidebar Project Context entry", () => {
     expect(pulls.querySelector("[aria-current]")).toBeNull();
   });
 });
+
+describe("Sidebar Eval Dashboard entry", () => {
+  it("sits under Skills Lab after Agents, links to /evals and is current there", () => {
+    render(<Sidebar ctx={{ repoId: "r1", activeKey: activeKeyFor("/evals") }} />);
+    const evals = screen.getByRole("link", { name: /Eval Dashboard/ });
+    const agents = screen.getByRole("link", { name: /Agents/ });
+    expect(evals).toHaveAttribute("href", "/evals");
+    expect(agents.compareDocumentPosition(evals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(evals.querySelector('[aria-current="page"]')).not.toBeNull();
+    expect(agents.querySelector("[aria-current]")).toBeNull();
+  });
+
+  it("is current on a per-agent eval page too", () => {
+    render(<Sidebar ctx={{ repoId: "r1", activeKey: activeKeyFor("/evals/ag1") }} />);
+    expect(screen.getByRole("link", { name: /Eval Dashboard/ }).querySelector('[aria-current="page"]')).not.toBeNull();
+  });
+});

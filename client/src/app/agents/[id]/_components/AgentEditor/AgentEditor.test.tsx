@@ -105,4 +105,13 @@ describe("A2 Agent Editor (smoke)", () => {
     expect(labels[0]!.style.borderBottom).not.toContain("var(--accent)");
     expect(await screen.findByText("Project context from o/r1")).toBeInTheDocument();
   });
+
+  it("has an Evals tab after Context and renders it for ?tab=evals", async () => {
+    mockApi((_m, path) => (path === "/agents/ag1/eval-cases" || path === "/agents/ag1/eval-runs" ? [] : undefined));
+    const onTab = vi.fn();
+    renderWithProviders(<AgentEditor agent={AGENT} tab="evals" onTab={onTab} />);
+    const labels = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(labels.indexOf("Evals")).toBe(labels.indexOf("Context") + 1);
+    expect(await screen.findByText("Run all evals")).toBeInTheDocument();
+  });
 });

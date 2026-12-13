@@ -6,6 +6,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon, Badge, CircularScore } from "@devdigest/ui";
 import type { Verdict } from "@devdigest/shared";
+import { RunCostBadge } from "@/components/run-cost-badge";
 import { VERDICT_META } from "./constants";
 import { s } from "./styles";
 
@@ -16,6 +17,7 @@ export function VerdictBanner({
   findingsCount,
   blockers,
   agentName,
+  run,
 }: {
   verdict: Verdict;
   summary: string | null;
@@ -23,18 +25,20 @@ export function VerdictBanner({
   findingsCount: number;
   blockers: number;
   agentName?: string | null;
+  /** Cost + tokens of the run that produced this review; row omitted when absent. */
+  run?: { costUsd: number | null; tokensIn: number | null; tokensOut: number | null } | null;
 }) {
   const t = useTranslations("prReview");
-  const m = VERDICT_META[verdict] ?? VERDICT_META.comment;
-  const VIcon = Icon[m.icon];
+  const meta = VERDICT_META[verdict] ?? VERDICT_META.comment;
+  const VIcon = Icon[meta.icon];
   return (
     <div style={s.wrap}>
-      <div style={s.iconBox(m.bg, m.c)}>
+      <div style={s.iconBox(meta.bg, meta.c)}>
         <VIcon size={22} />
       </div>
       <div style={s.main}>
         <div style={s.titleRow}>
-          <span style={s.label(m.c)}>{t(`verdict.${m.labelKey}`)}</span>
+          <span style={s.label(meta.c)}>{t(`verdict.${meta.labelKey}`)}</span>
           <Badge color="var(--text-secondary)">
             {t("verdict.findingsCount", { count: findingsCount })}
             {blockers > 0 ? t("verdict.blockers", { count: blockers }) : ""}
@@ -46,6 +50,12 @@ export function VerdictBanner({
           )}
         </div>
         {summary && <p style={s.summary}>{summary}</p>}
+        {run && (
+          <div style={s.costRow}>
+            <span>{t("verdict.cost")}</span>
+            <RunCostBadge variant="detailed" costUsd={run.costUsd} tokensIn={run.tokensIn} tokensOut={run.tokensOut} />
+          </div>
+        )}
       </div>
       {score != null && (
         <div style={s.scoreCol}>

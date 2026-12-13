@@ -4,7 +4,8 @@ import type { PrStatus } from '@devdigest/shared';
  * PR-list rollup helpers (pure — no DB / `this`, so they unit-test cleanly).
  *
  * The Pull Requests list shows, per PR: the latest review's SCORE, a FINDINGS
- * severity breakdown, and a review STATUS. The DB `status` column holds
+ * severity breakdown, a review STATUS, and the latest review round's COST
+ * (`latestRoundCost`). The DB `status` column holds
  * GitHub's merge state (open/merged/closed); the review status
  * (needs_review / reviewed / stale) is DERIVED here for OPEN PRs from the
  * commit a review last ran against (`lastReviewedSha`) vs the PR head, plus age.
@@ -21,13 +22,13 @@ export interface SeverityCounts {
 
 /** Tally finding severities (CRITICAL / WARNING / SUGGESTION) for one review. */
 export function rollupSeverities(rows: { severity: string }[]): SeverityCounts {
-  const c: SeverityCounts = { critical: 0, warning: 0, suggestion: 0 };
-  for (const r of rows) {
-    if (r.severity === 'CRITICAL') c.critical += 1;
-    else if (r.severity === 'WARNING') c.warning += 1;
-    else if (r.severity === 'SUGGESTION') c.suggestion += 1;
+  const counts: SeverityCounts = { critical: 0, warning: 0, suggestion: 0 };
+  for (const row of rows) {
+    if (row.severity === 'CRITICAL') counts.critical += 1;
+    else if (row.severity === 'WARNING') counts.warning += 1;
+    else if (row.severity === 'SUGGESTION') counts.suggestion += 1;
   }
-  return c;
+  return counts;
 }
 
 /**
@@ -52,4 +53,33 @@ export function deriveReviewStatus(args: {
   const staleMs = (args.staleDays ?? STALE_DAYS) * 86_400_000;
   if (updatedAt && now - updatedAt.getTime() > staleMs) return 'stale';
   return 'reviewed';
+}
+
+/** One `done` agent run's cost, as the PR-list COST rollup consumes it. */
+export interface DoneRunCost {
+  agentId: string | null;
+  costUsd: number | null;
+}
+
+/**
+ * PR-list COST: the latest review round = the newest `done` run per agent,
+ * summed. Runs with an unknown cost are skipped; null when no run in the round
+ * has a known cost (the UI shows "—", never "$0.00"). Runs whose agent was
+ * deleted (agent_id null) are grouped as one "agent".
+ *
+ * `runs` must be ONE PR's done runs, newest first.
+ */
+export function latestRoundCost(runs: DoneRunCost[]): number | null {
+  const countedAgents = new Set<string | null>();
+  let total: number | null = null;
+
+  for (const run of runs) {
+    // Newest first → the first run seen per agent is its latest; skip re-runs.
+    if (countedAgents.has(run.agentId)) continue;
+    countedAgents.add(run.agentId);
+
+    if (run.costUsd != null) total = (total ?? 0) + run.costUsd;
+  }
+
+  return total;
 }

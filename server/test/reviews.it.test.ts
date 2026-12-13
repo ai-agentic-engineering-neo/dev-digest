@@ -10,7 +10,7 @@ import { eq } from 'drizzle-orm';
 import type { Review } from '@devdigest/shared';
 
 const hasDocker = await dockerAvailable();
-const d = hasDocker ? describe : describe.skip;
+const describeIfDocker = hasDocker ? describe : describe.skip;
 
 const config = () => loadConfig({ ...process.env, NODE_ENV: 'test' } as NodeJS.ProcessEnv);
 
@@ -96,7 +96,7 @@ async function setupRepoAndPr(db: PgFixture['handle']['db'], workspaceId: string
   return { repo: repo!, pr: pr! };
 }
 
-d('A2 reviews + agents (Testcontainers pg)', () => {
+describeIfDocker('A2 reviews + agents (Testcontainers pg)', () => {
   let pg: PgFixture;
   let workspaceId: string;
 
@@ -142,7 +142,7 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(agent.version).toBe(1);
 
     const list = (await app.inject({ method: 'GET', url: '/agents' })).json();
-    expect(list.some((a: { id: string }) => a.id === agent.id)).toBe(true);
+    expect(list.some((listedAgent: { id: string }) => listedAgent.id === agent.id)).toBe(true);
 
     // a config change bumps version
     const updated = (
@@ -209,6 +209,43 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(run!.findingsCount).toBe(1);
     expect(run!.grounding).toBe('1/2 passed');
 
+    // cost tracking: the run's costUsd (mock LLM reports $0.001/call) lands on
+    // agent_runs, the trace stats, the run history and the PR-list rollup.
+    expect(run!.costUsd).toBeGreaterThan(0);
+    expect(trace.stats.cost_usd).toBe(run!.costUsd);
+    const history = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/runs` })).json();
+    expect(history[0].cost_usd).toBe(run!.costUsd);
+    const list = (await app.inject({ method: 'GET', url: `/repos/${pr.repoId}/pulls` })).json();
+    expect(list.find((listedPr: { id: string }) => listedPr.id === pr.id).cost_usd).toBe(run!.costUsd);
+
+    await app.close();
+  });
+
+  it('PR-list cost counts only done runs: newest done run per agent, failed/running excluded', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const at = (min: number) => new Date(Date.UTC(2026, 11, 13, 12, min));
+    // Same (null) agent throughout. Newest rows are failed/running WITH a cost —
+    // if the route's status='done' filter were dropped they would win the round.
+    await pg.handle.db.insert(t.agentRuns).values([
+      { workspaceId, prId: pr.id, status: 'done', costUsd: 0.5, ranAt: at(0) }, // older done re-run
+      { workspaceId, prId: pr.id, status: 'done', costUsd: 0.002, ranAt: at(1) }, // latest done
+      { workspaceId, prId: pr.id, status: 'failed', costUsd: 9, ranAt: at(2) },
+      { workspaceId, prId: pr.id, status: 'running', costUsd: 7, ranAt: at(3) },
+    ]);
+    const list = (await app.inject({ method: 'GET', url: `/repos/${pr.repoId}/pulls` })).json();
+    expect(list.find((listedPr: { id: string }) => listedPr.id === pr.id).cost_usd).toBe(0.002);
+    await app.close();
+  });
+
+  it('PR-list cost is null (not 0) when the PR has no done run', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    await pg.handle.db
+      .insert(t.agentRuns)
+      .values({ workspaceId, prId: pr.id, status: 'failed', costUsd: null });
+    const list = (await app.inject({ method: 'GET', url: `/repos/${pr.repoId}/pulls` })).json();
+    expect(list.find((listedPr: { id: string }) => listedPr.id === pr.id).cost_usd).toBeNull();
     await app.close();
   });
 

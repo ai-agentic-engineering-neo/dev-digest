@@ -4,6 +4,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Icon, CircularScore, type IconName } from "@devdigest/ui";
 import type { RunSummary, PrCommit } from "@devdigest/shared";
+import { RunCostBadge } from "@/components/run-cost-badge";
 
 /**
  * PR timeline — every agent run interleaved with the PR's commits, newest-first
@@ -78,10 +79,10 @@ type TimelineItem =
   | { kind: "commit"; ts: number; commit: PrCommit };
 
 /** Epoch ms for sorting; unparseable / missing timestamps sort last. */
-function tsOf(s: string | null | undefined): number {
-  if (!s) return 0;
-  const n = Date.parse(s);
-  return Number.isNaN(n) ? 0 : n;
+function tsOf(timestamp: string | null | undefined): number {
+  if (!timestamp) return 0;
+  const epochMs = Date.parse(timestamp);
+  return Number.isNaN(epochMs) ? 0 : epochMs;
 }
 
 export function RunHistory({
@@ -109,18 +110,18 @@ export function RunHistory({
       ts: tsOf(commit.committed_at),
       commit,
     })),
-  ].sort((a, b) => b.ts - a.ts);
+  ].sort((first, second) => second.ts - first.ts);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       {items.map((item) => {
         if (item.kind === "commit") {
-          const c = item.commit;
+          const commit = item.commit;
           return (
-            <div key={`commit:${c.sha}`} style={commitRowStyle}>
+            <div key={`commit:${commit.sha}`} style={commitRowStyle}>
               <Icon.GitCommit size={15} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
               <span className="mono" style={{ fontSize: 12, color: "var(--text-secondary)", flexShrink: 0 }}>
-                {c.sha.slice(0, 7)}
+                {commit.sha.slice(0, 7)}
               </span>
               <span
                 style={{
@@ -132,34 +133,34 @@ export function RunHistory({
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
                 }}
-                title={c.message}
+                title={commit.message}
               >
-                {c.message.split("\n")[0]}
+                {commit.message.split("\n")[0]}
               </span>
-              <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>{c.author}</span>
-              {c.committed_at && (
+              <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>{commit.author}</span>
+              {commit.committed_at && (
                 <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>
-                  {new Date(c.committed_at).toLocaleTimeString()}
+                  {new Date(commit.committed_at).toLocaleTimeString()}
                 </span>
               )}
             </div>
           );
         }
 
-        const r = item.run;
-        const o = outcomeOf(r);
-        const settled = r.status === "done";
+        const run = item.run;
+        const outcome = outcomeOf(run);
+        const settled = run.status === "done";
         return (
-          <div key={`run:${r.run_id}`} style={rowStyle}>
-            <Badge color={o.color} bg={o.bg} icon={o.icon}>
-              {t(`runStatus.${o.key}`)}
+          <div key={`run:${run.run_id}`} style={rowStyle}>
+            <Badge color={outcome.color} bg={outcome.bg} icon={outcome.icon}>
+              {t(`runStatus.${outcome.key}`)}
             </Badge>
-            {settled && r.score != null && <CircularScore score={r.score} size={30} stroke={3} />}
+            {settled && run.score != null && <CircularScore score={run.score} size={30} stroke={3} />}
             <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>
                 <button
                   type="button"
-                  onClick={() => onGoToReview?.(r.run_id)}
+                  onClick={() => onGoToReview?.(run.run_id)}
                   title={t("timeline.goToReview")}
                   style={{
                     background: "none",
@@ -174,45 +175,46 @@ export function RunHistory({
                     textUnderlineOffset: 3,
                   }}
                 >
-                  {r.agent_name ?? "Agent"}
+                  {run.agent_name ?? "Agent"}
                 </button>{" "}
                 <span className="mono" style={{ fontSize: 12, fontWeight: 400, color: "var(--text-muted)" }}>
-                  {r.provider}/{r.model}
+                  {run.provider}/{run.model}
                 </span>
               </div>
-              {r.status === "failed" && r.error && (
+              {run.status === "failed" && run.error && (
                 <div
                   style={{ fontSize: 12, color: "var(--crit)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                  title={r.error}
+                  title={run.error}
                 >
-                  {r.error}
+                  {run.error}
                 </div>
               )}
               {settled && (
                 <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  {t("runStatus.findings", { count: r.findings_count ?? 0 })}
-                  {(r.blockers ?? 0) > 0 ? t("runStatus.blockers", { count: r.blockers ?? 0 }) : ""}
+                  {t("runStatus.findings", { count: run.findings_count ?? 0 })}
+                  {(run.blockers ?? 0) > 0 ? t("runStatus.blockers", { count: run.blockers ?? 0 }) : ""}
                 </div>
               )}
             </div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>
-              {r.ran_at && <span>{new Date(r.ran_at).toLocaleTimeString()}</span>}
+              {run.ran_at && <span>{new Date(run.ran_at).toLocaleTimeString()}</span>}
+              {settled && <RunCostBadge variant="detailed" costUsd={run.cost_usd} tokensIn={run.tokens_in} tokensOut={run.tokens_out} />}
             </div>
             <button
               type="button"
               title={t("timeline.openTrace")}
               aria-label={t("timeline.openTrace")}
-              onClick={() => onOpenTrace(r.run_id)}
+              onClick={() => onOpenTrace(run.run_id)}
               style={iconBtnStyle}
             >
               <Icon.FileText size={13} />
             </button>
-            {onDelete && r.status !== "running" && (
+            {onDelete && run.status !== "running" && (
               <span
                 role="button"
                 aria-label={t("timeline.deleteRun")}
                 title={t("timeline.deleteRun")}
-                onClick={() => onDelete(r.run_id)}
+                onClick={() => onDelete(run.run_id)}
                 style={{ display: "inline-flex", padding: 3, borderRadius: 5, color: "var(--text-muted)", flexShrink: 0, cursor: "pointer" }}
               >
                 <Icon.Trash size={13} />

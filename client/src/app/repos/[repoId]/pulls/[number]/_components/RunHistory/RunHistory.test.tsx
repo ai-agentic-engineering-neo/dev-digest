@@ -13,7 +13,7 @@ import { RunHistory } from "./RunHistory";
 
 afterEach(cleanup);
 
-function run(o: Partial<RunSummary>): RunSummary {
+function run(overrides: Partial<RunSummary>): RunSummary {
   return {
     run_id: "run-1",
     agent_id: "a1",
@@ -25,12 +25,13 @@ function run(o: Partial<RunSummary>): RunSummary {
     duration_ms: 1000,
     tokens_in: 100,
     tokens_out: 50,
+    cost_usd: null,
     findings_count: 0,
     grounding: "0/0 passed",
     ran_at: "2026-06-11T18:44:34.000Z",
     score: null,
     blockers: null,
-    ...o,
+    ...overrides,
   };
 }
 
@@ -66,6 +67,21 @@ describe("RunHistory — outcome badge", () => {
   it("a failed run reads 'error'", () => {
     renderRuns([run({ status: "failed", error: "boom", score: null, blockers: null })]);
     expect(screen.getByText("error")).toBeInTheDocument();
+  });
+
+  it("a done run shows its cost and token flow", () => {
+    renderRuns([run({ status: "done", cost_usd: 0.0013, tokens_in: 8234, tokens_out: 1290, score: 80 })]);
+    expect(screen.getByTestId("run-cost-badge").textContent).toBe("$0.0013 • 8.2K→1.3K");
+  });
+
+  it("a done run without cost data shows a dash, not $0.00", () => {
+    renderRuns([run({ status: "done", cost_usd: null, score: 80 })]);
+    expect(screen.getByTestId("run-cost-badge").textContent).toBe("— • 100→50");
+  });
+
+  it("a failed run shows no cost badge", () => {
+    renderRuns([run({ status: "failed", error: "429 quota", cost_usd: null, score: null })]);
+    expect(screen.queryByTestId("run-cost-badge")).not.toBeInTheDocument();
   });
 
   it("a running run reads 'running'", () => {

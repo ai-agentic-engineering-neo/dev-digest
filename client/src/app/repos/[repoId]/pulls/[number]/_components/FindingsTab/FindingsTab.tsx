@@ -68,7 +68,7 @@ export function FindingsTab({
   // scroll even when the same run is clicked twice.
   const [target, setTarget] = React.useState<{ runId: string; n: number } | null>(null);
   const handleGoToReview = useCallback((runId: string) => {
-    setTarget((p) => ({ runId, n: (p?.n ?? 0) + 1 }));
+    setTarget((previous) => ({ runId, n: (previous?.n ?? 0) + 1 }));
   }, []);
 
   return (
@@ -154,16 +154,17 @@ export function FindingsTab({
         )
       ) : (
         prId &&
-        runs.map((review, i) => (
+        runs.map((review, index) => (
           <ReviewRunAccordion
             key={review.id}
             review={review}
             prId={prId}
-            defaultOpen={i === 0}
+            defaultOpen={index === 0}
             repoFullName={repoFullName}
             headSha={headSha}
             targetRunId={target?.runId ?? null}
             targetNonce={target?.n ?? 0}
+            run={prRuns?.find((prRun) => prRun.run_id === review.run_id) ?? null}
           />
         ))
       )}

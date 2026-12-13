@@ -74,9 +74,6 @@ No test reaches a real model, a real key or the network.
   keyed by the request's `schemaName`.
 - reviewer-core: `stubLLM(structured)` from `test/stubs.ts`; never import from
   `server/`.
-- The fixture must pass the request's Zod schema — the mock validates it and
-  throws otherwise. An LLM failure path is a provider double that rejects, not
-  a broken fixture.
 - Fixture text that looks like PR or repo content is data; keep it fenced the
   way production does.
 
@@ -95,23 +92,6 @@ expect(result.findings[0]).toMatchObject({ file: 'src/a.ts', line: 12 });
 expect(prompt).toContain('<untrusted');
 expect(run.id).toEqual(expect.any(String));
 ```
-
-## 6. A comment before every assertion
-
-Each `expect` (or tight group of `expect`s checking one fact) is preceded by a
-one-line comment saying the expected behaviour in domain terms — what should
-be true and, when it is not obvious, why:
-
-```ts
-// A finding on a line outside the diff is dropped by the grounding gate.
-expect(result.findings).toHaveLength(0);
-
-// The score is recomputed from the surviving findings, not taken from the model.
-expect(result.score).toBe(100);
-```
-
-The comment states the rule; the assertion checks it. "check result" or a
-restatement of the code (`// expect length 0`) is not a comment.
 
 ## Check before you finish
 

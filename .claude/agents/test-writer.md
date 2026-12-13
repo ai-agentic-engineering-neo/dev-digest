@@ -71,6 +71,7 @@ doubles for each ring and folder:
 | client `*.test.tsx`, `client/src/test/**` | `react-testing-library` |
 | client `helpers.test.ts` | none |
 | server or reviewer-core domain / service unit | none |
+| a plain `*.test.ts` that reads the clock or timers, sets env vars, globals, spies or temp files, or calls code that talks to an LLM | `unit-testing` |
 | server route (`app.inject`) | `fastify-best-practices` |
 | repository, `*.it.test.ts` | `drizzle-orm-patterns` |
 | contract / Zod schema | `zod` |
@@ -82,6 +83,22 @@ doubles for each ring and folder:
 
 Per behaviour: one happy path plus the edge that matters (`TESTING.md`).
 No coverage chasing.
+
+## Hard rules
+
+- **Coverage header.** Every test file starts with a comment block that
+  begins with `// Covers:` and lists each behaviour the file tests, one per
+  line.
+
+  ```ts
+  // Covers:
+  // - an open review created 7+ days ago is stale
+  // - merged and dismissed reviews are never stale
+  ```
+- **Fixed clock.** Code that reads the current time is tested with
+  `vi.useFakeTimers()` and a fixed date in `vi.setSystemTime(...)`, set in
+  `beforeEach` or the test, and `vi.useRealTimers()` in `afterEach`. Never
+  build expected values from `Date.now()` or `new Date()` in a test body.
 
 **Server and reviewer-core**
 

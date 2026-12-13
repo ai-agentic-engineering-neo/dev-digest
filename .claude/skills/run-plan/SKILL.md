@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: Use when executing an approved Development Plan from docs/plans/ in the main session - "build the plan", "implement docs/plans/x.md", "run the plan", /run-plan <path> - to drive the project subagents in a fixed order (test-writer tdd, implementer per package lane, plan-verifier, fixes, reviewers, doc-writer, final plan-verifier matrix, workflow-retro) with cheap hand-offs. Runs only a plan whose header says Status: approved. Not for writing a spec or a plan, and not for a change that has no plan file.
+description: 'Use when executing an approved Development Plan from docs/plans/ in the main session - "build the plan", "implement docs/plans/x.md", "run the plan", /run-plan <path> - to drive the project subagents in a fixed order (test-writer tdd, implementer per package lane, plan-verifier, fixes, reviewers, doc-writer, final plan-verifier matrix, workflow-retro) with cheap hand-offs. Runs only a plan whose header says Status: approved. Not for writing a spec or a plan, and not for a change that has no plan file.'
 ---
 
 # Run a plan

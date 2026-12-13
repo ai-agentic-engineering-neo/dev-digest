@@ -27,7 +27,11 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
+  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context · evals)"]
+  EVALS["/evals<br/>Eval Dashboard"] --> AGENTEVAL["/evals/:agentId<br/>history, trend, compare"]
+  EVALS -->|"GET /evals/dashboard<br/>POST /eval-runs/run-all"| API
+  AGENTEVAL -->|"GET /evals/agents/:id?days= · /eval-runs/:id<br/>POST /agents/:id/eval-runs · /agents/:id/versions/:n/promote"| API
+  AGENT -->|"/agents/:id/eval-cases · /eval-cases/:id(/run) · /agents/:id/eval-runs"| API
   SKILLS["/skills"] --> SKILL["/skills/:id<br/>config · preview · versions · context"]
   CTX["/repos/:repoId/context<br/>project documents (?path=)"]
   SETTINGS["/settings/:section<br/>API keys · models"]
@@ -102,6 +106,32 @@ shows "Used by N agents" from `used_by` and expands to links to
 `helpers.ts`; `filterDocs`, `fileName` and `dirName` are shared with
 `ContextDocsPanel` in `src/lib/context-docs.ts`. The listing waits for the repo
 list, and a 404 on the file request shows "Document not found".
+
+**Evals (M6).** All data hooks are in `src/lib/hooks/evals.ts`; a run that is
+`running` is re-read every 2 s (`EVAL_POLL_MS`) and the views that show its
+numbers refresh when it ends. Mutations show their errors inline.
+
+- `/evals` (`src/app/evals/`, sidebar item "Eval Dashboard") lists every agent
+  that has cases with its latest suite run and a recall sparkline, the newest
+  runs, and "Run all agents", which reports the agents it skipped and why.
+- `/evals/:agentId` (`src/app/evals/[agentId]/`) shows the agent's metric
+  cards with deltas, a regression alert, a trend chart, "Run eval" and the runs
+  table. The range (7, 30 or 90 days) lives in `?days=`.
+- The runs table and the compare modal are `src/components/eval-runs/`. Compare
+  shows two finished runs: metric changes, cases whose result flipped, and a
+  line diff of the two system prompts (`src/lib/line-diff.ts`). Promote makes
+  the newer run's agent version active through `usePromoteAgentVersion`; it is
+  offered only when that version is not already active and the run is not a
+  `sensitivity` run (`canPromote`).
+- The agent editor's Evals tab (`?tab=evals`, `EvalsTab`) lists the agent's
+  cases, runs the suite or one case, and edits cases with the shared
+  `src/components/eval-case-editor/`.
+- On the PR page, `FindingCard` has "Turn into eval case". It is enabled for an
+  accepted or dismissed finding, opens the editor on the draft from
+  `POST /findings/:id/eval-case-draft` (nothing is saved until you confirm), and
+  links to the owning agent's Evals tab when the finding already is a case.
+- Number formatting (`formatRate`, `formatDeltaPoints`, `formatCost`) is in
+  `src/lib/eval-metrics.ts`. Case diffs and prompts render as plain text.
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated

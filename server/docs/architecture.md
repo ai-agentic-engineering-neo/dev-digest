@@ -242,6 +242,95 @@ flowchart LR
 - **Staleness.** `isStaleBrief` compares the stored `head_sha` with the PR's
   current head; `GET` computes it, nothing invalidates the row.
 
+## Eval pipeline (M6)
+
+`src/modules/eval/` owns `eval_cases`, `eval_runs` and `eval_run_results`. It
+re-runs one agent over a frozen set of cases and scores the answers in code. The
+routes and error codes are in the [server README](../README.md#eval-pipeline-m6).
+The scoring decision is recorded in
+[ADR 0003](../../docs/decisions/0003-eval-scoring-in-code.md).
+
+```mermaid
+flowchart LR
+  ROUTES["eval/routes.ts"] --> SVC["eval/service.ts<br/>EvalService"]
+  SVC --> DOM["eval/domain.ts<br/>validateCase, scoreCase,<br/>aggregateMetrics, regressionAlert"]
+  SVC -->|"EvalCaseStore, EvalRunStore"| REPO["eval/repository.ts<br/>EvalRepository"]
+  SVC -->|"FindingSource"| RR["container.reviewRepo<br/>findingForEvalDraft"]
+  SVC -->|"EvalPulls"| PS["container.pullStore"]
+  SVC -->|"EvalAgents"| AR["container.agentsRepo"]
+  SVC -->|"EvalSkills"| SK["container.skillsService<br/>effectiveSkills"]
+  SVC -->|"LlmResolver"| LLM["container.llm"]
+  SVC -->|"DiffParser"| PD["container.parseDiff"]
+  SVC -->|"reviewPullRequest"| CORE["reviewer-core"]
+  REPO --> TBL[("eval_cases, eval_runs,<br/>eval_run_results")]
+```
+
+One suite run:
+
+```mermaid
+sequenceDiagram
+  participant UI as client
+  participant R as eval/routes.ts
+  participant S as EvalService
+  participant DB as EvalRepository
+  participant C as reviewer-core
+  UI->>R: POST /agents/:id/eval-runs
+  R->>S: startSuiteRun
+  S->>S: checks, resolve LLM, snapshot config and skills
+  S->>DB: startRun (run + one pending result per frozen case)
+  S-->>UI: 202 run (status running)
+  loop each frozen case, in order
+    S->>C: reviewPullRequest (case diff, fixed task line)
+    C-->>S: grounded findings, dropped, cost
+    S->>DB: saveCaseResult (pass / fail / error)
+  end
+  S->>DB: finishRun (metrics, cost, duration)
+  UI->>R: GET /eval-runs/:id (polled while running)
+```
+
+- **Frozen snapshot.** `startRun` writes the run, its config snapshot (provider,
+  model, system prompt, strategy, effective skills) and one `eval_run_results`
+  row per case, each holding a copy of the case. Editing or deleting a case
+  later does not change a finished run; `eval_run_results.case_id` and
+  `eval_runs.agent_id` have no foreign key for the same reason.
+- **Engine reuse.** Each case goes through `reviewPullRequest`, so the grounding
+  gate applies unchanged. The prompt gets the case diff, the case's PR title
+  and body, the agent's skills and a fixed task line. It gets no repo map,
+  callers, specs, intent or memory. Case name, notes and expectations never
+  enter a prompt. An eval run writes no `agent_runs`, `reviews` or `findings`.
+- **One run per agent.** `eval_runs_one_running_per_agent` is a partial unique
+  index on `agent_id` where `status = 'running'`; losing the race answers 409
+  `eval_run_in_progress`. A run executes in the background, one case at a time;
+  no transaction spans a model call. A case that throws is stored as `error`;
+  a run where every case errors ends `failed` with `all_cases_failed`.
+- **Scoring rule** (`domain.ts`). A prediction is a finding that survived the
+  grounding gate. It overlaps an expectation when the file path is equal and
+  the line ranges intersect (`end_line` defaults to `start_line`). For a
+  `must_find` case, each overlapping prediction is a true positive and the case
+  passes when every expectation is overlapped. For a `must_not_flag` case, each
+  overlapping prediction is a false positive and the case passes when there is
+  none. Other predictions are `unlabeled`. Run metrics, over the scored cases
+  only: `recall` = matched `must_find` expectations / all of them; `precision` =
+  TP / (TP + FP); `grounding_pass_rate` = predictions / (predictions + dropped);
+  `invalid_citations` = dropped findings. A metric with a zero denominator is
+  `null`.
+- **Scoring limitations.** Severity, category and title are stored but never
+  affect a match, so a different issue on an overlapping line counts as found.
+  A nearby non-overlapping line counts as missed, and a wide range can match
+  many expectations. Unlabeled predictions do not lower precision, so it is
+  precision on labelled lines, not overall noise. Paths match exactly, so a
+  renamed file never matches. One sample per case: model nondeterminism can
+  move a metric between two runs of an unchanged config.
+- **Trend and alert.** Deltas, trend, the dashboard's latest run and the
+  regression alert read `suite` runs only. The alert names the metric that
+  dropped most when a drop reaches 1 point (`ALERT_DROP_POINTS`); ties go
+  recall, then precision, then grounding.
+- **Dataset version.** A 32-bit FNV-1a hash of the sorted `id:version` lines of
+  the frozen cases, so two runs on the same cases show the same value.
+- **Promote** lives in `agents/service.ts` (`promote`), not here. It writes the
+  recorded version's config as a new version, relinks its skills and context
+  documents, and drops skills and repositories that no longer exist.
+
 ## Adding a milestone module
 
 Create `src/modules/<name>/` as a Fastify plugin, register it in

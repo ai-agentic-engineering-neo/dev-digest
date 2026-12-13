@@ -81,8 +81,11 @@ flowchart TB
     brief["brief<br/>/pulls/:id/brief"]
   end
   subgraph Agents["Agents"]
-    agents["agents<br/>/agents · /agents/:id · /agents/:id/skills · /agents/:id/context"]
+    agents["agents<br/>/agents · /agents/:id · /agents/:id/skills · /agents/:id/context · /agents/:id/versions/:n/promote"]
     skills["skills<br/>/skills · /skills/:id/versions · /skills/import · /skills/:id/context"]
+  end
+  subgraph Evals["Evals"]
+    evalMod["eval<br/>/agents/:id/eval-cases · /eval-cases/:id · /agents/:id/eval-runs · /eval-runs/:id · /evals/*"]
   end
   subgraph Context["Project context"]
     projectContext["project-context<br/>/repos/:id/context · /repos/:id/context/file"]
@@ -318,6 +321,64 @@ Models.
 The routes have no per-route rate limit; only the global one applies.
 `pnpm db:seed` stores a brief for demo PR #483 (`seedDemoBrief`, never
 overwrites an existing one) so the Overview shows it with no model call.
+
+## Eval pipeline (M6)
+
+`src/modules/eval/` turns triaged findings or pasted diffs into eval cases and
+re-runs an agent over them. Metrics are computed in code, with no model call.
+How a run works and why is in [architecture](docs/architecture.md#eval-pipeline-m6);
+the contracts are in `src/vendor/shared/contracts/eval.ts`. The run-starting
+`POST`s take no body.
+
+| Method | Path | Does |
+|--------|------|------|
+| `POST` | `/findings/:id/eval-case-draft` | Unsaved case for an accepted (`must_find`, `active`) or dismissed (`must_not_flag`, `draft`) finding. Writes nothing |
+| `GET` | `/agents/:id/eval-cases` | The agent's cases, each with its last result |
+| `POST` | `/agents/:id/eval-cases` | Create a case (201). A case from a dismissed finding is always saved as `draft` |
+| `PATCH` | `/eval-cases/:id` | Edit a case; `version` goes up by one |
+| `DELETE` | `/eval-cases/:id` | Delete a case; run history keeps its snapshot |
+| `POST` | `/eval-cases/:id/run` | Run one case, a draft included (202) |
+| `POST` | `/agents/:id/eval-runs` | Run the agent's active cases (202) |
+| `GET` | `/agents/:id/eval-runs` | Run history, newest first (at most 50) |
+| `POST` | `/eval-runs/run-all` | A suite run per enabled agent; `skipped` lists agents that could not start, with a reason (202) |
+| `GET` | `/eval-runs/:id` | One run with its config snapshot and per-case results |
+| `GET` | `/evals/agents/:id?days=7\|30\|90` | Latest and previous suite run, deltas, trend, runs, regression alert (default 30 days) |
+| `GET` | `/evals/dashboard` | Every agent that has cases: latest suite run and a recall sparkline, plus the 20 newest runs |
+| `POST` | `/agents/:id/versions/:version/promote` | Restore a recorded agent version as a new version (`agents` module) |
+
+| Status | Code | When |
+|--------|------|------|
+| 404 | `not_found` | Unknown agent, case, finding, run or version, or one outside the workspace |
+| 409 | `finding_not_triaged` · `finding_has_no_agent` · `diff_unavailable` | Draft from a finding that is not accepted or dismissed, whose review has no agent, or whose file patch is not stored |
+| 409 | `eval_case_exists` | The finding is already a case; `details` has `case_id` and `owner_id` |
+| 409 | `eval_run_in_progress` · `no_eval_cases` · `too_many_eval_cases` | Starting a run: one is already running for the agent, no active case, or more than 50 |
+| 409 | `not_configured` | No API key for the agent's provider; no run row is stored |
+| 409 | `version_already_active` | Promote of the version the agent already has |
+| 422 | `invalid_diff` · `case_diff_too_large` · `expectation_not_in_diff` | Saving a case: no file with a hunk, over 100,000 characters, or an expectation off the diff's new-side lines |
+| 422 | `validation_error` | Body, params or query fail the Zod schema |
+
+Limits are in `src/modules/eval/constants.ts`. A single-case run skips the
+`no_eval_cases` and `too_many_eval_cases` checks.
+
+**Scripts** (`package.json`):
+
+- `pnpm verify:l06` runs the eval test files only (unit and `*.it.test.ts`). It
+  needs no key and no network; the integration files skip without Docker.
+- `pnpm eval:sensitivity` (`src/eval-sensitivity.ts`) runs the seeded Security
+  Reviewer's active cases three times on a real OpenRouter model (the agent's
+  prompt, the prompt plus a stricter suffix, and a prompt that forbids all
+  findings), prints the metrics, and exits 1 unless the changed run differs
+  from the baseline and the bad run's recall is below it. It spends real
+  tokens and is in no test or CI job. Without an OpenRouter key it prints a
+  hint and exits 1 before any call. Its runs have scope `sensitivity`, so they
+  stay out of trends and the dashboard.
+- `pnpm db:seed` also stores eight curated cases for the Security Reviewer
+  (five `must_find`, three `must_not_flag`), each inserted once by name
+  (`src/db/seed-evals.ts`).
+
+On boot, `src/server.ts` marks any eval run left `running` as `failed` with
+error `interrupted`. `buildApp` does not, so tests that build the app never
+query the database.
 
 ## Testing
 

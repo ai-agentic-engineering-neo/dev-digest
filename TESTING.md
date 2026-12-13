@@ -76,6 +76,7 @@ cd mcp-server    && npm test           # + npm run typecheck
 cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'   # unit, no Docker
 cd server && pnpm exec vitest run .it.test                      # integration, needs Docker
 cd server && pnpm test                                          # both
+cd server && pnpm verify:l06                                    # eval pipeline files only; no key, no network
 
 # browser e2e (needs the full stack + agent-browser CLI)
 ./scripts/dev.sh

@@ -13,7 +13,10 @@ on:
     paths:
       - '.claude/**'
       - 'CLAUDE.md'
+      # CLAUDE.md is a symlink to AGENTS.md: edits to the root rules land in AGENTS.md.
+      - 'AGENTS.md'
       - 'evals/**'
+      - '.github/workflows/evals.yml'
   workflow_dispatch:
 
 permissions:
@@ -51,7 +54,7 @@ jobs:
             CHANGED_FILES="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
           else
             # Manual run: every skill, agent and eval counts as changed.
-            CHANGED_FILES="$(git ls-files .claude CLAUDE.md evals)"
+            CHANGED_FILES="$(git ls-files .claude CLAUDE.md AGENTS.md evals)"
           fi
           export CHANGED_FILES
           node evals/scripts/ci-detect.mjs

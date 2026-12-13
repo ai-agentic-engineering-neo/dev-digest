@@ -1,4 +1,4 @@
-import type { Agent, CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
+import type { Agent, AgentVersionConfig, CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
 import { BadRequestError } from '../../platform/errors.js';
 
 /**
@@ -81,4 +81,11 @@ export function upsertLink(
   const pos = order ?? (at >= 0 ? at : rest.length);
   const clamped = Math.max(0, Math.min(pos, rest.length));
   return [...rest.slice(0, clamped), link, ...rest.slice(clamped)];
+}
+
+/** The ordered links a recorded config had: `skill_links`, else its `skills` all enabled. */
+export function linksFromSnapshot(config: AgentVersionConfig): LinkSpec[] {
+  return config.skill_links
+    ? config.skill_links.map((l) => ({ skillId: l.skill_id, enabled: l.enabled }))
+    : config.skills.map((skillId) => ({ skillId, enabled: true }));
 }

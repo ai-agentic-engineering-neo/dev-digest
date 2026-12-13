@@ -280,6 +280,48 @@ export class AgentsRepository implements AgentStore, AgentContextStore {
     });
   }
 
+  /** See `AgentStore.promote`. */
+  async promote(
+    agentId: string,
+    config: AgentVersionConfig,
+    links: LinkSpec[],
+    contextDocs: { repo_id: string; paths: string[] }[] | null,
+  ): Promise<Agent | undefined> {
+    return this.db.transaction(async (tx) => {
+      // The update takes the row lock first, like the other link changes.
+      const [row] = await tx
+        .update(t.agents)
+        .set({
+          provider: config.provider,
+          model: config.model,
+          systemPrompt: config.system_prompt,
+          outputSchema: (config.output_schema as object | null | undefined) ?? null,
+          strategy: config.strategy,
+          ciFailOn: config.ci_fail_on,
+          repoIntel: config.repo_intel,
+          version: sql`${t.agents.version} + 1`,
+        })
+        .where(eq(t.agents.id, agentId))
+        .returning();
+      if (!row) return undefined;
+      await tx.delete(t.agentSkills).where(eq(t.agentSkills.agentId, agentId));
+      if (links.length > 0) {
+        await tx
+          .insert(t.agentSkills)
+          .values(links.map((l, i) => ({ agentId, skillId: l.skillId, enabled: l.enabled, order: i })));
+      }
+      if (contextDocs !== null) {
+        await tx.delete(t.agentContextDocs).where(eq(t.agentContextDocs.agentId, agentId));
+        const rows = contextDocs.flatMap((d) =>
+          d.paths.map((path, order) => ({ agentId, repoId: d.repo_id, path, order })),
+        );
+        if (rows.length > 0) await tx.insert(t.agentContextDocs).values(rows);
+      }
+      await this.snapshotVersion(tx, row);
+      return toAgent(row, await this.enabledLinkCount(tx, row.id));
+    });
+  }
+
   // ---- agent_context_docs (M5): paths only, never text --------------------
 
   async contextPaths(agentId: string, repoId: string): Promise<string[]> {

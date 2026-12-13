@@ -46,6 +46,14 @@ async function main() {
     app.log.warn({ err: (err as Error).message }, 'stale-run reaping failed (non-fatal)');
   }
 
+  // Eval runs live in this process too: one left 'running' will never finish.
+  try {
+    const reaped = await app.container.evalService.reapInterrupted();
+    if (reaped > 0) app.log.info({ reaped }, 'failed interrupted eval runs on boot');
+  } catch (err) {
+    app.log.warn({ err: (err as Error).message }, 'eval run reaping failed (non-fatal)');
+  }
+
   // Same reasoning for background jobs: the queue is in memory, so a job left
   // 'queued'/'running' by the previous process will never run.
   try {

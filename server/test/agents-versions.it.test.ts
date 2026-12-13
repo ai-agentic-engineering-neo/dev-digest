@@ -170,6 +170,7 @@ d('GET /agents/:id/versions', () => {
       context: repo,
       contextListing: async () => new Set(),
       inherited: async () => [],
+      repoIds: async () => [],
     });
     const [defaultWsRow] = await db
       .select({ id: t.workspaces.id })

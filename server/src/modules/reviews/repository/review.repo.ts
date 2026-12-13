@@ -158,6 +158,20 @@ export async function findingWorkspace(db: Db, findingId: string): Promise<strin
   return row?.workspaceId;
 }
 
+/** A finding with the agent and pull request of its review, scoped to the workspace (eval drafts). */
+export async function findingForEvalDraft(
+  db: Db,
+  workspaceId: string,
+  findingId: string,
+): Promise<{ finding: FindingRecord; agentId: string | null; prId: string } | undefined> {
+  const [row] = await db
+    .select({ finding: t.findings, agentId: t.reviews.agentId, prId: t.reviews.prId })
+    .from(t.findings)
+    .innerJoin(t.reviews, eq(t.reviews.id, t.findings.reviewId))
+    .where(and(eq(t.findings.id, findingId), eq(t.reviews.workspaceId, workspaceId)));
+  return row && { finding: toFinding(row.finding), agentId: row.agentId, prId: row.prId };
+}
+
 export async function setFindingAccepted(
   db: Db,
   findingId: string,

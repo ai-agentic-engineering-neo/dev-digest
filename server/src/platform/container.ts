@@ -39,6 +39,9 @@ import { IntentService } from '../modules/intent/service.js';
 import { BlastService } from '../modules/blast/service.js';
 import { BriefService } from '../modules/brief/service.js';
 import { BriefRepository } from '../modules/brief/repository.js';
+import { EvalService } from '../modules/eval/service.js';
+import { EvalRepository } from '../modules/eval/repository.js';
+import type { Logger as EvalLogger } from '../modules/eval/ports.js';
 import { MAX_DOC_BYTES } from '../modules/intent/constants.js';
 import { SettingsRepository } from '../modules/settings/repository.js';
 import { resolveFeatureModel } from '../modules/settings/feature-models.js';
@@ -111,6 +114,9 @@ export class Container {
   private _intentStore?: IntentRepository;
   private _blastService?: BlastService;
   private _briefService?: BriefService;
+  private _evalService?: EvalService;
+  /** Late-bound like the job logger: the container is built before the app logger exists. */
+  private evalLogger?: EvalLogger;
   private _repoIntelService?: RepoIntelService;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -241,6 +247,34 @@ export class Container {
       repos: this.repoStore,
       github: () => this.github(),
     }));
+  }
+
+  setEvalLogger(log: EvalLogger): void {
+    this.evalLogger = log;
+  }
+
+  /** Eval pipeline (M6): cases, frozen-snapshot runs, scoring in code. */
+  get evalService(): EvalService {
+    if (!this._evalService) {
+      const repo = new EvalRepository(this.db);
+      this._evalService = new EvalService({
+        cases: repo,
+        runs: repo,
+        findings: this.reviewRepo,
+        pulls: this.pullStore,
+        agents: this.agentsRepo,
+        skills: this.skillsService,
+        llm: (provider) => this.llm(provider),
+        parseDiff: this.parseDiff,
+        clock: () => new Date(),
+        logger: {
+          info: (obj, msg) => this.evalLogger?.info(obj, msg),
+          warn: (obj, msg) => this.evalLogger?.warn(obj, msg),
+          error: (obj, msg) => this.evalLogger?.error(obj, msg),
+        },
+      });
+    }
+    return this._evalService;
   }
 
   /**

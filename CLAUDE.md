@@ -6,9 +6,9 @@
 
 ## Before answering
 
-- Search the relevant package's `docs/`, `specs/` and `INSIGHTS.md` FIRST (if present) — they're curated and may already answer it.
+- Identify the topic, then read its doc from "Use when" below and the relevant package's `docs/`, `specs/` and `INSIGHTS.md` FIRST (if present) — they're curated and may already answer it.
 - Then read code.
-- When you hit a non-obvious pitfall, propose an `INSIGHTS.md` entry; create it only once approved.
+- Record non-obvious findings as you go, and at the end of a meaningful task run the `engineering-insights` skill (append-only, no duplicates). Do not skip the wrap-up.
 
 ## Commands
 

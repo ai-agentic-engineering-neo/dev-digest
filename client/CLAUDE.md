@@ -3,6 +3,7 @@
 - Next.js 15 (App Router) + React 19 studio UI.
 - Server state via TanStack Query 5.
 - Styling: Tailwind 4. i18n: next-intl.
+- Read `./INSIGHTS.md` before working here.
 
 ## Commands
 

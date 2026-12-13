@@ -3,6 +3,7 @@
 - Fastify 5 API + Drizzle ORM over Postgres 16 (pgvector).
 - Hosts the repo-intel indexer (`src/modules/repo-intel/`).
 - Runs reviews by calling `reviewer-core`.
+- Read `./INSIGHTS.md` before working here.
 
 ## Commands
 

@@ -3,6 +3,7 @@
 - Pure review engine: diff → `assemblePrompt` → injected `LLMProvider` → structured output → `reduceReviews` → `groundFindings`.
 - Consumed by `server/` as TypeScript source (path alias).
 - It never emits JS.
+- Read `./INSIGHTS.md` before working here.
 
 ## Commands
 

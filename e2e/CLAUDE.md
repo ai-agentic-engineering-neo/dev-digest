@@ -3,6 +3,7 @@
 - Deterministic browser flows driven by the agent-browser CLI (CDP).
 - No Playwright, no LLM, no keys.
 - `run.ts` executes each `specs/NN-name.flow.json` in order against one browser session.
+- Read `./INSIGHTS.md` before working here.
 
 ## Commands
 

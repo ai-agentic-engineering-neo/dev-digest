@@ -5,10 +5,9 @@
  * and shows the review score ring.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { screen, cleanup } from "@testing-library/react";
+import { renderWithProviders } from "@/test/render";
 import type { RunSummary } from "@devdigest/shared";
-import messages from "@messages/en/prReview.json";
 import { RunHistory } from "./RunHistory";
 
 afterEach(cleanup);
@@ -36,11 +35,7 @@ function run(overrides: Partial<RunSummary>): RunSummary {
 }
 
 function renderRuns(runs: RunSummary[]) {
-  return render(
-    <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
-      <RunHistory runs={runs} onOpenTrace={() => {}} />
-    </NextIntlClientProvider>,
-  );
+  return renderWithProviders(<RunHistory runs={runs} onOpenTrace={() => {}} />);
 }
 
 describe("RunHistory — outcome badge", () => {

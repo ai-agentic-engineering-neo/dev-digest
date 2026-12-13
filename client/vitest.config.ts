@@ -9,7 +9,6 @@ export default defineConfig({
       "@": path.resolve(__dirname, "src"),
       "@devdigest/shared": path.resolve(__dirname, "src/vendor/shared"),
       "@devdigest/ui": path.resolve(__dirname, "src/vendor/ui"),
-      "@messages": path.resolve(__dirname, "messages"),
     },
   },
   test: {

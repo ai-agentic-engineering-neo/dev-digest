@@ -1,22 +1,13 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
-import messages from "@messages/en/prReview.json";
+import { screen, cleanup } from "@testing-library/react";
+import { renderWithProviders } from "@/test/render";
 import { VerdictBanner } from "./VerdictBanner";
 
 afterEach(cleanup);
 
-function renderWithIntl(ui: React.ReactElement) {
-  return render(
-    <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
-      {ui}
-    </NextIntlClientProvider>,
-  );
-}
-
 describe("VerdictBanner (smoke)", () => {
   it("shows verdict label + score + finding/blocker counts", () => {
-    renderWithIntl(
+    renderWithProviders(
       <VerdictBanner
         verdict="request_changes"
         summary="Hardcoded secret introduced."
@@ -32,7 +23,7 @@ describe("VerdictBanner (smoke)", () => {
   });
 
   it("shows the producing run's cost + tokens when a run is given", () => {
-    renderWithIntl(
+    renderWithProviders(
       <VerdictBanner
         verdict="comment"
         summary={null}
@@ -47,7 +38,7 @@ describe("VerdictBanner (smoke)", () => {
   });
 
   it("omits the cost row when no run is linked", () => {
-    renderWithIntl(
+    renderWithProviders(
       <VerdictBanner verdict="approve" summary={null} score={95} findingsCount={0} blockers={0} />,
     );
     expect(screen.queryByTestId("run-cost-badge")).not.toBeInTheDocument();

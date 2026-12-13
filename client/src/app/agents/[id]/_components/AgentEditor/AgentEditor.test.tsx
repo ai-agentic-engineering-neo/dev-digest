@@ -1,8 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { screen, cleanup } from "@testing-library/react";
+import { renderWithProviders } from "@/test/render";
 import type { Agent } from "@devdigest/shared";
-import messages from "@messages/en/agents.json";
 import { ToastProvider } from "../../../../../lib/toast";
 
 // Mock the data hooks so the editor renders without a network/query client.
@@ -30,17 +29,13 @@ const AGENT: Agent = {
   version: 1,
 };
 
-function renderWithIntl(ui: React.ReactElement) {
-  return render(
-    <NextIntlClientProvider locale="en" messages={{ agents: messages }}>
-      <ToastProvider>{ui}</ToastProvider>
-    </NextIntlClientProvider>,
-  );
+function renderWithToast(ui: React.ReactElement) {
+  return renderWithProviders(<ToastProvider>{ui}</ToastProvider>);
 }
 
 describe("A2 Agent Editor (smoke)", () => {
   it("renders the Config tab fields", () => {
-    renderWithIntl(<AgentEditor agent={AGENT} tab="config" onTab={() => {}} />);
+    renderWithToast(<AgentEditor agent={AGENT} tab="config" onTab={() => {}} />);
     expect(screen.getByText("Config")).toBeInTheDocument();
     expect(screen.getByText("Configuration")).toBeInTheDocument();
     expect(screen.getByText("Save agent")).toBeInTheDocument();

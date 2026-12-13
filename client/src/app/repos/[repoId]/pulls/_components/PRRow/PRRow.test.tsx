@@ -3,10 +3,9 @@
  * badge), and a dash — never "$0.00" — when the PR has no cost data.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { screen, cleanup } from "@testing-library/react";
+import { renderWithProviders } from "@/test/render";
 import type { PrMeta } from "@/lib/types";
-import messages from "@messages/en/prReview.json";
 import { PRRow } from "./PRRow";
 
 vi.mock("next/navigation", () => ({
@@ -36,11 +35,7 @@ function pr(overrides: Partial<PrMeta>): PrMeta {
 }
 
 function renderRow(pullRequest: PrMeta) {
-  return render(
-    <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
-      <PRRow pr={pullRequest} repoId="repo-1" />
-    </NextIntlClientProvider>,
-  );
+  return renderWithProviders(<PRRow pr={pullRequest} repoId="repo-1" />);
 }
 
 describe("PRRow cost column", () => {

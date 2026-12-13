@@ -131,9 +131,9 @@ export function FindingCard({
               {t("finding.dismiss")}
             </Button>
             <Button
-              kind="ghost"
+              kind="secondary"
               size="sm"
-              icon="Plus"
+              icon="FlaskConical"
               disabled={!canTurnIntoCase(f) || draft.isPending}
               onClick={() => draft.mutate(f.id)}
             >

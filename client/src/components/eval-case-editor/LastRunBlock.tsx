@@ -10,9 +10,11 @@ import { s } from "./styles";
 export function LastRunBlock({ view, running }: { view: RunView; running: boolean }) {
   const t = useTranslations("eval");
 
+  const tone = running ? "none" : view.status === "pass" || view.status === "fail" ? view.status : "none";
+
   return (
-    <section aria-label={t("caseEditor.lastRun.heading")} style={s.lastRun}>
-      <strong>{t("caseEditor.lastRun.heading")}</strong>
+    <section aria-label={t("caseEditor.lastRun.heading")} style={s.lastRun(tone)}>
+      <strong style={s.lastRunHead(tone)}>{t("caseEditor.lastRun.heading")}</strong>
       {running ? (
         <span>{t("caseEditor.running")}</span>
       ) : (

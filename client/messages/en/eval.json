@@ -23,6 +23,8 @@
   "caseEditor": {
     "newCase": "New eval case",
     "caseTitle": "Eval case · {name}",
+    "subtitle": "Simulate a PR and assert the expected output",
+    "cancel": "Cancel",
     "nameLabel": "Name",
     "kindLabel": "Kind",
     "kind": {
@@ -76,18 +78,19 @@
     "empty": "No eval runs yet.",
     "compare": "Compare",
     "compareHint": "Check two finished runs to compare them",
+    "title": "Recent runs",
+    "selected": "{count} selected",
     "select": "Select v{version} run of {date}",
     "versionValue": "v{version}",
     "columns": {
-      "started": "Started",
-      "status": "Status",
+      "started": "Ran at",
       "model": "Model",
       "version": "Version",
       "dataset": "Cases set",
       "recall": "Recall",
       "precision": "Precision",
-      "grounding": "Grounding",
-      "invalidCitations": "Invalid citations",
+      "grounding": "Citation",
+      "invalidCitations": "Invalid cit.",
       "pass": "Pass",
       "cost": "Cost"
     },
@@ -102,18 +105,17 @@
     }
   },
   "compare": {
-    "title": "Compare eval runs",
+    "title": "Compare runs · v{from} → v{to}",
+    "subtitle": "Old prompt vs new — metric deltas and prompt diff on {model}, cases set {cases}",
+    "invalidSub": "Invalid citations {change} · {verdict}",
+    "legendOld": "v{version} (old)",
+    "legendNew": "v{version} (new)",
     "close": "Close",
-    "older": "Older run",
-    "newer": "Newer run",
-    "model": "Model {model}",
-    "agentVersion": "Agent version v{version}",
-    "datasetVersion": "Cases set {version}",
     "differentDatasets": "Different case sets — metrics are not directly comparable",
     "metrics": {
       "recall": "Recall",
       "precision": "Precision",
-      "grounding": "Grounding",
+      "grounding": "Citation",
       "invalidCitations": "Invalid citations",
       "cost": "Cost"
     },
@@ -124,7 +126,7 @@
       "pass": "pass",
       "fail": "fail"
     },
-    "promptDiff": "System prompt changes",
+    "promptDiff": "System prompt diff",
     "promptSame": "The system prompts are identical",
     "promptFile": "system-prompt",
     "loadError": "Could not load the run details",
@@ -143,7 +145,14 @@
   },
   "evalsTab": {
     "metricsTitle": "Eval metrics",
-    "metricsSubtitle": "From the latest suite run of this agent",
+    "tiles": {
+      "recall": "Recall",
+      "precision": "Precision",
+      "citation": "Citation accuracy",
+      "traces": "Traces passed"
+    },
+    "invalidCitations": "{count} invalid citations",
+    "passing": "{passed} / {total} passing",
     "viewDashboard": "View full dashboard",
     "casesHeading": "Eval cases",
     "newCase": "New eval case",
@@ -154,7 +163,7 @@
     "draft": "Draft",
     "neverRun": "never run",
     "result": "expected {expected, plural, one {# finding} other {# findings}}, got {got}",
-    "assertNot": "assert not flagged",
+    "assertNot": "must not flag",
     "expects": "{label}",
     "confirmCase": "Confirm {name}",
     "runCase": "Run {name}",
@@ -180,6 +189,16 @@
     "running": "Running…",
     "loadError": "Could not load this agent's evals",
     "trendTitle": "Metric trend",
+    "metrics": {
+      "recall": "Recall",
+      "precision": "Precision",
+      "grounding": "Citation accuracy"
+    },
+    "legend": {
+      "recall": "Recall",
+      "precision": "Precision",
+      "grounding": "Citation"
+    },
     "trendEmpty": "Run the eval twice to see a trend",
     "trendLine": "{metric}: {first} at the first run, {last} at the latest",
     "noCases": "No eval cases yet.",
@@ -187,6 +206,7 @@
   },
   "dashboard": {
     "title": "Eval Dashboard",
+    "subtitle": "Regression harness across all reviewer agents · pick an agent to see its runs",
     "runAll": "Run all agents",
     "running": "Running…",
     "loadError": "Could not load the eval dashboard",
@@ -195,12 +215,14 @@
     "emptyTitle": "No eval cases yet",
     "emptyBody": "Turn a finding into one: accept or dismiss it on a pull request, then use Turn into eval case.",
     "agentsTitle": "Agents",
-    "recentTitle": "Recent runs",
-    "neverRun": "never run",
-    "lastRun": "v{version} · {date} · {passed}/{scored} pass",
-    "recall": "Recall {value}",
-    "precision": "Precision {value}",
-    "grounding": "Grounding {value}",
+    "recentTitle": "Recent eval runs · all agents",
+    "neverRun": "No suite run yet",
+    "lastRun": "Last run v{version} · {date} · {passed}/{scored} pass",
+    "metrics": {
+      "recall": "Recall",
+      "precision": "Prec",
+      "grounding": "Cite"
+    },
     "skippedTitle": "Skipped agents",
     "skippedLine": "{name}: {reason}",
     "skip": {
@@ -209,16 +231,6 @@
       "notConfigured": "the model is not configured",
       "tooManyCases": "too many eval cases",
       "unknown": "skipped"
-    },
-    "columns": {
-      "agent": "Agent",
-      "date": "Date",
-      "version": "Version",
-      "status": "Status",
-      "recall": "Recall",
-      "precision": "Precision",
-      "grounding": "Grounding",
-      "pass": "Pass"
     }
   }
 }

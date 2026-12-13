@@ -1,4 +1,4 @@
-/* EvalCaseEditor — create or edit one eval case in a drawer: name, kind, the
+/* EvalCaseEditor — create or edit one eval case in a two-column modal: name, kind, the
    frozen diff (Diff / Files / PR meta tabs), notes and the expected output as
    JSON. Opens prefilled from a finding draft (saves nothing until Save) or
    from a saved case. The diff, title and body are untrusted text: they only
@@ -7,13 +7,13 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Badge, Button, Checkbox, Drawer, FormField, SelectInput, Textarea, TextInput } from "@devdigest/ui";
+import { Badge, Button, FormField, Modal, SelectInput, Textarea, TextInput, Toggle } from "@devdigest/ui";
 import type { EvalCase, EvalCaseDraft } from "@devdigest/shared";
 import { ApiError } from "@/lib/api";
 import { useCreateEvalCase, useEvalRun, useStartCaseRun, useUpdateEvalCase } from "@/lib/hooks/evals";
 import { isRunActive } from "@/lib/eval-metrics";
 import { useToast } from "@/lib/toast";
-import { CASE_KINDS, DRAWER_WIDTH, NOTES_ROWS } from "./constants";
+import { CASE_KINDS, MODAL_WIDTH, NOTES_ROWS } from "./constants";
 import {
   diffFiles,
   fieldForErrorCode,
@@ -110,78 +110,91 @@ export function EvalCaseEditor({
   const saveDisabledHint = st.dirty || !st.saved;
 
   return (
-    <Drawer
-      width={DRAWER_WIDTH}
+    <Modal
+      width={MODAL_WIDTH}
       title={title}
+      subtitle={t("caseEditor.subtitle")}
       onClose={onClose}
       footer={
         <div style={s.footer}>
-          <Checkbox checked={runOnSave} onChange={setRunOnSave} label={t("caseEditor.runOnSave")} />
+          <span style={s.toggleRow}>
+            <Toggle on={runOnSave} onChange={setRunOnSave} aria-label={t("caseEditor.runOnSave")} />
+            {t("caseEditor.runOnSave")}
+          </span>
           {saveDisabledHint && <span style={s.muted}>{t("caseEditor.saveFirst")}</span>}
-          <Button kind="secondary" disabled={saveDisabledHint || running} onClick={() => st.saved && startCaseRun(st.saved.id)}>
-            {running ? t("caseEditor.running") : t("caseEditor.runCase")}
-          </Button>
-          <Button kind="primary" disabled={!canSave} onClick={save}>
-            {saving ? t("caseEditor.saving") : draftOnly ? t("caseEditor.saveDraft") : t("caseEditor.save")}
-          </Button>
+          <div style={s.footerActions}>
+            <Button kind="ghost" onClick={onClose}>
+              {t("caseEditor.cancel")}
+            </Button>
+            <Button kind="secondary" icon="Play" disabled={saveDisabledHint || running} onClick={() => st.saved && startCaseRun(st.saved.id)}>
+              {running ? t("caseEditor.running") : t("caseEditor.runCase")}
+            </Button>
+            <Button kind="primary" icon="Check" disabled={!canSave} onClick={save}>
+              {saving ? t("caseEditor.saving") : draftOnly ? t("caseEditor.saveDraft") : t("caseEditor.save")}
+            </Button>
+          </div>
         </div>
       }
     >
-      <div style={s.body}>
-        {draftOnly && (
-          <div role="note" style={s.notice}>
-            {t("caseEditor.draftNotice")}
-          </div>
-        )}
-
-        <FormField label={t("caseEditor.nameLabel")} required>
-          <TextInput value={form.name} onChange={(v) => st.setField("name", v)} />
-        </FormField>
-
-        <div style={s.row}>
-          <span style={s.label}>{t("caseEditor.kindLabel")}</span>
-          {fromFinding ? (
-            <Badge>{t(`caseEditor.kind.${form.kind}`)}</Badge>
-          ) : (
-            <SelectInput
-              aria-label={t("caseEditor.kindLabel")}
-              mono={false}
-              value={form.kind}
-              onChange={(v) => st.setField("kind", toCaseKind(v))}
-              options={CASE_KINDS.map((k) => ({ value: k, label: t(`caseEditor.kind.${k}`) }))}
-            />
+      <div style={s.columns}>
+        <div style={s.colLeft}>
+          {draftOnly && (
+            <div role="note" style={s.notice}>
+              {t("caseEditor.draftNotice")}
+            </div>
           )}
+
+          <FormField label={t("caseEditor.nameLabel")} required>
+            <TextInput value={form.name} onChange={(v) => st.setField("name", v)} />
+          </FormField>
+
+          <div style={s.row}>
+            <span style={s.label}>{t("caseEditor.kindLabel")}</span>
+            {fromFinding ? (
+              <Badge>{t(`caseEditor.kind.${form.kind}`)}</Badge>
+            ) : (
+              <SelectInput
+                aria-label={t("caseEditor.kindLabel")}
+                mono={false}
+                value={form.kind}
+                onChange={(v) => st.setField("kind", toCaseKind(v))}
+                options={CASE_KINDS.map((k) => ({ value: k, label: t(`caseEditor.kind.${k}`) }))}
+              />
+            )}
+          </div>
+
+          <CaseInputTabs
+            tab={st.tab}
+            onTab={st.setTab}
+            form={form}
+            files={files}
+            diffError={st.errors.diff}
+            onField={st.setField}
+          />
+
+          <FormField label={t("caseEditor.notesLabel")}>
+            <Textarea rows={NOTES_ROWS} value={form.notes} onChange={(v) => st.setField("notes", v)} />
+          </FormField>
         </div>
 
-        <CaseInputTabs
-          tab={st.tab}
-          onTab={st.setTab}
-          form={form}
-          files={files}
-          diffError={st.errors.diff}
-          onField={st.setField}
-        />
+        <div style={s.colRight}>
+          <ExpectedOutput
+            value={form.expected}
+            parsed={parsed}
+            skeleton={skeleton}
+            error={st.errors.expected}
+            onChange={(v) => st.setField("expected", v)}
+          />
 
-        <FormField label={t("caseEditor.notesLabel")}>
-          <Textarea rows={NOTES_ROWS} value={form.notes} onChange={(v) => st.setField("notes", v)} />
-        </FormField>
+          {st.errors.general && (
+            <p role="alert" style={s.error}>
+              {st.errors.general}
+            </p>
+          )}
 
-        <ExpectedOutput
-          value={form.expected}
-          parsed={parsed}
-          skeleton={skeleton}
-          error={st.errors.expected}
-          onChange={(v) => st.setField("expected", v)}
-        />
-
-        {st.errors.general && (
-          <p role="alert" style={s.error}>
-            {st.errors.general}
-          </p>
-        )}
-
-        <LastRunBlock view={runBlock} running={running} />
+          <LastRunBlock view={runBlock} running={running} />
+        </div>
       </div>
-    </Drawer>
+    </Modal>
   );
 }

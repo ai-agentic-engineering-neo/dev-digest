@@ -5,6 +5,8 @@ import {
   formatDeltaPoints,
   formatPass,
   formatRate,
+  formatRunTime,
+  scopeTagKey,
   hasTrend,
   isRunActive,
   sparklineTrend,
@@ -89,5 +91,16 @@ describe("summaryCards", () => {
   it("is all dashes with no delta before any suite run", () => {
     const cards = summaryCards({ latest: null, deltas: null });
     expect(cards.every((c) => c.value === "—" && c.delta === null)).toBe(true);
+  });
+});
+
+describe("formatRunTime / scopeTagKey", () => {
+  it("formats a start as UTC date and minutes", () => {
+    expect(formatRunTime("2026-12-01T10:05:33Z")).toBe("2026-12-01 10:05");
+  });
+  it("tags only runs that are not a suite run", () => {
+    expect(scopeTagKey("suite")).toBeNull();
+    expect(scopeTagKey("case")).toBe("case");
+    expect(scopeTagKey("sensitivity")).toBe("sensitivity");
   });
 });

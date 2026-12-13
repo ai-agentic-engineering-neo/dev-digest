@@ -7,11 +7,21 @@
 import React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Badge, Button, EmptyState, ErrorState, Skeleton, Sparkline } from "@devdigest/ui";
-import { formatPass, formatRate, hasTrend, NO_VALUE, RUN_STATUS_COLOR } from "@/lib/eval-metrics";
+import { Badge, Button, EmptyState, ErrorState, Icon, Skeleton, Sparkline } from "@devdigest/ui";
+import { MetricBar, SectionTitle } from "@/components/eval-runs";
+import {
+  formatPass,
+  formatRate,
+  formatRunTime,
+  hasTrend,
+  METRIC_COLOR,
+  NO_VALUE,
+  RUN_STATUS_COLOR,
+  scopeTagKey,
+} from "@/lib/eval-metrics";
 import { useEvalDashboard, useEvalRunsPolling, useRunAllEvals } from "@/lib/hooks/evals";
-import { RECENT_COLUMNS, SKELETON_ROWS } from "./constants";
-import { allRunsEnded, anyPollFailed, lastRunLine, runDate, skipReasonKey } from "./helpers";
+import { DASHBOARD_METRICS, SKELETON_ROWS } from "./constants";
+import { allRunsEnded, anyPollFailed, lastRunLine, skipReasonKey } from "./helpers";
 import { s } from "./styles";
 
 export function EvalDashboard() {
@@ -45,7 +55,10 @@ export function EvalDashboard() {
   return (
     <div style={s.wrap}>
       <div style={s.head}>
-        <h1 style={s.h1}>{t("dashboard.title")}</h1>
+        <div>
+          <h1 style={s.h1}>{t("dashboard.title")}</h1>
+          <p style={s.subtitle}>{t("dashboard.subtitle")}</p>
+        </div>
         <div style={s.spacer}>
           <Button kind="primary" icon="Play" disabled={running || agents.length === 0} onClick={() => runAll.mutate()}>
             {running ? t("dashboard.running") : t("dashboard.runAll")}
@@ -80,33 +93,46 @@ export function EvalDashboard() {
         <EmptyState icon="FlaskConical" title={t("dashboard.emptyTitle")} body={t("dashboard.emptyBody")} />
       ) : (
         <>
-          <section aria-label={t("dashboard.agentsTitle")}>
-            <h2 style={s.h2}>{t("dashboard.agentsTitle")}</h2>
+          <section aria-label={t("dashboard.agentsTitle")} style={s.section}>
+            <SectionTitle icon="Cpu">{t("dashboard.agentsTitle")}</SectionTitle>
             <ul style={s.list}>
               {agents.map((a) => {
                 const last = lastRunLine(a);
                 const m = a.latest?.metrics ?? null;
                 return (
                   <li key={a.agent_id}>
-                    <Link href={`/evals/${a.agent_id}`} style={s.row}>
-                      <span style={s.name}>{a.name}</span>
-                      <Badge mono>
-                        {a.provider}/{a.model}
-                      </Badge>
-                      <span style={s.last}>
-                        {last.key === "never" ? t("dashboard.neverRun") : t("dashboard.lastRun", last.values)}
-                        {a.latest && (
-                          <>
-                            {" "}
-                            <Badge color={RUN_STATUS_COLOR[a.latest.status]}>{t(`runsTable.status.${a.latest.status}`)}</Badge>
-                          </>
-                        )}
+                    <Link href={`/evals/${a.agent_id}`} style={s.card}>
+                      <span style={s.iconTile}>
+                        <Icon.Cpu size={16} />
+                      </span>
+                      <span style={s.cardMain}>
+                        <span style={s.nameRow}>
+                          <span style={s.name}>{a.name}</span>
+                          <Badge mono>
+                            {a.provider}/{a.model}
+                          </Badge>
+                        </span>
+                        <span style={s.last}>
+                          {last.key === "never" ? t("dashboard.neverRun") : t("dashboard.lastRun", last.values)}
+                          {a.latest && a.latest.status !== "done" && (
+                            <>
+                              {" "}
+                              <Badge color={RUN_STATUS_COLOR[a.latest.status]}>{t(`runsTable.status.${a.latest.status}`)}</Badge>
+                            </>
+                          )}
+                        </span>
                       </span>
                       {hasTrend(a.sparkline) && <Sparkline data={a.sparkline} />}
                       <span style={s.metrics}>
-                        <span>{t("dashboard.recall", { value: formatRate(m?.recall) })}</span>
-                        <span>{t("dashboard.precision", { value: formatRate(m?.precision) })}</span>
-                        <span>{t("dashboard.grounding", { value: formatRate(m?.grounding_pass_rate) })}</span>
+                        {DASHBOARD_METRICS.map(({ metric, labelKey }) => (
+                          <span key={metric} style={s.metric}>
+                            <span style={s.metricLabel}>{t(`dashboard.metrics.${labelKey}`)}</span>
+                            <span style={s.metricValue(METRIC_COLOR[metric])}>{formatRate(m?.[metric])}</span>
+                          </span>
+                        ))}
+                      </span>
+                      <span style={s.chevron}>
+                        <Icon.ChevronRight size={16} />
                       </span>
                     </Link>
                   </li>
@@ -115,35 +141,32 @@ export function EvalDashboard() {
             </ul>
           </section>
 
-          <section aria-label={t("dashboard.recentTitle")}>
-            <h2 style={s.h2}>{t("dashboard.recentTitle")}</h2>
-            <table style={s.table}>
-              <thead>
-                <tr>
-                  {RECENT_COLUMNS.map((c) => (
-                    <th key={c} style={s.th}>
-                      {t(`dashboard.columns.${c}`)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {recent_runs.map((r) => (
-                  <tr key={r.id}>
-                    <td style={s.td}>{r.agent_name ?? NO_VALUE}</td>
-                    <td style={s.td}>{runDate(r.started_at)}</td>
-                    <td style={s.td}>{t("dashboard.version", { version: r.agent_version })}</td>
-                    <td style={s.td}>
-                      <Badge color={RUN_STATUS_COLOR[r.status]}>{t(`runsTable.status.${r.status}`)}</Badge>
-                    </td>
-                    <td style={s.td}>{formatRate(r.metrics?.recall)}</td>
-                    <td style={s.td}>{formatRate(r.metrics?.precision)}</td>
-                    <td style={s.td}>{formatRate(r.metrics?.grounding_pass_rate)}</td>
-                    <td style={s.td}>{r.metrics ? formatPass(r.metrics.cases_passed, r.metrics.cases_scored) : NO_VALUE}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <section aria-label={t("dashboard.recentTitle")} style={s.section}>
+            <SectionTitle icon="History">{t("dashboard.recentTitle")}</SectionTitle>
+            <ul style={s.runs}>
+              {recent_runs.map((r) => {
+                const scope = scopeTagKey(r.scope);
+                return (
+                  <li key={r.id} style={s.runRow}>
+                    <span style={s.runAgent}>{r.agent_name ?? NO_VALUE}</span>
+                    <span className="mono" style={s.runDate}>
+                      {formatRunTime(r.started_at)}
+                    </span>
+                    <span className="mono" style={s.runVersion}>
+                      {t("dashboard.version", { version: r.agent_version })}
+                    </span>
+                    <span style={s.runTags}>
+                      {scope && <Badge>{t(`runsTable.scope.${scope}`)}</Badge>}
+                      {r.status !== "done" && <Badge color={RUN_STATUS_COLOR[r.status]}>{t(`runsTable.status.${r.status}`)}</Badge>}
+                    </span>
+                    {DASHBOARD_METRICS.map(({ metric }) => (
+                      <MetricBar key={metric} value={r.metrics?.[metric]} color={METRIC_COLOR[metric]} />
+                    ))}
+                    <span style={s.runPass}>{r.metrics ? formatPass(r.metrics.cases_passed, r.metrics.cases_scored) : NO_VALUE}</span>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
         </>
       )}

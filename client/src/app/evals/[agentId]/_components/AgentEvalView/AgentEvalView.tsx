@@ -8,9 +8,9 @@ import React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Badge, Button, ErrorState, LineChart, SelectInput, Skeleton } from "@devdigest/ui";
-import { MetricStat, RunsTable } from "@/components/eval-runs";
-import { hasTrend, isRunActive, summaryCards } from "@/lib/eval-metrics";
+import { Badge, Button, ErrorState, Icon, LineChart, SelectInput, Skeleton } from "@devdigest/ui";
+import { MetricTile, RunsTable, SectionTitle } from "@/components/eval-runs";
+import { hasTrend, isRunActive, METRIC_COLOR, sparklineTrend, summaryCards } from "@/lib/eval-metrics";
 import { useAgents } from "@/lib/hooks/agents";
 import { useEvalRun, useEvalSummary, useStartSuiteRun } from "@/lib/hooks/evals";
 import { CHART_HEIGHT, RANGE_OPTIONS, TREND_METRICS } from "./constants";
@@ -60,12 +60,14 @@ export function AgentEvalView({ agentId }: { agentId: string }) {
 
       <div style={s.head}>
         <div>
-          <h1 style={s.h1}>{data.agent.name}</h1>
+          <div style={s.titleRow}>
+            <h1 style={s.h1}>{data.agent.name}</h1>
+            <Badge mono>
+              {data.agent.provider}/{data.agent.model}
+            </Badge>
+          </div>
           <p style={s.subtitle}>{t("agentPage.subtitle", { runs: data.runs.length, cases: data.active_case_count })}</p>
         </div>
-        <Badge mono>
-          {data.agent.provider}/{data.agent.model}
-        </Badge>
         <div style={s.controls}>
           <div style={s.selectWrap}>
             <SelectInput
@@ -104,6 +106,9 @@ export function AgentEvalView({ agentId }: { agentId: string }) {
 
       {data.alert && (
         <div role="alert" style={s.alert}>
+          <span style={s.alertIcon}>
+            <Icon.AlertTriangle size={16} />
+          </span>
           {t("alert.dipped", {
             metric: t(`alert.metrics.${data.alert.metric}`),
             points: data.alert.drop_points,
@@ -126,28 +131,38 @@ export function AgentEvalView({ agentId }: { agentId: string }) {
               const m = metricForCard(c.key);
               if (!m) return null;
               return (
-                <MetricStat
+                <MetricTile
                   key={c.key}
-                  label={t(`cards.${m.labelKey}`)}
+                  label={t(`agentPage.metrics.${m.labelKey}`)}
                   value={c.value}
+                  color={METRIC_COLOR[m.key]}
                   delta={c.delta}
-                  trend={sparkValues(data.trend, m.key)}
+                  sparkline={sparklineTrend(sparkValues(data.trend, m.key))}
                 />
               );
             })}
           </div>
 
           <section aria-label={t("agentPage.trendTitle")} style={s.chartBox}>
-            <h2 style={s.h2}>{t("agentPage.trendTitle")}</h2>
+            <SectionTitle
+              icon="TrendingUp"
+              right={
+                showTrend && (
+                  <div style={s.legend}>
+                    {TREND_METRICS.map((m) => (
+                      <span key={m.key} style={s.legendItem}>
+                        <span style={s.legendSwatch(m.color)} />
+                        {t(`agentPage.legend.${m.labelKey}`)}
+                      </span>
+                    ))}
+                  </div>
+                )
+              }
+            >
+              {t("agentPage.trendTitle")}
+            </SectionTitle>
             {showTrend ? (
               <>
-                <div style={s.legend}>
-                  {TREND_METRICS.map((m) => (
-                    <span key={m.key} style={s.legendItem(m.color)}>
-                      {t(`cards.${m.labelKey}`)}
-                    </span>
-                  ))}
-                </div>
                 <LineChart
                   h={CHART_HEIGHT}
                   yMin={0}
@@ -165,9 +180,8 @@ export function AgentEvalView({ agentId }: { agentId: string }) {
             )}
           </section>
 
-          <section aria-label={t("evalsTab.runsHeading")}>
-            <h2 style={s.h2}>{t("evalsTab.runsHeading")}</h2>
-            <RunsTable agentId={agentId} currentVersion={data.agent.version} runs={data.runs} />
+          <section aria-label={t("runsTable.title")}>
+            <RunsTable agentId={agentId} currentVersion={data.agent.version} runs={data.runs} title={t("runsTable.title")} />
           </section>
         </>
       )}

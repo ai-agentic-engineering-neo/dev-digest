@@ -6,6 +6,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { FormField, Tabs, Textarea, TextInput } from "@devdigest/ui";
 import { DIFF_ROWS, EDITOR_TABS, type EditorTab } from "./constants";
+import { DiffPreview } from "./DiffPreview";
 import { toEditorTab, type CaseForm, type DiffFile } from "./helpers";
 import { s } from "./styles";
 
@@ -41,6 +42,7 @@ export function CaseInputTabs({
               value={form.diff}
               onChange={(v) => onField("diff", v)}
             />
+            {form.diff.trim() !== "" && <DiffPreview diff={form.diff} />}
             {diffError && (
               <p role="alert" style={s.error}>
                 {diffError}

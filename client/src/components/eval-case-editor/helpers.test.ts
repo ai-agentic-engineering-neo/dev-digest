@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  diffLineKind,
   appendSkeleton,
   diffFiles,
   fieldForErrorCode,
@@ -124,5 +125,18 @@ describe("toCaseKind / toEditorTab / durationSeconds", () => {
     expect(toEditorTab("meta")).toBe("meta");
     expect(toEditorTab("nope")).toBe("diff");
     expect(durationSeconds(1250)).toBe("1.3");
+  });
+});
+
+describe("diffLineKind", () => {
+  it("tells added, removed, header and context lines apart", () => {
+    expect(["+a", "-a", "@@ -1 +1 @@", "+++ b/a.ts", "--- a/a.ts", " a"].map(diffLineKind)).toEqual([
+      "add",
+      "del",
+      "hunk",
+      "file",
+      "file",
+      "context",
+    ]);
   });
 });

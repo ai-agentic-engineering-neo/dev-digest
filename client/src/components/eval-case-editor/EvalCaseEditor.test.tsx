@@ -168,7 +168,7 @@ describe("EvalCaseEditor", () => {
       return undefined;
     });
     renderWithProviders(<EvalCaseEditor agentId="ag1" initial={{ ...DRAFT, kind: "must_find", status: "active" }} onClose={onClose} />);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Run on save" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Run on save" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls.some((c) => c.path === "/eval-cases/c1/run")).toBe(true));
     expect(onClose).not.toHaveBeenCalled();

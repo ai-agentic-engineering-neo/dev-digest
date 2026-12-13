@@ -6,12 +6,12 @@
 import React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Badge, Button, IconBtn, Skeleton } from "@devdigest/ui";
+import { Badge, Button, Icon, IconBtn, Skeleton } from "@devdigest/ui";
 import type { Agent, EvalCase } from "@devdigest/shared";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EvalCaseEditor } from "@/components/eval-case-editor";
-import { MetricStat, RunsTable } from "@/components/eval-runs";
-import { isRunActive, summaryCards } from "@/lib/eval-metrics";
+import { MetricTile, RunsTable, SectionTitle } from "@/components/eval-runs";
+import { isRunActive, METRIC_COLOR, NO_VALUE, summaryCards } from "@/lib/eval-metrics";
 import {
   useDeleteEvalCase,
   useEvalCases,
@@ -22,8 +22,8 @@ import {
   useStartSuiteRun,
   useUpdateEvalCase,
 } from "@/lib/hooks/evals";
-import { CARD_LABEL_KEY, SUMMARY_DAYS } from "./constants";
-import { caseResultLine, expectationLabel, hasActiveCase, isDraftCase } from "./helpers";
+import { CASE_STATE_ICON, SUMMARY_DAYS, TILE_KEYS, TILE_LABEL_KEY, TRACES_COLOR } from "./constants";
+import { caseResultLine, caseState, expectationLabel, hasActiveCase, isDraftCase, passingCount } from "./helpers";
 import { s } from "./styles";
 
 type Editing = { kind: "new" } | { kind: "edit"; evalCase: EvalCase };
@@ -50,27 +50,46 @@ export function EvalsTab({ agent }: { agent: Agent }) {
   return (
     <div style={s.wrap}>
       <section aria-label={t("evalsTab.metricsTitle")}>
-        <div style={s.head}>
-          <div>
-            <h2 style={s.h2}>{t("evalsTab.metricsTitle")}</h2>
-            <p style={s.subtitle}>{t("evalsTab.metricsSubtitle")}</p>
-          </div>
-          <Link href={`/evals/${agent.id}`} style={s.linkRight}>
-            {t("evalsTab.viewDashboard")}
-          </Link>
-        </div>
+        <SectionTitle
+          icon="Activity"
+          right={
+            <Link href={`/evals/${agent.id}`} style={s.link}>
+              {t("evalsTab.viewDashboard")}
+            </Link>
+          }
+        >
+          {t("evalsTab.metricsTitle")}
+        </SectionTitle>
         <div style={s.cards}>
           {summary.isLoading && <Skeleton height={96} />}
           {summary.data &&
-            summaryCards(summary.data).map((c) => (
-              <MetricStat key={c.key} label={t(`cards.${CARD_LABEL_KEY[c.key]}`)} value={c.value} delta={c.delta} />
-            ))}
+            summaryCards(summary.data)
+              .filter((c) => TILE_KEYS.includes(c.key as (typeof TILE_KEYS)[number]))
+              .map((c) => (
+                <MetricTile
+                  key={c.key}
+                  label={t(`evalsTab.tiles.${TILE_LABEL_KEY[c.key as keyof typeof TILE_LABEL_KEY]}`)}
+                  value={c.value}
+                  color={c.key === "cases_passed" ? TRACES_COLOR : METRIC_COLOR[c.key as keyof typeof METRIC_COLOR]}
+                  delta={c.delta}
+                  sub={
+                    c.key === "grounding_pass_rate"
+                      ? t("evalsTab.invalidCitations", {
+                          count: summary.data?.latest?.metrics?.invalid_citations ?? NO_VALUE,
+                        })
+                      : undefined
+                  }
+                />
+              ))}
         </div>
       </section>
 
       <section aria-label={t("evalsTab.casesHeading")}>
         <div style={s.head}>
-          <h2 style={s.h2}>{t("evalsTab.casesHeading")}</h2>
+          <div style={s.headLeft}>
+            <h2 style={s.h2}>{t("evalsTab.casesHeading")}</h2>
+            {list.length > 0 && <span style={s.chip}>{t("evalsTab.passing", { passed: passingCount(list), total: list.length })}</span>}
+          </div>
           <div style={s.actionsRight}>
             {!canRun && <span style={s.hint}>{t("evalsTab.addFirst")}</span>}
             <Button kind="secondary" icon="Play" disabled={!canRun || running} onClick={() => startSuite.mutate(undefined, { onSuccess: (r) => setRunId(r.id) })}>
@@ -92,24 +111,24 @@ export function EvalsTab({ agent }: { agent: Agent }) {
           {list.map((c) => {
             const result = caseResultLine(c);
             const expectation = expectationLabel(c);
+            const state = CASE_STATE_ICON[caseState(c)];
+            const StateIcon = Icon[state.icon];
             return (
               <li key={c.id} style={s.row}>
-                <span title={c.name} style={s.name}>
-                  {c.name}
+                <span style={s.stateIcon(state.color)}>
+                  <StateIcon size={16} />
                 </span>
-                <Badge>{t(`caseEditor.kind.${c.kind}`)}</Badge>
+                <span style={s.nameBlock}>
+                  <span title={c.name} style={s.name}>
+                    {c.name}
+                  </span>
+                  <span style={s.detail}>
+                    {result.key === "never" ? t("evalsTab.neverRun") : t("evalsTab.result", result.values)}
+                  </span>
+                </span>
                 {isDraftCase(c) && <Badge>{t("evalsTab.draft")}</Badge>}
-                <span style={s.detail}>
-                  <span>
-                    {result.key === "never"
-                      ? t("evalsTab.neverRun")
-                      : t("evalsTab.result", result.values)}
-                  </span>
-                  <span>
-                    {expectation.key === "assertNot"
-                      ? t("evalsTab.assertNot")
-                      : t("evalsTab.expects", expectation.values)}
-                  </span>
+                <span style={{ ...s.caseChip, marginLeft: "auto" }}>
+                  {expectation.key === "assertNot" ? t("evalsTab.assertNot") : t("evalsTab.expects", expectation.values)}
                 </span>
                 <span style={s.actions}>
                   {isDraftCase(c) && (

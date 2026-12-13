@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canCompare, canPromote, compareRows, flippedCases, newestFirst, orderOldNew, scopeTagKey, selectedRuns } from "./helpers";
+import { canCompare, canPromote, compareRows, flippedCases, newestFirst, orderOldNew, selectedRuns } from "./helpers";
 import { COMPARE_METRICS } from "./constants";
 import { runDetail, runSummary } from "./fixtures";
 
@@ -42,13 +42,11 @@ describe("flippedCases", () => {
   });
 });
 
-describe("canPromote / scopeTagKey", () => {
+describe("canPromote", () => {
   it("offers Promote for another version, never for a sensitivity run", () => {
     expect(canPromote({ agent_version: 2, scope: "suite" }, 3)).toBe(true);
     expect(canPromote({ agent_version: 3, scope: "suite" }, 3)).toBe(false);
     expect(canPromote({ agent_version: 2, scope: "sensitivity" }, 3)).toBe(false);
-    expect(scopeTagKey("suite")).toBeNull();
-    expect(scopeTagKey("case")).toBe("case");
   });
 });
 

@@ -14,22 +14,11 @@ import { usePromoteAgentVersion } from "@/lib/hooks/agents";
 import { useEvalRun } from "@/lib/hooks/evals";
 import { lineDiffToPatch } from "@/lib/line-diff";
 import { useToast } from "@/lib/toast";
-import { COMPARE_METRICS, COMPARE_WIDTH } from "./constants";
-import { canPromote, compareRows, flippedCases, formatRunTime, orderOldNew } from "./helpers";
+import { CompareTile } from "./CompareTile";
+import { COMPARE_METRICS, COMPARE_TILES, COMPARE_WIDTH } from "./constants";
+import { canPromote, compareRows, flippedCases, orderOldNew } from "./helpers";
+import { SectionTitle } from "./SectionTitle";
 import { s } from "./styles";
-
-function RunCard({ run, label }: { run: EvalRunSummary; label: string }) {
-  const t = useTranslations("eval");
-  return (
-    <div style={s.runCard}>
-      <strong>{label}</strong>
-      <span>{t("compare.model", { model: run.model })}</span>
-      <span>{t("compare.agentVersion", { version: run.agent_version })}</span>
-      <span>{t("compare.datasetVersion", { version: run.dataset_version })}</span>
-      <span>{formatRunTime(run.started_at)}</span>
-    </div>
-  );
-}
 
 export function CompareModal({
   agentId,
@@ -52,6 +41,8 @@ export function CompareModal({
   const newDetail = useEvalRun(newer.id);
 
   const rows = compareRows(COMPARE_METRICS, older, newer);
+  const rowOf = (metric: string) => rows.find((r) => r.metric === metric)!;
+  const invalid = rowOf("invalid_citations");
   const flips = oldDetail.data && newDetail.data ? flippedCases(oldDetail.data, newDetail.data) : [];
   const promptDiff =
     oldDetail.data && newDetail.data
@@ -77,46 +68,53 @@ export function CompareModal({
     <>
       <Modal
         width={COMPARE_WIDTH}
-        title={t("compare.title")}
+        title={t("compare.title", { from: older.agent_version, to: newer.agent_version })}
+        subtitle={t("compare.subtitle", { model: newer.model, cases: newer.dataset_version })}
         onClose={onClose}
         footer={
           <div style={s.footer}>
-            {offerPromote && (
-              <Button kind="primary" disabled={promote.isPending} onClick={() => setConfirming(true)}>
-                {t("compare.promote", { version: newer.agent_version })}
-              </Button>
-            )}
             <Button kind="secondary" onClick={onClose}>
               {t("compare.close")}
             </Button>
+            {offerPromote && (
+              <Button kind="primary" icon="GitBranch" disabled={promote.isPending} onClick={() => setConfirming(true)}>
+                {t("compare.promote", { version: newer.agent_version })}
+              </Button>
+            )}
           </div>
         }
       >
         <div style={s.modalBody}>
-          <div style={s.runsHead}>
-            <RunCard run={older} label={t("compare.older")} />
-            <RunCard run={newer} label={t("compare.newer")} />
-          </div>
-
           {older.dataset_version !== newer.dataset_version && (
             <div role="note" style={s.warn}>
               {t("compare.differentDatasets")}
             </div>
           )}
 
-          <div>
-            {rows.map((r) => (
-              <div key={r.metric} style={s.metricRow}>
-                <span>{t(`compare.metrics.${COMPARE_METRICS.find((m) => m.metric === r.metric)?.labelKey}`)}</span>
-                <span className="mono">
-                  {r.oldText} → {r.newText}
-                </span>
-                <span style={s.verdict(r.verdict)}>
-                  {r.change}
-                  {r.verdict && r.verdict !== "same" ? ` · ${t(`common.${r.verdict}`)}` : ""}
-                </span>
-              </div>
-            ))}
+          <div style={s.compareTiles}>
+            {COMPARE_TILES.map((c) => {
+              const r = rowOf(c.metric);
+              return (
+                <CompareTile
+                  key={c.metric}
+                  label={t(`compare.metrics.${c.labelKey}`)}
+                  oldText={r.oldText}
+                  newText={r.newText}
+                  color={c.color}
+                  change={r.change}
+                  verdict={r.verdict}
+                  verdictText={r.verdict && r.verdict !== "same" ? t(`common.${r.verdict}`) : undefined}
+                  sub={
+                    c.metric === "grounding_pass_rate"
+                      ? t("compare.invalidSub", {
+                          change: invalid.change ?? invalid.newText,
+                          verdict: invalid.verdict && invalid.verdict !== "same" ? t(`common.${invalid.verdict}`) : t("common.same"),
+                        })
+                      : undefined
+                  }
+                />
+              );
+            })}
           </div>
 
           {loading && <Skeleton height={120} />}
@@ -129,8 +127,8 @@ export function CompareModal({
 
           {oldDetail.data && newDetail.data && (
             <>
-              <section>
-                <h3 style={s.sectionTitle}>{t("compare.flipped")}</h3>
+              <section style={s.section}>
+                <SectionTitle icon="Activity">{t("compare.flipped")}</SectionTitle>
                 {flips.length === 0 ? (
                   <span style={s.muted}>{t("compare.noFlips")}</span>
                 ) : (
@@ -143,8 +141,24 @@ export function CompareModal({
                   </ul>
                 )}
               </section>
-              <section>
-                <h3 style={s.sectionTitle}>{t("compare.promptDiff")}</h3>
+              <section style={s.section}>
+                <SectionTitle
+                  icon="FileText"
+                  right={
+                    <div style={s.diffLegend}>
+                      <span>
+                        <span style={s.swatch("var(--crit)")} />
+                        {t("compare.legendOld", { version: older.agent_version })}
+                      </span>
+                      <span>
+                        <span style={s.swatch("var(--ok)")} />
+                        {t("compare.legendNew", { version: newer.agent_version })}
+                      </span>
+                    </div>
+                  }
+                >
+                  {t("compare.promptDiff")}
+                </SectionTitle>
                 {promptDiff ? (
                   <DiffViewer
                     files={[

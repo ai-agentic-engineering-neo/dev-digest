@@ -31,11 +31,12 @@ describe("CompareModal", () => {
   it("shows the older run first, metric changes in words, flips, prompt diff and the dataset warning", async () => {
     api();
     renderWithProviders(<CompareModal agentId="ag1" currentVersion={2} runs={[NEW, OLD]} onClose={() => {}} />);
-    const heads = screen.getAllByText(/^(Older|Newer) run$/).map((e) => e.textContent);
-    expect(heads).toEqual(["Older run", "Newer run"]);
-    expect(screen.getByText("70% → 80%")).toBeInTheDocument();
-    expect(screen.getByText(/↑ 10pt · better/)).toBeInTheDocument();
-    expect(screen.getByText(/\+2 · worse/)).toBeInTheDocument();
+    expect(screen.getByText("Compare runs · v1 → v2")).toBeInTheDocument();
+    const cite = screen.getByRole("group", { name: "Recall" });
+    expect(within(cite).getByText("70%")).toBeInTheDocument();
+    expect(within(cite).getByText("80%")).toBeInTheDocument();
+    expect(within(cite).getByText(/↑ 10pt/)).toHaveTextContent("· better");
+    expect(screen.getByText(/Invalid citations \+2 · worse/)).toBeInTheDocument();
     expect(screen.getByText("Different case sets — metrics are not directly comparable")).toBeInTheDocument();
     expect(await screen.findByText("leak: pass → fail")).toBeInTheDocument();
     expect(await screen.findByText("Check SQL.")).toBeInTheDocument();
@@ -71,7 +72,7 @@ describe("CompareModal", () => {
     const compare = screen.getByRole("button", { name: "Compare" });
     compare.focus();
     fireEvent.click(compare);
-    const dialog = await screen.findByRole("dialog", { name: "Compare eval runs" });
+    const dialog = await screen.findByRole("dialog", { name: /^Compare runs/ });
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(compare).toHaveFocus();

@@ -112,6 +112,7 @@ disable the control that clears the active filter.
 - 2026-12-06 — `@devdigest/ui` `Button` does not forward refs. To return focus to it after an async action, wrap it in an element that holds the ref and focus its `button` child. Evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/PrBriefCard/PrBriefCard.tsx:35
 - 2026-12-06 — The `Markdown` primitive styles only paragraphs, links, inline code and `strong`; headings, lists and tables fall back to the reset and render as plain text. A page that shows a whole document wraps `Markdown` in an element with the `dd-doc` class (`DOC_PROSE_CLASS`), which `src/app/globals.css` styles; do not edit the vendored primitive for this. Evidence: client/src/app/repos/[repoId]/context/_components/DocPane/constants.ts:2
 - 2026-12-13 — `renderWithProviders(...).rerender(ui)` keeps the providers; wrapping `ui` in `NextIntlClientProvider` again nests a second one. Pass the bare component. Evidence: client/src/test/render.tsx:24
+- 2026-12-13 — A bar or track built from inline `<span>`s with `width`/`height` renders at 0 size (eval MetricBar showed empty bars at 100%); give the track and the fill `display: "block"` — flex children are blockified, plain spans are not. Evidence: client/src/components/eval-runs/styles.ts (barTrack/barFill)
 
 ## Decisions
 
@@ -136,6 +137,8 @@ disable the control that clears the active filter.
 - 2026-12-06 — A component test crashes with 'x is not iterable' after a card starts reading a second query: `mockApi` answers an unmocked GET with a non-array body. Guard any helper that iterates query data with `Array.isArray`, or mock that GET in the test. Evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/PrBriefCard/helpers.ts:50
 - 2026-12-12 — next-intl formats a bare `{count}` placeholder without a thousands separator ("Total: 8100 estimated tokens"), while `{max, number}` prints "8,000". A test must match whichever form the message uses; read the message before writing the expected text. Evidence: client/messages/en/context.json:20
 - 2026-12-13 — A component that gains a React Query hook breaks every existing test that renders it (or a parent) with a bare `NextIntlClientProvider`: no `QueryClient`, no new message namespace. Move those tests to `renderWithProviders` in the same step. Evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.test.tsx
+- 2026-12-13 — `./scripts/e2e.sh` builds into the same `client/.next` as `pnpm dev`: afterwards the dev server 500s with ENOENT on `.next/server/app/...` or calls the e2e API port (3101), and e2e itself can flake (Settings `networkidle` timeout) while dev runs. Stop the dev client before e2e, then `rm -rf client/.next` and restart `pnpm dev`. Evidence: scripts/e2e.sh
+- 2026-12-13 — A spec built from mockups lists which elements exist but not how they look, and no check compares pixels; the M6 eval screens passed every AC and e2e yet looked nothing like the mockups. Before calling UI done, screenshot each screen beside its mockup. Evidence: docs/plans/m6-eval-ui-fidelity.md
 
 ## Session Notes
 
@@ -166,6 +169,7 @@ disable the control that clears the active filter.
 - 2026-12-06 — PR Brief block (M5, SPEC-03): `PrBriefCard` above the Intent and Blast radius cards, and a `?tab=diff&file=&line=` deep link with a `focus` prop on the shared diff viewer.
 - 2026-12-06 — Project Context page restyled to the N6 design (look only): full-height side panel, repo name in the breadcrumb, document header bar, document typography.
 - 2026-12-13 — Built the L06 eval pipeline (M6, SPEC-04, client): case editor drawer, FindingCard "Turn into eval case", agent Evals tab, shared runs table + compare/promote modal, `/evals` and `/evals/[agentId]`, sidebar entry. Unit lanes and e2e 9/9 green; `pnpm build` not run (dev stack was up).
+- 2026-12-13 — M6 eval UI brought to the L06 mockups (6 screens); recorded the inline-span bar, the shared `.next` with e2e, and the mockup-vs-screenshot check.
 
 ## Open Questions
 

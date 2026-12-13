@@ -2,7 +2,7 @@
    cost, pass counts, and whether a change is better or worse.
    A `null` metric (nothing scored) is "—" and has no delta. */
 
-import type { EvalAgentSummary, EvalRunStatus } from "@devdigest/shared";
+import type { EvalAgentSummary, EvalRunScope, EvalRunStatus } from "@devdigest/shared";
 
 /** Metrics a run compare shows. */
 export type EvalCompareMetric = "recall" | "precision" | "grounding_pass_rate" | "invalid_citations" | "cost_usd";
@@ -92,7 +92,7 @@ export function formatCountDelta(d: number): string {
   return d > 0 ? `+${d}` : d < 0 ? `−${Math.abs(d)}` : "0";
 }
 
-function rateCardDelta(d: number | null | undefined): CardDelta | null {
+export function rateCardDelta(d: number | null | undefined): CardDelta | null {
   const delta = formatDeltaPoints(d);
   if (!delta) return null;
   return { text: delta.text, tone: delta.direction === "up" ? "good" : delta.direction === "down" ? "bad" : "flat" };
@@ -115,4 +115,24 @@ export function summaryCards(summary: Pick<EvalAgentSummary, "latest" | "deltas"
     { key: "invalid_citations", value: m ? String(m.invalid_citations) : NO_VALUE, delta: countCardDelta(d?.invalid_citations, false) },
     { key: "cases_passed", value: m ? formatPass(m.cases_passed, m.cases_scored) : NO_VALUE, delta: countCardDelta(d?.cases_passed, true) },
   ];
+}
+
+/** The three quality metrics, in display order. */
+export type QualityMetric = "recall" | "precision" | "grounding_pass_rate";
+
+/** Colour token of each quality metric: recall blue, precision green, citation amber. */
+export const METRIC_COLOR: Record<QualityMetric, string> = {
+  recall: "var(--accent)",
+  precision: "var(--ok)",
+  grounding_pass_rate: "var(--warn)",
+};
+
+/** A run's start time as `YYYY-MM-DD HH:mm` (UTC). */
+export function formatRunTime(iso: string): string {
+  return iso.slice(0, 16).replace("T", " ");
+}
+
+/** Message key of the tag a run's scope gets; `null` for a plain suite run. */
+export function scopeTagKey(scope: EvalRunScope): "case" | "sensitivity" | null {
+  return scope === "suite" ? null : scope;
 }

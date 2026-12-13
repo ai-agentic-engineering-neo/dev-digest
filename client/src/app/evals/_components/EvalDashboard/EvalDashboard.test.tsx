@@ -43,14 +43,14 @@ describe("EvalDashboard", () => {
     const link = await screen.findByRole("link", { name: /Security Reviewer/ });
     expect(link).toHaveAttribute("href", "/evals/ag1");
     expect(within(link).getByText("openrouter/m-1")).toBeInTheDocument();
-    expect(within(link).getByText(/v2 · 2026-12-01 · 3\/4 pass/)).toBeInTheDocument();
-    expect(within(link).getByText("Recall 70%")).toBeInTheDocument();
-    expect(within(link).getByText("Precision 80%")).toBeInTheDocument();
-    expect(within(link).getByText("Grounding 90%")).toBeInTheDocument();
-    expect(within(link).getByText("done")).toBeInTheDocument();
-    expect(within(screen.getByRole("link", { name: /Style Reviewer/ })).getByText("never run")).toBeInTheDocument();
+    expect(within(link).getByText(/Last run v2 · 2026-12-01 10:00 · 3\/4 pass/)).toBeInTheDocument();
+    expect(link).toHaveTextContent("Recall70%");
+    expect(link).toHaveTextContent("Prec80%");
+    expect(link).toHaveTextContent("Cite90%");
+    expect(within(link).queryByText("done")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("link", { name: /Style Reviewer/ })).getByText("No suite run yet")).toBeInTheDocument();
 
-    const rows = within(screen.getByRole("region", { name: "Recent runs" })).getAllByRole("row").slice(1);
+    const rows = within(screen.getByRole("region", { name: "Recent eval runs · all agents" })).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("v2");
     expect(rows[0]).toHaveTextContent("3/4");

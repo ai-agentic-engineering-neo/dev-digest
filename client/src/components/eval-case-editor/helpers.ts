@@ -186,3 +186,14 @@ export function toEditorTab(key: string): EditorTab {
 export function durationSeconds(ms: number): string {
   return (ms / 1000).toFixed(1);
 }
+
+export type DiffLineKind = "add" | "del" | "hunk" | "file" | "context";
+
+/** How a diff line is tinted in the preview: added, removed, hunk header, file header or context. */
+export function diffLineKind(line: string): DiffLineKind {
+  if (line.startsWith("+++") || line.startsWith("---") || line.startsWith("diff ")) return "file";
+  if (line.startsWith("@@")) return "hunk";
+  if (line.startsWith("+")) return "add";
+  if (line.startsWith("-")) return "del";
+  return "context";
+}

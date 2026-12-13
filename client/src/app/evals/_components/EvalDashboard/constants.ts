@@ -1,4 +1,5 @@
 import type { EvalSkipReason } from "@devdigest/shared";
+import type { QualityMetric } from "@/lib/eval-metrics";
 
 /** Skip reason → message key under `eval.dashboard.skip`. */
 export const SKIP_REASON_KEY: Record<EvalSkipReason, string> = {
@@ -11,8 +12,12 @@ export const SKIP_REASON_KEY: Record<EvalSkipReason, string> = {
 /** Message key for a reason this client does not know. */
 export const SKIP_REASON_FALLBACK = "unknown";
 
-/** Columns of the recent runs table; `key` resolves under `eval.dashboard.columns`. */
-export const RECENT_COLUMNS = ["agent", "date", "version", "status", "recall", "precision", "grounding", "pass"] as const;
-
 /** Skeleton rows while the dashboard loads. */
 export const SKELETON_ROWS = 3;
+
+/** The three metrics of an agent card and a recent run, in order; `labelKey` resolves under `eval.dashboard.metrics`. */
+export const DASHBOARD_METRICS: readonly { metric: QualityMetric; labelKey: string }[] = [
+  { metric: "recall", labelKey: "recall" },
+  { metric: "precision", labelKey: "precision" },
+  { metric: "grounding_pass_rate", labelKey: "grounding" },
+];

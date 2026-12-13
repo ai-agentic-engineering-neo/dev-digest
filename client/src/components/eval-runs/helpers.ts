@@ -1,4 +1,4 @@
-import type { EvalRunDetail, EvalRunScope, EvalRunSummary } from "@devdigest/shared";
+import type { EvalRunDetail, EvalRunSummary } from "@devdigest/shared";
 import {
   deltaVerdict,
   formatCountDelta,
@@ -9,11 +9,6 @@ import {
 } from "@/lib/eval-metrics";
 import { formatCost, formatCostDelta } from "@/lib/format-cost";
 import { COMPARE_COUNT } from "./constants";
-
-/** A run's start time as `YYYY-MM-DD HH:MM` (UTC). */
-export function formatRunTime(iso: string): string {
-  return iso.slice(0, 16).replace("T", " ");
-}
 
 /** Compare needs exactly two checked runs, both finished. */
 export function canCompare(selectedIds: readonly string[], runs: readonly EvalRunSummary[]): boolean {
@@ -29,11 +24,6 @@ export function orderOldNew<T extends { started_at: string }>(a: T, b: T): [T, T
 /** Promote is offered for a finished newer run of a version that is not the active one, and not for a sensitivity run. */
 export function canPromote(newer: Pick<EvalRunSummary, "agent_version" | "scope">, currentVersion: number): boolean {
   return newer.agent_version !== currentVersion && newer.scope !== "sensitivity";
-}
-
-/** Message key of the tag a run's scope gets; `null` for a plain suite run. */
-export function scopeTagKey(scope: EvalRunScope): "case" | "sensitivity" | null {
-  return scope === "suite" ? null : scope;
 }
 
 export interface FlippedCase {

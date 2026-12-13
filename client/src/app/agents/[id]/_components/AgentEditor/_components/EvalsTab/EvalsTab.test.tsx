@@ -84,13 +84,13 @@ describe("EvalsTab", () => {
     const name = await screen.findByText("stripe-key-leak");
     expect(name).toHaveAttribute("title", "stripe-key-leak");
     const row = name.closest("li")!;
-    expect(within(row).getByText("MUST FIND")).toBeInTheDocument();
+    expect(screen.getByText("0 / 2 passing")).toBeInTheDocument();
     expect(within(row).getByText("expected 2 findings, got 1")).toBeInTheDocument();
     expect(within(row).getByText("CRITICAL · security")).toBeInTheDocument();
     const draftRow = screen.getByText("no-flag-config").closest("li")!;
     expect(within(draftRow).getByText("Draft")).toBeInTheDocument();
     expect(within(draftRow).getByText("never run")).toBeInTheDocument();
-    expect(within(draftRow).getByText("assert not flagged")).toBeInTheDocument();
+    expect(within(draftRow).getByText("must not flag")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Run stripe-key-leak" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit stripe-key-leak" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete stripe-key-leak" })).toBeInTheDocument();
@@ -102,7 +102,7 @@ describe("EvalsTab", () => {
     api({ summary: { ...SUMMARY, latest: null, previous: null, deltas: null } });
     renderWithProviders(<EvalsTab agent={AGENT} />);
     await screen.findByText("stripe-key-leak");
-    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(5);
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(4);
     expect(screen.queryByText(/↑|↓/)).not.toBeInTheDocument();
   });
 

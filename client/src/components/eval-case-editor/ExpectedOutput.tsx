@@ -34,7 +34,8 @@ export function ExpectedOutput({
         <span style={parsed.ok ? s.ok : s.bad}>
           {parsed.ok ? t("caseEditor.validJson") : parsed.kind === "json" ? t("caseEditor.invalidJson") : parsed.message}
         </span>
-        <Button kind="ghost" size="sm" disabled={!skeleton} onClick={() => skeleton && onChange(appendSkeleton(value, skeleton))}>
+        <span style={s.expectedSpacer} />
+        <Button kind="ghost" size="sm" icon="Plus" disabled={!skeleton} onClick={() => skeleton && onChange(appendSkeleton(value, skeleton))}>
           {t("caseEditor.skeleton")}
         </Button>
       </div>

@@ -39,7 +39,9 @@ shown instantly on later visits.
 
 Layout, empty and generate
 
-- AC-1 [P1] The Overview tab SHALL show the PR Brief block above the Intent and Blast radius cards.
+- AC-1 [P1] The Overview tab SHALL lay the PR Brief out as in the design: the PR Brief heading and its top block
+  (the "No brief yet" card, or the verdict banner or summary) above the Intent and Blast radius cards; the brief's
+  Risk areas inside the Intent card, under the intent; Review focus below both cards.
   Verify: component — Overview render; brief heading precedes both card headings in DOM order.
 - AC-2 [P1] WHILE the brief route returns no brief, the PR Brief block SHALL show "No brief yet" and a Generate brief
   button.
@@ -117,8 +119,8 @@ Persistence, refresh, staleness, errors
 
 Polish and rules
 
-- AC-25 [P3] WHERE the PR has a review with a verdict, the PR Brief block SHALL show `VerdictBanner` above the brief
-  summary with the newest such review's verdict and PR score, and without that review's own summary.
+- AC-25 [P3] WHERE the PR has a review with a verdict, the PR Brief block SHALL show `VerdictBanner` with the newest
+  such review's verdict and PR score and the brief summary as its text, without that review's own summary.
   Verify: component — two reviews; banner shows the newer verdict and score; review summary text absent.
 - AC-26 [P3] WHEN a risk's expand control is activated, the PR Brief block SHALL show the risk's explanation and set
   `aria-expanded="true"` on the control.
@@ -259,3 +261,4 @@ Summary, risk titles/explanations, focus reasons and file paths are model output
 - 2026-12-06 — amendments from the implementation-planner's review, decided by the user: AC-12 words the pinned
   `missing`/`trimmed` values (server AC-8, AC-22), partial blast reasons as "partial", unknown values generically. No
   AC renumbered.
+- 2026-12-06 — layout changed to the design at the user's request ("сделай раскладку точно как в макете"), replacing the earlier "block above the cards" answer: AC-1 reworded (risk areas inside the Intent card, Review focus below the cards, a centred "No brief yet" card), AC-25 reworded (the banner carries the brief summary). Refresh stays in the section header: the real `VerdictBanner` has no refresh control.

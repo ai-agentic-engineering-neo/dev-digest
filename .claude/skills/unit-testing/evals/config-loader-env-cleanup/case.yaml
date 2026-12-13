@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: config-loader-env-cleanup
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  A passing config.test.ts that leaves no env var, temp directory or console spy behind after each test, and comments each assertion.

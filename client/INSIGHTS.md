@@ -124,11 +124,13 @@ disable the control that clears the active filter.
 - 2026-11-28 — An unsaved-edits guard for in-app navigation needs no router hook: `SkillDetail/useUnsavedGuard.ts` adds a capture-phase `click` listener on `document` while dirty, which runs before React's root listener, so `preventDefault()` + `stopPropagation()` stops a `next/link` before it navigates (sidebar, breadcrumb, cards). For a whole-card click, forward it to the card's own `<Link>` (`linkRef.current.click()`) instead of calling `router.push`, so it passes through the same guard. `router.push` calls and `g`-key shortcuts are not guarded. Evidence: client/src/app/skills/_components/SkillDetail/useUnsavedGuard.ts:22
 
 - 2026-11-29 — A finding in the diff is anchored to `RIGHT:start_line` when that line is rendered, otherwise to the first rendered new-side line inside `start_line..end_line`, otherwise it goes to the file's end block. Grounding keeps a finding whose range only intersects a hunk (`reviewer-core/src/grounding.ts`, `rangeIntersects`), so `start_line` alone would push grounded findings out of the code. The search walks the rendered keys, never the range (a model can report a 1–10 000 range). The route's `finding_lines` are still plain `start_line`s; the client does not read them. Evidence: client/src/components/diff-viewer/helpers.ts:84
+- 2026-12-12 — The client keeps its own `PROJECT_CONTEXT_MAX_TOKENS = 8000` for the Context tab's over-budget warning: the client cannot import server code, and the listing contract carries no budget. If the server budget (`server/src/modules/reviews/constants.ts:35`) changes, change the client copy too. Evidence: client/src/components/context-docs/constants.ts:12
 
 ## Recurring Errors & Fixes
 
 <!-- An error seen more than once, with its fix. -->
 - 2026-12-06 — A component test crashes with 'x is not iterable' after a card starts reading a second query: `mockApi` answers an unmocked GET with a non-array body. Guard any helper that iterates query data with `Array.isArray`, or mock that GET in the test. Evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/PrBriefCard/helpers.ts:50
+- 2026-12-12 — next-intl formats a bare `{count}` placeholder without a thousands separator ("Total: 8100 estimated tokens"), while `{max, number}` prints "8,000". A test must match whichever form the message uses; read the message before writing the expected text. Evidence: client/messages/en/context.json:20
 
 ## Session Notes
 
@@ -162,3 +164,4 @@ disable the control that clears the active filter.
 ## Open Questions
 
 <!-- What is still unresolved. -->
+- 2026-12-12 — Context tab 8,000-token warning (client SPEC-01 AC-10a). Reindex route and replacing the attachment tables with arrays were declined because they conflict with SPEC-02 D6 and SPEC-01 per-repo attachments.

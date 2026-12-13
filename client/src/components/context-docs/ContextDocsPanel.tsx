@@ -17,9 +17,10 @@ import {
 import { dirName, fileName, filterDocs } from "@/lib/context-docs";
 import { canMove, moveItem } from "@/lib/list-order";
 import { useActiveRepo } from "@/lib/repo-context";
-import { IMPORT_ROUTE } from "./constants";
+import { IMPORT_ROUTE, PROJECT_CONTEXT_MAX_TOKENS } from "./constants";
 import {
   effectiveTokenTotal,
+  isOverBudget,
   missingPaths,
   serializeAs,
   togglePath,
@@ -244,6 +245,11 @@ function PanelBody({
         <span className="mono" style={s.total}>
           {t("totalTokens", { count: total })}
         </span>
+        {isOverBudget(total) && (
+          <p role="status" style={s.warning}>
+            {t("overBudget", { max: PROJECT_CONTEXT_MAX_TOKENS })}
+          </p>
+        )}
         <span style={s.muted}>{t("untrustedNote")}</span>
         {owner.kind === "skill" && (
           <div style={s.serialize}>

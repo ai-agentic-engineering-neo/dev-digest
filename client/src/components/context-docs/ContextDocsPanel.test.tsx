@@ -127,6 +127,28 @@ describe("ContextDocsPanel — list", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("warns when the total is over the 8,000-token run budget, and not under it", async () => {
+    const BIG = "docs/big.md";
+    setup({
+      attached: [BIG, PERF],
+      listing: { ...LISTING, documents: [...LISTING.documents, doc(BIG, 8000)] },
+    });
+    renderPanel();
+    expect(
+      await screen.findByText("Total: 8100 estimated tokens"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Over the 8,000 token budget/),
+    ).toHaveAttribute("role", "status");
+  });
+
+  it("shows no budget warning under the budget", async () => {
+    setup();
+    renderPanel();
+    await screen.findByText("Total: 100 estimated tokens");
+    expect(screen.queryByText(/token budget/)).not.toBeInTheDocument();
+  });
+
   it("totals the effective documents once, inherited included", async () => {
     setup({
       attached: [PERF],

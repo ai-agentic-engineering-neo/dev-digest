@@ -22,9 +22,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# --- config (all overridable; defaults dodge the dev stack on 5432/3000/3001) ---
+# --- config (all overridable; defaults dodge the dev stack on 5433/3000/3001) ---
 PG_CONTAINER="${E2E_PG_CONTAINER:-devdigest-e2e-postgres}"
-PG_PORT="${E2E_PG_PORT:-5433}"
+PG_PORT="${E2E_PG_PORT:-5434}"
 PG_IMAGE="${E2E_PG_IMAGE:-pgvector/pgvector:pg16}"
 PG_DB="${E2E_PG_DB:-devdigest}"
 PG_USER="${E2E_PG_USER:-devdigest}"
@@ -33,7 +33,7 @@ API_PORT="${E2E_API_PORT:-3101}"
 WEB_PORT="${E2E_WEB_PORT:-3100}"
 
 # Exported BEFORE any tsx/next spawn. dotenv (used by migrate/seed/config) does
-# not override already-set env, so these win over server/.env's :5432 / :3001
+# not override already-set env, so these win over server/.env's :5433 / :3001
 # without touching the file. WEB_PORT must be exported too: the API derives its
 # CORS allow-origin (config.webOrigin) from it. 127.0.0.1 (not localhost) avoids
 # an IPv6 ::1 vs published-IPv4 mismatch against the container.
@@ -48,8 +48,10 @@ warn() { printf '\033[1;33m! %s\033[0m\n' "$*"; }
 # --- prerequisites -----------------------------------------------------------
 command -v docker >/dev/null || { echo "docker not found"; exit 1; }
 command -v pnpm   >/dev/null || { echo "pnpm not found (npm i -g pnpm)"; exit 1; }
+# Every flow drives the browser through agent-browser — without it all flows
+# fail with `spawn agent-browser ENOENT`, so stop before booting the stack.
 command -v agent-browser >/dev/null || \
-  warn "agent-browser not found — install once: npm i -g agent-browser && agent-browser install"
+  { echo "agent-browser not found — install once: npm i -g agent-browser && agent-browser install"; exit 1; }
 
 # --- teardown trap (installed before we start anything) ----------------------
 SERVER_PID=""
@@ -115,6 +117,9 @@ install_if_needed client
 # reviewer-core's RAW source is imported by the API at runtime (tsconfig alias);
 # without its deps the API crashes at boot with ERR_MODULE_NOT_FOUND. It uses npm.
 [ -d reviewer-core/node_modules ] || { log "installing deps in reviewer-core"; (cd reviewer-core && npm ci); }
+# e2e/ runs the flows via `tsx run.ts` at the end; install now so a missing
+# dep fails fast instead of after the whole stack has booted. It uses npm.
+[ -d e2e/node_modules ] || { log "installing deps in e2e"; (cd e2e && npm ci); }
 
 # --- migrate + seed the ISOLATED db ------------------------------------------
 # Hard guard: never let migrate/seed run against anything but the isolated port.

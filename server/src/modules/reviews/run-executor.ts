@@ -64,7 +64,7 @@ export class ReviewRunExecutor {
     // each run's trace. Per-agent work below narrows it to a single run.
     const runLog = new RunLogger(
       this.container.runBus,
-      jobs.map((j) => j.runId),
+      jobs.map((job) => job.runId),
       logger,
       { prId: pull.id },
     );
@@ -80,6 +80,7 @@ export class ReviewRunExecutor {
             durationMs: 0,
             tokensIn: 0,
             tokensOut: 0,
+            costUsd: null,
             findingsCount: 0,
             grounding: '0/0 passed',
             error: msg,
@@ -205,12 +206,12 @@ export class ReviewRunExecutor {
         ...(pull.body ? { prDescription: pull.body } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
-        onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
+        onEvent: (reviewEvent) => runLog.event(reviewEvent.kind, reviewEvent.msg, reviewEvent.data),
         checkCancelled: () => {
           if (this.container.runBus.isCancelled(runId)) throw new RunCancelledError();
         },
       });
-      const { tokensIn, tokensOut, grounding } = outcome;
+      const { tokensIn, tokensOut, costUsd, grounding } = outcome;
 
       const keptFindings = outcome.review.findings;
 
@@ -245,6 +246,7 @@ export class ReviewRunExecutor {
         durationMs,
         tokensIn,
         tokensOut,
+        costUsd,
         findingsCount: findingRows.length,
         grounding,
         score: outcome.review.score,
@@ -265,13 +267,14 @@ export class ReviewRunExecutor {
           duration_ms: durationMs,
           tokens_in: tokensIn,
           tokens_out: tokensOut,
+          cost_usd: costUsd,
           findings: findingRows.length,
           grounding,
         },
         prompt_assembly: outcome.assembly,
-        tool_calls: outcome.chunks.map((c) => ({
+        tool_calls: outcome.chunks.map((chunk) => ({
           tool: 'review_file',
-          args: c.label,
+          args: chunk.label,
           meta: outcome.mode,
           ms: Math.round(durationMs / Math.max(outcome.chunks.length, 1)),
         })),
@@ -300,6 +303,7 @@ export class ReviewRunExecutor {
           durationMs: Date.now() - start,
           tokensIn: 0,
           tokensOut: 0,
+          costUsd: null,
           findingsCount: 0,
           grounding: '0/0 passed',
           error: msg,
@@ -329,7 +333,7 @@ export class ReviewRunExecutor {
     diff: UnifiedDiff,
     runLog: RunLogger,
   ): Promise<string | undefined> {
-    const changedFiles = diff.files.map((f) => f.path);
+    const changedFiles = diff.files.map((file) => file.path);
     if (changedFiles.length === 0) return undefined;
     let rows;
     try {
@@ -342,10 +346,10 @@ export class ReviewRunExecutor {
     if (rows.length === 0) return undefined;
 
     const byFile = new Map<string, string[]>();
-    for (const r of rows) {
-      const lines = byFile.get(r.file) ?? [];
-      lines.push(`- \`${r.symbol}\` — ${r.signature}`);
-      byFile.set(r.file, lines);
+    for (const row of rows) {
+      const lines = byFile.get(row.file) ?? [];
+      lines.push(`- \`${row.symbol}\` — ${row.signature}`);
+      byFile.set(row.file, lines);
     }
     const out: string[] = [];
     for (const [file, lines] of byFile) {
@@ -386,12 +390,12 @@ export class ReviewRunExecutor {
     diff: UnifiedDiff,
     runLog: RunLogger,
   ): Promise<string> {
-    const changedFiles = diff.files.map((f) => f.path);
+    const changedFiles = diff.files.map((file) => file.path);
     if (changedFiles.length === 0) return '';
     try {
       const ranks = await this.container.repoIntel.getFileRank(repoId, changedFiles);
       if (ranks.length === 0) return '';
-      const hot = ranks.filter((r) => r.percentile >= 95);
+      const hot = ranks.filter((rank) => rank.percentile >= 95);
       if (hot.length === 0) return '';
       runLog.info(`file rank: ${hot.length}/${changedFiles.length} changed file(s) in top 5%`);
       return `\n\n${hot.length} of ${changedFiles.length} changed file(s) are in the top 5% most-depended-on (high blast risk) — prioritise their correctness.`;
@@ -421,13 +425,13 @@ export class ReviewRunExecutor {
         pr: pull.number,
         source: 'local',
       },
-      stats: { duration_ms: durationMs, tokens_in: 0, tokens_out: 0, findings: 0, grounding },
+      stats: { duration_ms: durationMs, tokens_in: 0, tokens_out: 0, cost_usd: null, findings: 0, grounding },
       prompt_assembly: { system: agent.systemPrompt, skills: null, memory: null, specs: null, user: '' },
       tool_calls: [],
       raw_output: '',
       memory_pulled: [],
       specs_read: [],
-      log: this.container.runBus.buffer(runId).map((e) => ({ t: e.t, kind: e.kind, msg: e.msg })),
+      log: this.container.runBus.buffer(runId).map((busEvent) => ({ t: busEvent.t, kind: busEvent.kind, msg: busEvent.msg })),
     };
   }
 }

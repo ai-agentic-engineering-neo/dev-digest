@@ -7,7 +7,7 @@ import * as t from '../../db/schema.js';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { AppError, NotFoundError } from '../../platform/errors.js';
-import { deriveReviewStatus } from './status.js';
+import { deriveReviewStatus, calculateLatestRoundCost, type DoneRunCost } from './helpers.js';
 
 /**
  * F1 — pulls module. PR import via Octokit (list + per-PR detail).
@@ -89,11 +89,11 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
     const BACKFILL_LIMIT = 10;
     if (gh) {
       const needStats = rows
-        .filter((r) => r.additions === 0 && r.deletions === 0 && r.filesCount === 0)
+        .filter((prRow) => prRow.additions === 0 && prRow.deletions === 0 && prRow.filesCount === 0)
         .slice(0, BACKFILL_LIMIT);
-      for (const r of needStats) {
+      for (const prRow of needStats) {
         try {
-          const detail = await gh.getPullRequest({ owner: repo.owner, name: repo.name }, r.number);
+          const detail = await gh.getPullRequest({ owner: repo.owner, name: repo.name }, prRow.number);
           await container.db
             .update(t.pullRequests)
             .set({
@@ -101,12 +101,12 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
               deletions: detail.deletions,
               filesCount: detail.files_count,
             })
-            .where(eq(t.pullRequests.id, r.id));
-          r.additions = detail.additions;
-          r.deletions = detail.deletions;
-          r.filesCount = detail.files_count;
+            .where(eq(t.pullRequests.id, prRow.id));
+          prRow.additions = detail.additions;
+          prRow.deletions = detail.deletions;
+          prRow.filesCount = detail.files_count;
         } catch (err) {
-          app.log.warn({ err, number: r.number }, 'PR diff-stat backfill skipped');
+          app.log.warn({ err, number: prRow.number }, 'PR diff-stat backfill skipped');
         }
       }
     }
@@ -115,7 +115,7 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
     // from reviews (no FK denorm); the list is small, so one IN-query + JS
     // grouping is cheap. (The per-severity FINDINGS breakdown is intentionally
     // not surfaced on the list — findings live on the PR detail page.)
-    const prIds = rows.map((r) => r.id);
+    const prIds = rows.map((prRow) => prRow.id);
     const latestReviewByPr = new Map<string, { score: number | null }>();
     if (prIds.length > 0) {
       const reviewRows = await container.db
@@ -129,30 +129,59 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       }
     }
 
+    // Latest-review-round COST per PR (newest done run per agent, summed).
+    // Same shape as the score lookup: one IN-query, grouped in JS.
+    const doneRunsByPr = new Map<string, DoneRunCost[]>();
+
+    if (prIds.length > 0) {
+      const runRows = await container.db
+        .select({ prId: t.agentRuns.prId, agentId: t.agentRuns.agentId, costUsd: t.agentRuns.costUsd })
+        .from(t.agentRuns)
+        .where(
+          and(
+            eq(t.agentRuns.workspaceId, workspaceId),
+            inArray(t.agentRuns.prId, prIds),
+            eq(t.agentRuns.status, 'done'),
+          ),
+        )
+        .orderBy(desc(t.agentRuns.ranAt));
+
+      // Rows are newest-first, so each PR's list stays newest-first too.
+      for (const run of runRows) {
+        // `pr_id` is nullable (FK set null on PR delete); this narrows the type.
+        if (!run.prId) continue;
+
+        const prRuns = doneRunsByPr.get(run.prId) ?? [];
+        prRuns.push({ agentId: run.agentId, costUsd: run.costUsd });
+        doneRunsByPr.set(run.prId, prRuns);
+      }
+    }
+
     const now = Date.now();
-    return rows.map((r) => {
-      const review = latestReviewByPr.get(r.id);
+    return rows.map((prRow) => {
+      const review = latestReviewByPr.get(prRow.id);
       return {
-        id: r.id,
-        number: r.number,
-        title: r.title,
-        author: r.author,
-        branch: r.branch,
-        base: r.base,
-        head_sha: r.headSha,
-        additions: r.additions,
-        deletions: r.deletions,
-        files_count: r.filesCount,
+        id: prRow.id,
+        number: prRow.number,
+        title: prRow.title,
+        author: prRow.author,
+        branch: prRow.branch,
+        base: prRow.base,
+        head_sha: prRow.headSha,
+        additions: prRow.additions,
+        deletions: prRow.deletions,
+        files_count: prRow.filesCount,
         status: deriveReviewStatus({
-          ghStatus: r.status,
-          lastReviewedSha: r.lastReviewedSha,
-          headSha: r.headSha,
-          updatedAt: r.updatedAt,
+          ghStatus: prRow.status,
+          lastReviewedSha: prRow.lastReviewedSha,
+          headSha: prRow.headSha,
+          updatedAt: prRow.updatedAt,
           now,
         }),
-        opened_at: r.openedAt?.toISOString() ?? null,
-        updated_at: r.updatedAt?.toISOString() ?? null,
+        opened_at: prRow.openedAt?.toISOString() ?? null,
+        updated_at: prRow.updatedAt?.toISOString() ?? null,
         score: review ? review.score : null,
+        cost_usd: calculateLatestRoundCost(doneRunsByPr.get(prRow.id) ?? []),
       };
     });
   });
@@ -182,24 +211,24 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       await container.db.delete(t.prFiles).where(eq(t.prFiles.prId, pr.id));
       if (detail.files.length > 0) {
         await container.db.insert(t.prFiles).values(
-          detail.files.map((f) => ({
+          detail.files.map((file) => ({
             prId: pr.id,
-            path: f.path,
-            additions: f.additions,
-            deletions: f.deletions,
-            patch: f.patch ?? null,
+            path: file.path,
+            additions: file.additions,
+            deletions: file.deletions,
+            patch: file.patch ?? null,
           })),
         );
       }
       await container.db.delete(t.prCommits).where(eq(t.prCommits.prId, pr.id));
       if (detail.commits.length > 0) {
         await container.db.insert(t.prCommits).values(
-          detail.commits.map((c) => ({
+          detail.commits.map((commit) => ({
             prId: pr.id,
-            sha: c.sha,
-            message: c.message,
-            author: c.author,
-            committedAt: c.committed_at ? new Date(c.committed_at) : null,
+            sha: commit.sha,
+            message: commit.message,
+            author: commit.author,
+            committedAt: commit.committed_at ? new Date(commit.committed_at) : null,
           })),
         );
       }
@@ -235,17 +264,17 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
         opened_at: pr.openedAt?.toISOString() ?? null,
         updated_at: pr.updatedAt?.toISOString() ?? null,
         body: pr.body ?? null,
-        files: files.map((f) => ({
-          path: f.path,
-          additions: f.additions,
-          deletions: f.deletions,
-          patch: f.patch ?? null,
+        files: files.map((file) => ({
+          path: file.path,
+          additions: file.additions,
+          deletions: file.deletions,
+          patch: file.patch ?? null,
         })),
-        commits: commits.map((c) => ({
-          sha: c.sha,
-          message: c.message,
-          author: c.author,
-          committed_at: c.committedAt?.toISOString() ?? null,
+        commits: commits.map((commit) => ({
+          sha: commit.sha,
+          message: commit.message,
+          author: commit.author,
+          committed_at: commit.committedAt?.toISOString() ?? null,
         })),
       };
     }

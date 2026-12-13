@@ -18,6 +18,7 @@ import type {
   CommitFilesPayload,
   IssueMeta,
   IssueRef,
+  PriorEntry,
   GitClient,
   CloneOptions,
   UnifiedDiff,
@@ -132,6 +133,8 @@ export interface MockGitHubOptions {
   files?: Record<string, string>;
   /** Issues returned by getIssue, keyed by number (missing → a generic issue). */
   issues?: Record<number, IssueMeta>;
+  /** Earlier PRs returned by listPullsTouchingFiles (default none). */
+  priorPulls?: PriorEntry[];
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -258,6 +261,15 @@ export class MockGitHubClient implements GitHubClient {
   ): Promise<string | null> {
     this.calls.push({ method: 'getFileContent', args: [repo, path, ref, maxBytes] });
     return this.opts.files?.[`${ref}:${path}`] ?? null;
+  }
+
+  async listPullsTouchingFiles(
+    repo: RepoRef,
+    files: string[],
+    opts: { excludeNumber: number; limit: number },
+  ): Promise<PriorEntry[]> {
+    this.calls.push({ method: 'listPullsTouchingFiles', args: [repo, files, opts] });
+    return (this.opts.priorPulls ?? []).filter((p) => p.number !== opts.excludeNumber).slice(0, opts.limit);
   }
 
   async currentLogin(): Promise<string> {

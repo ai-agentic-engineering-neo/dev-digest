@@ -7,9 +7,10 @@ import {
   SECURITY_REVIEWER_PROMPT,
   PERFORMANCE_REVIEWER_PROMPT,
   TEST_QUALITY_REVIEWER_PROMPT,
+  API_CONTRACT_REVIEWER_PROMPT,
 } from './seed-prompts.js';
 import { SEED_SKILLS, SEED_SKILL_LINKS } from './seed-skills.js';
-import { DEMO_PRS } from './seed-demo-prs.js';
+import { DEMO_PRS, DEMO_BRIEF_483 } from './seed-demo-prs.js';
 
 /** Default provider/model for the built-in reviewer agents. */
 const DEFAULT_PROVIDER = 'openrouter' as const;
@@ -229,7 +230,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     ]);
   }
 
-  // ---- built-in agents (the three starter presets) ----
+  // ---- built-in agents ----
   // Prompt bodies live in ./seed-prompts.ts (mirrored in docs/agent-prompts/*.md).
   const seedAgents: Array<typeof t.agents.$inferInsert> = [
     {
@@ -272,6 +273,18 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       provider: DEFAULT_PROVIDER,
       model: DEFAULT_MODEL,
       systemPrompt: TEST_QUALITY_REVIEWER_PROMPT,
+      enabled: true,
+      version: 1,
+      createdBy: userId,
+    },
+    {
+      workspaceId,
+      name: 'API Contract Reviewer',
+      description:
+        'Finds breaking API contract changes in a PR: routes, request and response shapes, deprecation and semver.',
+      provider: DEFAULT_PROVIDER,
+      model: DEFAULT_MODEL,
+      systemPrompt: API_CONTRACT_REVIEWER_PROMPT,
       enabled: true,
       version: 1,
       createdBy: userId,
@@ -440,6 +453,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
 
   await seedSkills(db, workspaceId);
   await seedDemoPrs(db, workspaceId, repoId);
+  await seedDemoBrief(db, repoId);
 
   return { workspaceId, userId };
 }
@@ -605,4 +619,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       await handle.close();
       process.exit(1);
     });
+}
+
+/**
+ * M5 — the stored PR brief of demo PR #483, so the Overview shows it with no model
+ * call. Its own idempotency check (`onConflictDoNothing` on the PR id): an existing
+ * brief, generated or edited, is never overwritten. PR #482 is untouched.
+ */
+export async function seedDemoBrief(db: Db, repoId: string): Promise<void> {
+  const [pr] = await db
+    .select({ id: t.pullRequests.id })
+    .from(t.pullRequests)
+    .where(and(eq(t.pullRequests.repoId, repoId), eq(t.pullRequests.number, 483)));
+  if (!pr) return;
+  await db.insert(t.prBrief).values({ prId: pr.id, json: DEMO_BRIEF_483 }).onConflictDoNothing();
 }

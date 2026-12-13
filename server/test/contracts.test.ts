@@ -4,9 +4,11 @@ import {
   Finding,
   Intent,
   BlastRadius,
+  PriorPrsResponse,
   Risks,
   PrHistory,
   SmartDiff,
+  SmartDiffRole,
   Conformance,
   Onboarding,
   EvalRun,
@@ -107,16 +109,18 @@ describe('AI contracts parse fixtures', () => {
   });
 
   it('SmartDiff (data.jsx DIFF)', () => {
+    const roles = ['core', 'tests', 'wiring', 'docs', 'boilerplate'] as const;
     const d = SmartDiff.parse({
-      groups: [
-        {
-          role: 'core',
-          files: [{ path: 'a.ts', additions: 84, deletions: 0, finding_lines: [28, 52] }],
-        },
-      ],
+      groups: roles.map((role) => ({
+        role,
+        files: [{ path: `${role}/a.ts`, additions: 84, deletions: 0, finding_lines: [28, 52] }],
+      })),
       split_suggestion: { too_big: false, total_lines: 285, proposed_splits: [] },
     });
     expect(d.groups[0]!.role).toBe('core');
+    expect(d.groups.map((g) => g.role)).toEqual([...roles]);
+    expect(SmartDiffRole.options).toEqual([...roles]);
+    expect(() => SmartDiffRole.parse('vendor')).toThrow();
   });
 
   it('Conformance / Onboarding / EvalRun / MemoryItem', () => {
@@ -172,6 +176,26 @@ describe('AI contracts parse fixtures', () => {
     expect(trace.stats.cost_usd).toBeUndefined();
     const withCost = RunTrace.parse({ ...trace, stats: { ...trace.stats, cost_usd: 0.0142 } });
     expect(withCost.stats.cost_usd).toBe(0.0142);
+  });
+});
+
+describe('blast radius and prior PRs contracts', () => {
+  const base = { changed_symbols: [], downstream: [], summary: 's' };
+
+  it('BlastRadius accepts the degraded fields as optional and rejects an unknown reason', () => {
+    expect(() => BlastRadius.parse(base)).not.toThrow();
+    expect(() =>
+      BlastRadius.parse({ ...base, degraded: true, reason: 'no_data', caller_limit: 20 }),
+    ).not.toThrow();
+    expect(() => BlastRadius.parse({ ...base, reason: 'other' })).toThrow();
+  });
+
+  it('PriorPrsResponse parses an unmerged entry', () => {
+    expect(() =>
+      PriorPrsResponse.parse({
+        items: [{ number: 3, title: 't', author: 'a', merged_at: null, url: 'u', files: ['a.ts'] }],
+      }),
+    ).not.toThrow();
   });
 });
 

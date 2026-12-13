@@ -53,7 +53,7 @@ export function FindingCard({
   const muted = accepted || dismissed;
 
   return (
-    <div data-finding-id={f.id} style={s.card(!!focused, sevColor, muted)}>
+    <div role="article" aria-label={f.title} data-finding-id={f.id} style={s.card(!!focused, sevColor, muted)}>
       {/* The title button is the keyboard target; clicking anywhere else on the header toggles too. */}
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
       <div

@@ -25,6 +25,7 @@
   "card": {
     "agents": "{count, plural, one {# agent} other {# agents}}",
     "toggleLabel": "Enable {name}",
+    "deleteLabel": "Delete {name}",
     "source": {
       "manual": "Manual",
       "extracted": "Extracted",
@@ -128,7 +129,6 @@
     "close": "Close"
   },
   "future": {
-    "context": "Project context for skills arrives in M5",
     "evals": "Skill eval cases arrive in M6",
     "stats": "Skill usage stats arrive in M7"
   },

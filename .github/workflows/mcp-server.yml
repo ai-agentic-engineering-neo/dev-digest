@@ -1,0 +1,54 @@
+# mcp suite — the devdigest-mcp stdio MCP server (mcp-server/).
+# Five MCP tools over the local DevDigest API; tests fake fetch, no API / LLM / GitHub.
+# The stdio smoke test runs here too (it needs only server/package.json). Uses npm (package-lock.json).
+#
+# server/src/vendor/shared/** is in the path filter because mcp-server
+# aliases @devdigest/shared to it and parses API responses with those contracts.
+# server/package.json is in it too: its "type": "module" is what makes the bin
+# load those contract files as ESM.
+name: mcp
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mcp-server/**'
+      - 'server/src/vendor/shared/**'
+      - 'server/package.json'
+      - '.github/workflows/mcp-server.yml'
+  pull_request:
+    paths:
+      - 'mcp-server/**'
+      - 'server/src/vendor/shared/**'
+      - 'server/package.json'
+      - '.github/workflows/mcp-server.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mcp-server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mcp-server/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm test

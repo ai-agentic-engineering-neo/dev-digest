@@ -12,12 +12,16 @@ import type {
   CommitFilesPayload,
   IssueMeta,
   IssueRef,
+  PriorEntry,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
 
 const TIMEOUT = 30_000;
 /** Hard cap on listFiles pages (GitHub itself stops at 3000 files). */
 export const MAX_FILE_PAGES = 30;
+/** Prior-PR lookup: only the first files of the PR are searched, with a short history each. */
+export const PRIOR_MAX_FILES = 5;
+export const PRIOR_COMMITS_PER_FILE = 10;
 
 function mapStatus(state: string, merged: boolean | undefined): PrStatus {
   if (merged) return 'merged';
@@ -433,6 +437,63 @@ export class OctokitGitHubClient implements GitHubClient {
       if (typeof err === 'object' && err !== null && 'status' in err && err.status === 404) return null;
       throw err;
     }
+  }
+
+  async listPullsTouchingFiles(
+    repo: RepoRef,
+    files: string[],
+    opts: { excludeNumber: number; limit: number },
+  ): Promise<PriorEntry[]> {
+    return withRetry(() =>
+      withTimeout(
+        (async () => {
+          const base = { owner: repo.owner, repo: repo.name };
+          // commit sha → the searched files it touched
+          const touched = new Map<string, Set<string>>();
+          for (const path of files.slice(0, PRIOR_MAX_FILES)) {
+            const { data: commits } = await this.octokit.rest.repos.listCommits({
+              ...base,
+              path,
+              per_page: PRIOR_COMMITS_PER_FILE,
+            });
+            for (const c of commits) {
+              const set = touched.get(c.sha) ?? new Set<string>();
+              set.add(path);
+              touched.set(c.sha, set);
+            }
+          }
+          const byNumber = new Map<number, PriorEntry>();
+          for (const [sha, paths] of touched) {
+            const { data: prs } = await this.octokit.rest.repos.listPullRequestsAssociatedWithCommit({
+              ...base,
+              commit_sha: sha,
+            });
+            for (const pr of prs) {
+              if (pr.number === opts.excludeNumber) continue;
+              const prev = byNumber.get(pr.number);
+              const merged = new Set([...(prev?.files ?? []), ...paths]);
+              byNumber.set(pr.number, {
+                number: pr.number,
+                title: pr.title,
+                author: pr.user?.login ?? 'unknown',
+                merged_at: pr.merged_at ?? null,
+                url: pr.html_url,
+                files: [...merged],
+              });
+            }
+          }
+          return [...byNumber.values()]
+            .sort((a, b) => {
+              if (a.merged_at === b.merged_at) return b.number - a.number;
+              if (a.merged_at === null) return 1;
+              if (b.merged_at === null) return -1;
+              return a.merged_at < b.merged_at ? 1 : -1;
+            })
+            .slice(0, opts.limit);
+        })(),
+        TIMEOUT,
+      ),
+    );
   }
 
   async currentLogin(): Promise<string> {

@@ -5,19 +5,12 @@ milestone M1–M8). This file is a map, not documentation: the source of truth i
 [README.md](README.md) plus each package's `README.md`, `docs/` and `specs/`.
 Link to them; never copy their text here.
 
-## Stack
-
-- Node ≥ 22, TypeScript 5.9, ESM everywhere, Zod 3, Vitest 2
-- `server/` — Fastify 5, Drizzle ORM 0.45, Postgres 16 + pgvector (Docker)
-- `client/` — Next.js 15 (App Router), React 19, TanStack Query 5, Tailwind 4
-- `reviewer-core/` — pure TS review engine, LLM via the `openai` SDK (OpenRouter)
-- `e2e/` — agent-browser CLI flows (no Playwright, no LLM)
-
 ## Commands
 
 ```sh
 ./scripts/dev.sh     # Postgres + migrate + seed + API :3001 + web :3000
 ./scripts/e2e.sh     # hermetic browser e2e on its own ports and DB
+./scripts/check.sh <package> [lane…] [-- <test filters>]   # quiet typecheck/lint/deps/test
 ```
 
 Per-package build/test commands live in each package's `AGENTS.md`.
@@ -29,7 +22,8 @@ Per-package build/test commands live in each package's `AGENTS.md`.
 | `server/` | API, DB, feature modules, `repo-intel` indexer | pnpm |
 | `client/` | web studio | pnpm |
 | `reviewer-core/` | diff → prompt → LLM → grounded findings | npm |
-| `e2e/` | browser flows on seeded data | npm |
+| `mcp-server/` | `devdigest-mcp` stdio MCP server over the local API | npm |
+| `e2e/` | agent-browser CLI flows on seeded data (no Playwright, no LLM) | npm |
 | `server/src/vendor/shared` | `@devdigest/shared` Zod contracts | — |
 | `docs/` | repo-level docs: doc index, cross-package architecture | — |
 | `<package>/docs/` | that package's architecture and doc index | — |
@@ -74,7 +68,7 @@ Per-package build/test commands live in each package's `AGENTS.md`.
 ## Read when
 
 - Working inside a package → read that package's `AGENTS.md` first
-  (`server/`, `client/`, `reviewer-core/`, `e2e/`).
+  (`server/`, `client/`, `reviewer-core/`, `mcp-server/`, `e2e/`).
 - Changing how a review runs end to end, or adding a cross-package dependency →
   read `docs/architecture.md`.
 - Changing a package's internals or its boundary → read

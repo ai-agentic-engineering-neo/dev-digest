@@ -378,6 +378,152 @@ silently: the old URL 404s and the old field reads \`undefined\`.
 Report each mismatch with the line on both sides when both are in the diff.`,
 );
 
+// ---- API Contract Reviewer skills (homework L02) ----------------------------
+// Mirror docs/homework-l02/skills/*.md; breaking-change was imported from its file.
+
+const BREAKING_CHANGE = single(
+  'breaking-change',
+  'security',
+  'imported_file',
+  'Flag any change that removes or renames a public route, method, path parameter, exported client function or response field without leaving a backward-compatible alias. Rate it CRITICAL.',
+  `# breaking-change
+
+A public contract is anything a caller outside this change depends on: HTTP
+routes and their methods and path parameters, response fields, exported API
+client functions, shared schema exports.
+
+## Rules
+- Removing or renaming any of these is a breaking change. Report it as
+  CRITICAL and cite the removed or renamed line.
+- A rename is still breaking when the new name is "better". Callers break the
+  same way.
+- It is not breaking when the old name stays as a working alias in the same
+  diff, or when nothing outside the module used it (say why you know).
+- Check the other side: if the server renames a field, look for the client code
+  that still reads the old name, and cite it too.
+
+## Good (not a finding)
+\`\`\`ts
+// old route kept as a deprecated alias
+app.post('/repos/:id/sync', handler);
+app.post('/repos/:id/poll', { schema: { deprecated: true } }, handler);
+\`\`\`
+
+## Bad (CRITICAL)
+\`\`\`diff
+-app.post('/repos/:id/poll', handler);
++app.post('/repos/:repoId/sync', handler);
+\`\`\`
+\`\`\`diff
+-return { deleted: id };
++return { removedId: id };
+\`\`\``,
+);
+
+const RESPONSE_SCHEMA = single(
+  'response-schema',
+  'security',
+  'manual',
+  'Flag response shape changes that existing callers notice - a field retyped, removed, moved, renamed, or switched between required and optional/nullable - and compare the server schema with what the client parses.',
+  `# response-schema
+
+## Rules
+- Compare the response schema (Zod, JSON schema, TypeScript return type) before
+  and after. Report:
+  - a field removed or renamed (CRITICAL);
+  - a type change, e.g. \`number\` → \`string\`, object → array (CRITICAL);
+  - required → optional or nullable: callers that read it without a check break
+    (WARNING, CRITICAL when the client in the diff reads it unguarded);
+  - optional → required in a request body (CRITICAL).
+- When the repo keeps two copies of a shared contract (server and client), a
+  change to one copy only is a mismatch. Cite both files.
+- Adding a new optional field is not a finding.
+
+## Good (not a finding)
+\`\`\`ts
+export const Repo = z.object({
+  id: z.string(),
+  full_name: z.string(),
+  stars: z.number().optional(), // new, optional
+});
+\`\`\`
+
+## Bad
+\`\`\`diff
+ export const PrMeta = z.object({
+-  score: z.number(),
++  score: z.number().nullable(),
+ });
+\`\`\`
+The client renders \`pr.score.toFixed(0)\`, which now throws on \`null\`.`,
+);
+
+const SEMVER_DISCIPLINE = single(
+  'semver-discipline',
+  'security',
+  'manual',
+  'Decide which version bump a contract change needs and flag changes that need a major bump but ship as minor or patch, or with no version or changelog note at all.',
+  `# semver-discipline
+
+## Rules
+- MAJOR: anything that breaks an existing caller - removed or renamed route or
+  field, retyped field, new required input, narrower enum, changed status code
+  or error shape callers branch on.
+- MINOR: backward-compatible additions - new route, new optional field, new
+  enum value callers can ignore.
+- PATCH: no contract change - bug fixes that keep the shape.
+- If the diff contains a MAJOR change, flag it (WARNING) unless the same diff
+  bumps the major version (package.json, API version prefix such as \`/v2\`, a
+  changelog entry marked breaking). Name the change that forces the bump.
+- Do not ask for a bump on internal refactors.
+
+## Good (not a finding)
+\`\`\`diff
+-  "version": "1.4.2",
++  "version": "2.0.0",
+\`\`\`
+together with \`CHANGELOG.md\`: "BREAKING: \`DELETE /repos/:id\` returns \`removedId\`".
+
+## Bad (WARNING)
+\`\`\`diff
+-  "version": "1.4.2",
++  "version": "1.5.0",
+\`\`\`
+in a diff that removes \`POST /repos/:id/poll\`.`,
+);
+
+const DEPRECATION_POLICY = single(
+  'deprecation-policy',
+  'security',
+  'manual',
+  'Flag a public route or field removed in one step. Require it to be marked deprecated first, kept working as an alias for at least one release, and removed only in a later major version.',
+  `# deprecation-policy
+
+## Rules
+- A public route, field or client function is retired in two steps:
+  1. Deprecate: keep it working, mark it (\`deprecated: true\` in the schema,
+     \`@deprecated\` JSDoc, a \`Deprecation\`/\`Sunset\` header or a log warning) and
+     add the replacement next to it.
+  2. Remove: only in a later major version, after callers moved.
+- Report as WARNING (CRITICAL when callers in the diff still use it) a removal
+  with no prior deprecation, and suggest the alias that would make step 1.
+- A deprecation without a replacement is a WARNING: tell callers what to use.
+
+## Good (not a finding)
+\`\`\`ts
+/** @deprecated use \`removedId\`; removed in v3. */
+deleted: z.string(),
+removedId: z.string(),
+\`\`\`
+
+## Bad (WARNING / CRITICAL)
+\`\`\`diff
+-  deleted: z.string(),
++  removedId: z.string(),
+\`\`\`
+No alias, no \`@deprecated\`, and \`client/src/lib/hooks/core.ts\` still reads \`deleted\`.`,
+);
+
 /** In insertion order (the Skills list shows oldest first). */
 export const SEED_SKILLS: SeedSkill[] = [
   PR_QUALITY_RUBRIC,
@@ -391,6 +537,10 @@ export const SEED_SKILLS: SeedSkill[] = [
   FLAKY_TEST_SIGNALS,
   API_CONTRACT_COMPAT,
   ROUTE_SIGNATURE_GATE,
+  BREAKING_CHANGE,
+  RESPONSE_SCHEMA,
+  SEMVER_DISCIPLINE,
+  DEPRECATION_POLICY,
 ];
 
 /**
@@ -415,6 +565,12 @@ export const SEED_SKILL_LINKS: Record<string, { skill: string; enabled: boolean 
     { skill: 'pr-quality-rubric', enabled: true },
     { skill: 'api-contract-compat', enabled: true },
     { skill: 'route-signature-gate', enabled: true },
+  ],
+  'API Contract Reviewer': [
+    { skill: 'breaking-change', enabled: true },
+    { skill: 'response-schema', enabled: true },
+    { skill: 'semver-discipline', enabled: true },
+    { skill: 'deprecation-policy', enabled: true },
   ],
   'Test Quality Reviewer': [
     { skill: 'branch-coverage-check', enabled: true },

@@ -32,6 +32,9 @@ export function useResyncRepoIntel(repoId: string | null | undefined) {
     mutationFn: () => api.post<ResyncResponse>(`/repos/${repoId}/resync`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.repoIntelState(repoId) });
+      qc.invalidateQueries({ queryKey: queryKeys.blastRadiusAll() });
     },
+    // The blast card renders its own failure message.
+    meta: { errorUi: "inline" },
   });
 }

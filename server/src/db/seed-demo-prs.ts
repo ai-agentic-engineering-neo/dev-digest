@@ -1,6 +1,7 @@
 /**
  * Demo pull requests for the M2 control experiment, seeded on
- * `acme/payments-api` by `seed.ts`. Pure data, no imports.
+ * `acme/payments-api` by `seed.ts`. Pure data; the only import is the `PrBrief`
+ * contract, which validates the stored brief of #483.
  *
  * Each file carries a real GitHub-style patch, so `loadDiff` can rebuild the
  * diff from `pr_files` without a clone.
@@ -9,6 +10,8 @@
  * - #484 renames a route parameter and changes the response shape
  *   (General Reviewer, with and without the API-contract skills).
  */
+
+import { PrBrief } from '@devdigest/shared';
 
 export interface DemoPrFile {
   path: string;
@@ -261,3 +264,42 @@ const PR_484: DemoPr = {
 };
 
 export const DEMO_PRS: DemoPr[] = [PR_483, PR_484];
+
+/**
+ * The stored PR brief of #483 (M5). Every focus line lies inside a seeded hunk:
+ * `src/app.ts` 6-8 and 25-27, and the whole of the two new files. `PrBrief.parse`
+ * makes contract drift fail the seed. The e2e flow `09-pr-brief` reads the summary
+ * and the first focus item verbatim.
+ */
+export const DEMO_BRIEF_483: PrBrief = PrBrief.parse({
+  summary:
+    'Adds a partial refunds endpoint guarded against over-refunding, registered in the app; the test covers only the happy path.',
+  risks: [
+    {
+      kind: 'data',
+      title: 'Refund total is checked before the Stripe call',
+      explanation:
+        'Two concurrent requests can both pass the over-refund check and refund more than was captured.',
+      severity: 'high',
+      file_refs: ['src/api/refunds.ts:32'],
+    },
+    {
+      kind: 'other',
+      title: 'Only the happy path is tested',
+      explanation: 'The test never exercises the over-refund guard, the idempotency key or a provider failure.',
+      severity: 'medium',
+      file_refs: ['test/refunds.test.ts'],
+    },
+  ],
+  review_focus: [
+    { file: 'src/app.ts', line: 7, reason: 'The new route is registered here' },
+    { file: 'src/api/refunds.ts', line: 32, reason: 'The over-refund guard' },
+    { file: 'test/refunds.test.ts', line: 10, reason: 'The only test case' },
+  ],
+  head_sha: 'b4e83c0f9a21',
+  generated_at: '2026-12-06T09:00:00.000Z',
+  provider: 'seed',
+  model: 'seed',
+  missing: ['intent:not_computed'],
+  trimmed: [],
+});

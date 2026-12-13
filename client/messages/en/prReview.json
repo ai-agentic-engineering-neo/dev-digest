@@ -65,9 +65,38 @@
     "boilerplateLabel": "Boilerplate",
     "largeTitle": "This PR is large ({lines} changed lines)",
     "largeBody": "Consider splitting it into smaller, focused PRs for easier review:",
-    "filesCount": "{count} files",
+    "filesCount": "{count, plural, one {# file} other {# files}}",
     "findingLines": "{count} finding-lines",
-    "groupedByRole": "Smart Diff · grouped by role"
+    "groupedByRole": "Smart Diff · grouped by role",
+    "testsLabel": "Tests",
+    "docsLabel": "Docs",
+    "filesChangedTitle": "Files changed · {count, plural, one {# file} other {# files}}",
+    "order": {
+      "label": "File order",
+      "smart": "Smart order",
+      "original": "Original order"
+    },
+    "loading": "Grouping files…",
+    "groupToggle": "{role}: show or hide files",
+    "filesWithFindings": "{count, plural, one {# file with findings} other {# files with findings}}",
+    "fileDot": "This file has findings",
+    "severity": {
+      "blocker": "blocker",
+      "warning": "warning",
+      "suggestion": "suggestion"
+    },
+    "unplacedTitle": "{count, plural, one {# finding outside the diff} other {# findings outside the diff}}",
+    "visibility": {
+      "showComments": "Show comments ({count})",
+      "hideComments": "Hide comments ({count})",
+      "showFindings": "Show findings ({count})",
+      "hideFindings": "Hide findings ({count})",
+      "showBoth": "Show comments and findings ({comments} · {findings})",
+      "hideBoth": "Hide comments and findings ({comments} · {findings})"
+    },
+    "findingsError": "Couldn’t load findings",
+    "findingsRetry": "Retry",
+    "noReviewYet": "No review has been run yet — run one to see findings in the diff."
   },
   "list": {
     "breadcrumb": "Pull Requests",

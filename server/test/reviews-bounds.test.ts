@@ -106,6 +106,9 @@ function setup(rawDiff: string) {
     events: new RunBus(),
     skills: { effectiveSkills: async () => [] },
     tokens: { count: (s: string) => Math.ceil(s.length / 4) },
+    agentContext: { contextPaths: async () => [] },
+    skillContext: { contextPathsForSkills: async () => new Map() },
+    projectContext: { readForRun: async () => ({ cloned: true, commit: null, docs: [] }) },
   });
   // The run is over once its trace-bearing save resolved and markReviewed had its turn.
   const settle = async () => {

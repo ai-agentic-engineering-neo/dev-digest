@@ -1,0 +1,31 @@
+{
+  "name": "devdigest-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "DevDigest stdio MCP server: a thin HTTP client of the local DevDigest API for coding agents.",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "devdigest-mcp": "bin/devdigest-mcp.mjs"
+  },
+  "scripts": {
+    "start": "node bin/devdigest-mcp.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run",
+    "inspect": "npx -y @modelcontextprotocol/inspector@0.22.0 node bin/devdigest-mcp.mjs",
+    "call": "node scripts/call.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "tsx": "^4.23.15",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3",
+    "vitest": "^2.1.9"
+  }
+}

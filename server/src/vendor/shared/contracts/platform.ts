@@ -277,21 +277,52 @@ export const PrCommentInput = z.object({
 export type PrCommentInput = z.infer<typeof PrCommentInput>;
 
 // ---- Project Context ----
-export const SpecFile = z.object({
-  path: z.string(),
-  content: z.string().nullish(),
-  size: z.number().int().nullish(),
-  updated_at: z.string().nullish(),
-});
-export type SpecFile = z.infer<typeof SpecFile>;
+export const ContextDocType = z.enum(['spec', 'doc', 'insight']);
+export type ContextDocType = z.infer<typeof ContextDocType>;
 
-export const IndexStatus = z.object({
-  status: z.enum(['idle', 'cloning', 'parsing', 'embedding', 'done', 'error']),
-  pct: z.number().min(0).max(100),
-  message: z.string().nullish(),
-  chunks_indexed: z.number().int().nullish(),
+export const ContextDocAgent = z.object({ id: z.string(), name: z.string() });
+export type ContextDocAgent = z.infer<typeof ContextDocAgent>;
+
+export const ContextDocument = z.object({
+  path: z.string(),
+  type: ContextDocType,
+  title: z.string(),
+  size_bytes: z.number().int().nonnegative(),
+  tokens: z.number().int().nonnegative(),
+  used_by: z.array(ContextDocAgent),
+  used_by_count: z.number().int().nonnegative(),
 });
-export type IndexStatus = z.infer<typeof IndexStatus>;
+export type ContextDocument = z.infer<typeof ContextDocument>;
+
+export const ContextListing = z.object({
+  documents: z.array(ContextDocument),
+  truncated: z.boolean(),
+  reason: z.enum(['no_clone']).nullable(),
+  globs: z.array(z.string()),
+});
+export type ContextListing = z.infer<typeof ContextListing>;
+
+export const ContextFileContent = z.object({ path: z.string(), content: z.string() });
+export type ContextFileContent = z.infer<typeof ContextFileContent>;
+
+/** No constraint beyond the count: a bad path is the service's 400, not a 422. */
+export const ContextAttachmentInput = z.object({ paths: z.array(z.string()).max(1000) });
+export type ContextAttachmentInput = z.infer<typeof ContextAttachmentInput>;
+
+export const ContextAttachment = z.object({ repo_id: z.string(), paths: z.array(z.string()) });
+export type ContextAttachment = z.infer<typeof ContextAttachment>;
+
+export const InheritedContextDoc = z.object({
+  path: z.string(),
+  skill_id: z.string(),
+  skill_name: z.string(),
+});
+export type InheritedContextDoc = z.infer<typeof InheritedContextDoc>;
+
+export const AgentContextAttachment = ContextAttachment.extend({
+  inherited: z.array(InheritedContextDoc),
+});
+export type AgentContextAttachment = z.infer<typeof AgentContextAttachment>;
 
 /**
  * Response of `GET /repos/:id/index-state` (repo-intel). Always answers: a repo

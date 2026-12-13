@@ -141,6 +141,13 @@
       "when": 1795950851445,
       "tag": "0019_clean_blue_marvel",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796561303132,
+      "tag": "0020_pale_lady_mastermind",
+      "breakpoints": true
     }
   ]
 }

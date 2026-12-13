@@ -3,9 +3,13 @@
 "use client";
 
 import React from "react";
+import { SEV, Icon } from "@devdigest/ui";
+import type { FindingRecord } from "@devdigest/shared";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
 import { type Line } from "../helpers";
-import { s, lineRowFor, lineSignFor } from "../styles";
+import type { DiffFindingsApi } from "../findings";
+import { useTranslations } from "next-intl";
+import { s, focusMarker, lineRowFor, lineSignFor, findingLabelFor } from "../styles";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
 
@@ -13,13 +17,23 @@ export function CodeLine({
   ln,
   path,
   threads,
+  lineFindings,
   commenting,
+  findings,
+  focused: isTarget = false,
+  focusRef,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
+  lineFindings?: FindingRecord[];
   commenting?: DiffCommentApi;
+  findings?: DiffFindingsApi;
+  /** The deep-linked line: marked, and `focusRef` is attached to it. */
+  focused?: boolean;
+  focusRef?: React.Ref<HTMLDivElement>;
 }) {
+  const t = useTranslations("shell");
   const [hover, setHover] = React.useState(false);
   const [focused, setFocused] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
@@ -36,18 +50,22 @@ export function CodeLine({
   const target = commenting?.canComment ? commentTargetFor(ln) : null;
   const showAdd = !!target && !composing;
   const addVisible = hover || focused;
+  const first = findings ? lineFindings?.[0] : undefined;
+  const SevIcon = first ? Icon[SEV[first.severity].icon] : null;
 
   return (
     // Hover/focus only reveal the "+" button; it is a real button and stays in the tab order.
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
+      ref={isTarget ? focusRef : undefined}
       style={cs.rowWrap}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
     >
-      <div style={lineRowFor(ln.kind)}>
+      <div style={lineRowFor(ln.kind, first && SEV[first.severity].c, isTarget)}>
+        {isTarget && <span role="img" aria-label={t("diffViewer.focusedLine")} style={focusMarker} />}
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button
@@ -68,7 +86,21 @@ export function CodeLine({
         <span className="mono" style={s.lineText}>
           {ln.text || " "}
         </span>
+        {first && findings && SevIcon && (
+          <span style={findingLabelFor(SEV[first.severity].c)}>
+            <SevIcon size={12} />
+            {findings.labels.severity[first.severity]}
+          </span>
+        )}
       </div>
+
+      {findings && findings.show && lineFindings && lineFindings.length > 0 && (
+        <div style={s.findingCards}>
+          {lineFindings.map((f) => (
+            <findings.Card key={f.id} finding={f} />
+          ))}
+        </div>
+      )}
 
       {commenting &&
         commenting.showComments &&

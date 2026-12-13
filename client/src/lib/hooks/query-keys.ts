@@ -11,7 +11,12 @@ export const queryKeys = {
   repos: () => ["repos"] as const,
   pulls: (repoId: Id) => ["pulls", repoId] as const,
   pull: (prId: string | number | null | undefined) => ["pull", prId] as const,
-  context: (repoId: Id) => ["context", repoId] as const,
+  contextDocs: (repoId: Id) => ["context-docs", repoId] as const,
+  contextFile: (repoId: Id, path: Id) => ["context-file", repoId, path] as const,
+  /** Prefix of every agent's attached documents (invalidates them all). */
+  agentContextAll: () => ["agent-context"] as const,
+  agentContext: (agentId: Id, repoId: Id) => ["agent-context", agentId, repoId] as const,
+  skillContext: (skillId: Id, repoId: Id) => ["skill-context", skillId, repoId] as const,
   repoIntelState: (repoId: Id) => ["repo-intel-state", repoId] as const,
 
   agents: () => ["agents"] as const,
@@ -32,6 +37,12 @@ export const queryKeys = {
   prActiveRuns: (prId: Id) => ["pr-active-runs", prId] as const,
   prRuns: (prId: Id) => ["pr-runs", prId] as const,
   prIntent: (prId: Id) => ["pr-intent", prId] as const,
+  prBrief: (prId: Id) => ["pr-brief", prId] as const,
+  /** Prefix of every PR's blast map (invalidates them all, e.g. after a resync). */
+  blastRadiusAll: () => ["blast-radius"] as const,
+  blastRadius: (prId: Id) => ["blast-radius", prId] as const,
+  priorPrs: (prId: Id) => ["prior-prs", prId] as const,
+  smartDiff: (prId: Id, headSha: Id) => ["smart-diff", prId, headSha] as const,
   reviews: (prId: Id) => ["reviews", prId] as const,
   prComments: (prId: Id) => ["pr-comments", prId] as const,
   runTrace: (runId: Id) => ["run-trace", runId] as const,

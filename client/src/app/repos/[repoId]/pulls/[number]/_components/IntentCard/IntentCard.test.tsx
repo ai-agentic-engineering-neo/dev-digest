@@ -94,6 +94,17 @@ describe("IntentCard", () => {
     ]);
   });
 
+  it("client AC-13: hideRiskAreas hides the risk-area chips, and without it they show", async () => {
+    mockApi(() => ({ intent: RECORD, stale: false }));
+    const view = renderWithProviders(<IntentCard prId="pr1" hideRiskAreas />);
+    expect(await screen.findByText(/Rate limit the public API/)).toBeInTheDocument();
+    expect(screen.queryByText("Auth surface touched")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Risk areas" })).not.toBeInTheDocument();
+
+    view.rerender(<IntentCard prId="pr1" />);
+    expect(await screen.findByText("Auth surface touched")).toBeInTheDocument();
+  });
+
   it("failed record: shows the error and Recompute, not an intent", async () => {
     mockApi(() => ({ intent: { ...RECORD, status: "failed", intent: "", error: "schema invalid" }, stale: false }));
     renderWithProviders(<IntentCard prId="pr1" />);

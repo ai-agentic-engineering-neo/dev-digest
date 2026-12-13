@@ -1,4 +1,4 @@
-# Spec: Eval Pipeline — regression set for a reviewer agent (client) | Spec ID: SPEC-04 | Status: approved
+# Spec: Eval Pipeline — regression set for a reviewer agent (client) | Spec ID: SPEC-04 | Status: implemented
 
 Supersedes: the unscheduled draft [`M6-eval-dashboard.md`](M6-eval-dashboard.md) for agents — `/evals`,
 `/evals/[agentId]`, compare with Promote, case list and editor (left unchanged; its skill Evals tab and
@@ -308,3 +308,4 @@ Skills and Context tabs (`src/app/agents/[id]/constants.ts`), and the sidebar ha
 - 2026-12-13 — created (draft), from the L06 homework and mockups 1–6; supersedes parts of `M6-eval-dashboard.md`.
 - 2026-12-13 — user review: no cuts — per-agent eval page, banner, trend, sparklines, selects, Promote, Run all
   agents, New eval case and the full case editor moved into scope.
+- 2026-12-13 — implemented (PR #27): all ACs verified by plan-verifier; e2e 9/9 green.

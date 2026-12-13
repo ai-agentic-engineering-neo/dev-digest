@@ -1,4 +1,4 @@
-# Spec: Eval Pipeline — regression set for a reviewer agent (server) | Spec ID: SPEC-04 | Status: approved
+# Spec: Eval Pipeline — regression set for a reviewer agent (server) | Spec ID: SPEC-04 | Status: implemented
 
 Supersedes: the unscheduled draft [`M6-eval-dashboard.md`](M6-eval-dashboard.md) for agents — cases, suite
 runs, run-all, dashboard, regression alert, compare and Promote (that file is left unchanged; its skill-suite
@@ -422,3 +422,4 @@ sequenceDiagram
 - 2026-12-13 — user review: decisions 1–6 and 9 accepted; sensitivity moved to a real-model script
   `pnpm eval:sensitivity` outside `verify:l06`; every mockup element moved into scope (manual case, editable
   diff, single-case run, run-all, per-agent summary with trend and alert, sparklines, Promote).
+- 2026-12-13 — implemented (PR #27): all ACs verified by plan-verifier; server AC-49…53 by a manual `pnpm eval:sensitivity` run (real model PASS, no-key path exits 1).

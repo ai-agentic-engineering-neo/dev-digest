@@ -1,0 +1,7 @@
+allowBuilds:
+  # esbuild: used by tsx, drizzle-kit and vitest — let it verify its binary.
+  esbuild: true
+  # Pulled in only by testcontainers (tests); their install scripts are optional.
+  cpu-features: false
+  protobufjs: false
+  ssh2: false

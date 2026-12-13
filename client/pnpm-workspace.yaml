@@ -1,0 +1,8 @@
+allowBuilds:
+  # esbuild: used by vitest/vite — let it verify its binary.
+  esbuild: true
+
+# Security pins (moved from package.json "pnpm.overrides" — pnpm ≥ 11 reads overrides only here).
+overrides:
+  postcss: ^8.5.23
+  katex: ^0.18.2

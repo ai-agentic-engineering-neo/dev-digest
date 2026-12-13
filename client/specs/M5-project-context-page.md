@@ -214,3 +214,4 @@ unlisted (SPEC-01 server AC-11).
   `aria-current="page"` added to the vendored `NavItem` as a second deliberate vendor change (AC-2); file-load
   failures recorded (404 → "Document not found", other → existing preview error); used-by list in server order.
 - 2026-12-06 — approved by the user (disabled agents count in "Used by", as drafted).
+- 2026-12-06 — visual alignment with the N6 design, asked by the user ("лише вигляд"): full-height side panel, repository name in the breadcrumb, tree rows and document header bar as designed, document typography. No acceptance criterion changes; Edit, new file, new folder, upload, coverage and the index footer stay non-goals.

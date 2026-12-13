@@ -22,3 +22,84 @@
     transform: translateY(0);
   }
 }
+
+/* Project Context document body (`DOC_PROSE_CLASS`): the Markdown primitive
+   leaves headings, lists and tables to the page, so they are styled here. */
+.dd-doc .dd-md {
+  line-height: 1.6;
+}
+.dd-doc .dd-md h1 {
+  margin: 0 0 14px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.dd-doc .dd-md h2 {
+  margin: 18px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.dd-doc .dd-md h3,
+.dd-doc .dd-md h4 {
+  margin: 14px 0 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.dd-doc .dd-md ul,
+.dd-doc .dd-md ol {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+.dd-doc .dd-md ul {
+  list-style: disc;
+}
+.dd-doc .dd-md ol {
+  list-style: decimal;
+}
+.dd-doc .dd-md li::marker {
+  color: var(--text-muted);
+}
+.dd-doc .dd-md table {
+  margin: 0 0 12px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.dd-doc .dd-md th,
+.dd-doc .dd-md td {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.dd-doc .dd-md th {
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+}
+.dd-doc .dd-md pre {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--code-bg);
+}
+.dd-doc .dd-md blockquote {
+  margin: 0 0 10px;
+  padding-left: 12px;
+  border-left: 2px solid var(--border-strong);
+}
+.dd-doc .dd-md hr {
+  margin: 16px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+/* The primitive styles every `code` inline; inside a block it must not look like a chip. */
+.dd-doc .dd-md pre code {
+  padding: 0 !important;
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  font-size: 12px !important;
+}

@@ -16,7 +16,7 @@ export default function ProjectContextPage() {
   const { repos, reposLoaded } = useActiveRepo();
   const repoNotFound = useRepoNotFound(repoId);
   const repo = repos.find((r) => r.id === repoId) ?? null;
-  const crumb = [{ label: t("page.crumbWorkspace") }, { label: t("page.crumbContext") }];
+  const crumb = [{ label: repo?.full_name ?? repoId, mono: true }, { label: t("page.crumbContext") }];
 
   return (
     <AppShell crumb={crumb}>

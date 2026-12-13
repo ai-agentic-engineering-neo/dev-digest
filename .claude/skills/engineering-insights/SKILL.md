@@ -1,6 +1,6 @@
 ---
 name: engineering-insights
-description: "Captures non-obvious engineering insights into the INSIGHTS.md of the module the work touched (client, server incl. repo-intel, reviewer-core, e2e). Use the moment you hit something a future agent would otherwise relearn — a gotcha, a working approach, a dead end, a codebase convention, a tool/library quirk, a recurring error and its fix, or an open question — and again at the end of a meaningful task, when the user says \"wrap up\" or \"retro\", or on /engineering-insights. Reads the file first, never duplicates, writes only specific file-grounded entries, strictly append-only."
+description: "Captures non-obvious engineering insights into the INSIGHTS.md of the module the work touched (client, server incl. repo-intel, reviewer-core, e2e). Use the moment you hit something a future agent would otherwise relearn — a gotcha, a working approach, a dead end, a codebase convention, a tool/library quirk, a recurring error and its fix, or an open question — and again at the end of a meaningful task, when the user says \"wrap up\" or \"retro\", or on /engineering-insights. Reads the file first, never duplicates, writes only specific file-grounded entries, append-only for committed entries."
 ---
 
 # Engineering Insights
@@ -12,10 +12,11 @@ Turn what a session learned into entries the next session in the same module can
 
 ## Hard rules
 
-1. **Append-only.** Add entries with an anchored `Edit`. Never use `Write` on an existing `INSIGHTS.md`. Never edit, reorder or delete an existing line — title, preamble, headings and comments included.
+1. **Append-only.** Add entries with an anchored `Edit`. Never use `Write` on an existing `INSIGHTS.md`. Never edit, reorder or delete an existing line — title, preamble, headings and comments included. Only exception: an uncommitted entry written this session (wrap-up step 4).
 2. **Read before writing.** Re-read the target file immediately before each edit; skip anything already covered.
 3. **Specific or nothing.** If it's obvious from reading the code, or you can't name the file, the condition and the action — don't write it.
 4. **No secrets.** Never put keys, tokens, `.env` values or personal data in an entry.
+5. **Verify before writing.** Open the cited file and symbol and confirm the claim before appending. Entries are drafts; an unverified one is worse than none.
 
 ## When to run
 
@@ -97,10 +98,10 @@ Copy this checklist and work through it:
 1. **Gate.** No problem solved, decision made or non-obvious discovery → write nothing and stop.
 2. **Read** each touched module's `INSIGHTS.md` in full.
 3. **Draft ≤5 candidates**, highest signal first: user corrections, gotchas and dead ends, then patterns. Each candidate = target file + section + the exact line.
-4. **Dedup.** Drop candidates already covered. If an old entry is now wrong, append a new one starting `Supersedes YYYY-MM-DD entry:` — leave the old one untouched.
+4. **Dedup.** Drop candidates already covered. If an old entry is now wrong, append a new one starting `Supersedes YYYY-MM-DD entry:` — leave the old one untouched. If the wrong entry is still uncommitted (written this session), replace it instead of appending `Supersedes` — no reader has seen it yet.
 5. **Append** the survivors without an approval prompt, per [Entry format](#entry-format). If a target file is missing, create it from [assets/insights-template.md](assets/insights-template.md) first.
-6. **Verify.** Run `git diff --numstat -- '*/INSIGHTS.md'` — the second (deleted) column must be `0` for every file. If not, restore the removed lines exactly before continuing.
-7. **Report** in one line: what was written, to which file, what was skipped and why.
+6. **Verify.** Run `git diff --numstat -- '*/INSIGHTS.md'` — the second (deleted) column must be `0` for every file, except for uncommitted entries you replaced in step 4. If not, restore the removed lines exactly before continuing.
+7. **Report** in one line: what was written, to which file, what was skipped and why. List the new entries so the user can spot-check them before committing.
 
 ## Out of scope
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { caseResultLine, expectationLabel, hasActiveCase } from "./helpers";
+import { caseResultLine, expectationLabel, hasActiveCase, isDraftCase } from "./helpers";
 
 describe("caseResultLine", () => {
   it("is never for a case without a result, counts otherwise", () => {
@@ -32,5 +32,12 @@ describe("hasActiveCase", () => {
     expect(hasActiveCase([{ status: "draft" }])).toBe(false);
     expect(hasActiveCase([{ status: "draft" }, { status: "active" }])).toBe(true);
     expect(hasActiveCase([])).toBe(false);
+  });
+});
+
+describe("isDraftCase", () => {
+  it("is true only for a draft", () => {
+    expect(isDraftCase({ status: "draft" })).toBe(true);
+    expect(isDraftCase({ status: "active" })).toBe(false);
   });
 });

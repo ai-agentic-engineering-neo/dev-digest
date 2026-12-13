@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canCompare, canPromote, compareRows, flippedCases, newestFirst, orderOldNew, scopeTagKey } from "./helpers";
+import { canCompare, canPromote, compareRows, flippedCases, newestFirst, orderOldNew, scopeTagKey, selectedRuns } from "./helpers";
 import { COMPARE_METRICS } from "./constants";
 import { runDetail, runSummary } from "./fixtures";
 
@@ -62,11 +62,19 @@ describe("compareRows", () => {
     const rows = compareRows(COMPARE_METRICS, oldRun, newRun);
     expect(rows[0]).toEqual({ metric: "recall", oldText: "70%", newText: "80%", change: "↑ 10pt", verdict: "better" });
     expect(rows[3]).toEqual({ metric: "invalid_citations", oldText: "1", newText: "3", change: "+2", verdict: "worse" });
-    expect(rows[4]).toMatchObject({ change: "+$0.0100", verdict: "worse" });
+    expect(rows[4]).toMatchObject({ change: "+$0.010", verdict: "worse" });
   });
 
   it("has no change when a side has no metrics", () => {
     const rows = compareRows(COMPARE_METRICS, runSummary({}), runSummary({ metrics: null }));
     expect(rows[0]).toMatchObject({ newText: "—", change: null, verdict: null });
+  });
+});
+
+describe("selectedRuns", () => {
+  it("keeps the checked runs", () => {
+    const runs = [{ id: "a" }, { id: "b" }, { id: "c" }];
+    expect(selectedRuns(runs, ["c", "a"])).toEqual([{ id: "a" }, { id: "c" }]);
+    expect(selectedRuns(runs, [])).toEqual([]);
   });
 });

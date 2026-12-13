@@ -20,10 +20,9 @@ import {
 } from "@devdigest/ui";
 import type { FindingRecord, FindingActionKind } from "@devdigest/shared";
 import { EvalCaseEditor } from "@/components/eval-case-editor";
-import { ApiError } from "@/lib/api";
 import { useEvalCaseDraft } from "@/lib/hooks/evals";
 import { SEV_COLOR, SEV_COLOR_FALLBACK } from "./constants";
-import { canTurnIntoCase, existingCaseOwnerId, lineLabel } from "./helpers";
+import { canTurnIntoCase, existingCaseFromError, lineLabel } from "./helpers";
 import { isInteractiveTarget } from "../../../../../../../lib/keyboard";
 import { githubBlobUrl } from "../../../../../../../lib/github-urls";
 import { s } from "./styles";
@@ -48,6 +47,7 @@ export function FindingCard({
   const t = useTranslations("prReview");
   const te = useTranslations("eval");
   const draft = useEvalCaseDraft();
+  const existing = existingCaseFromError(draft.error);
   const [expanded, setExpanded] = React.useState(defaultExpanded ?? false);
   const sevColor = SEV_COLOR[f.severity] ?? SEV_COLOR_FALLBACK;
   const fileHref =
@@ -142,11 +142,11 @@ export function FindingCard({
             {!canTurnIntoCase(f) && <span style={s.actionHint}>{te("findingAction.triageFirst")}</span>}
           </div>
           {draft.error &&
-            (draft.error instanceof ApiError && draft.error.code === "eval_case_exists" ? (
+            (existing ? (
               <p role="status" style={s.actionNote}>
                 {te("findingAction.alreadyCase")}{" "}
-                {existingCaseOwnerId(draft.error.details) && (
-                  <Link href={`/agents/${existingCaseOwnerId(draft.error.details)}?tab=evals`} style={s.actionLink}>
+                {existing.ownerId && (
+                  <Link href={`/agents/${existing.ownerId}?tab=evals`} style={s.actionLink}>
                     {te("findingAction.openCases")}
                   </Link>
                 )}

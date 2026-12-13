@@ -1,12 +1,13 @@
 import type { EvalRunDetail, EvalRunScope, EvalRunSummary } from "@devdigest/shared";
 import {
   deltaVerdict,
-  formatCost,
+  formatCountDelta,
   formatDeltaPoints,
   formatRate,
   NO_VALUE,
   type EvalCompareMetric,
 } from "@/lib/eval-metrics";
+import { formatCost, formatCostDelta } from "@/lib/format-cost";
 import { COMPARE_COUNT } from "./constants";
 
 /** A run's start time as `YYYY-MM-DD HH:MM` (UTC). */
@@ -71,8 +72,8 @@ function formatValue(metric: EvalCompareMetric, v: number | null): string {
 function formatChange(metric: EvalCompareMetric, oldV: number | null, newV: number | null): string | null {
   if (oldV == null || newV == null) return null;
   const diff = newV - oldV;
-  if (metric === "cost_usd") return `${diff >= 0 ? "+" : "−"}$${Math.abs(diff).toFixed(4)}`;
-  if (metric === "invalid_citations") return `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}`;
+  if (metric === "cost_usd") return formatCostDelta(diff);
+  if (metric === "invalid_citations") return formatCountDelta(diff);
   return formatDeltaPoints(diff)?.text ?? null;
 }
 
@@ -102,6 +103,11 @@ export function compareRows(
       verdict: deltaVerdict(metric, o, n),
     };
   });
+}
+
+/** The runs the user checked, in the order given. */
+export function selectedRuns<T extends { id: string }>(runs: readonly T[], selectedIds: readonly string[]): T[] {
+  return runs.filter((r) => selectedIds.includes(r.id));
 }
 
 /** Runs newest first. */

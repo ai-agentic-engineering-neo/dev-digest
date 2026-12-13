@@ -1,6 +1,6 @@
 import { EvalExpectations, type EvalCase, type EvalCaseDraft, type EvalCaseKind, type EvalCaseStatus } from "@devdigest/shared";
-import type { EvalExpectation } from "@devdigest/shared";
-import { DIFF_ERROR_CODES, EXPECTED_ERROR_CODES, SKELETON_SEVERITY } from "./constants";
+import type { EvalCaseResult, EvalExpectation, EvalRunDetail } from "@devdigest/shared";
+import { DIFF_ERROR_CODES, EXPECTED_ERROR_CODES, NEVER_RUN, SKELETON_SEVERITY, type EditorTab } from "./constants";
 
 /** One file of a diff text with its added / removed line counts. */
 export interface DiffFile {
@@ -135,8 +135,6 @@ export interface RunView {
   costUsd: number | null;
 }
 
-export const NEVER_RUN: RunView = { status: "never", expected: 0, predicted: 0, durationMs: null, costUsd: null };
-
 /** A saved case's stored last result as a block view. */
 export function viewFromLastResult(last: EvalCase["last_result"] | undefined): RunView {
   if (!last) return NEVER_RUN;
@@ -149,11 +147,13 @@ export function viewFromLastResult(last: EvalCase["last_result"] | undefined): R
   };
 }
 
+/** The part of a run detail a single-case run is read from. */
+type RunLike = Pick<EvalRunDetail, "status"> & {
+  cases: Pick<EvalCaseResult, "status" | "expected_count" | "predicted_count" | "duration_ms" | "cost_usd">[];
+};
+
 /** The one case result of a finished single-case run as a block view. */
-export function viewFromRun(run: {
-  status: "running" | "done" | "failed";
-  cases: { status: string; expected_count: number; predicted_count: number; duration_ms: number | null; cost_usd: number | null }[];
-}): RunView | null {
+export function viewFromRun(run: RunLike): RunView | null {
   if (run.status === "running") return null;
   const c = run.cases[0];
   if (run.status === "failed" || !c) return { ...NEVER_RUN, status: "error" };
@@ -170,4 +170,19 @@ export function appendSkeleton(text: string, skeleton: EvalExpectation): string 
   } catch {
     return text;
   }
+}
+
+/** The kind a select value names; anything else is `must_find`. */
+export function toCaseKind(value: string): EvalCaseKind {
+  return value === "must_not_flag" ? "must_not_flag" : "must_find";
+}
+
+/** The editor tab a tab key names; anything else is `diff`. */
+export function toEditorTab(key: string): EditorTab {
+  return key === "files" || key === "meta" ? key : "diff";
+}
+
+/** Milliseconds as seconds with one decimal: `1250` → `1.3`. */
+export function durationSeconds(ms: number): string {
+  return (ms / 1000).toFixed(1);
 }

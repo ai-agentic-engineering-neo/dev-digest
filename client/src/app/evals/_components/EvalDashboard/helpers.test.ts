@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { runSummary } from "@/components/eval-runs/fixtures";
-import { allRunsEnded, lastRunLine, skipReasonKey } from "./helpers";
+import { allRunsEnded, anyPollFailed, lastRunLine, runDate, skipReasonKey } from "./helpers";
 
 describe("lastRunLine", () => {
   it("is never for an agent without a run, else version, date and pass counts", () => {
@@ -20,11 +20,28 @@ describe("skipReasonKey", () => {
   });
 });
 
-describe("allRunsEnded", () => {
+describe("allRunsEnded / anyPollFailed", () => {
+  const done = { data: { status: "done" }, isError: false };
+  const running = { data: { status: "running" }, isError: false };
+  const pending = { data: undefined, isError: false };
+  const failed = { data: undefined, isError: true };
+
   it("needs every run read and none running", () => {
-    expect(allRunsEnded([{ status: "done" }, { status: "failed" }])).toBe(true);
-    expect(allRunsEnded([{ status: "done" }, { status: "running" }])).toBe(false);
-    expect(allRunsEnded([{ status: "done" }, undefined])).toBe(false);
+    expect(allRunsEnded([done, { data: { status: "failed" }, isError: false }])).toBe(true);
+    expect(allRunsEnded([done, running])).toBe(false);
+    expect(allRunsEnded([done, pending])).toBe(false);
     expect(allRunsEnded([])).toBe(true);
+  });
+
+  it("counts a run whose poll errored as ended", () => {
+    expect(allRunsEnded([done, failed])).toBe(true);
+    expect(anyPollFailed([done, failed])).toBe(true);
+    expect(anyPollFailed([done, running])).toBe(false);
+  });
+});
+
+describe("runDate", () => {
+  it("keeps the UTC date", () => {
+    expect(runDate("2026-12-01T10:00:00Z")).toBe("2026-12-01");
   });
 });

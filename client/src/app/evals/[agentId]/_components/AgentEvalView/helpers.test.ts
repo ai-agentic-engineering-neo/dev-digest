@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseDays, sparkValues, trendSeries, trendSummary } from "./helpers";
+import { hasNoCases, metricForCard, parseDays, sparkValues, trendSeries, trendSummary } from "./helpers";
 
 const point = (recall: number | null, precision: number | null, grounding: number | null) => ({
   run_id: "r",
@@ -40,5 +40,17 @@ describe("trendSummary", () => {
     const rows = trendSummary([point(0.5, 0.6, null), point(0.75, 0.6, null)]);
     expect(rows[0]).toEqual({ labelKey: "recall", first: "50%", last: "75%" });
     expect(rows[2]).toEqual({ labelKey: "grounding", first: "—", last: "—" });
+  });
+});
+
+describe("metricForCard / hasNoCases", () => {
+  it("joins a card to its trend metric by key", () => {
+    expect(metricForCard("precision")?.labelKey).toBe("precision");
+    expect(metricForCard("invalid_citations")).toBeUndefined();
+  });
+
+  it("has no cases only without active cases and runs", () => {
+    expect(hasNoCases({ active_case_count: 0, runs: [] })).toBe(true);
+    expect(hasNoCases({ active_case_count: 1, runs: [] })).toBe(false);
   });
 });

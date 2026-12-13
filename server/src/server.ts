@@ -43,7 +43,7 @@ async function main() {
     const reaped = await app.container.reviewRepo.reapStaleRunningRuns();
     if (reaped > 0) app.log.info({ reaped }, 'reaped stale running agent_runs on boot');
   } catch (err) {
-    app.log.warn({ err: (err as Error).message }, 'stale-run reaping failed (non-fatal)');
+    app.log.warn({ err: err instanceof Error ? err.message : String(err) }, 'stale-run reaping failed (non-fatal)');
   }
 
   // Eval runs live in this process too: one left 'running' will never finish.
@@ -51,7 +51,7 @@ async function main() {
     const reaped = await app.container.evalService.reapInterrupted();
     if (reaped > 0) app.log.info({ reaped }, 'failed interrupted eval runs on boot');
   } catch (err) {
-    app.log.warn({ err: (err as Error).message }, 'eval run reaping failed (non-fatal)');
+    app.log.warn({ err: err instanceof Error ? err.message : String(err) }, 'eval run reaping failed (non-fatal)');
   }
 
   // Same reasoning for background jobs: the queue is in memory, so a job left
@@ -60,7 +60,7 @@ async function main() {
     const reaped = await app.container.jobs.reapStaleJobs();
     if (reaped > 0) app.log.info({ reaped }, 'reaped stale queued/running jobs on boot');
   } catch (err) {
-    app.log.warn({ err: (err as Error).message }, 'stale-job reaping failed (non-fatal)');
+    app.log.warn({ err: err instanceof Error ? err.message : String(err) }, 'stale-job reaping failed (non-fatal)');
   }
 
   try {

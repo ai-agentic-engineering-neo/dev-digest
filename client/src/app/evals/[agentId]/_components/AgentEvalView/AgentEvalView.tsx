@@ -10,11 +10,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Badge, Button, ErrorState, LineChart, SelectInput, Skeleton } from "@devdigest/ui";
 import { MetricStat, RunsTable } from "@/components/eval-runs";
-import { summaryCards } from "@/lib/eval-metrics";
+import { hasTrend, isRunActive, summaryCards } from "@/lib/eval-metrics";
 import { useAgents } from "@/lib/hooks/agents";
 import { useEvalRun, useEvalSummary, useStartSuiteRun } from "@/lib/hooks/evals";
-import { CHART_HEIGHT, MIN_TREND_POINTS, RANGE_OPTIONS, TREND_METRICS } from "./constants";
-import { parseDays, sparkValues, trendSeries, trendSummary } from "./helpers";
+import { CHART_HEIGHT, RANGE_OPTIONS, TREND_METRICS } from "./constants";
+import { hasNoCases, metricForCard, parseDays, sparkValues, trendSeries, trendSummary } from "./helpers";
 import { s } from "./styles";
 
 export function AgentEvalView({ agentId }: { agentId: string }) {
@@ -46,11 +46,11 @@ export function AgentEvalView({ agentId }: { agentId: string }) {
   }
 
   const data = summary.data;
-  const running = startSuite.isPending || run.data?.status === "running" || (!!runId && run.isLoading);
-  const cards = summaryCards(data).slice(0, TREND_METRICS.length);
+  const running = startSuite.isPending || isRunActive(run.data) || (!!runId && run.isLoading);
+  const cards = summaryCards(data);
   const series = trendSeries(data.trend);
-  const hasTrend = data.trend.length >= MIN_TREND_POINTS;
-  const noCases = data.active_case_count === 0 && data.runs.length === 0;
+  const showTrend = hasTrend(data.trend);
+  const noCases = hasNoCases(data);
 
   return (
     <div style={s.wrap}>
@@ -122,8 +122,9 @@ export function AgentEvalView({ agentId }: { agentId: string }) {
       ) : (
         <>
           <div style={s.cards}>
-            {cards.map((c, i) => {
-              const m = TREND_METRICS[i]!;
+            {cards.map((c) => {
+              const m = metricForCard(c.key);
+              if (!m) return null;
               return (
                 <MetricStat
                   key={c.key}
@@ -138,7 +139,7 @@ export function AgentEvalView({ agentId }: { agentId: string }) {
 
           <section aria-label={t("agentPage.trendTitle")} style={s.chartBox}>
             <h2 style={s.h2}>{t("agentPage.trendTitle")}</h2>
-            {hasTrend ? (
+            {showTrend ? (
               <>
                 <div style={s.legend}>
                   {TREND_METRICS.map((m) => (

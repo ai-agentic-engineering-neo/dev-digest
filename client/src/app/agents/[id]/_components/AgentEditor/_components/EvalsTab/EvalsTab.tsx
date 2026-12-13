@@ -11,7 +11,7 @@ import type { Agent, EvalCase } from "@devdigest/shared";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EvalCaseEditor } from "@/components/eval-case-editor";
 import { MetricStat, RunsTable } from "@/components/eval-runs";
-import { summaryCards } from "@/lib/eval-metrics";
+import { isRunActive, summaryCards } from "@/lib/eval-metrics";
 import {
   useDeleteEvalCase,
   useEvalCases,
@@ -23,7 +23,7 @@ import {
   useUpdateEvalCase,
 } from "@/lib/hooks/evals";
 import { CARD_LABEL_KEY, SUMMARY_DAYS } from "./constants";
-import { caseResultLine, expectationLabel, hasActiveCase } from "./helpers";
+import { caseResultLine, expectationLabel, hasActiveCase, isDraftCase } from "./helpers";
 import { s } from "./styles";
 
 type Editing = { kind: "new" } | { kind: "edit"; evalCase: EvalCase };
@@ -43,7 +43,7 @@ export function EvalsTab({ agent }: { agent: Agent }) {
   const run = useEvalRun(runId, { poll: true });
 
   const list = cases.data ?? [];
-  const running = startSuite.isPending || run.data?.status === "running" || (!!runId && run.isLoading);
+  const running = startSuite.isPending || isRunActive(run.data) || (!!runId && run.isLoading);
   const canRun = hasActiveCase(list);
   const runError = startSuite.error ?? startCase.error;
 
@@ -55,7 +55,7 @@ export function EvalsTab({ agent }: { agent: Agent }) {
             <h2 style={s.h2}>{t("evalsTab.metricsTitle")}</h2>
             <p style={s.subtitle}>{t("evalsTab.metricsSubtitle")}</p>
           </div>
-          <Link href={`/evals/${agent.id}`} style={{ ...s.link, ...s.spacer }}>
+          <Link href={`/evals/${agent.id}`} style={s.linkRight}>
             {t("evalsTab.viewDashboard")}
           </Link>
         </div>
@@ -71,7 +71,7 @@ export function EvalsTab({ agent }: { agent: Agent }) {
       <section aria-label={t("evalsTab.casesHeading")}>
         <div style={s.head}>
           <h2 style={s.h2}>{t("evalsTab.casesHeading")}</h2>
-          <div style={{ ...s.actions, ...s.spacer }}>
+          <div style={s.actionsRight}>
             {!canRun && <span style={s.hint}>{t("evalsTab.addFirst")}</span>}
             <Button kind="secondary" icon="Play" disabled={!canRun || running} onClick={() => startSuite.mutate(undefined, { onSuccess: (r) => setRunId(r.id) })}>
               {running ? t("evalsTab.running") : t("evalsTab.runAll")}
@@ -98,7 +98,7 @@ export function EvalsTab({ agent }: { agent: Agent }) {
                   {c.name}
                 </span>
                 <Badge>{t(`caseEditor.kind.${c.kind}`)}</Badge>
-                {c.status === "draft" && <Badge>{t("evalsTab.draft")}</Badge>}
+                {isDraftCase(c) && <Badge>{t("evalsTab.draft")}</Badge>}
                 <span style={s.detail}>
                   <span>
                     {result.key === "never"
@@ -112,7 +112,7 @@ export function EvalsTab({ agent }: { agent: Agent }) {
                   </span>
                 </span>
                 <span style={s.actions}>
-                  {c.status === "draft" && (
+                  {isDraftCase(c) && (
                     <IconBtn
                       icon="Check"
                       label={t("evalsTab.confirmCase", { name: c.name })}

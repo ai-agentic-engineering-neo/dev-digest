@@ -1,4 +1,4 @@
-import type { EvalTrendPoint } from "@devdigest/shared";
+import type { EvalAgentSummary, EvalTrendPoint } from "@devdigest/shared";
 import { formatRate } from "@/lib/eval-metrics";
 import { DEFAULT_DAYS, RANGE_OPTIONS, TREND_METRICS, type TrendMetric } from "./constants";
 
@@ -10,7 +10,7 @@ export function parseDays(raw: string | null | undefined): number {
 
 /** One series per metric, in run order. A run with no value for a metric repeats the previous one (0 before any). */
 export function trendSeries(trend: readonly EvalTrendPoint[]): Record<TrendMetric, number[]> {
-  const out = { recall: [], precision: [], grounding_pass_rate: [] } as Record<TrendMetric, number[]>;
+  const out: Record<TrendMetric, number[]> = { recall: [], precision: [], grounding_pass_rate: [] };
   for (const { key } of TREND_METRICS) {
     let last = 0;
     for (const p of trend) {
@@ -34,4 +34,14 @@ export function trendSummary(
     const values = sparkValues(trend, key);
     return { labelKey, first: formatRate(values[0]), last: formatRate(values[values.length - 1]) };
   });
+}
+
+/** The trend metric a summary card shows; `undefined` for a card that has no trend. */
+export function metricForCard(cardKey: string): (typeof TREND_METRICS)[number] | undefined {
+  return TREND_METRICS.find((m) => m.key === cardKey);
+}
+
+/** An agent with no active case and no run: the page offers to add cases instead of charts. */
+export function hasNoCases(data: Pick<EvalAgentSummary, "active_case_count" | "runs">): boolean {
+  return data.active_case_count === 0 && data.runs.length === 0;
 }

@@ -109,10 +109,10 @@ describe("AgentEvalView", () => {
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
   });
 
-  it("shows a skeleton first, then an error with Retry, and the empty state with a link", async () => {
+  it("shows no error while loading, then an error with Retry", async () => {
     api(new ApiErrorReply(500, { error: { code: "boom", message: "Server broke" } }));
     renderWithProviders(<AgentEvalView agentId="ag1" />);
-    expect(document.querySelector(".skeleton")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     expect(await screen.findByText("Server broke")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });

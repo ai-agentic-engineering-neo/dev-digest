@@ -6,8 +6,9 @@ export const s = {
   head: { display: "flex", alignItems: "center", gap: 12 } satisfies CSSProperties,
   h2: { fontSize: 18, fontWeight: 700, margin: 0 } satisfies CSSProperties,
   subtitle: { fontSize: 13, color: "var(--text-muted)", margin: "4px 0 0" } satisfies CSSProperties,
-  spacer: { marginLeft: "auto" } satisfies CSSProperties,
   link: { color: "var(--accent-text)", fontSize: 13 } satisfies CSSProperties,
+  linkRight: { color: "var(--accent-text)", fontSize: 13, marginLeft: "auto" } satisfies CSSProperties,
+  actionsRight: { marginLeft: "auto", display: "flex", alignItems: "center", gap: 4 } satisfies CSSProperties,
   cards: { display: "flex", gap: 12, flexWrap: "wrap" } satisfies CSSProperties,
   list: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 } satisfies CSSProperties,
   row: {

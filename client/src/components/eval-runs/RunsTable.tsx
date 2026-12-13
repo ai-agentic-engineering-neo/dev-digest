@@ -6,10 +6,11 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Button, Checkbox } from "@devdigest/ui";
 import type { EvalRunSummary } from "@devdigest/shared";
-import { formatCost, formatPass, formatRate, NO_VALUE, RUN_STATUS_COLOR } from "@/lib/eval-metrics";
+import { formatCost } from "@/lib/format-cost";
+import { formatPass, formatRate, NO_VALUE, RUN_STATUS_COLOR } from "@/lib/eval-metrics";
 import { CompareModal } from "./CompareModal";
 import { RUNS_TABLE_COLUMNS as COLUMNS } from "./constants";
-import { canCompare, formatRunTime, newestFirst, scopeTagKey } from "./helpers";
+import { canCompare, formatRunTime, newestFirst, scopeTagKey, selectedRuns } from "./helpers";
 import { s } from "./styles";
 
 export function RunsTable({
@@ -78,7 +79,7 @@ export function RunsTable({
                     {tag && <Badge>{t(`runsTable.scope.${tag}`)}</Badge>}
                   </td>
                   <td style={s.td}>{r.model}</td>
-                  <td style={s.td}>{`v${r.agent_version}`}</td>
+                  <td style={s.td}>{t("runsTable.versionValue", { version: r.agent_version })}</td>
                   <td style={s.td}>{r.dataset_version}</td>
                   <td style={s.td}>{formatRate(r.metrics?.recall)}</td>
                   <td style={s.td}>{formatRate(r.metrics?.precision)}</td>
@@ -96,7 +97,7 @@ export function RunsTable({
         <CompareModal
           agentId={agentId}
           currentVersion={currentVersion}
-          runs={runs.filter((r) => selected.includes(r.id))}
+          runs={selectedRuns(runs, selected)}
           onClose={() => setOpen(false)}
         />
       )}

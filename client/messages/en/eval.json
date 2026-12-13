@@ -77,6 +77,7 @@
     "compare": "Compare",
     "compareHint": "Check two finished runs to compare them",
     "select": "Select v{version} run of {date}",
+    "versionValue": "v{version}",
     "columns": {
       "started": "Started",
       "status": "Status",
@@ -189,6 +190,8 @@
     "runAll": "Run all agents",
     "running": "Running…",
     "loadError": "Could not load the eval dashboard",
+    "pollError": "Could not read the status of a started run",
+    "version": "v{version}",
     "emptyTitle": "No eval cases yet",
     "emptyBody": "Turn a finding into one: accept or dismiss it on a pull request, then use Turn into eval case.",
     "agentsTitle": "Agents",

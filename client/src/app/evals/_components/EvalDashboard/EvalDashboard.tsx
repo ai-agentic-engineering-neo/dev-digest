@@ -8,10 +8,10 @@ import React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, Sparkline } from "@devdigest/ui";
-import { formatPass, formatRate, NO_VALUE, RUN_STATUS_COLOR } from "@/lib/eval-metrics";
+import { formatPass, formatRate, hasTrend, NO_VALUE, RUN_STATUS_COLOR } from "@/lib/eval-metrics";
 import { useEvalDashboard, useEvalRunsPolling, useRunAllEvals } from "@/lib/hooks/evals";
 import { RECENT_COLUMNS, SKELETON_ROWS } from "./constants";
-import { allRunsEnded, lastRunLine, skipReasonKey } from "./helpers";
+import { allRunsEnded, anyPollFailed, lastRunLine, runDate, skipReasonKey } from "./helpers";
 import { s } from "./styles";
 
 export function EvalDashboard() {
@@ -20,7 +20,8 @@ export function EvalDashboard() {
   const runAll = useRunAllEvals();
   const started = runAll.data?.started ?? [];
   const polled = useEvalRunsPolling(started.map((r) => r.id));
-  const running = runAll.isPending || (started.length > 0 && !allRunsEnded(polled.map((q) => q.data)));
+  const running = runAll.isPending || (started.length > 0 && !allRunsEnded(polled));
+  const pollFailed = anyPollFailed(polled);
   const skipped = runAll.data?.skipped ?? [];
 
   if (dash.isLoading) {
@@ -55,6 +56,12 @@ export function EvalDashboard() {
       {runAll.error && (
         <p role="alert" style={s.error}>
           {runAll.error.message}
+        </p>
+      )}
+
+      {pollFailed && (
+        <p role="alert" style={s.error}>
+          {t("dashboard.pollError")}
         </p>
       )}
 
@@ -95,7 +102,7 @@ export function EvalDashboard() {
                           </>
                         )}
                       </span>
-                      {a.sparkline.length >= 2 && <Sparkline data={a.sparkline} />}
+                      {hasTrend(a.sparkline) && <Sparkline data={a.sparkline} />}
                       <span style={s.metrics}>
                         <span>{t("dashboard.recall", { value: formatRate(m?.recall) })}</span>
                         <span>{t("dashboard.precision", { value: formatRate(m?.precision) })}</span>
@@ -124,8 +131,8 @@ export function EvalDashboard() {
                 {recent_runs.map((r) => (
                   <tr key={r.id}>
                     <td style={s.td}>{r.agent_name ?? NO_VALUE}</td>
-                    <td style={s.td}>{r.started_at.slice(0, 10)}</td>
-                    <td style={s.td}>{`v${r.agent_version}`}</td>
+                    <td style={s.td}>{runDate(r.started_at)}</td>
+                    <td style={s.td}>{t("dashboard.version", { version: r.agent_version })}</td>
                     <td style={s.td}>
                       <Badge color={RUN_STATUS_COLOR[r.status]}>{t(`runsTable.status.${r.status}`)}</Badge>
                     </td>

@@ -2,7 +2,7 @@
    cost, pass counts, and whether a change is better or worse.
    A `null` metric (nothing scored) is "—" and has no delta. */
 
-import type { EvalAgentSummary } from "@devdigest/shared";
+import type { EvalAgentSummary, EvalRunStatus } from "@devdigest/shared";
 
 /** Metrics a run compare shows. */
 export type EvalCompareMetric = "recall" | "precision" | "grounding_pass_rate" | "invalid_citations" | "cost_usd";
@@ -31,11 +31,6 @@ export function formatDeltaPoints(d: number | null | undefined): DeltaText | nul
   return { text: "0pt", direction: "flat" };
 }
 
-/** Run cost in dollars; `null` when no call reported a price. */
-export function formatCost(v: number | null | undefined): string {
-  return v == null ? NO_VALUE : `$${v.toFixed(4)}`;
-}
-
 /** Cases passed out of cases scored: `17/20`; "—" when none was scored. */
 export function formatPass(passed: number, scored: number): string {
   return scored === 0 ? NO_VALUE : `${passed}/${scored}`;
@@ -54,11 +49,29 @@ export function deltaVerdict(
 }
 
 /** Colour token of a run status badge. */
-export const RUN_STATUS_COLOR: Record<"running" | "done" | "failed", string> = {
+export const RUN_STATUS_COLOR: Record<EvalRunStatus, string> = {
   running: "var(--warn)",
   done: "var(--ok)",
   failed: "var(--crit)",
 };
+
+/** A run that is still executing: its detail is polled until it ends. */
+export function isRunActive(run: { status: EvalRunStatus } | null | undefined): boolean {
+  return run?.status === "running";
+}
+
+/** A sparkline or chart needs at least this many points to say anything. */
+export const MIN_TREND_POINTS = 2;
+
+/** Whether a series has enough points to draw. */
+export function hasTrend(points: readonly unknown[] | null | undefined): boolean {
+  return (points?.length ?? 0) >= MIN_TREND_POINTS;
+}
+
+/** The series when it is long enough to draw, otherwise `undefined`. */
+export function sparklineTrend(points: number[] | undefined): number[] | undefined {
+  return points && hasTrend(points) ? points : undefined;
+}
 
 export type DeltaTone = "good" | "bad" | "flat";
 

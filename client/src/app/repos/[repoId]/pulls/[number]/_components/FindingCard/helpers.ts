@@ -1,4 +1,6 @@
 import type { FindingRecord } from "@devdigest/shared";
+import { ApiError } from "@/lib/api";
+import { EXISTING_CASE_CODE } from "./constants";
 
 /** Format a finding's line range ("11" when single-line, else "11-15"). */
 export function lineLabel(f: Pick<FindingRecord, "start_line" | "end_line">): string {
@@ -15,4 +17,10 @@ export function existingCaseOwnerId(details: unknown): string | null {
   if (typeof details !== "object" || details === null) return null;
   const id = (details as { owner_id?: unknown }).owner_id;
   return typeof id === "string" && id !== "" ? id : null;
+}
+
+/** For an `eval_case_exists` error: the owning agent (or `null`); `null` for any other error. */
+export function existingCaseFromError(error: Error | null): { ownerId: string | null } | null {
+  if (!(error instanceof ApiError) || error.code !== EXISTING_CASE_CODE) return null;
+  return { ownerId: existingCaseOwnerId(error.details) };
 }

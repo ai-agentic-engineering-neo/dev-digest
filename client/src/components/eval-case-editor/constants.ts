@@ -1,4 +1,5 @@
 import type { EvalCaseKind } from "@devdigest/shared";
+import type { RunView } from "./helpers";
 
 /** Width of the editor drawer. */
 export const DRAWER_WIDTH = 840;
@@ -26,3 +27,6 @@ export const EXPECTED_ERROR_CODES: readonly string[] = ["expectation_not_in_diff
 export const DIFF_ROWS = 16;
 export const EXPECTED_ROWS = 8;
 export const NOTES_ROWS = 2;
+
+/** The last-run block of a case that has never run. */
+export const NEVER_RUN: RunView = { status: "never", expected: 0, predicted: 0, durationMs: null, costUsd: null };

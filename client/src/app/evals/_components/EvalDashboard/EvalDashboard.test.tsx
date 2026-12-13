@@ -85,11 +85,26 @@ describe("EvalDashboard", () => {
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
   });
 
+  it("Run all agents: a failed poll ends Running… and shows an error", async () => {
+    mockApi((method, path) => {
+      if (path === "/evals/dashboard") return DASH;
+      if (method === "POST" && path === "/eval-runs/run-all")
+        return { started: [runSummary({ id: "r8", status: "running", metrics: null })], skipped: [] };
+      if (path === "/eval-runs/r8") return new ApiErrorReply(500, { error: { code: "boom", message: "Poll broke" } });
+      return undefined;
+    });
+    renderWithProviders(<EvalDashboard />);
+    await screen.findByRole("link", { name: /Security Reviewer/ });
+    fireEvent.click(screen.getByRole("button", { name: "Run all agents" }));
+    expect(await screen.findByText("Could not read the status of a started run")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Run all agents" })).toBeEnabled());
+  });
+
   it("shows an error with Retry, then the empty state", async () => {
     let fail = true;
     mockApi(() => (fail ? new ApiErrorReply(500, { error: { code: "boom", message: "Server broke" } }) : { agents: [], recent_runs: [] }));
     renderWithProviders(<EvalDashboard />);
-    expect(document.querySelector(".skeleton")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     expect(await screen.findByText("Server broke")).toBeInTheDocument();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));

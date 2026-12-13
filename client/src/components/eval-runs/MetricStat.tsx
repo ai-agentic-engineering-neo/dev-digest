@@ -4,7 +4,7 @@
 
 import React from "react";
 import { MetricCard } from "@devdigest/ui";
-import type { CardDelta } from "@/lib/eval-metrics";
+import { sparklineTrend, type CardDelta } from "@/lib/eval-metrics";
 import { s } from "./styles";
 
 export function MetricStat({
@@ -20,7 +20,7 @@ export function MetricStat({
 }) {
   return (
     <div style={s.stat}>
-      <MetricCard label={label} value={value} trend={trend && trend.length >= 2 ? trend : undefined} />
+      <MetricCard label={label} value={value} trend={sparklineTrend(trend)} />
       {delta && <span style={s.statDelta(delta.tone)}>{delta.text}</span>}
     </div>
   );

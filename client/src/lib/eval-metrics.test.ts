@@ -1,16 +1,41 @@
 import { describe, it, expect } from "vitest";
-import { summaryCards, deltaVerdict, formatCost, formatDeltaPoints, formatPass, formatRate } from "./eval-metrics";
+import {
+  summaryCards,
+  deltaVerdict,
+  formatDeltaPoints,
+  formatPass,
+  formatRate,
+  hasTrend,
+  isRunActive,
+  sparklineTrend,
+} from "./eval-metrics";
 
-describe("formatRate / formatCost / formatPass", () => {
+describe("isRunActive", () => {
+  it("is true only for a running run", () => {
+    expect(isRunActive({ status: "running" })).toBe(true);
+    expect(isRunActive({ status: "done" })).toBe(false);
+    expect(isRunActive(undefined)).toBe(false);
+  });
+});
+
+describe("hasTrend / sparklineTrend", () => {
+  it("needs two points", () => {
+    expect(hasTrend([0.5])).toBe(false);
+    expect(hasTrend([0.5, 0.6])).toBe(true);
+    expect(sparklineTrend([0.5])).toBeUndefined();
+    expect(sparklineTrend(undefined)).toBeUndefined();
+    expect(sparklineTrend([0.5, 0.6])).toEqual([0.5, 0.6]);
+  });
+});
+
+describe("formatRate / formatPass", () => {
   it("shows a dash for a null metric", () => {
     expect(formatRate(null)).toBe("—");
-    expect(formatCost(null)).toBe("—");
     expect(formatPass(0, 0)).toBe("—");
   });
 
   it("formats values", () => {
     expect(formatRate(0.87)).toBe("87%");
-    expect(formatCost(0.0123)).toBe("$0.0123");
     expect(formatPass(17, 20)).toBe("17/20");
   });
 });

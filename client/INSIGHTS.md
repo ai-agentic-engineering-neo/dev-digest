@@ -63,6 +63,7 @@ disable the control that clears the active filter.
 
 - 2026-12-06 — In a Project Context page test, clicking the folder of the default first document to "open" it: the default document auto-expands its ancestors, so the click closes the folder. Click a row inside the already-open folder instead. Evidence: client/src/app/repos/[repoId]/context/_components/ProjectContextView/ProjectContextView.test.tsx:105
 - 2026-12-13 — `fireEvent.click(await findByRole('button'))` on a button that stays disabled until a list query loads is a silent no-op: `findByRole` resolves at once on the disabled button. Await a list row first (`await findByText(<row>)`), then click. Evidence: client/src/app/agents/[id]/_components/AgentEditor/_components/EvalsTab/EvalsTab.test.tsx:104
+- 2026-12-13 — Polling several runs with `useQueries` and waiting for every `data.status !== 'running'` leaves the UI busy forever when one poll errors (its `data` stays undefined). Count `isError` as ended and show an inline error. Evidence: client/src/app/evals/_components/EvalDashboard/helpers.ts
 
 ## Codebase Patterns
 

@@ -24,3 +24,8 @@ export function expectationLabel(
 export function hasActiveCase(cases: readonly Pick<EvalCase, "status">[]): boolean {
   return cases.some((c) => c.status === "active");
 }
+
+/** A case still waiting for the user to confirm it. */
+export function isDraftCase(c: Pick<EvalCase, "status">): boolean {
+  return c.status === "draft";
+}

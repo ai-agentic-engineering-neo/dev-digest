@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import type { EvalExpectation } from '@devdigest/shared';
+import type { EvalCaseInput } from '@devdigest/shared';
 import type { Db } from './client.js';
 import * as t from './schema.js';
 
@@ -9,14 +9,9 @@ import * as t from './schema.js';
  * hunk of added lines, and expectations point at new-side lines of that hunk.
  */
 
-export interface SeedEvalCase {
-  name: string;
-  kind: 'must_find' | 'must_not_flag';
-  input_diff: string;
-  input_meta: { title: string; body: string };
-  expected_output: EvalExpectation[];
+export type SeedEvalCase = Pick<EvalCaseInput, 'name' | 'kind' | 'input_diff' | 'input_meta' | 'expected_output'> & {
   notes: string;
-}
+};
 
 /** A new file of `lines`, as a one-hunk unified diff. */
 function newFileDiff(path: string, lines: string[]): string {

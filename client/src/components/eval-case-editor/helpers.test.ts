@@ -6,7 +6,10 @@ import {
   findingSkeleton,
   initialForm,
   isDirty,
+  durationSeconds,
   parseExpectationsJson,
+  toCaseKind,
+  toEditorTab,
   viewFromRun,
 } from "./helpers";
 
@@ -110,5 +113,16 @@ describe("viewFromRun", () => {
     expect(
       viewFromRun({ status: "done", cases: [{ status: "pass", expected_count: 1, predicted_count: 2, duration_ms: 900, cost_usd: 0.01 }] }),
     ).toEqual({ status: "pass", expected: 1, predicted: 2, durationMs: 900, costUsd: 0.01 });
+  });
+});
+
+describe("toCaseKind / toEditorTab / durationSeconds", () => {
+  it("narrows strings to a known value and formats seconds", () => {
+    expect(toCaseKind("must_not_flag")).toBe("must_not_flag");
+    expect(toCaseKind("other")).toBe("must_find");
+    expect(toEditorTab("files")).toBe("files");
+    expect(toEditorTab("meta")).toBe("meta");
+    expect(toEditorTab("nope")).toBe("diff");
+    expect(durationSeconds(1250)).toBe("1.3");
   });
 });

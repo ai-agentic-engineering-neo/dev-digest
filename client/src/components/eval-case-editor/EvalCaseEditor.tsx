@@ -7,23 +7,26 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Badge, Button, Checkbox, Drawer, FormField, SelectInput, Tabs, Textarea, TextInput } from "@devdigest/ui";
+import { Badge, Button, Checkbox, Drawer, FormField, SelectInput, Textarea, TextInput } from "@devdigest/ui";
 import type { EvalCase, EvalCaseDraft } from "@devdigest/shared";
 import { ApiError } from "@/lib/api";
 import { useCreateEvalCase, useEvalRun, useStartCaseRun, useUpdateEvalCase } from "@/lib/hooks/evals";
-import { formatCost } from "@/lib/eval-metrics";
+import { isRunActive } from "@/lib/eval-metrics";
 import { useToast } from "@/lib/toast";
-import { CASE_KINDS, DIFF_ROWS, DRAWER_WIDTH, EDITOR_TABS, EXPECTED_ROWS, NOTES_ROWS } from "./constants";
+import { CASE_KINDS, DRAWER_WIDTH, NOTES_ROWS } from "./constants";
 import {
-  appendSkeleton,
   diffFiles,
   fieldForErrorCode,
   findingSkeleton,
   isUnconfirmedDraft,
   parseExpectationsJson,
+  toCaseKind,
   viewFromLastResult,
   viewFromRun,
 } from "./helpers";
+import { CaseInputTabs } from "./CaseInputTabs";
+import { ExpectedOutput } from "./ExpectedOutput";
+import { LastRunBlock } from "./LastRunBlock";
 import { useCaseEditorState } from "./useCaseEditorState";
 import { s } from "./styles";
 
@@ -53,7 +56,7 @@ export function EvalCaseEditor({
   const skeleton = React.useMemo(() => findingSkeleton(form.diff), [form.diff]);
   const parsed = React.useMemo(() => parseExpectationsJson(form.expected), [form.expected]);
   const saving = create.isPending || update.isPending;
-  const running = startRun.isPending || run.data?.status === "running" || (!!runId && run.isLoading);
+  const running = startRun.isPending || isRunActive(run.data) || (!!runId && run.isLoading);
   const canSave = parsed.ok && form.name.trim() !== "" && !saving;
   const runBlock = (run.data && viewFromRun(run.data)) ?? viewFromLastResult(st.saved?.last_result);
 
@@ -102,7 +105,6 @@ export function EvalCaseEditor({
     }
   };
 
-  const tabs = EDITOR_TABS.map((tb) => ({ key: tb.key, label: t(`caseEditor.tabs.${tb.labelKey}`) }));
   const title = st.saved ? t("caseEditor.caseTitle", { name: st.saved.name }) : t("caseEditor.newCase");
   const draftOnly = isUnconfirmedDraft(form);
   const saveDisabledHint = st.dirty || !st.saved;
@@ -145,90 +147,32 @@ export function EvalCaseEditor({
               aria-label={t("caseEditor.kindLabel")}
               mono={false}
               value={form.kind}
-              onChange={(v) => st.setField("kind", v === "must_not_flag" ? "must_not_flag" : "must_find")}
+              onChange={(v) => st.setField("kind", toCaseKind(v))}
               options={CASE_KINDS.map((k) => ({ value: k, label: t(`caseEditor.kind.${k}`) }))}
             />
           )}
         </div>
 
-        <div>
-          <Tabs tabs={tabs} value={st.tab} onChange={(k) => st.setTab(k === "files" ? "files" : k === "meta" ? "meta" : "diff")} pad="0" />
-          <div style={s.tabPanel}>
-            {st.tab === "diff" && (
-              <>
-                <Textarea
-                  mono
-                  rows={DIFF_ROWS}
-                  aria-label={t("caseEditor.diffLabel")}
-                  placeholder={t("caseEditor.diffPlaceholder")}
-                  value={form.diff}
-                  onChange={(v) => st.setField("diff", v)}
-                />
-                {st.errors.diff && (
-                  <p role="alert" style={s.error}>
-                    {st.errors.diff}
-                  </p>
-                )}
-              </>
-            )}
-            {st.tab === "files" &&
-              (files.length === 0 ? (
-                <p style={s.muted}>{t("caseEditor.filesEmpty")}</p>
-              ) : (
-                <ul style={s.fileList}>
-                  {files.map((f, i) => (
-                    <li key={`${f.path}:${i}`} style={s.fileRow}>
-                      <span className="mono">{f.path}</span>
-                      <span className="mono">{t("caseEditor.fileCounts", { added: f.additions, removed: f.deletions })}</span>
-                    </li>
-                  ))}
-                </ul>
-              ))}
-            {st.tab === "meta" && (
-              <>
-                <FormField label={t("caseEditor.titleLabel")}>
-                  <TextInput value={form.title} onChange={(v) => st.setField("title", v)} />
-                </FormField>
-                <FormField label={t("caseEditor.bodyLabel")}>
-                  <Textarea rows={6} value={form.body} onChange={(v) => st.setField("body", v)} />
-                </FormField>
-              </>
-            )}
-          </div>
-        </div>
+        <CaseInputTabs
+          tab={st.tab}
+          onTab={st.setTab}
+          form={form}
+          files={files}
+          diffError={st.errors.diff}
+          onField={st.setField}
+        />
 
         <FormField label={t("caseEditor.notesLabel")}>
           <Textarea rows={NOTES_ROWS} value={form.notes} onChange={(v) => st.setField("notes", v)} />
         </FormField>
 
-        <div>
-          <div style={s.expectedHead}>
-            <label htmlFor="eval-expected" style={s.label}>
-              {t("caseEditor.expectedLabel")}
-            </label>
-            <span style={parsed.ok ? s.ok : s.bad}>
-              {parsed.ok
-                ? t("caseEditor.validJson")
-                : parsed.kind === "json"
-                  ? t("caseEditor.invalidJson")
-                  : parsed.message}
-            </span>
-            <Button
-              kind="ghost"
-              size="sm"
-              disabled={!skeleton}
-              onClick={() => skeleton && st.setField("expected", appendSkeleton(form.expected, skeleton))}
-            >
-              {t("caseEditor.skeleton")}
-            </Button>
-          </div>
-          <Textarea id="eval-expected" mono rows={EXPECTED_ROWS} value={form.expected} onChange={(v) => st.setField("expected", v)} />
-          {st.errors.expected && (
-            <p role="alert" style={s.error}>
-              {st.errors.expected}
-            </p>
-          )}
-        </div>
+        <ExpectedOutput
+          value={form.expected}
+          parsed={parsed}
+          skeleton={skeleton}
+          error={st.errors.expected}
+          onChange={(v) => st.setField("expected", v)}
+        />
 
         {st.errors.general && (
           <p role="alert" style={s.error}>
@@ -236,27 +180,7 @@ export function EvalCaseEditor({
           </p>
         )}
 
-        <section aria-label={t("caseEditor.lastRun.heading")} style={s.lastRun}>
-          <strong>{t("caseEditor.lastRun.heading")}</strong>
-          {running ? (
-            <span>{t("caseEditor.running")}</span>
-          ) : (
-            <>
-              <span>{t(`caseEditor.lastRun.status.${runBlock.status}`)}</span>
-              {runBlock.status !== "never" && (
-                <>
-                  <span>{t("caseEditor.lastRun.counts", { expected: runBlock.expected, got: runBlock.predicted })}</span>
-                  <span>
-                    {runBlock.durationMs == null
-                      ? t("common.dash")
-                      : t("caseEditor.lastRun.duration", { seconds: (runBlock.durationMs / 1000).toFixed(1) })}{" "}
-                    · {formatCost(runBlock.costUsd)}
-                  </span>
-                </>
-              )}
-            </>
-          )}
-        </section>
+        <LastRunBlock view={runBlock} running={running} />
       </div>
     </Drawer>
   );

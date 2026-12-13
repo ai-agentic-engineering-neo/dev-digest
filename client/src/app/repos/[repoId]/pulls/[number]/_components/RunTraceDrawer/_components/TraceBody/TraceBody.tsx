@@ -8,7 +8,7 @@ import { Badge } from "@devdigest/ui";
 import type { RunTrace, FindingRecord, PromptAssembly, RunIntentTrace } from "@devdigest/shared";
 import { PROMPT_COLORS, SPEC_STATUS_KEY } from "../../constants";
 import { formatSeconds, formatTokens, intentTraceSummary, shortCommit, specReadRows } from "../../helpers";
-import { formatCost } from "../../../../../helpers";
+import { formatCost } from "@/lib/format-cost";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
 import { ToolCallRow } from "../ToolCallRow";

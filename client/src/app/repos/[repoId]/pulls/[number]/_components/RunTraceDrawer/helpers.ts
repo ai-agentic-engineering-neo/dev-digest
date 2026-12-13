@@ -1,6 +1,7 @@
 import type { LogLine } from "@devdigest/ui";
 import type { IntentConfidence, RunIntentTrace, RunTrace, SpecReadStatus } from "@devdigest/shared";
-import { formatCost, formatTokenPair } from "../../../helpers";
+import { formatCost } from "@/lib/format-cost";
+import { formatTokenPair } from "../../../helpers";
 
 interface RawEvent {
   t: string;

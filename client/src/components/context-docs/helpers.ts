@@ -1,5 +1,5 @@
 import type { ContextListing } from "@devdigest/shared";
-import { BLOCK_HEADING } from "./constants";
+import { BLOCK_HEADING, PROJECT_CONTEXT_MAX_TOKENS } from "./constants";
 
 /** Detach `path` when attached, else append it. */
 export function togglePath(paths: readonly string[], path: string): string[] {
@@ -33,4 +33,9 @@ export function effectiveTokenTotal(
 /** The block as the run serializes it: the heading and one `- path` line per document. */
 export function serializeAs(paths: readonly string[]): string {
   return [BLOCK_HEADING, ...paths.map((p) => `- ${p}`)].join("\n");
+}
+
+/** True when an estimated total would not fit in one run's project-context budget. */
+export function isOverBudget(total: number): boolean {
+  return total > PROJECT_CONTEXT_MAX_TOKENS;
 }

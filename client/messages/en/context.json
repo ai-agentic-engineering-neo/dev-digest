@@ -18,6 +18,7 @@
   "missing": "missing from the repository",
   "inheritedFrom": "inherited from {skill}",
   "totalTokens": "Total: {count} estimated tokens",
+  "overBudget": "Over the {max, number} token budget: a run leaves out the documents that don't fit.",
   "untrustedNote": "Attached documents are injected into every run as an untrusted ## Project context block.",
   "loading": "Loading project documents…",
   "loadError": "Couldn’t load project documents",

@@ -61,6 +61,9 @@ Agent editor
   Verify: component — skill with one document; row checkbox disabled, skill name shown.
 - AC-10 The Context tab SHALL show the estimated total tokens of the agent's effective documents, inherited ones included.
   Verify: unit (helpers sum, duplicates counted once) + component — footer total.
+- AC-10a IF that total exceeds the run's 8,000-token project-context budget (server AC-20), THEN the Context tab
+  SHALL show a warning in text, next to the total, that a run leaves out the documents that do not fit.
+  Verify: unit (helpers: 8,000 not over, 8,001 over) + component — total 8,100; warning visible; total 400; none.
 - AC-11 The Context tab SHALL state that attached documents are injected as an untrusted `## Project context` block
   into every run.
   Verify: component — footer text visible.
@@ -184,6 +187,7 @@ primitive without raw HTML (`client/src/vendor/ui/primitives/Markdown.tsx`); not
 | AC-8 | US-1 | D3; answer 7 | component |
 | AC-9 | US-2 | D5; answer 18 | component |
 | AC-10 | US-3 | `4.png` footer; answer 18 | unit + component |
+| AC-10a | US-3 | review note 2026-12-12: total over 8,000 had no warning; server AC-20 | unit + component |
 | AC-11 | US-3 | `4.png` footer; requirement 4 | component |
 | AC-12 | US-1 | edge: deleted file; requirement 4 | component |
 | AC-13 | US-3 | requirement 3 preview; answer 15 | component |
@@ -218,3 +222,6 @@ primitive without raw HTML (`client/src/vendor/ui/primitives/Markdown.tsx`); not
   route says, not in the PUT body (found by the implementation-planner; fix approved by the user, status stays approved).
 - 2026-12-06 — added the `Superseded by: SPEC-02` pointer (Project Context page lifts the page and used-by
   non-goals); no AC of this spec changed.
+- 2026-12-12 — added AC-10a: a warning when the effective token total exceeds the 8,000-token run budget (server
+  AC-20). Grouping "Serializes as" by type was declined: the prompt block is flat (`reviewer-core/src/prompt.ts:188`).
+  Approved by the user; status stays approved.

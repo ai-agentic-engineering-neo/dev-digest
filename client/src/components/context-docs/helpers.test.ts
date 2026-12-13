@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { ContextDocument } from "@devdigest/shared";
 import {
   effectiveTokenTotal,
+  isOverBudget,
   missingPaths,
   serializeAs,
   togglePath,
@@ -54,5 +55,12 @@ describe("serializeAs", () => {
     expect(serializeAs(["b.md", "a.md"])).toBe(
       "## Project context\n- b.md\n- a.md",
     );
+  });
+});
+
+describe("isOverBudget", () => {
+  it("is false at the 8,000-token budget and true past it", () => {
+    expect(isOverBudget(8000)).toBe(false);
+    expect(isOverBudget(8001)).toBe(true);
   });
 });

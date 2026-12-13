@@ -65,6 +65,11 @@ export const s = {
     fontSize: 13,
     color: "var(--text-secondary)",
   } satisfies CSSProperties,
+  warning: {
+    margin: 0,
+    fontSize: 13,
+    color: "var(--warn)",
+  } satisfies CSSProperties,
   serialize: { marginTop: 12 } satisfies CSSProperties,
   serializeLabel: {
     fontSize: 12,

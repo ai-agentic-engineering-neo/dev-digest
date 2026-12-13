@@ -8,7 +8,7 @@ import type {
   Provider,
   ReviewStrategy,
 } from '@devdigest/shared';
-import { BadRequestError, NotFoundError } from '../../platform/errors.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../../platform/errors.js';
 import {
   contextPathsChanged,
   dedupePaths,
@@ -19,6 +19,7 @@ import {
   assertNoDuplicateSkills,
   isConfigChange,
   linksChanged,
+  linksFromSnapshot,
   upsertLink,
   type LinkSpec,
 } from './domain.js';
@@ -29,6 +30,7 @@ import type {
   ContextListing,
   InheritedContext,
   ModelCatalog,
+  RepoIds,
   SkillLookup,
 } from './ports.js';
 
@@ -85,6 +87,8 @@ export interface AgentsServiceDeps {
   contextListing: ContextListing;
   /** Documents of the agent's enabled skills for a repository (skills module). */
   inherited: InheritedContext;
+  /** The workspace's repositories, to drop context documents of repos that are gone. */
+  repoIds: RepoIds;
 }
 
 function invalidContextPath(path: string): BadRequestError {
@@ -176,6 +180,31 @@ export class AgentsService {
     const agent = await this.repo.getById(workspaceId, agentId);
     if (!agent) return undefined;
     return this.repo.getVersion(agentId, version);
+  }
+
+  /**
+   * Make a recorded version the current config as a NEW version (history is
+   * append-only). Skills and repositories that no longer exist are dropped.
+   * Undefined when the agent or the version is not found (route → 404).
+   */
+  async promote(workspaceId: string, agentId: string, version: number): Promise<Agent | undefined> {
+    const agent = await this.repo.getById(workspaceId, agentId);
+    if (!agent) return undefined;
+    const snapshot = await this.repo.getVersion(agentId, version);
+    if (!snapshot) return undefined;
+    if (version === agent.version) {
+      throw new ConflictError('version_already_active', `Version ${version} is already the active version`);
+    }
+    const config = snapshot.config;
+    const wanted = linksFromSnapshot(config);
+    const existing = new Set(await this.deps.skills.existingIds(workspaceId, wanted.map((l) => l.skillId)));
+    const links = wanted.filter((l) => existing.has(l.skillId));
+    let contextDocs: { repo_id: string; paths: string[] }[] | null = null;
+    if (config.context_docs) {
+      const repos = new Set(await this.deps.repoIds(workspaceId));
+      contextDocs = config.context_docs.filter((d) => repos.has(d.repo_id));
+    }
+    return this.repo.promote(agentId, config, links, contextDocs);
   }
 
   /**

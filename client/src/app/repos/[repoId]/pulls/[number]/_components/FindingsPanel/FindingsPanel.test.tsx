@@ -1,8 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { screen, fireEvent, cleanup } from "@testing-library/react";
 import type { FindingRecord } from "@devdigest/shared";
-import messages from "../../../../../../../../messages/en/prReview.json";
+import { renderWithProviders } from "@/test/render";
 
 const mutate = vi.hoisted(() => vi.fn());
 const state = vi.hoisted(() => ({ isPending: false }));
@@ -40,11 +39,7 @@ const FINDINGS: FindingRecord[] = [
 ];
 
 function renderWithIntl(ui: React.ReactElement) {
-  return render(
-    <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
-      {ui}
-    </NextIntlClientProvider>,
-  );
+  return renderWithProviders(ui);
 }
 
 describe("FindingsPanel (smoke)", () => {
@@ -161,11 +156,7 @@ describe("FindingsPanel shortcuts", () => {
     const first = <FindingsPanel key="a" findings={[finding("x1", "WARNING", 0.9)]} prId="pr1" />;
     const second = <FindingsPanel key="b" findings={[finding("y1", "WARNING", 0.9)]} prId="pr1" />;
     const { rerender } = renderWithIntl(<>{first}{second}</>);
-    rerender(
-      <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
-        {second}
-      </NextIntlClientProvider>,
-    );
+    rerender(second);
     fireEvent.keyDown(window, { key: "a" });
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(mutate).toHaveBeenCalledWith({ findingId: "y1", action: "accept", prId: "pr1" });

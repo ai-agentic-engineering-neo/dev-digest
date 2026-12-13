@@ -13,7 +13,9 @@
     "deps:validate": "depcruise src ../reviewer-core/src --config .dependency-cruiser.cjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
-    "db:seed": "tsx src/db/seed.ts"
+    "db:seed": "tsx src/db/seed.ts",
+    "eval:sensitivity": "tsx src/eval-sensitivity.ts",
+    "verify:l06": "vitest run test/eval-domain.test.ts test/eval-draft-domain.test.ts test/eval-sensitivity-check.test.ts test/eval-service.test.ts test/eval-contract-copies.test.ts test/eval-cases.it.test.ts test/eval-runs.it.test.ts test/eval-seed.it.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.33.1",

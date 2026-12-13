@@ -92,6 +92,10 @@ export const s = {
     marginTop: 14,
     flexWrap: "wrap",
   } satisfies CSSProperties,
+  actionHint: { fontSize: 12, color: "var(--text-muted)", alignSelf: "center" } satisfies CSSProperties,
+  actionNote: { fontSize: 13, color: "var(--text-secondary)", margin: "8px 0 0" } satisfies CSSProperties,
+  actionLink: { color: "var(--accent-text)" } satisfies CSSProperties,
+  actionError: { fontSize: 13, color: "var(--crit)", margin: "8px 0 0" } satisfies CSSProperties,
   composer: {
     marginTop: 12,
     display: "flex",

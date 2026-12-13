@@ -75,6 +75,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
 
   const container = new Container(config, db, opts.overrides);
   container.jobs.setLogger(app.log);
+  container.setEvalLogger(app.log);
   app.decorate('container', container);
 
   // Security headers (X-Content-Type-Options, X-Frame-Options, …). The API

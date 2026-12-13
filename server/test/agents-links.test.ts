@@ -37,6 +37,7 @@ function agentsSetup(initial: LinkSpec[]) {
     context: {} as never,
     contextListing: async () => new Set(),
     inherited: async () => [],
+    repoIds: async () => [],
   });
   return { service, writes };
 }

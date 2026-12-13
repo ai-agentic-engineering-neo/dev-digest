@@ -2,6 +2,7 @@ import type {
   Agent,
   InheritedContextDoc,
   AgentVersion,
+  AgentVersionConfig,
   CiFailOn,
   LLMProvider,
   Provider,
@@ -78,7 +79,22 @@ export interface AgentStore {
    * version and snapshot `skills` + `skill_links`, in one transaction.
    */
   setSkills(agentId: string, links: LinkSpec[]): Promise<void>;
+  /**
+   * Make a recorded config the agent's current one as a NEW version: update
+   * the config columns, replace the skill links, replace the context documents
+   * (only when `contextDocs` is not null), bump the version and snapshot, in
+   * one transaction. Undefined when the agent is gone.
+   */
+  promote(
+    agentId: string,
+    config: AgentVersionConfig,
+    links: LinkSpec[],
+    contextDocs: { repo_id: string; paths: string[] }[] | null,
+  ): Promise<Agent | undefined>;
 }
+
+/** The ids of the workspace's repositories (repos module, wired in routes). */
+export type RepoIds = (workspaceId: string) => Promise<string[]>;
 
 /** Skills, owned by the skills module: the workspace check on link ids and the link display fields. */
 export interface SkillLookup {

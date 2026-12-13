@@ -110,6 +110,14 @@ export class ReviewRepository implements ReviewStore {
     return reviewRepo.findingWorkspace(this.db, findingId);
   }
 
+  /** A finding with its review's agent and pull request, in one workspace (eval case drafts). */
+  findingForEvalDraft(
+    workspaceId: string,
+    findingId: string,
+  ): Promise<{ finding: FindingRecord; agentId: string | null; prId: string } | undefined> {
+    return reviewRepo.findingForEvalDraft(this.db, workspaceId, findingId);
+  }
+
   setFindingAccepted(findingId: string, at: Date | null): Promise<FindingRecord | undefined> {
     return reviewRepo.setFindingAccepted(this.db, findingId, at);
   }

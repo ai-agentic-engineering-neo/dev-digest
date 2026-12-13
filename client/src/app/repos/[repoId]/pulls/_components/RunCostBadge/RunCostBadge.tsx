@@ -7,8 +7,8 @@
 "use client";
 
 import React from "react";
-import { NO_COST } from "../../constants";
-import { formatCost, formatTokenPair } from "../../helpers";
+import { formatCost, NO_COST } from "@/lib/format-cost";
+import { formatTokenPair } from "../../helpers";
 
 export interface RunCostBadgeProps {
   costUsd: number | null | undefined;

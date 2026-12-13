@@ -34,6 +34,7 @@ const VersionParams = z.object({
  *   PUT    /agents/:id              → update / toggle enabled (versions config)
  *   GET    /agents/:id/versions     → config history (newest first)
  *   GET    /agents/:id/versions/:version → one config snapshot
+ *   POST   /agents/:id/versions/:version/promote → restore a version as a new one
  *   GET    /agents/:id/skills       → linked skills (ordered)
  *   POST   /agents/:id/skills       → replace the links {skills} OR link one {skill_id}
  *   GET    /agents/:id/models       → dynamic model list for the agent's provider
@@ -90,6 +91,7 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
     context: app.container.agentsRepo,
     contextListing: (ws, repoId) => app.container.projectContextService.listedPaths(ws, repoId),
     inherited: (agentId, repoId) => app.container.skillsService.inheritedContext(agentId, repoId),
+    repoIds: async (ws) => (await app.container.repoStore.list(ws)).map((r) => r.id),
   });
 
   app.get('/agents', { schema: { response: { 200: z.array(Agent) } } }, async (req) => {
@@ -188,6 +190,17 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
       const version = await service.getVersion(workspaceId, req.params.id, req.params.version);
       if (!version) throw new NotFoundError('Agent version not found');
       return version;
+    },
+  );
+
+  app.post(
+    '/agents/:id/versions/:version/promote',
+    { schema: { params: VersionParams, response: { 200: Agent } } },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      const agent = await service.promote(workspaceId, req.params.id, req.params.version);
+      if (!agent) throw new NotFoundError('Agent version not found');
+      return agent;
     },
   );
 

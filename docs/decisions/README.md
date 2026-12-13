@@ -41,3 +41,4 @@ the ADR that explains why.
 |-----|----------|--------|
 | [0001](0001-intent-confidence-derived-from-sources.md) | PR intent confidence is derived from the sources found, not reported by the model | Accepted |
 | [0002](0002-intent-docs-fetched-from-same-repo-only.md) | Documents linked from a PR are read only from the same repository, never by URL | Accepted |
+| [0003](0003-eval-scoring-in-code.md) | Eval metrics are computed in code from line overlap, not judged by a model | Accepted |

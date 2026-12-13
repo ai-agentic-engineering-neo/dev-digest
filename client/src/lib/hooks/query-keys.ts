@@ -46,4 +46,14 @@ export const queryKeys = {
   reviews: (prId: Id) => ["reviews", prId] as const,
   prComments: (prId: Id) => ["pr-comments", prId] as const,
   runTrace: (runId: Id) => ["run-trace", runId] as const,
+
+  /** Prefix of every agent's eval cases (invalidates them all). */
+  evalCasesAll: () => ["eval-cases"] as const,
+  evalCases: (agentId: Id) => ["eval-cases", agentId] as const,
+  evalRuns: (agentId: Id) => ["eval-runs", agentId] as const,
+  evalRun: (runId: Id) => ["eval-run", runId] as const,
+  /** Prefix of every agent's eval summary, whatever the range. */
+  evalSummaryAll: () => ["eval-summary"] as const,
+  evalSummary: (agentId: Id, days: number) => ["eval-summary", agentId, days] as const,
+  evalDashboard: () => ["eval-dashboard"] as const,
 };

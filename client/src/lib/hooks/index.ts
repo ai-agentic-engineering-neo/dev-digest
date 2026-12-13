@@ -13,4 +13,5 @@ export * from "./smart-diff";
 export * from "./blast";
 export * from "./trace";
 export * from "./repo-intel";
+export * from "./evals";
 export * from "./query-keys";

@@ -48,8 +48,10 @@ warn() { printf '\033[1;33m! %s\033[0m\n' "$*"; }
 # --- prerequisites -----------------------------------------------------------
 command -v docker >/dev/null || { echo "docker not found"; exit 1; }
 command -v pnpm   >/dev/null || { echo "pnpm not found (npm i -g pnpm)"; exit 1; }
+# Every flow drives the browser through agent-browser — without it all flows
+# fail with `spawn agent-browser ENOENT`, so stop before booting the stack.
 command -v agent-browser >/dev/null || \
-  warn "agent-browser not found — install once: npm i -g agent-browser && agent-browser install"
+  { echo "agent-browser not found — install once: npm i -g agent-browser && agent-browser install"; exit 1; }
 
 # --- teardown trap (installed before we start anything) ----------------------
 SERVER_PID=""
@@ -115,6 +117,9 @@ install_if_needed client
 # reviewer-core's RAW source is imported by the API at runtime (tsconfig alias);
 # without its deps the API crashes at boot with ERR_MODULE_NOT_FOUND. It uses npm.
 [ -d reviewer-core/node_modules ] || { log "installing deps in reviewer-core"; (cd reviewer-core && npm ci); }
+# e2e/ runs the flows via `tsx run.ts` at the end; install now so a missing
+# dep fails fast instead of after the whole stack has booted. It uses npm.
+[ -d e2e/node_modules ] || { log "installing deps in e2e"; (cd e2e && npm ci); }
 
 # --- migrate + seed the ISOLATED db ------------------------------------------
 # Hard guard: never let migrate/seed run against anything but the isolated port.

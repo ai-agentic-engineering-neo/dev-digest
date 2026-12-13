@@ -8,7 +8,8 @@ import type { FindingRecord } from "@devdigest/shared";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
 import { type Line } from "../helpers";
 import type { DiffFindingsApi } from "../findings";
-import { s, lineRowFor, lineSignFor, findingLabelFor } from "../styles";
+import { useTranslations } from "next-intl";
+import { s, focusMarker, lineRowFor, lineSignFor, findingLabelFor } from "../styles";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
 
@@ -19,6 +20,8 @@ export function CodeLine({
   lineFindings,
   commenting,
   findings,
+  focused: isTarget = false,
+  focusRef,
 }: {
   ln: Line;
   path: string;
@@ -26,7 +29,11 @@ export function CodeLine({
   lineFindings?: FindingRecord[];
   commenting?: DiffCommentApi;
   findings?: DiffFindingsApi;
+  /** The deep-linked line: marked, and `focusRef` is attached to it. */
+  focused?: boolean;
+  focusRef?: React.Ref<HTMLDivElement>;
 }) {
+  const t = useTranslations("shell");
   const [hover, setHover] = React.useState(false);
   const [focused, setFocused] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
@@ -50,13 +57,15 @@ export function CodeLine({
     // Hover/focus only reveal the "+" button; it is a real button and stays in the tab order.
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
+      ref={isTarget ? focusRef : undefined}
       style={cs.rowWrap}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
     >
-      <div style={lineRowFor(ln.kind, first && SEV[first.severity].c)}>
+      <div style={lineRowFor(ln.kind, first && SEV[first.severity].c, isTarget)}>
+        {isTarget && <span role="img" aria-label={t("diffViewer.focusedLine")} style={focusMarker} />}
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button

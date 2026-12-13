@@ -226,6 +226,28 @@ describe("DiffTab", () => {
     expect(screen.getByText("README.md")).toBeInTheDocument();
   });
 
+  it("client AC-15: a focus on a file in a collapsed docs group shows that file expanded, and other collapsed groups stay closed", async () => {
+    mockApi((method, path) => {
+      if (path === "/pulls/p1/comments" || path === "/pulls/p1/reviews") return [];
+      if (path === "/pulls/p1/smart-diff") return SMART_DIFF;
+      return undefined;
+    });
+    renderWithProviders(
+      <DiffTab
+        prId="p1"
+        filesCount={FILES.length}
+        files={FILES}
+        headSha="h1"
+        focus={{ path: "README.md", line: 2 }}
+      />,
+    );
+
+    const card = await screen.findByRole("group", { name: "README.md" });
+    expect(within(card).getByRole("button", { name: /README\.md/ })).toHaveAttribute("aria-expanded", "true");
+    expect(within(card).getByText("added readme")).toBeInTheDocument();
+    expect(screen.queryByText("pnpm-lock.yaml")).not.toBeInTheDocument();
+  });
+
   it("tells that findings failed to load, keeps the files, and retries", async () => {
     const calls = setup(SMART_DIFF, new ApiErrorReply(500, { error: "boom" }));
 

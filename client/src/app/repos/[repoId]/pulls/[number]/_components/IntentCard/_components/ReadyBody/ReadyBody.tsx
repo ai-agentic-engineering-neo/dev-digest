@@ -15,10 +15,11 @@ import { RiskAreas } from "../RiskAreas";
 interface ReadyBodyProps {
   record: PrIntentRecord;
   stale: boolean;
+  hideRiskAreas?: boolean;
   action: React.ReactNode;
 }
 
-export function ReadyBody({ record, stale, action }: ReadyBodyProps) {
+export function ReadyBody({ record, stale, hideRiskAreas, action }: ReadyBodyProps) {
   const t = useTranslations("intent");
   return (
     <div style={s.card}>
@@ -31,7 +32,7 @@ export function ReadyBody({ record, stale, action }: ReadyBodyProps) {
         </div>
       )}
 
-      {hasRiskAreas(record) && (
+      {!hideRiskAreas && hasRiskAreas(record) && (
         <>
           <hr style={s.divider} />
           <RiskAreas items={record.risk_areas} />

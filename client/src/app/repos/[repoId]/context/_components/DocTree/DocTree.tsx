@@ -34,8 +34,12 @@ function Level({ nodes, depth, ...rest }: DocTreeProps & { depth: number }) {
                 style={{ ...s.row, ...indent(depth) }}
                 onClick={() => onToggleFolder(n.path)}
               >
-                {open ? <Icon.ChevronDown size={12} /> : <Icon.ChevronRight size={12} />}
-                <Icon.Folder size={14} />
+                <span style={s.icon}>
+                  {open ? <Icon.ChevronDown size={12} /> : <Icon.ChevronRight size={12} />}
+                </span>
+                <span style={s.icon}>
+                  <Icon.Folder size={13} />
+                </span>
                 <span style={s.name}>{n.name}</span>
               </button>
               {open && <Level {...rest} nodes={n.children} depth={depth + 1} />}
@@ -52,7 +56,9 @@ function Level({ nodes, depth, ...rest }: DocTreeProps & { depth: number }) {
               style={{ ...s.row, ...(selected ? s.rowSelected : null), ...indent(depth) }}
               onClick={() => onSelect(n.doc.path)}
             >
-              <Icon.FileText size={14} />
+              <span style={selected ? s.iconSelected : s.icon}>
+                <Icon.FileText size={13} />
+              </span>
               <span style={s.name}>{n.name}</span>
             </button>
           </li>

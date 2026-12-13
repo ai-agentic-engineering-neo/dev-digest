@@ -9,6 +9,8 @@ Append what this session learned to the touched module's `INSIGHTS.md`, so the
 next session in that module starts with it. `INSIGHTS.md` is the one file a
 module keeps this knowledge in: read it before working there, write to it here.
 
+## Steps
+
 1. **Find the module.** It is the nearest ancestor of the touched files that
    has a `package.json` (`server`, `client`, `reviewer-core`, `e2e`). Files
    under `server/src/modules/repo-intel/` use that folder instead. A task that
@@ -39,6 +41,8 @@ module keeps this knowledge in: read it before working there, write to it here.
 7. **On wrap-up,** also append one dated line to `Session Notes` in each file
    that received an entry (none in a module with nothing to record), then
    tell the user which file received which entries.
+
+## Example
 
 Bad: "Promises can be tricky." / "Be careful with async."
 Good: "`Promise.all()` on the ingest pipeline times out after 30 items — in

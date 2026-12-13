@@ -36,6 +36,9 @@ import { ConventionsRepository, InMemoryScanLog } from '../modules/conventions/r
 import { ConventionsService } from '../modules/conventions/service.js';
 import { IntentRepository } from '../modules/intent/repository.js';
 import { IntentService } from '../modules/intent/service.js';
+import { BlastService } from '../modules/blast/service.js';
+import { BriefService } from '../modules/brief/service.js';
+import { BriefRepository } from '../modules/brief/repository.js';
 import { MAX_DOC_BYTES } from '../modules/intent/constants.js';
 import { SettingsRepository } from '../modules/settings/repository.js';
 import { resolveFeatureModel } from '../modules/settings/feature-models.js';
@@ -105,6 +108,9 @@ export class Container {
   private _skillsService?: SkillsService;
   private _conventionsService?: ConventionsService;
   private _intentService?: IntentService;
+  private _intentStore?: IntentRepository;
+  private _blastService?: BlastService;
+  private _briefService?: BriefService;
   private _repoIntelService?: RepoIntelService;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -211,7 +217,7 @@ export class Container {
    */
   get intentService(): IntentService {
     return (this._intentService ??= new IntentService({
-      store: new IntentRepository(this.db),
+      store: this.intentStore,
       pulls: this.pullStore,
       repos: this.repoStore,
       github: () => this.github(),
@@ -219,6 +225,42 @@ export class Container {
       llm: (provider) => this.llm(provider),
       model: (workspaceId) =>
         resolveFeatureModel(new SettingsRepository(this.db), workspaceId, 'review_intent'),
+    }));
+  }
+
+  /** The PR intent store, shared by the intent service and the brief. */
+  get intentStore(): IntentRepository {
+    return (this._intentStore ??= new IntentRepository(this.db));
+  }
+
+  /** Blast radius (M4): the blast routes and the brief read it through this one service. */
+  get blastService(): BlastService {
+    return (this._blastService ??= new BlastService({
+      pulls: this.pullStore,
+      intel: this.repoIntel,
+      repos: this.repoStore,
+      github: () => this.github(),
+    }));
+  }
+
+  /**
+   * PR brief (M5). One structured model call over facts that already exist; the
+   * `risk_brief` feature model, the LLM and the documents reader are resolved per call.
+   */
+  get briefService(): BriefService {
+    return (this._briefService ??= new BriefService({
+      pulls: this.pullStore,
+      intent: (prId) => this.intentStore.get(prId),
+      blast: (workspaceId, prId) => this.blastService.forPull(workspaceId, prId),
+      reviews: this.reviewRepo,
+      attachments: this.agentsRepo,
+      docs: this.projectContextService,
+      store: new BriefRepository(this.db),
+      tokens: this.tokenizer,
+      llm: (provider) => this.llm(provider),
+      model: (workspaceId) =>
+        resolveFeatureModel(new SettingsRepository(this.db), workspaceId, 'risk_brief'),
+      clock: () => new Date(),
     }));
   }
 

@@ -105,6 +105,9 @@ disable the control that clears the active filter.
 - 2026-12-06 — The client tsconfig has `noUncheckedIndexedAccess`, so a test that does `const x = arr[0]; x.kind` passes in vitest but fails `pnpm typecheck` (TS18048). Write `arr[0]?.` in tests, and run typecheck, not only vitest, after writing a test file. Evidence: client/src/app/repos/[repoId]/context/helpers.test.ts:43
 
 - 2026-12-06 — `Icon` from `@devdigest/ui` is an object of components (`<Icon.Folder />`), not a component with a `name` prop. `<Icon name=… />` passes typecheck and fails at render with "Element type is invalid". Evidence: client/src/vendor/ui/icons.tsx:116
+- 2026-12-06 — jsdom has no `Element.prototype.scrollIntoView`. A component that scrolls on mount or on open must call it as `el?.scrollIntoView?.(...)`, or every test that renders it throws; a test that needs to assert the scroll stubs the prototype method. Evidence: client/src/components/diff-viewer/FileCard/FileCard.tsx:87
+- 2026-12-06 — `@devdigest/ui` `Button` does not forward refs. To return focus to it after an async action, wrap it in an element that holds the ref and focus its `button` child. Evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/PrBriefCard/PrBriefCard.tsx:35
+- 2026-12-06 — The `Markdown` primitive styles only paragraphs, links, inline code and `strong`; headings, lists and tables fall back to the reset and render as plain text. A page that shows a whole document wraps `Markdown` in an element with the `dd-doc` class (`DOC_PROSE_CLASS`), which `src/app/globals.css` styles; do not edit the vendored primitive for this. Evidence: client/src/app/repos/[repoId]/context/_components/DocPane/constants.ts:2
 
 ## Decisions
 
@@ -125,6 +128,7 @@ disable the control that clears the active filter.
 ## Recurring Errors & Fixes
 
 <!-- An error seen more than once, with its fix. -->
+- 2026-12-06 — A component test crashes with 'x is not iterable' after a card starts reading a second query: `mockApi` answers an unmocked GET with a non-array body. Guard any helper that iterates query data with `Array.isArray`, or mock that GET in the test. Evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/PrBriefCard/helpers.ts:50
 
 ## Session Notes
 
@@ -152,6 +156,8 @@ disable the control that clears the active filter.
 - 2026-12-06 — Built M5 Project Context Folder (client) through `/run-plan`: `components/context-docs` panel, agent and skill Context tabs, `lib/hooks/context.ts`, `lib/list-order.ts`, trace drawer per-document tokens/status/commit. Unit lanes green; `pnpm build` and e2e flows 03/08 not run (dev stack was up).
 
 - 2026-12-06 — Built the Project Context page (SPEC-02, client) through `/run-plan`: sidebar entry with `aria-current`, `/repos/:repoId/context` with a document tree, filter, Markdown preview, `?path=` selection, Refresh and "Used by N agents"; list helpers moved to `src/lib/context-docs.ts`. Unit lanes green; `pnpm build` and e2e not run (dev stack was up).
+- 2026-12-06 — PR Brief block (M5, SPEC-03): `PrBriefCard` above the Intent and Blast radius cards, and a `?tab=diff&file=&line=` deep link with a `focus` prop on the shared diff viewer.
+- 2026-12-06 — Project Context page restyled to the N6 design (look only): full-height side panel, repo name in the breadcrumb, document header bar, document typography.
 
 ## Open Questions
 

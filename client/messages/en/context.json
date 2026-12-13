@@ -45,7 +45,6 @@
   "previewError": "Couldn’t load the document",
   "close": "Close",
   "page": {
-    "crumbWorkspace": "Workspace",
     "crumbContext": "Project Context",
     "filterLabel": "Filter documents",
     "refresh": "Refresh",

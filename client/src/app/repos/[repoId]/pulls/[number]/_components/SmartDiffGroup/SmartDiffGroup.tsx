@@ -6,7 +6,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon, SEV } from "@devdigest/ui";
-import { DiffViewer, type DiffCommentApi, type DiffFindingsApi } from "@/components/diff-viewer";
+import { DiffViewer, type DiffCommentApi, type DiffFindingsApi, type DiffFocus } from "@/components/diff-viewer";
 import type { PrFile, Severity, SmartDiffRole } from "@devdigest/shared";
 import { ROLE_LABEL_KEY } from "./constants";
 import { s } from "./styles";
@@ -20,7 +20,7 @@ export interface SmartDiffGroupProps {
   topSeverity: Severity | null;
   open: boolean;
   onToggle: (open: boolean) => void;
-  viewer: { commenting: DiffCommentApi; findings: DiffFindingsApi };
+  viewer: { commenting: DiffCommentApi; findings: DiffFindingsApi; focus?: DiffFocus | null };
 }
 
 export function SmartDiffGroup({ role, files, findingFiles, topSeverity, open, onToggle, viewer }: SmartDiffGroupProps) {
@@ -52,7 +52,7 @@ export function SmartDiffGroup({ role, files, findingFiles, topSeverity, open, o
       </button>
       {open && !empty && (
         <div style={s.body}>
-          <DiffViewer files={files} commenting={viewer.commenting} findings={viewer.findings} />
+          <DiffViewer files={files} commenting={viewer.commenting} findings={viewer.findings} focus={viewer.focus} />
         </div>
       )}
     </div>

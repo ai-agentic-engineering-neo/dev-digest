@@ -6,6 +6,7 @@ import {
   diffBodyMode,
   filesWithFindingsCount,
   findingsInFiles,
+  groupHoldsFocus,
   hasAnyReview,
   firstSeverityIn,
   isGroupOpenByDefault,
@@ -150,5 +151,13 @@ describe("diffBodyMode", () => {
     expect(diffBodyMode("original", ok)).toBe("flat");
     expect(diffBodyMode("smart", { ...ok, error: true })).toBe("flat");
     expect(diffBodyMode("smart", { ...ok, hasRoles: false })).toBe("flat");
+  });
+});
+
+describe("groupHoldsFocus", () => {
+  it("is true only when the focused file is in the group", () => {
+    expect(groupHoldsFocus([file("a.ts"), file("b.ts")], { path: "b.ts" } as never)).toBe(true);
+    expect(groupHoldsFocus([file("a.ts")], { path: "z.ts" } as never)).toBe(false);
+    expect(groupHoldsFocus([file("a.ts")], null)).toBe(false);
   });
 });

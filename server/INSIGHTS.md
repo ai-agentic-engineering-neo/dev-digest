@@ -50,6 +50,7 @@ also uses.
 - 2026-11-29 — Do not run a regex over raw PR text before capping it: the body is author-controlled (up to 65,536 chars) and `/\s*\n\s*/g` or `/\[[^\]]*\]\(/` are quadratic on a run of `\r` or `[` (measured 2.3 s and 1.7 s for 64 KB, blocking the event loop on every review). Cut author text to a fixed length first, bound regex quantifiers (`{0,300}`), and prefer `split`/`indexOf` for whitespace and comment stripping. Evidence: server/src/modules/intent/domain.ts:81
 
 - 2026-12-06 — Passing `undefined` to a test helper to mean "no such row" when the parameter has a default (`row = CLONED`): JS applies the default, the row always exists and the "unknown repo" case never reaches the service. Type the parameter `Row | null`, pass `null`, and convert inside the helper. Evidence: server/test/project-context-service.test.ts:39
+- 2026-12-06 — Slimming the brief prompt's render (one block per section instead of a fence per value) made the budget test for server AC-21 fail: its `trimmed.length > 3` check depends on how many tokens the fixture renders to. Before changing the prompt format, re-run `test/brief-domain.test.ts` and resize the `heavy()` fixture rather than padding the prompt. Evidence: server/test/brief-domain.test.ts:447
 
 ## Codebase Patterns
 
@@ -69,6 +70,7 @@ also uses.
 - 2026-12-05 — The seeded API Contract Reviewer is a hand-kept copy of `docs/homework-l02/`: its prompt (`API_CONTRACT_REVIEWER_PROMPT`) mirrors `agent-prompt.md` and its four skills mirror `skills/*.md` (frontmatter description + body). Nothing checks the two stay equal; when you edit either side, edit the other in the same change. Evidence: server/src/db/seed-prompts.ts:370, server/src/db/seed-skills.ts:381
 
 - 2026-12-06 — Adding a required dep to `ReviewServiceDeps`, `AgentsServiceDeps` or `SkillsServiceDeps` breaks the typecheck of every test file that constructs the service (the test tsconfig compiles `test/**`). Add empty fakes to those tests in the same step as the new dep. Evidence: server/test/reviews-skills.test.ts:99
+- 2026-12-06 — A module's `constants.ts` is ring 0: `domain-is-pure` (`server/.dependency-cruiser.cjs:19`) rejects an import of another module's `index.ts` from it, even for a constant. To reuse another module's numbers there, mirror the values and add a guard test that compares each mirror with the real export, as the brief module does. Evidence: server/src/modules/brief/constants.ts:6, server/test/brief-caps.test.ts
 
 ## Tool & Library Notes
 
@@ -120,6 +122,7 @@ also uses.
 - 2026-11-29 — M3 Smart Diff counts each agent's latest `review`-kind review (no launch entity: one Run review = N `agent_runs` + N `reviews`; `multi_agent_runs` never written). The rule now lives in three places — `pulls/domain.ts` `pickLatestReviewPerAgent`, `smart-diff/domain.ts` `latestReviewPerAgent` (own copy: `domain-is-pure` forbids importing another module), client `latestFindingsPerAgent`; change them together. Evidence: server/src/modules/smart-diff/domain.ts
 
 - 2026-12-06 — `PROJECT_CONTEXT_GLOBS` is separated by `;`, not `,`: the default glob has commas inside `{specs,docs,insights}`. A blank or unset value gives the two defaults. Evidence: server/src/platform/config.ts:100
+- 2026-12-06 — A character cap does not bound tokens: CJK and emoji text runs at about one character per `cl100k_base` token, so a prompt whose uncuttable core is capped only in characters can still exceed a token budget. The brief holds each core value to a token cap as well (character cap ÷ 2, risk-area paths ÷ 3), which bounds the core at 7,000 of 8,000 tokens. Do the same for any new 'always fits' prompt. Evidence: server/specs/M5-pr-brief.md:127
 
 ## Recurring Errors & Fixes
 
@@ -127,6 +130,7 @@ also uses.
 
 - 2026-11-28 — Request validation failures (zod type provider) answer **422** `validation_error`, not 400 (`app.ts` error handler); e.g. a non-base64 `content_base64` on `/skills/import/preview`. Test for 422. Evidence: server/src/app.ts:121
 - 2026-11-28 — "The PR diff is empty — nothing to review" on a freshly synced PR when the API runs from a worktree: the worktree has no `server/clones`, `git diff` fails, and the stored PR files are empty until the PR detail is fetched. Open the PR page (or `GET /pulls/:id`) once before running the review. Evidence: server/src/modules/reviews/diff-loader.ts:38
+- 2026-12-06 — `POST /pulls/:id/brief` answers 409 `not_configured` although Settings shows a Risk Brief model: a feature model saved with a `:batch` id is treated as unset, so the registry default (`openai`/`gpt-4.1`) applies and a workspace with only an OpenRouter key has no key for it. Pick a non-batch model for the feature in Settings → Models. Evidence: server/src/modules/settings/feature-models.ts:46
 
 ## Session Notes
 
@@ -165,6 +169,7 @@ also uses.
 - 2026-12-06 — Built M5 Project Context Folder (server) through `/run-plan`: `project-context` module, `adapters/context-docs`, attachment tables (migration 0020), agent/skill context routes, the run executor's project-context step and trace entries. Unit and the five plan-named `it` files green; manual AC-27 (real model) not run.
 
 - 2026-12-06 — Built "Used by" for the Project Context page (SPEC-02, server) through `/run-plan`: `usedByPath` in `project-context/domain.ts`, `AgentsRepository.contextUsage`, `SkillsRepository.enabledIds` (ids only, so a listing does not load skill bodies), required `used_by` / `used_by_count` on `ContextDocument`. Unit and the three plan-named `it` files green.
+- 2026-12-06 — PR Brief (M5, SPEC-03) built through the full pipeline (spec-creator, implementation-planner, cross-model review, run-plan, plan-verifier): new `brief` module, reshaped `PrBrief` contract, one model call per generation; 71 of 71 ACs verified.
 
 ## Open Questions
 

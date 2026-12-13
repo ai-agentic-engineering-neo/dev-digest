@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  focusLineKey,
   findingAnchorKey,
   findingsForFile,
   itemsForLine,
@@ -110,5 +111,18 @@ describe("renderedLineKeys", () => {
     const keys = renderedLineKeys(parsePatch("@@ -1,2 +1,2 @@\n keep\n-old\n+new"));
     expect([...keys].sort()).toEqual(["LEFT:1", "LEFT:2", "RIGHT:1", "RIGHT:2"]);
     expect(renderedLineKeys([]).size).toBe(0);
+  });
+});
+
+describe("focusLineKey", () => {
+  const rendered = renderedLineKeys(parsePatch("@@ -1,2 +10,3 @@\n keep\n+new\n tail"));
+
+  it("client AC-16: returns the new-side key of a rendered line", () => {
+    expect(focusLineKey(11, rendered)).toBe("RIGHT:11");
+  });
+
+  it("client AC-17: returns null for a line that is not rendered, and for no line", () => {
+    expect(focusLineKey(99, rendered)).toBeNull();
+    expect(focusLineKey(null, rendered)).toBeNull();
   });
 });

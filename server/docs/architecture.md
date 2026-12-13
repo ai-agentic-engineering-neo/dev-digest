@@ -194,6 +194,54 @@ flowchart LR
   as the `specs` slot (`{ path, content }[]`); the slot is omitted when no
   document was read. The failure path of a run keeps `specs_read: []`.
 
+## PR brief (M5)
+
+`src/modules/brief/` owns the `pr_brief` table and one structured model call.
+The routes and error codes are in the [server README](../README.md#pr-brief-m5).
+
+```mermaid
+flowchart LR
+  ROUTES["brief/routes.ts"] --> SVC["brief/service.ts<br/>BriefService"]
+  SVC --> DOM["brief/domain.ts<br/>buildFacts, fitBriefToBudget,<br/>validateBrief"]
+  SVC -->|"BriefStore"| REPO["brief/repository.ts<br/>BriefRepository"]
+  SVC -->|"BriefPulls"| PS["container.pullStore"]
+  SVC -->|"BriefIntentSource"| IS["container.intentStore"]
+  SVC -->|"BriefBlastSource"| BS["blast/service.ts<br/>BlastService.forPull"]
+  SVC -->|"BriefReviewSource"| RR["container.reviewRepo"]
+  SVC -->|"BriefAttachmentSource"| AR["agents/repository.ts<br/>enabledContextAttachments"]
+  SVC -->|"BriefDocReader"| PC["project-context/service.ts<br/>readForRun"]
+  SVC -->|"LlmResolver, FeatureModelResolver"| LLM["container.llm, risk_brief model"]
+  REPO --> TBL[("pr_brief")]
+```
+
+- **Wiring.** `Container.briefService` builds one `BriefService`. The brief
+  declares its ports in `brief/ports.ts`; the container wires the real stores
+  behind them. The service imports `classifyFile` and `latestReviewPerAgent`
+  from `smart-diff/index.ts`. The container shares `intentStore` with the
+  intent service and `blastService` with the blast routes.
+- **Facts, not hunks.** `buildFacts` caps every author-controlled input
+  (`BRIEF_INPUT_CAPS`) and reads only the `@@` headers of a patch
+  (`newSideRanges`). `constants.ts` is in the domain ring, so it cannot import
+  the M3 intent and repo-intel caps; it mirrors their values, and
+  `test/brief-caps.test.ts` fails when a mirror drifts.
+- **Budget.** `fitBriefToBudget` renders the prompt, measures exactly the
+  messages it sends, and applies the next cut only while over
+  `BRIEF_BUDGET_TOKENS`. It never refuses for size; each cut adds a `trimmed`
+  value.
+- **Validation.** The model output schema `BriefGeneration` has no length
+  bounds; `validateBrief` clamps counts and lengths and checks every reference
+  against the PR's files and hunks (the grounding rule, applied to the brief).
+- **Single-flight.** In-flight generations are keyed by `workspaceId:prId` in
+  memory, so a double click shares one call.
+- **Degradation.** A failing blast source, a missing intent or a missing clone
+  gives fewer inputs and a `missing` entry, not an error. A missing API key is
+  `NotConfiguredError` (409); a failed model call is `UpstreamError` (502) and
+  stores nothing; a PR without stored files is `UnprocessableError` (422).
+- **Storage.** One row per PR (`pr_id` primary key, `json` holds `PrBrief`),
+  upserted on each generation. The brief stores no copy of intent or blast.
+- **Staleness.** `isStaleBrief` compares the stored `head_sha` with the PR's
+  current head; `GET` computes it, nothing invalidates the row.
+
 ## Adding a milestone module
 
 Create `src/modules/<name>/` as a Fastify plugin, register it in

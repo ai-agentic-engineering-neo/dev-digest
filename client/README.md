@@ -33,7 +33,7 @@ flowchart TD
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
-  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments · /pulls/:id/intent · /pulls/:id/blast · /pulls/:id/prior<br/>POST /pulls/:id/review · /pulls/:id/intent/recompute · /findings/:id/(accept|dismiss)"| API
+  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments · /pulls/:id/intent · /pulls/:id/blast · /pulls/:id/prior · /pulls/:id/brief<br/>POST /pulls/:id/review · /pulls/:id/intent/recompute · /pulls/:id/brief · /findings/:id/(accept|dismiss)"| API
   AGENTS -->|"/agents · /agents/:id · /agents/:id/skills · /agents/:id/context"| API
   SKILLS -->|"/skills · /skills/:id · /versions · /import(/preview) · /skills/:id/context"| API
   AGENT -->|"/repos/:id/context · /repos/:id/context/file"| API
@@ -53,6 +53,32 @@ hide only when both lists are empty), risk-area chips from `_components/RiskArea
 (label visible, kind and paths in the `title`; no heading when `risk_areas` is
 empty), the stale notice, a collapsed "Sources (N)" list, and the footer with
 Recompute. Risk areas are hints, never findings. The run trace drawer shows the intent step of each run.
+
+The Overview tab starts with the PR Brief section, laid out as in the design:
+the verdict banner or summary on top, the Intent card (with the brief's risk
+areas inside it) beside the Blast radius card, and Review focus below
+(`PrBriefCard` in
+`_components/OverviewTab/_components/PrBriefCard/`, hooks in
+`src/lib/hooks/brief.ts`). `usePrBrief` reads the stored brief with
+`GET /pulls/:id/brief`; opening the page never calls the model. The Generate
+button (Refresh once a brief exists) runs `POST /pulls/:id/brief` through
+`useGenerateBrief` and replaces the cached response. A ready brief shows the
+newest review verdict banner, the summary, the risk areas (each expands to its
+explanation) and the Review focus list; an "Out of date" note appears when
+`stale` is true, and one note per `missing` and `trimmed` value. A missing API
+key shows a link to Settings → Models; any other failure shows the message with
+Retry. Model text is rendered as plain text. When a brief exists the IntentCard
+hides its risk-area chips (`hideRiskAreas`), because the brief shows the risks.
+
+A risk reference or focus item is a button that opens the file in Files changed
+through the deep link `?tab=diff&file=<path>&line=<n>`. `page.tsx` writes it
+with `diffDeepLinkQuery` and reads it with `readDiffFocus` (`helpers.ts`); a
+`line` that is not a positive integer is dropped and the file still opens. The
+file must be in the PR's diff, otherwise a toast says so and nothing changes.
+`DiffTab` passes the focus to `DiffViewer`; the matching `FileCard` expands
+(its Smart Diff group too), scrolls the marked line into view (the file header
+when the line is not rendered) and `CodeLine` marks it with a "Jump target"
+image.
 
 The agent editor and the skill detail each have a Context tab (`?tab=context`)
 that renders one shared component, `ContextDocsPanel` in

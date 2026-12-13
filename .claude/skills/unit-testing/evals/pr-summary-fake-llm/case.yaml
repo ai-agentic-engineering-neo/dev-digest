@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: pr-summary-fake-llm
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  A passing summarize.test.ts that drives summarizePr through a hand-written fake LLMProvider, asserts the request that reached it and the dynamic fields without snapshots, and comments each assertion.

@@ -326,6 +326,25 @@ export class AgentsRepository implements AgentStore, AgentContextStore {
     });
   }
 
+  /** Direct attachments of the workspace's enabled agents for a repo (ids and paths only), by path. */
+  async enabledContextAttachments(
+    workspaceId: string,
+    repoId: string,
+  ): Promise<{ agentId: string; path: string }[]> {
+    return this.db
+      .select({ agentId: t.agentContextDocs.agentId, path: t.agentContextDocs.path })
+      .from(t.agentContextDocs)
+      .innerJoin(t.agents, eq(t.agents.id, t.agentContextDocs.agentId))
+      .where(
+        and(
+          eq(t.agents.workspaceId, workspaceId),
+          eq(t.agentContextDocs.repoId, repoId),
+          eq(t.agents.enabled, true),
+        ),
+      )
+      .orderBy(asc(t.agentContextDocs.path));
+  }
+
   /** Direct context attachments for a repo and enabled skill links of the workspace's agents. */
   async contextUsage(
     workspaceId: string,

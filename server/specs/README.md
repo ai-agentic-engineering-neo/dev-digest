@@ -32,4 +32,5 @@ Add a row when a spec is created.
 | [M4-blast-radius.md](M4-blast-radius.md) | M4 | draft |
 | [M5-project-context-folder.md](M5-project-context-folder.md) (SPEC-01) | M5 | approved |
 | [M5-project-context-page.md](M5-project-context-page.md) (SPEC-02) | M5 | approved |
+| [M5-pr-brief.md](M5-pr-brief.md) (SPEC-03) | M5 | approved |
 | [M6-eval-dashboard.md](M6-eval-dashboard.md) | M6 | draft (not scheduled) |

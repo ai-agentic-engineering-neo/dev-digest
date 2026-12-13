@@ -1,5 +1,5 @@
-/* ProjectContextView — the body of /repos/:repoId/context: the document tree
-   with a filter on the left, the selected document on the right. The open
+/* ProjectContextView — the body of /repos/:repoId/context: a full-height side
+   panel with the document tree and a filter, the selected document beside it. The open
    document lives in `?path=`. Data: hooks in src/lib/hooks/context.ts. */
 "use client";
 
@@ -96,35 +96,33 @@ export function ProjectContextView({
 
   return (
     <div style={s.page}>
-      <div style={s.left}>
+      <aside style={s.left}>
         <div style={s.header}>
+          <span style={s.label}>{t("page.crumbContext")}</span>
           <h1 style={s.repoName}>{repo?.full_name ?? ""}</h1>
           {globs.length > 0 && (
-            <>
-              <span style={s.muted}>{t("page.headerGlobs")}</span>
-              <ul style={s.globs}>
-                {globs.map((g) => (
-                  <li key={g} style={s.glob}>
-                    {g}
-                  </li>
-                ))}
-              </ul>
-            </>
+            <ul aria-label={t("page.headerGlobs")} style={s.globs}>
+              {globs.map((g) => (
+                <li key={g} style={s.glob}>
+                  {g}
+                </li>
+              ))}
+            </ul>
           )}
+          <div style={s.toolbar}>
+            <input
+              type="text"
+              style={s.filter}
+              aria-label={t("page.filterLabel")}
+              placeholder={t("filterPlaceholder")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <IconBtn icon="RefreshCw" label={t("page.refresh")} onClick={refresh} />
+          </div>
         </div>
-        <div style={s.toolbar}>
-          <input
-            type="text"
-            style={s.filter}
-            aria-label={t("page.filterLabel")}
-            placeholder={t("filterPlaceholder")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <IconBtn icon="RefreshCw" label={t("page.refresh")} onClick={refresh} />
-        </div>
-        {list}
-      </div>
+        <div style={s.list}>{list}</div>
+      </aside>
       <div style={s.right}>
         <DocPane repoId={repoId} selection={selection} />
       </div>

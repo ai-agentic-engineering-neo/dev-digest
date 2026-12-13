@@ -1,6 +1,6 @@
 import type { LogLine } from "@devdigest/ui";
 import type { RunTrace } from "@devdigest/shared";
-import { formatTokenFlow } from "@/components/run-cost-badge";
+import { formatTokenFlow } from "@/lib/format-cost";
 
 interface RawEvent {
   t: string;

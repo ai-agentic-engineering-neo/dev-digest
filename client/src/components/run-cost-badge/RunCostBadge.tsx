@@ -3,7 +3,7 @@
    - detailed: "$0.014 • 8.2K→1.3K"  (timeline row, verdict banner)
    Missing cost renders "—", never "$0.00". */
 import type { CSSProperties } from "react";
-import { formatTokenFlow, formatUsd } from "./helpers";
+import { formatTokenFlow, formatUsd } from "@/lib/format-cost";
 import { s } from "./styles";
 
 export type RunCostBadgeVariant = "compact" | "detailed";

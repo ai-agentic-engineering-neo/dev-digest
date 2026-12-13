@@ -13,6 +13,7 @@
 ## Codebase Patterns
 <!-- - **YYYY-MM-DD** — <convention or design decision not visible from one file>. Evidence: `path/file.ts` (`symbol`). -->
 - **2026-12-13** — Cost/token display anywhere in the UI → reuse `RunCostBadge`, `formatUsd`, `formatTokenCount` from `@/components/run-cost-badge` (missing → "—" via `NO_VALUE`, genuine 0 → "$0.00"); don't add per-screen formatters. On PR detail, `usePrRuns` is called once in `page.tsx` and passed down as the `prRuns` prop; `FindingsTab` matches `review.run_id` against it for `ReviewRunAccordion` → `VerdictBanner`. Need run data in another PR-detail component → take it from `prRuns`; don't call `usePrRuns` again. Evidence: `src/components/run-cost-badge/helpers.ts` (`formatUsd`), `src/app/repos/[repoId]/pulls/[number]/page.tsx` (`usePrRuns`), `FindingsTab.tsx` (`prRuns`).
+- **2026-12-13** — Supersedes 2026-12-13 entries citing `src/components/run-cost-badge/helpers.ts`: the cost/token formatters (`formatUsd`, `formatTokenCount`, `formatTokenFlow`, `NO_VALUE`) moved to `src/lib/format-cost.ts` because the trace drawer uses them without the badge; import them from `@/lib/format-cost`. `@/components/run-cost-badge` now exports only `RunCostBadge`. Shared, non-component code goes in `src/lib/` as a topic-named file; `helpers.ts` is for functions used by one component or feature folder only. Evidence: `src/lib/format-cost.ts` (`formatUsd`), `src/components/run-cost-badge/index.ts`.
 
 ## Tool & Library Notes
 <!-- - **YYYY-MM-DD** — <dependency quirk, version gotcha, surprising default> → <how to handle it>. -->

@@ -7,7 +7,7 @@ import * as t from '../../db/schema.js';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { AppError, NotFoundError } from '../../platform/errors.js';
-import { deriveReviewStatus, latestRoundCost, type DoneRunCost } from './status.js';
+import { deriveReviewStatus, calculateLatestRoundCost, type DoneRunCost } from './helpers.js';
 
 /**
  * F1 — pulls module. PR import via Octokit (list + per-PR detail).
@@ -181,7 +181,7 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
         opened_at: prRow.openedAt?.toISOString() ?? null,
         updated_at: prRow.updatedAt?.toISOString() ?? null,
         score: review ? review.score : null,
-        cost_usd: latestRoundCost(doneRunsByPr.get(prRow.id) ?? []),
+        cost_usd: calculateLatestRoundCost(doneRunsByPr.get(prRow.id) ?? []),
       };
     });
   });

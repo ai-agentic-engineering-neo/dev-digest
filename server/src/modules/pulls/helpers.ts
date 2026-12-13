@@ -5,7 +5,7 @@ import type { PrStatus } from '@devdigest/shared';
  *
  * The Pull Requests list shows, per PR: the latest review's SCORE, a FINDINGS
  * severity breakdown, a review STATUS, and the latest review round's COST
- * (`latestRoundCost`). The DB `status` column holds
+ * (`calculateLatestRoundCost`). The DB `status` column holds
  * GitHub's merge state (open/merged/closed); the review status
  * (needs_review / reviewed / stale) is DERIVED here for OPEN PRs from the
  * commit a review last ran against (`lastReviewedSha`) vs the PR head, plus age.
@@ -69,7 +69,7 @@ export interface DoneRunCost {
  *
  * `runs` must be ONE PR's done runs, newest first.
  */
-export function latestRoundCost(runs: DoneRunCost[]): number | null {
+export function calculateLatestRoundCost(runs: DoneRunCost[]): number | null {
   const countedAgents = new Set<string | null>();
   let total: number | null = null;
 

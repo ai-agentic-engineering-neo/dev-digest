@@ -1,4 +1,11 @@
-import { MIN_SHOWN_USD, NO_VALUE } from "./constants";
+/* Cost and token formatting for agent runs, shared by RunCostBadge and the
+   trace drawer. Missing data renders "—", never a fake "$0.00". */
+
+/** Placeholder for a missing value — never render "$0.00" for "no data". */
+export const NO_VALUE = "—";
+
+/** Smallest amount `formatUsd` can show; anything below renders as "<$0.0001". */
+export const MIN_SHOWN_USD = 0.0001;
 
 /** Decimals for a USD amount: 4 below a cent, 3 below a dollar, else 2. */
 function usdDecimals(usd: number): number {

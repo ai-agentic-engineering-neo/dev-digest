@@ -12,7 +12,7 @@ import { LOCALE, loadMessages } from "@/i18n/load-messages";
 const messages = loadMessages(LOCALE);
 
 /** A message string by dotted path ("settings.apiKeys.placeholder"), for assertions. */
-export function message(path: string): string {
+export function getMessage(path: string): string {
   const value = path
     .split(".")
     .reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], messages);

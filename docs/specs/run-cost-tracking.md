@@ -38,5 +38,5 @@ Show the cost and tokens of each agent run in the UI, using usage data the model
 ## Implementation pointers
 
 - Persist: `server/src/modules/reviews/run-executor.ts`, using `costUsd` from reviewer-core's `ReviewOutcome`.
-- PR rollup: `latestRoundCost` in `server/src/modules/pulls/status.ts`.
-- UI: `RunCostBadge`, `formatUsd` and `formatTokenCount` in `client/src/components/run-cost-badge/`.
+- PR rollup: `calculateLatestRoundCost` in `server/src/modules/pulls/helpers.ts`.
+- UI: `RunCostBadge` in `client/src/components/run-cost-badge/`; `formatUsd` and `formatTokenCount` in `client/src/lib/format-cost.ts`.

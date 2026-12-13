@@ -62,6 +62,7 @@ disable the control that clears the active filter.
 - 2026-12-05 — Running `pnpm build` while `./scripts/dev.sh` is up overwrites `client/.next` under `next dev`; every page then fails with `Cannot find module './NNN.js'` in `_document.js`. Don't build during a dev session (rely on `pnpm typecheck`/tests), or stop dev.sh, delete `client/.next` and start it again (stopping the web stops the API too, dev.sh traps EXIT). Evidence: scripts/dev.sh:110
 
 - 2026-12-06 — In a Project Context page test, clicking the folder of the default first document to "open" it: the default document auto-expands its ancestors, so the click closes the folder. Click a row inside the already-open folder instead. Evidence: client/src/app/repos/[repoId]/context/_components/ProjectContextView/ProjectContextView.test.tsx:105
+- 2026-12-13 — `fireEvent.click(await findByRole('button'))` on a button that stays disabled until a list query loads is a silent no-op: `findByRole` resolves at once on the disabled button. Await a list row first (`await findByText(<row>)`), then click. Evidence: client/src/app/agents/[id]/_components/AgentEditor/_components/EvalsTab/EvalsTab.test.tsx:104
 
 ## Codebase Patterns
 
@@ -83,6 +84,7 @@ disable the control that clears the active filter.
 - 2026-11-29 — The shared `diff-viewer` knows no `prReview` namespace and no severity rank: a route that wants to show findings passes `findings: DiffFindingsApi` (cards through `renderCard`, every string already translated, findings most severe first). With no `findings` prop the viewer renders as before, which keeps `VersionDiffModal` and `smoke.test.tsx` (only `shell` messages) green. Evidence: client/src/components/diff-viewer/findings.ts:1
 
 - 2026-12-06 — A `_components` child folder may not import its parent folder's `constants.ts` or `helpers.ts`: depcruise rule `component-folder-entered-through-index` fails `pnpm deps:validate`. Pass the derived values in as props (the panel computes `name`/`dir` for `ContextDocRow`), or keep a child-only constant in the child's own `constants.ts`. Evidence: client/src/components/context-docs/_components/ContextDocRow/constants.ts:4
+- 2026-12-13 — A sidebar item's `key` must equal what `activeKeyFor(pathname)` returns, or `aria-current` never lights up: `/evals…` maps to `"eval"`, not `"evals"`. Check `app-shell/helpers.ts` before naming a nav key; the icon registry has `Edit`, not `Pencil`. Evidence: client/src/components/app-shell/helpers.ts:26
 
 ## Tool & Library Notes
 
@@ -108,6 +110,7 @@ disable the control that clears the active filter.
 - 2026-12-06 — jsdom has no `Element.prototype.scrollIntoView`. A component that scrolls on mount or on open must call it as `el?.scrollIntoView?.(...)`, or every test that renders it throws; a test that needs to assert the scroll stubs the prototype method. Evidence: client/src/components/diff-viewer/FileCard/FileCard.tsx:87
 - 2026-12-06 — `@devdigest/ui` `Button` does not forward refs. To return focus to it after an async action, wrap it in an element that holds the ref and focus its `button` child. Evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/PrBriefCard/PrBriefCard.tsx:35
 - 2026-12-06 — The `Markdown` primitive styles only paragraphs, links, inline code and `strong`; headings, lists and tables fall back to the reset and render as plain text. A page that shows a whole document wraps `Markdown` in an element with the `dd-doc` class (`DOC_PROSE_CLASS`), which `src/app/globals.css` styles; do not edit the vendored primitive for this. Evidence: client/src/app/repos/[repoId]/context/_components/DocPane/constants.ts:2
+- 2026-12-13 — `renderWithProviders(...).rerender(ui)` keeps the providers; wrapping `ui` in `NextIntlClientProvider` again nests a second one. Pass the bare component. Evidence: client/src/test/render.tsx:24
 
 ## Decisions
 
@@ -131,6 +134,7 @@ disable the control that clears the active filter.
 <!-- An error seen more than once, with its fix. -->
 - 2026-12-06 — A component test crashes with 'x is not iterable' after a card starts reading a second query: `mockApi` answers an unmocked GET with a non-array body. Guard any helper that iterates query data with `Array.isArray`, or mock that GET in the test. Evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/PrBriefCard/helpers.ts:50
 - 2026-12-12 — next-intl formats a bare `{count}` placeholder without a thousands separator ("Total: 8100 estimated tokens"), while `{max, number}` prints "8,000". A test must match whichever form the message uses; read the message before writing the expected text. Evidence: client/messages/en/context.json:20
+- 2026-12-13 — A component that gains a React Query hook breaks every existing test that renders it (or a parent) with a bare `NextIntlClientProvider`: no `QueryClient`, no new message namespace. Move those tests to `renderWithProviders` in the same step. Evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.test.tsx
 
 ## Session Notes
 
@@ -160,6 +164,7 @@ disable the control that clears the active filter.
 - 2026-12-06 — Built the Project Context page (SPEC-02, client) through `/run-plan`: sidebar entry with `aria-current`, `/repos/:repoId/context` with a document tree, filter, Markdown preview, `?path=` selection, Refresh and "Used by N agents"; list helpers moved to `src/lib/context-docs.ts`. Unit lanes green; `pnpm build` and e2e not run (dev stack was up).
 - 2026-12-06 — PR Brief block (M5, SPEC-03): `PrBriefCard` above the Intent and Blast radius cards, and a `?tab=diff&file=&line=` deep link with a `focus` prop on the shared diff viewer.
 - 2026-12-06 — Project Context page restyled to the N6 design (look only): full-height side panel, repo name in the breadcrumb, document header bar, document typography.
+- 2026-12-13 — Built the L06 eval pipeline (M6, SPEC-04, client): case editor drawer, FindingCard "Turn into eval case", agent Evals tab, shared runs table + compare/promote modal, `/evals` and `/evals/[agentId]`, sidebar entry. Unit lanes and e2e 9/9 green; `pnpm build` not run (dev stack was up).
 
 ## Open Questions
 

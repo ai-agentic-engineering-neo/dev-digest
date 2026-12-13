@@ -51,6 +51,7 @@ also uses.
 
 - 2026-12-06 — Passing `undefined` to a test helper to mean "no such row" when the parameter has a default (`row = CLONED`): JS applies the default, the row always exists and the "unknown repo" case never reaches the service. Type the parameter `Row | null`, pass `null`, and convert inside the helper. Evidence: server/test/project-context-service.test.ts:39
 - 2026-12-06 — Slimming the brief prompt's render (one block per section instead of a fence per value) made the budget test for server AC-21 fail: its `trimmed.length > 3` check depends on how many tokens the fixture renders to. Before changing the prompt format, re-run `test/brief-domain.test.ts` and resize the `heavy()` fixture rather than padding the prompt. Evidence: server/test/brief-domain.test.ts:447
+- 2026-12-13 — Correction to the 2026-11-27 entry on the reaper: `buildApp` no longer runs it. The stale-run, eval-run and job reapers all run in `server.ts` after boot, so `buildApp` in a unit test does not touch `agent_runs`/`eval_runs`; a new boot-time cleanup goes there too, and its test calls the service method (e.g. `evalService.reapInterrupted()`) directly. Evidence: server/src/server.ts:51
 
 ## Codebase Patterns
 
@@ -71,6 +72,8 @@ also uses.
 
 - 2026-12-06 — Adding a required dep to `ReviewServiceDeps`, `AgentsServiceDeps` or `SkillsServiceDeps` breaks the typecheck of every test file that constructs the service (the test tsconfig compiles `test/**`). Add empty fakes to those tests in the same step as the new dep. Evidence: server/test/reviews-skills.test.ts:99
 - 2026-12-06 — A module's `constants.ts` is ring 0: `domain-is-pure` (`server/.dependency-cruiser.cjs:19`) rejects an import of another module's `index.ts` from it, even for a constant. To reuse another module's numbers there, mirror the values and add a guard test that compares each mirror with the real export, as the brief module does. Evidence: server/src/modules/brief/constants.ts:6, server/test/brief-caps.test.ts
+- 2026-12-13 — A new table must also be added to the schema object in `src/db/schema.ts`, not only exported from `schema/<area>.ts`; otherwise `t.<table>` is `undefined` in repositories and fails only at runtime. Evidence: server/src/db/schema.ts:37
+- 2026-12-13 — Tests of the system message an eval or review run sends must use `startsWith(<configured prompt>)`, not equality: `assemblePrompt` prepends a SECURITY preamble. Evidence: server/test/eval-service.test.ts:102
 
 ## Tool & Library Notes
 
@@ -92,6 +95,8 @@ also uses.
 - 2026-12-06 — Drizzle `db.execute(sql)` on the postgres-js driver returns the row array itself; there is no `.rows` as with node-postgres. Index the result directly. Evidence: server/test/context-attachments.it.test.ts:60
 
 - 2026-12-06 — Node's `path.matchesGlob` does not match dot-directories under `**` (`.devdigest/specs/b.md` fails `**/{specs,docs,insights}/**/*.md`), so project-context has its own matcher, `globToRegExp`. Do not swap it for `path.matchesGlob`: `.devdigest/specs` must stay listed. Evidence: server/src/modules/project-context/domain.ts:22
+- 2026-12-13 — One repository class implementing two store ports cannot give both ports a method with the same name and different arity (TS2393 duplicate implementation); rename the second (e.g. `listRunsForAgent` beside `EvalCaseStore.listForAgent`). Evidence: server/src/modules/eval/repository.ts:404
+- 2026-12-13 — To exercise a "no API key" path without spending tokens, point `DEVDIGEST_SECRETS_PATH` at an empty `{}` JSON file AND set the key env var empty (`OPENROUTER_API_KEY=`): `LocalSecrets` falls back to `process.env`, so the empty file alone still finds a key from `.env`. Evidence: server/src/adapters/secrets/local.ts:21
 
 ## Decisions
 
@@ -170,6 +175,7 @@ also uses.
 
 - 2026-12-06 — Built "Used by" for the Project Context page (SPEC-02, server) through `/run-plan`: `usedByPath` in `project-context/domain.ts`, `AgentsRepository.contextUsage`, `SkillsRepository.enabledIds` (ids only, so a listing does not load skill bodies), required `used_by` / `used_by_count` on `ContextDocument`. Unit and the three plan-named `it` files green.
 - 2026-12-06 — PR Brief (M5, SPEC-03) built through the full pipeline (spec-creator, implementation-planner, cross-model review, run-plan, plan-verifier): new `brief` module, reshaped `PrBrief` contract, one model call per generation; 71 of 71 ACs verified.
+- 2026-12-13 — Built the L06 eval pipeline (M6, SPEC-04, server) through `/run-plan`: `modules/eval` (cases from findings, frozen-snapshot runs, file+line-overlap scoring), promote route, seed of 8 cases, `pnpm verify:l06` (78 tests, model-free) and `pnpm eval:sensitivity` (real OpenRouter: baseline P 82% → changed P 100% → bad R 0%, PASS).
 
 ## Open Questions
 

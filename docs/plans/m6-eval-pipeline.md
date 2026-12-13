@@ -3,7 +3,7 @@
 - Specs: SPEC-04 — [server](../../server/specs/M6-eval-pipeline.md) (AC-1…AC-57), [client](../../client/specs/M6-eval-pipeline.md) (AC-1…AC-56)
 - Packages: server, client (contracts in both `@devdigest/shared` copies; `reviewer-core` typechecks against the server copy)
 - Execution mode: multi-agent via `/run-plan` — chosen by the user on 2026-12-13 (in the delegation; not asked again)
-- Status: approved — 2026-12-13        <!-- the user approves the plan; then `approved — <date>`; `/run-plan` runs only an approved plan -->
+- Status: implemented — 2026-12-13        <!-- the user approves the plan; then `approved — <date>`; `/run-plan` runs only an approved plan -->
 - Branch: `feat/l06-eval-pipeline` (spec commit 65703fa). Deadline 2026-12-13 23:45 EET.
 
 AC IDs always carry their package: `server AC-n` / `client AC-n` (both specs start at AC-1).

@@ -12,14 +12,13 @@ import type { AgentSkillLink, Skill } from "@devdigest/shared";
 import { SkillTypeBadge } from "@/components/skill-type";
 import { useAgentSkills, useSetAgentSkills } from "@/lib/hooks/agents";
 import { useSkills } from "@/lib/hooks/skills";
+import { canMove, moveItem } from "@/lib/list-order";
 import { ATTACH_MENU_WIDTH } from "./constants";
 import {
-  canMove,
   countEnabledLinks,
   filterLinks,
   isReorderable,
   moveDelta,
-  moveItem,
   newLink,
   removeLink,
   renumber,

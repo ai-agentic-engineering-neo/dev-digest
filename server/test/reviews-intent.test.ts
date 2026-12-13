@@ -108,6 +108,9 @@ function setup(intent: IntentSource, agents: Agent[]) {
     events: new RunBus(),
     skills: { effectiveSkills: async () => [] },
     tokens: { count: (s: string) => s.length },
+    agentContext: { contextPaths: async () => [] },
+    skillContext: { contextPathsForSkills: async () => new Map() },
+    projectContext: { readForRun: async () => ({ cloned: true, commit: null, docs: [] }) },
     intent,
   });
   const run = async () => {

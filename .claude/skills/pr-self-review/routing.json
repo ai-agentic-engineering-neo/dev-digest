@@ -13,7 +13,7 @@
     "**/package-lock.json",
     "server/src/db/migrations/meta/**"
   ],
-  "notReviewSkills": ["engineering-insights", "mermaid-diagram", "pr-self-review"],
+  "notReviewSkills": ["engineering-insights", "mermaid-diagram", "pr-self-review", "run-plan", "workflow-retro"],
   "depsValidate": {
     "when": ["server/src/**", "reviewer-core/src/**"],
     "cwd": "server",

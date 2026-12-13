@@ -167,6 +167,9 @@ d('GET /agents/:id/versions', () => {
       agents: repo,
       models: async () => ({ listModels: async () => [] }),
       skills: { existingIds: async () => [], summaries: async () => [] },
+      context: repo,
+      contextListing: async () => new Set(),
+      inherited: async () => [],
     });
     const [defaultWsRow] = await db
       .select({ id: t.workspaces.id })

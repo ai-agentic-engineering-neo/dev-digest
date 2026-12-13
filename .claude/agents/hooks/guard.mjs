@@ -49,7 +49,8 @@ const NO_DEPS_BUILD_OR_DB = [[pm(String.raw`add|remove|rm|update|dlx|db:\S+|buil
 // ---- Path rules ------------------------------------------------------------
 
 const SECRET_FILE = /(^|\/)\.env(\.(?!example$)[^/]+)?$/;
-const SPEC_FILE = /^(server|client|reviewer-core|mcp-server|e2e)\/specs\/(?!_template\.md$)[^/]+\.md$/;
+/** Feature specs (and the specs/README.md index); e2e/specs holds browser flows, not specs. */
+const SPEC_FILE = /^(server|client|reviewer-core|mcp-server)\/specs\/(?!_template\.md$)[^/]+\.md$/;
 const PLAN_FILE = /^docs\/plans\/[^/]+\.md$/;
 
 const IMPLEMENTER_DENY = [
@@ -58,7 +59,7 @@ const IMPLEMENTER_DENY = [
   [/^client\/src\/vendor\/ui\//, 'client/src/vendor/ui is vendored; report the needed change instead'],
   [/^\.claude\//, 'agent, skill and hook config is not part of a feature'],
   [/^\.github\//, 'CI config is not changed by the implementer; list it under follow-ups'],
-  [/^docs\/plans\//, 'the plan belongs to the planner; report deviations instead of editing it'],
+  [/^docs\/plans\//, 'the plan belongs to the implementation-planner; report deviations instead of editing it'],
   [/(^|\/)CLAUDE\.md$/, 'CLAUDE.md is a symlink; AGENTS.md changes are not part of a feature'],
 ];
 
@@ -83,10 +84,10 @@ const ADR_FILE = /^docs\/decisions\/(README|\d{4}-[a-z0-9-]+)\.md$/;
 
 /** Who owns the files the doc-writer may not write. */
 const DOC_OWNERS = [
-  [/(^|\/)specs\//, 'specs belong to the planner'],
+  [/(^|\/)specs\//, 'specs belong to the spec-creator'],
   [/(^|\/)INSIGHTS\.md$/, 'INSIGHTS.md is written through the engineering-insights skill; propose the entry'],
   [/(^|\/)(AGENTS|CLAUDE)\.md$/, 'AGENTS.md is a map (CLAUDE.md a symlink to it); propose the line in the report'],
-  [/^docs\/plans\//, 'plans belong to the planner'],
+  [/^docs\/plans\//, 'plans belong to the implementation-planner'],
   [/^docs\/agent-prompts\//, 'docs/agent-prompts is mirrored by server/src/db/seed-prompts.ts'],
 ];
 
@@ -97,9 +98,13 @@ const readOnly = (role) => () => `the ${role} is read-only`;
 
 /** Per role: `paths(rel)` → null to allow or a reason; `bash` → [RegExp, reason] rules that deny. */
 export const ROLES = {
-  planner: {
-    paths: allowOnly([SPEC_FILE, PLAN_FILE], (rel) => `the planner writes only <package>/specs/*.md and docs/plans/*.md, not ${rel}`),
-    bash: [...BASH_DENY, ...noShellWrites('planner'), ...NO_SCRIPTS],
+  'spec-creator': {
+    paths: allowOnly([SPEC_FILE], (rel) => `the spec-creator writes only <package>/specs/*.md (server, client, reviewer-core, mcp-server), not ${rel}`),
+    bash: [...BASH_DENY, ...noShellWrites('spec-creator'), ...NO_SCRIPTS],
+  },
+  'implementation-planner': {
+    paths: allowOnly([PLAN_FILE], (rel) => `the implementation-planner writes only docs/plans/*.md, not ${rel}; spec changes go to the spec-creator`),
+    bash: [...BASH_DENY, ...noShellWrites('implementation-planner'), ...NO_SCRIPTS],
   },
   implementer: {
     paths: (rel) => {

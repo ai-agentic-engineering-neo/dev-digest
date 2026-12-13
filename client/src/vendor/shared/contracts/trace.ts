@@ -97,6 +97,17 @@ export const RunIntentTrace = z.object({
 });
 export type RunIntentTrace = z.infer<typeof RunIntentTrace>;
 
+export const SpecReadStatus = z.enum(['read', 'missing', 'no_clone', 'over_budget']);
+export type SpecReadStatus = z.infer<typeof SpecReadStatus>;
+
+export const RunSpecRead = z.object({
+  path: z.string(),
+  source: z.string(),
+  tokens: z.number().int().nonnegative(),
+  status: SpecReadStatus,
+});
+export type RunSpecRead = z.infer<typeof RunSpecRead>;
+
 /** The single-document trace stored in `run_traces.trace`. */
 export const RunTrace = z.object({
   config: z.object({
@@ -112,7 +123,10 @@ export const RunTrace = z.object({
   tool_calls: z.array(ToolCall),
   raw_output: z.string(),
   memory_pulled: z.array(MemoryPulled),
-  specs_read: z.array(z.string()),
+  /** Objects since M5; older traces hold plain path strings. */
+  specs_read: z.array(z.union([RunSpecRead, z.string()])),
+  /** HEAD commit of the clone the documents were read from; absent on older traces. */
+  context_commit: z.string().nullish(),
   /** Intent step outcome (M3); absent on traces stored before M3. */
   intent: RunIntentTrace.nullish(),
   log: z.array(RunLogLine),

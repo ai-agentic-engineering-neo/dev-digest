@@ -10,8 +10,10 @@ import type { PrFile } from "@/lib/types";
 import { AUTO_EXPAND_MAX_LINES } from "../constants";
 import {
   findingAnchorKey,
+  focusLineKey,
   findingsForFile,
   itemsForLine,
+  keysForLine,
   parsePatch,
   partitionByKey,
   renderedLineKeys,
@@ -32,15 +34,22 @@ export function FileCard({
   file,
   commenting,
   findings,
+  focused = false,
+  focusLine = null,
 }: {
   file: PrFile;
   commenting?: DiffCommentApi;
   findings?: DiffFindingsApi;
+  /** Deep link: open this file and bring `focusLine` (or the header) into view. */
+  focused?: boolean;
+  focusLine?: number | null;
 }) {
   const t = useTranslations("shell");
   const [open, setOpen] = React.useState(
-    (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
+    focused || (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
+  const headerRef = React.useRef<HTMLButtonElement>(null);
+  const focusRef = React.useRef<HTMLDivElement>(null);
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
 
   // Keys of the lines this file renders: what a thread or a finding can anchor to.
@@ -68,13 +77,23 @@ export function FileCard({
   );
   const firstFinding = fileFindings[0];
 
+  const focusKey = focused ? focusLineKey(focusLine, renderedKeys) : null;
+  React.useEffect(() => {
+    if (focused) setOpen(true);
+  }, [focused]);
+  // After opening: the marked line when it is rendered, else the file header.
+  React.useEffect(() => {
+    if (!focused || !open) return;
+    (focusRef.current ?? headerRef.current)?.scrollIntoView?.({ block: "center" });
+  }, [focused, open, focusKey]);
+
   const commentCount = commenting
     ? commenting.comments.filter((c) => c.path === file.path).length
     : 0;
 
   return (
     <div role="group" aria-label={file.path} style={s.fileCard}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
+      <button ref={headerRef} type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <Icon.FileText size={14} style={s.fileIcon} />
         <span className="mono" style={filePathFor(!!findings)}>
@@ -110,6 +129,8 @@ export function FileCard({
                 lineFindings={itemsForLine(ln, matchedFindings)}
                 commenting={commenting}
                 findings={findings}
+                focused={focusKey !== null && keysForLine(ln).includes(focusKey)}
+                focusRef={focusRef}
               />
             ))
           )}

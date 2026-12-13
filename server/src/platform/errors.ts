@@ -60,3 +60,17 @@ export class NotConfiguredError extends AppError {
     super('not_configured', message, 409, details);
   }
 }
+
+/** The request is well formed but cannot be processed (e.g. nothing to analyse). */
+export class UnprocessableError extends AppError {
+  constructor(code: string, message: string, details?: unknown) {
+    super(code, message, 422, details);
+  }
+}
+
+/** An upstream dependency (model provider) failed. */
+export class UpstreamError extends AppError {
+  constructor(code: string, message: string, details?: unknown) {
+    super(code, message, 502, details);
+  }
+}

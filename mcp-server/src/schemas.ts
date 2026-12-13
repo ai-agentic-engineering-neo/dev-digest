@@ -3,11 +3,12 @@
  * this package's `zod` only (the SDK converts them to JSON Schema); enum values
  * are taken from the shared contracts so no value list is duplicated.
  */
-import { FindingCategory, Severity, Verdict } from '@devdigest/shared';
+import { BlastDegradedReason, FindingCategory, Severity, Verdict } from '@devdigest/shared';
 import { z } from 'zod';
 
 const SEVERITIES = Severity.options as [Severity, ...Severity[]];
 const VERDICTS = Verdict.options as [Verdict, ...Verdict[]];
+const BLAST_REASONS = BlastDegradedReason.options as [BlastDegradedReason, ...BlastDegradedReason[]];
 const CATEGORIES = FindingCategory.options as [FindingCategory, ...FindingCategory[]];
 
 // ---- inputs (flat primitives) ----
@@ -107,10 +108,22 @@ export const GetConventionsOutput = z.object({
 });
 export type GetConventionsOutput = z.infer<typeof GetConventionsOutput>;
 
-/** Final schema of the blast-radius tool; the stub never returns it. */
+/** The blast-radius tool's output: mirrors `BlastRadius` in `@devdigest/shared` (keep in sync) plus `repo` and `pr`. */
 export const BlastRadiusOutput = z.object({
   repo: z.string(),
   pr: z.number().int(),
-  affected: z.array(z.object({ file: z.string(), symbol: z.string().optional(), reason: z.string() })),
+  changed_symbols: z.array(z.object({ name: z.string(), file: z.string(), kind: z.string() })),
+  downstream: z.array(
+    z.object({
+      symbol: z.string(),
+      callers: z.array(z.object({ name: z.string(), file: z.string(), line: z.number().int() })),
+      endpoints_affected: z.array(z.string()),
+      crons_affected: z.array(z.string()),
+    }),
+  ),
+  summary: z.string(),
+  degraded: z.boolean().optional(),
+  reason: z.enum(BLAST_REASONS).optional(),
+  caller_limit: z.number().int().positive().optional(),
 });
 export type BlastRadiusOutput = z.infer<typeof BlastRadiusOutput>;

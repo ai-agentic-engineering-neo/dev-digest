@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 /**
  * PR Brief building blocks: Intent, Blast radius, Risks, PR History,
- * Smart Diff. Composed into PrBrief.
+ * Smart Diff. The stored PrBrief (M5) is its own generated shape: summary,
+ * risks and review focus; it holds no copy of intent or blast.
  */
 
 // ---- Intent ----
@@ -36,12 +37,40 @@ export const DownstreamImpact = z.object({
 });
 export type DownstreamImpact = z.infer<typeof DownstreamImpact>;
 
+export const BlastDegradedReason = z.enum([
+  'flag_off',
+  'index_failed',
+  'index_partial',
+  'repo_too_large',
+  'no_data',
+]);
+export type BlastDegradedReason = z.infer<typeof BlastDegradedReason>;
+
 export const BlastRadius = z.object({
   changed_symbols: z.array(ChangedSymbol),
   downstream: z.array(DownstreamImpact),
   summary: z.string(),
+  /** True when the index could not answer fully; `reason` says why. */
+  degraded: z.boolean().optional(),
+  reason: BlastDegradedReason.optional(),
+  /** Set only when the caller list may have been cut at this many callers. */
+  caller_limit: z.number().int().positive().optional(),
 });
 export type BlastRadius = z.infer<typeof BlastRadius>;
+
+// ---- Prior PRs ----
+export const PriorEntry = z.object({
+  number: z.number().int(),
+  title: z.string(),
+  author: z.string(),
+  merged_at: z.string().nullable(),
+  url: z.string(),
+  files: z.array(z.string()),
+});
+export type PriorEntry = z.infer<typeof PriorEntry>;
+
+export const PriorPrsResponse = z.object({ items: z.array(PriorEntry) });
+export type PriorPrsResponse = z.infer<typeof PriorPrsResponse>;
 
 // ---- Risks ----
 export const RiskSeverity = z.enum(['high', 'medium', 'low']);
@@ -112,11 +141,29 @@ export const SmartDiff = z.object({
 });
 export type SmartDiff = z.infer<typeof SmartDiff>;
 
-// ---- Composed PR Brief (pr_brief.json) ----
+// ---- PR Brief (pr_brief.json, M5) ----
+export const ReviewFocusItem = z.object({
+  file: z.string(),
+  line: z.number().int(),
+  reason: z.string(),
+});
+export type ReviewFocusItem = z.infer<typeof ReviewFocusItem>;
+
 export const PrBrief = z.object({
-  intent: Intent,
-  blast: BlastRadius,
-  risks: Risks,
-  history: PrHistory,
+  summary: z.string(),
+  risks: z.array(Risk),
+  review_focus: z.array(ReviewFocusItem),
+  head_sha: z.string(),
+  generated_at: z.string(),
+  provider: z.string(),
+  model: z.string(),
+  missing: z.array(z.string()),
+  trimmed: z.array(z.string()),
 });
 export type PrBrief = z.infer<typeof PrBrief>;
+
+export const BriefResponse = z.object({
+  brief: PrBrief.nullable(),
+  stale: z.boolean(),
+});
+export type BriefResponse = z.infer<typeof BriefResponse>;

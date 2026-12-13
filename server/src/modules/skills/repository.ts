@@ -4,7 +4,15 @@ import * as t from '../../db/schema.js';
 import type { SkillVersion } from '@devdigest/shared';
 import { BadRequestError } from '../../platform/errors.js';
 import { INITIAL_SKILL_VERSION } from './constants.js';
-import type { EffectiveSkill, NewSkill, SkillContent, SkillStore, SkillSummary, StoredSkill } from './ports.js';
+import type {
+  EffectiveSkill,
+  NewSkill,
+  SkillContent,
+  SkillContextStore,
+  SkillStore,
+  SkillSummary,
+  StoredSkill,
+} from './ports.js';
 
 /**
  * M2 — skills data-access. Owns `skills` and `skill_versions` and reads no
@@ -62,7 +70,7 @@ async function translateCollision<T>(work: () => Promise<T>, name: string): Prom
   }
 }
 
-export class SkillsRepository implements SkillStore {
+export class SkillsRepository implements SkillStore, SkillContextStore {
   constructor(private db: Db) {}
 
   async list(workspaceId: string): Promise<StoredSkill[]> {
@@ -237,5 +245,50 @@ export class SkillsRepository implements SkillStore {
       })
       .from(t.skills)
       .where(and(inArray(t.skills.id, [...ids]), eq(t.skills.enabled, true)));
+  }
+
+  // ---- skill_context_docs (M5): paths only, never text --------------------
+
+  async contextPaths(skillId: string, repoId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ path: t.skillContextDocs.path })
+      .from(t.skillContextDocs)
+      .where(and(eq(t.skillContextDocs.skillId, skillId), eq(t.skillContextDocs.repoId, repoId)))
+      .orderBy(asc(t.skillContextDocs.order), asc(t.skillContextDocs.path));
+    return rows.map((r) => r.path);
+  }
+
+  async setContextPaths(skillId: string, repoId: string, paths: readonly string[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(t.skillContextDocs)
+        .where(and(eq(t.skillContextDocs.skillId, skillId), eq(t.skillContextDocs.repoId, repoId)));
+      if (paths.length > 0) {
+        await tx
+          .insert(t.skillContextDocs)
+          .values(paths.map((path, i) => ({ skillId, repoId, path, order: i })));
+      }
+    });
+  }
+
+  async contextPathsForSkills(skillIds: readonly string[], repoId: string): Promise<Map<string, string[]>> {
+    const out = new Map<string, string[]>();
+    if (skillIds.length === 0) return out;
+    const rows = await this.db
+      .select({ skillId: t.skillContextDocs.skillId, path: t.skillContextDocs.path })
+      .from(t.skillContextDocs)
+      .where(and(inArray(t.skillContextDocs.skillId, [...skillIds]), eq(t.skillContextDocs.repoId, repoId)))
+      .orderBy(asc(t.skillContextDocs.order), asc(t.skillContextDocs.path));
+    for (const r of rows) out.set(r.skillId, [...(out.get(r.skillId) ?? []), r.path]);
+    return out;
+  }
+
+  async enabledIds(ids: readonly string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select({ id: t.skills.id })
+      .from(t.skills)
+      .where(and(inArray(t.skills.id, [...ids]), eq(t.skills.enabled, true)));
+    return rows.map((r) => r.id);
   }
 }

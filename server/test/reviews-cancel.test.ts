@@ -200,6 +200,9 @@ function setup<L extends Partial<LLMProvider> = SlowLLM>(llm: L = new SlowLLM() 
     events: bus,
     skills: { effectiveSkills: async () => [] },
     tokens: { count: (s: string) => Math.ceil(s.length / 4) },
+    agentContext: { contextPaths: async () => [] },
+    skillContext: { contextPathsForSkills: async () => new Map() },
+    projectContext: { readForRun: async () => ({ cloned: true, commit: null, docs: [] }) },
   });
 
   return { service, store, runs, reviews, traces, exited, marked, llm, bus, save };

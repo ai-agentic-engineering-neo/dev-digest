@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createServer } from '../src/server';
-import { agent, convention, finding, pr, repo, review, run } from './fake-api';
+import { agent, blast, convention, finding, pr, repo, review, run } from './fake-api';
 import { fakeDeps } from './helpers';
 
 // Every non-error result goes through the SDK's outputSchema check here,
@@ -27,6 +27,7 @@ describe('tool results pass SDK output validation', () => {
       'POST /pulls/:id/review': () => ({
         body: { pr_id: p.id, runs: [{ run_id: liveRun, agent_id: sec.id, agent_name: sec.name }], reviews: [] },
       }),
+      'GET /pulls/:id/blast': () => ({ body: blast() }),
       'GET /pulls/:id/runs': () => ({ body: [run({ run_id: liveRun, agent_id: sec.id, status: 'running' })] }),
       'GET /pulls/:id/reviews': () => ({
         body: [
@@ -69,5 +70,11 @@ describe('tool results pass SDK output validation', () => {
   it('devdigest_run_agent_on_pr, still running at the timeout', async () => {
     const out = await call('devdigest_run_agent_on_pr', { repo: 'acme/api', pr: 3, agent: 'Security Reviewer' });
     expect(out.status).toBe('running');
+  });
+
+  it('devdigest_get_blast_radius', async () => {
+    const out = await call('devdigest_get_blast_radius', { repo: 'acme/api', pr: 3 });
+    expect(out.downstream).toHaveLength(1);
+    expect(out.pr).toBe(3);
   });
 });

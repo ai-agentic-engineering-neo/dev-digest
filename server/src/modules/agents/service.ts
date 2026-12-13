@@ -1,5 +1,6 @@
 import type {
   Agent,
+  AgentContextAttachment,
   AgentSkillLink,
   AgentVersion,
   CiFailOn,
@@ -7,7 +8,13 @@ import type {
   Provider,
   ReviewStrategy,
 } from '@devdigest/shared';
-import { BadRequestError } from '../../platform/errors.js';
+import { BadRequestError, NotFoundError } from '../../platform/errors.js';
+import {
+  contextPathsChanged,
+  dedupePaths,
+  firstInvalidContextPath,
+  isSafeContextPath,
+} from '../project-context/index.js';
 import {
   assertNoDuplicateSkills,
   isConfigChange,
@@ -15,7 +22,15 @@ import {
   upsertLink,
   type LinkSpec,
 } from './domain.js';
-import type { AgentPatch, AgentStore, ModelCatalog, SkillLookup } from './ports.js';
+import type {
+  AgentContextStore,
+  AgentPatch,
+  AgentStore,
+  ContextListing,
+  InheritedContext,
+  ModelCatalog,
+  SkillLookup,
+} from './ports.js';
 
 /**
  * A2 — agents service. Business logic for the Agents tab + Agent Editor.
@@ -64,6 +79,16 @@ export interface AgentsServiceDeps {
   agents: AgentStore;
   models: ModelCatalog;
   skills: SkillLookup;
+  /** Attached project documents (M5). */
+  context: AgentContextStore;
+  /** The repository's current document listing (project-context module). */
+  contextListing: ContextListing;
+  /** Documents of the agent's enabled skills for a repository (skills module). */
+  inherited: InheritedContext;
+}
+
+function invalidContextPath(path: string): BadRequestError {
+  return new BadRequestError('invalid_context_path', `Not a document of this repository: ${JSON.stringify(path)}`);
 }
 
 export class AgentsService {
@@ -221,6 +246,44 @@ export class AgentsService {
     await this.assertWorkspaceSkills(workspaceId, links.map((l) => l.skillId));
     await this.applyLinks(agentId, links);
     return this.linksOf(workspaceId, agentId);
+  }
+
+  /** The agent's documents for a repository, plus those its skills bring (read-only). */
+  async getContext(workspaceId: string, agentId: string, repoId: string): Promise<AgentContextAttachment> {
+    await this.requireAgent(workspaceId, agentId);
+    await this.deps.contextListing(workspaceId, repoId);
+    return {
+      repo_id: repoId,
+      paths: await this.deps.context.contextPaths(agentId, repoId),
+      inherited: await this.deps.inherited(agentId, repoId),
+    };
+  }
+
+  /**
+   * Replace the agent's documents for a repository. Every path must be safe and
+   * in the repository's current listing. A real change bumps the agent's version
+   * and snapshots the documents; an identical list writes nothing.
+   */
+  async setContext(
+    workspaceId: string,
+    agentId: string,
+    repoId: string,
+    paths: readonly string[],
+  ): Promise<AgentContextAttachment> {
+    await this.requireAgent(workspaceId, agentId);
+    const next = dedupePaths(paths);
+    const unsafe = next.find((p) => !isSafeContextPath(p));
+    if (unsafe !== undefined) throw invalidContextPath(unsafe);
+    const listed = await this.deps.contextListing(workspaceId, repoId);
+    const bad = firstInvalidContextPath(next, listed);
+    if (bad !== null) throw invalidContextPath(bad);
+    const prev = await this.deps.context.contextPaths(agentId, repoId);
+    if (contextPathsChanged(prev, next)) await this.deps.context.setContextPaths(agentId, repoId, next);
+    return this.getContext(workspaceId, agentId, repoId);
+  }
+
+  private async requireAgent(workspaceId: string, agentId: string): Promise<void> {
+    if (!(await this.repo.getById(workspaceId, agentId))) throw new NotFoundError('Agent not found');
   }
 
   /** Link a single skill (upsert; `enabled` defaults to true), keeping the others. */

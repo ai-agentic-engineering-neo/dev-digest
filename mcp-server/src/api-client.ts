@@ -1,6 +1,7 @@
 import {
   Agent,
   ApiErrorBody,
+  BlastRadius,
   ConventionList,
   PrMeta,
   Repo,
@@ -20,6 +21,7 @@ export interface ApiClient {
   listRuns(prId: string): Promise<RunSummary[]>;
   listReviews(prId: string): Promise<ReviewRecord[]>;
   listConventions(repoId: string): Promise<ConventionList>;
+  getBlastRadius(prId: string): Promise<BlastRadius>;
 }
 
 export interface ApiClientOptions {
@@ -72,6 +74,7 @@ export function createApiClient({ baseUrl, fetch = globalThis.fetch, requestTime
     listRuns: (prId) => call('GET', `/pulls/${id(prId)}/runs`, RunSummary.array()),
     listReviews: (prId) => call('GET', `/pulls/${id(prId)}/reviews`, ReviewRecord.array()),
     listConventions: (repoId) => call('GET', `/repos/${id(repoId)}/conventions`, ConventionList),
+    getBlastRadius: (prId) => call('GET', `/pulls/${id(prId)}/blast`, BlastRadius),
   };
 }
 

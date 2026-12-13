@@ -1,4 +1,6 @@
 import type {
+  ContextAttachment,
+  InheritedContextDoc,
   Skill,
   SkillImportPreview,
   SkillImportRequest,
@@ -7,6 +9,12 @@ import type {
   SkillVersion,
 } from '@devdigest/shared';
 import { BadRequestError, NotFoundError } from '../../platform/errors.js';
+import {
+  contextPathsChanged,
+  dedupePaths,
+  firstInvalidContextPath,
+  isSafeContextPath,
+} from '../project-context/index.js';
 import {
   type ArchiveEntry,
   applyContent,
@@ -28,7 +36,9 @@ import type {
   AgentLinks,
   ArchiveReader,
   EffectiveSkill,
+  ContextListing,
   FrontmatterParser,
+  SkillContextStore,
   SkillStore,
   StoredSkill,
   TokenCounter,
@@ -48,9 +58,17 @@ export interface SkillsServiceDeps {
   frontmatter: FrontmatterParser;
   /** Agent links (agents module): `agent_count` and the run's link ids. */
   links: AgentLinks;
+  /** Attached project documents (M5). */
+  context: SkillContextStore;
+  /** The repository's current document listing (project-context module). */
+  contextListing: ContextListing;
 }
 
 const utf8 = new TextDecoder('utf-8');
+
+function invalidContextPath(path: string): BadRequestError {
+  return new BadRequestError('invalid_context_path', `Not a document of this repository: ${JSON.stringify(path)}`);
+}
 
 export class SkillsService {
   constructor(private deps: SkillsServiceDeps) {}
@@ -78,6 +96,49 @@ export class SkillsService {
       const skill = byId.get(id);
       return skill ? [skill] : [];
     });
+  }
+
+  /** The skill's attached documents for a repository, in order. */
+  async getContext(workspaceId: string, skillId: string, repoId: string): Promise<ContextAttachment> {
+    await this.require(workspaceId, skillId);
+    await this.deps.contextListing(workspaceId, repoId);
+    return { repo_id: repoId, paths: await this.deps.context.contextPaths(skillId, repoId) };
+  }
+
+  /**
+   * Replace the skill's documents for a repository. Every path must be safe and
+   * in the repository's current listing; an unchanged list writes nothing. The
+   * skill's version never changes.
+   */
+  async setContext(
+    workspaceId: string,
+    skillId: string,
+    repoId: string,
+    paths: readonly string[],
+  ): Promise<ContextAttachment> {
+    await this.require(workspaceId, skillId);
+    const next = dedupePaths(paths);
+    const unsafe = next.find((p) => !isSafeContextPath(p));
+    if (unsafe !== undefined) throw invalidContextPath(unsafe);
+    const listed = await this.deps.contextListing(workspaceId, repoId);
+    const bad = firstInvalidContextPath(next, listed);
+    if (bad !== null) throw invalidContextPath(bad);
+    const prev = await this.deps.context.contextPaths(skillId, repoId);
+    if (contextPathsChanged(prev, next)) await this.deps.context.setContextPaths(skillId, repoId, next);
+    return this.getContext(workspaceId, skillId, repoId);
+  }
+
+  /** The documents of the agent's effective skills for a repository, in the run's order. */
+  async inheritedContext(agentId: string, repoId: string): Promise<InheritedContextDoc[]> {
+    const skills = await this.effectiveSkills(agentId);
+    if (skills.length === 0) return [];
+    const byId = await this.deps.context.contextPathsForSkills(
+      skills.map((s) => s.id),
+      repoId,
+    );
+    return skills.flatMap((s) =>
+      (byId.get(s.id) ?? []).map((path) => ({ path, skill_id: s.id, skill_name: s.name })),
+    );
   }
 
   /**

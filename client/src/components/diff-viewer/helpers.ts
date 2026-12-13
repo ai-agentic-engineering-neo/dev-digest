@@ -2,6 +2,9 @@
 import type { FindingRecord } from "@devdigest/shared";
 import { HUNK_HEADER_RE, RIGHT_KEY_PREFIX } from "./constants";
 
+/** Where a deep link points: a file, and optionally a new-side line of it. */
+export type DiffFocus = { path: string; line: number | null };
+
 export interface Line {
   kind: "add" | "del" | "ctx" | "hunk";
   text: string;
@@ -133,4 +136,10 @@ export function findingsForFile<T extends Pick<FindingRecord, "file">>(
   path: string,
 ): T[] {
   return findings?.filter((f) => f.file === path) ?? [];
+}
+
+/** The key of the focused line when this file renders it (new side), else null. */
+export function focusLineKey(line: number | null, renderedKeys: Set<string>): string | null {
+  const key = lineKey("RIGHT", line);
+  return key !== null && renderedKeys.has(key) ? key : null;
 }

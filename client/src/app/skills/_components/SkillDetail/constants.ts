@@ -2,11 +2,10 @@ import type { IconName } from "@devdigest/ui";
 import type { SkillTab } from "../../constants";
 
 /** Message keys under `skills.future`, one per tab that is only an empty state in M2. */
-export type FutureTabMessageKey = "context" | "evals" | "stats";
+export type FutureTabMessageKey = "evals" | "stats";
 
 /** Tabs that only show an empty state naming their milestone in M2. */
 export const FUTURE_TABS: Partial<Record<SkillTab, { icon: IconName; messageKey: FutureTabMessageKey }>> = {
-  context: { icon: "Folder", messageKey: "context" },
   evals: { icon: "FlaskConical", messageKey: "evals" },
   stats: { icon: "BarChart", messageKey: "stats" },
 };

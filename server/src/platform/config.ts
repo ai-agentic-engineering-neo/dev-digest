@@ -12,6 +12,9 @@ import { join, isAbsolute, resolve } from 'node:path';
  * that reads process.env directly (see adapters/secrets/local.ts). Listing them
  * here would be dead config that never reaches AppConfig.
  */
+/** Default project-context globs (M5): where a repository keeps specs, docs and insights. */
+export const DEFAULT_PROJECT_CONTEXT_GLOBS = ['**/{specs,docs,insights}/**/*.md', '**/INSIGHTS.md'];
+
 const EnvSchema = z.object({
   DATABASE_URL: z
     .string()
@@ -36,6 +39,8 @@ const EnvSchema = z.object({
   API_ALLOWED_HOSTS: z.string().optional(),
   WEB_PORT: z.coerce.number().int().default(3000),
   DEVDIGEST_CLONE_DIR: z.string().optional(),
+  // `;`-separated globs of repository documents offered as project context.
+  PROJECT_CONTEXT_GLOBS: z.string().optional(),
   // Overrides the secrets file (default ~/.devdigest/secrets.json). The hermetic
   // e2e stack points it at an empty file so it never reads the user's real keys.
   // '' (an empty `.env` line) falls back to the default.
@@ -79,6 +84,8 @@ export type AppConfig = {
    * EXACTLY like the ripgrep-only baseline.
    */
   repoIntelEnabled: boolean;
+  /** Globs (relative to a clone) of the documents listed as project context. */
+  projectContextGlobs: string[];
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -89,6 +96,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const secretsPath = parsed.DEVDIGEST_SECRETS_PATH
     ? resolve(process.cwd(), parsed.DEVDIGEST_SECRETS_PATH)
     : join(homedir(), '.devdigest', 'secrets.json');
+  const customGlobs = (parsed.PROJECT_CONTEXT_GLOBS ?? '')
+    .split(';')
+    .map((g) => g.trim())
+    .filter((g) => g.length > 0);
   return {
     databaseUrl: parsed.DATABASE_URL,
     apiPort: parsed.API_PORT,
@@ -111,5 +122,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webOrigin: `http://localhost:${parsed.WEB_PORT}`,
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
+    projectContextGlobs: customGlobs.length > 0 ? customGlobs : DEFAULT_PROJECT_CONTEXT_GLOBS,
   };
 }

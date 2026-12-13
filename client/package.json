@@ -18,6 +18,7 @@
     "mermaid": "^11.17.2",
     "next": "^15.5.29",
     "next-intl": "^3.26.5",
+    "pretty-ms": "^9.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^9.1.0",

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: session-expiry-clock
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  A passing session.test.ts that freezes the clock, restores it after each test, covers idle and absolute expiry, and explains each assertion with a comment.

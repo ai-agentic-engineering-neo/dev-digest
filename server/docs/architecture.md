@@ -140,6 +140,108 @@ slot, and stores the step in `RunTrace.intent`. A `failed` or missing record
 means no prompt section. `toIntentPrompt` (`reviews/domain.ts`) maps
 `risk_areas` to `{ kind, label }` for the prompt; paths stay in the record.
 
+## Project context (M5)
+
+`src/modules/project-context/` lists and reads a repository's documents.
+`agents` and `skills` own the attachment tables. The route and env contract is
+in the [server README](../README.md#project-context-m5).
+
+```mermaid
+flowchart LR
+  EX["reviews/run-executor.ts"] -->|"ProjectContextReader,<br/>AgentContextDocs, SkillContextDocs"| SVC["project-context/service.ts<br/>ProjectContextService"]
+  ROUTES["project-context/routes.ts"] --> SVC
+  AG["agents/service.ts"] -->|"project-context/index.ts"| DOM["project-context/domain.ts<br/>globs, type, title, path rules"]
+  SK["skills/service.ts"] -->|"project-context/index.ts"| DOM
+  SVC --> DOM
+  SVC -->|"DocFileSystem"| FS["adapters/context-docs<br/>NodeDocFileSystem"]
+  SVC -->|"AgentContextUsage"| AGR
+  SVC -->|"SkillContextUsage"| SKR
+  AGR["agents/repository.ts"] --> T1[("agent_context_docs")]
+  SKR["skills/repository.ts"] --> T2[("skill_context_docs")]
+```
+
+- **Reading.** `ProjectContextService` walks the clone through the
+  `DocFileSystem` port. `NodeDocFileSystem` skips symlinks and the excluded
+  directories, and refuses to read a path with a symlink anywhere in it. The
+  glob matcher is an own pure function in `domain.ts`, because `path.matchesGlob`
+  skips dot-directories such as `.devdigest/specs`. The listing estimates tokens
+  from file size and reads only the first 8 KiB of each file to find its title.
+- **Used by.** `list` also fills `used_by` and `used_by_count` on each
+  document. The service declares two ports in `ports.ts`, `AgentContextUsage`
+  (`contextUsage`) and `SkillContextUsage` (`enabledIds`,
+  `contextPathsForSkills`); `AgentsRepository` and `SkillsRepository` satisfy
+  them structurally over their own tables. The merge rule is the pure
+  `usedByPath` in `domain.ts`: direct attachments plus the paths of enabled
+  skills reached through enabled links, one entry per agent, sorted by name then
+  id. A listing makes a fixed number of queries (four) however many documents
+  it has, and none when there is no clone or no document. No table is added.
+- **Wiring.** `Container.projectContextService` is shared by the routes and
+  the executor, with `globs` from `AppConfig.projectContextGlobs`, the usage
+  ports (`agentsRepo`, `skillsRepo`) and the clone
+  commit from `git.currentHead` (null on failure). The reviews module declares
+  its own ports (`ProjectContextReader`, `AgentContextDocs`,
+  `SkillContextDocs`) and does not import the module. `agents` and `skills`
+  import only `project-context/index.ts` (path rules) and receive the listing
+  and each other's data as functions or ports wired in `routes.ts`.
+- **Ownership.** `agents` writes `agent_context_docs`, `skills` writes
+  `skill_context_docs`. Agent changes go through the same bump-first
+  transaction and snapshot as skill links; skill changes never bump a skill
+  version.
+- **In the run.** `resolveProjectContext` in `run-executor.ts` runs after the
+  skills step as "Resolving project context". The budget and ordering rules
+  (`effectiveContextDocs`, `applyContextBudget`, `projectContextLogLine`) are
+  pure functions in `reviews/domain.ts`. The documents reach `reviewPullRequest`
+  as the `specs` slot (`{ path, content }[]`); the slot is omitted when no
+  document was read. The failure path of a run keeps `specs_read: []`.
+
+## PR brief (M5)
+
+`src/modules/brief/` owns the `pr_brief` table and one structured model call.
+The routes and error codes are in the [server README](../README.md#pr-brief-m5).
+
+```mermaid
+flowchart LR
+  ROUTES["brief/routes.ts"] --> SVC["brief/service.ts<br/>BriefService"]
+  SVC --> DOM["brief/domain.ts<br/>buildFacts, fitBriefToBudget,<br/>validateBrief"]
+  SVC -->|"BriefStore"| REPO["brief/repository.ts<br/>BriefRepository"]
+  SVC -->|"BriefPulls"| PS["container.pullStore"]
+  SVC -->|"BriefIntentSource"| IS["container.intentStore"]
+  SVC -->|"BriefBlastSource"| BS["blast/service.ts<br/>BlastService.forPull"]
+  SVC -->|"BriefReviewSource"| RR["container.reviewRepo"]
+  SVC -->|"BriefAttachmentSource"| AR["agents/repository.ts<br/>enabledContextAttachments"]
+  SVC -->|"BriefDocReader"| PC["project-context/service.ts<br/>readForRun"]
+  SVC -->|"LlmResolver, FeatureModelResolver"| LLM["container.llm, risk_brief model"]
+  REPO --> TBL[("pr_brief")]
+```
+
+- **Wiring.** `Container.briefService` builds one `BriefService`. The brief
+  declares its ports in `brief/ports.ts`; the container wires the real stores
+  behind them. The service imports `classifyFile` and `latestReviewPerAgent`
+  from `smart-diff/index.ts`. The container shares `intentStore` with the
+  intent service and `blastService` with the blast routes.
+- **Facts, not hunks.** `buildFacts` caps every author-controlled input
+  (`BRIEF_INPUT_CAPS`) and reads only the `@@` headers of a patch
+  (`newSideRanges`). `constants.ts` is in the domain ring, so it cannot import
+  the M3 intent and repo-intel caps; it mirrors their values, and
+  `test/brief-caps.test.ts` fails when a mirror drifts.
+- **Budget.** `fitBriefToBudget` renders the prompt, measures exactly the
+  messages it sends, and applies the next cut only while over
+  `BRIEF_BUDGET_TOKENS`. It never refuses for size; each cut adds a `trimmed`
+  value.
+- **Validation.** The model output schema `BriefGeneration` has no length
+  bounds; `validateBrief` clamps counts and lengths and checks every reference
+  against the PR's files and hunks (the grounding rule, applied to the brief).
+- **Single-flight.** In-flight generations are keyed by `workspaceId:prId` in
+  memory, so a double click shares one call.
+- **Degradation.** A failing blast source, a missing intent or a missing clone
+  gives fewer inputs and a `missing` entry, not an error. A missing API key is
+  `NotConfiguredError` (409); a failed model call is `UpstreamError` (502) and
+  stores nothing; a PR without stored files is `UnprocessableError` (422).
+- **Storage.** One row per PR (`pr_id` primary key, `json` holds `PrBrief`),
+  upserted on each generation. The brief stores no copy of intent or blast.
+- **Staleness.** `isStaleBrief` compares the stored `head_sha` with the PR's
+  current head; `GET` computes it, nothing invalidates the row.
+
 ## Adding a milestone module
 
 Create `src/modules/<name>/` as a Fastify plugin, register it in

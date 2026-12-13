@@ -7,6 +7,7 @@ import React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, Tabs } from "@devdigest/ui";
+import { ContextDocsPanel } from "@/components/context-docs";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SkillTypeBadge, SkillTypeIcon } from "@/components/skill-type";
 import { useSkill } from "@/lib/hooks/skills";
@@ -90,6 +91,7 @@ export function SkillDetail({ id, tab, onTab }: { id: string; tab: SkillTab; onT
         )}
         {tab === "preview" && <PreviewTab draft={current} dirty={dirty} />}
         {tab === "versions" && <VersionsTab skill={skill} dirty={dirty} onRestored={() => setDraft(null)} />}
+        {tab === "context" && <ContextDocsPanel key={skill.id} owner={{ kind: "skill", id: skill.id }} />}
         {future && <FutureTabEmpty icon={future.icon} messageKey={future.messageKey} />}
       </div>
       {guard.pendingHref && (

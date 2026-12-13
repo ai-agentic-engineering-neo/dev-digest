@@ -27,6 +27,7 @@ edit it.
 - 2026-11-21 — `scripts/e2e.sh` exits 0 even when no flow ran: with `e2e/node_modules` missing it prints `tsx: command not found` and still reports success. Before trusting a green run, check its output for the flow results; run `cd e2e && npm ci` and install `agent-browser` (`npm i -g agent-browser && agent-browser install`) first. Evidence: scripts/e2e.sh:163
 
 - 2026-11-21 — `scripts/e2e.sh` is NOT safe alongside a running dev stack despite its header: it starts `next dev -p 3100` in the same `client/` folder, which rewrites the shared `client/.next` and breaks the dev server on :3000 (`Loading chunk app/... failed`, chunk 404). Stop the dev web server first, or after the run fix it with Ctrl-C → `rm -rf client/.next && pnpm dev`. Evidence: scripts/e2e.sh:148
+- 2026-12-06 — `wait --text` matches the rendered text, so a heading that CSS uppercases (`text-transform: uppercase`) never matches its source string: `wait --text "Review focus"` timed out although the section was on screen. Wait for body text of the section instead, or for the uppercased form. Evidence: e2e/specs/09-pr-brief.flow.json:12
 
 ## Codebase Patterns
 
@@ -61,6 +62,7 @@ edit it.
 - 2026-11-23 — Changed the COST assertion in 02-repo-pulls-detail.flow.json from `$0.014` to `$0.024`: PR #482 now has two seeded runs (M1 findings column). No step was added for the FINDINGS preview, which opens on hover. Not executed locally because agent-browser is not installed. Merged `LEARNINGS.md` into this file.
 
 - 2026-11-29 — Added two waits to 05-pr-diff.flow.json (M3 Smart Diff: the "Smart order" toggle and the seeded finding title). Not executed locally: agent-browser is installed, but the dev web server was running and `scripts/e2e.sh` shares `client/.next` with it.
+- 2026-12-06 — Added flow 09-pr-brief on seeded PR #483 (stored brief on load and reload, focus item opens the file and marks the line); run with the dev stack stopped, 9/9 flows passed.
 
 ## Open Questions
 

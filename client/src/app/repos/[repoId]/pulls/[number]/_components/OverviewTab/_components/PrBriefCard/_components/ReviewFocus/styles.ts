@@ -1,0 +1,41 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  block: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "calc(var(--gap) - 2px)",
+    padding: "calc(var(--gap) + 2px) calc(var(--gap) + 4px)",
+    border: "1px solid var(--border)",
+    borderRadius: 10,
+    background: "var(--bg-elevated)",
+  } satisfies CSSProperties,
+  head: { display: "flex", alignItems: "center", gap: "calc(var(--gap) - 4px)" } satisfies CSSProperties,
+  icon: { display: "inline-flex", color: "var(--accent)" } satisfies CSSProperties,
+  heading: {
+    margin: 0,
+    fontSize: 10.5,
+    fontWeight: 700,
+    textTransform: "uppercase",
+    letterSpacing: "0.06em",
+    color: "var(--text-muted)",
+  } satisfies CSSProperties,
+  muted: { fontSize: 12.5, color: "var(--text-muted)" } satisfies CSSProperties,
+  list: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 2 } satisfies CSSProperties,
+  row: {
+    display: "flex",
+    alignItems: "baseline",
+    gap: "calc(var(--gap) - 3px)",
+    width: "100%",
+    padding: "7px 8px",
+    border: "none",
+    borderRadius: 6,
+    background: "transparent",
+    color: "inherit",
+    textAlign: "left",
+    cursor: "pointer",
+  } satisfies CSSProperties,
+  marker: { flexShrink: 0, fontSize: 12, color: "var(--accent)" } satisfies CSSProperties,
+  ref: { flexShrink: 0, fontSize: 11.5, color: "var(--accent-text)", whiteSpace: "nowrap" } satisfies CSSProperties,
+  reason: { fontSize: 12.5, lineHeight: 1.4, color: "var(--text-secondary)" } satisfies CSSProperties,
+} as const;

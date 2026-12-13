@@ -32,6 +32,8 @@ function setup() {
     archive,
     frontmatter: new YamlFrontmatterParser(),
     links: untouchable as unknown as AgentLinks,
+    context: untouchable as never,
+    contextListing: async () => new Set(),
   });
   return { service, archive };
 }

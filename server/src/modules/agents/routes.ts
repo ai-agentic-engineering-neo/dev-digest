@@ -3,15 +3,17 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
   Agent,
+  AgentContextAttachment,
   AgentSkillLink,
   AgentVersion,
   CiFailOn,
+  ContextAttachmentInput,
   ModelInfo,
   Provider,
   ReviewStrategy,
 } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
-import { IdParams, OkResponse } from '../_shared/schemas.js';
+import { IdParams, OkResponse, RepoIdQuery } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
 import { AgentsService } from './service.js';
 
@@ -85,12 +87,40 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
     agents: app.container.agentsRepo,
     models: (provider) => app.container.llm(provider),
     skills: app.container.skillsRepo,
+    context: app.container.agentsRepo,
+    contextListing: (ws, repoId) => app.container.projectContextService.listedPaths(ws, repoId),
+    inherited: (agentId, repoId) => app.container.skillsService.inheritedContext(agentId, repoId),
   });
 
   app.get('/agents', { schema: { response: { 200: z.array(Agent) } } }, async (req) => {
     const { workspaceId } = await getContext(app.container, req);
     return service.list(workspaceId);
   });
+
+  app.get(
+    '/agents/:id/context',
+    { schema: { params: IdParams, querystring: RepoIdQuery, response: { 200: AgentContextAttachment } } },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      return service.getContext(workspaceId, req.params.id, req.query.repoId);
+    },
+  );
+
+  app.put(
+    '/agents/:id/context',
+    {
+      schema: {
+        params: IdParams,
+        querystring: RepoIdQuery,
+        body: ContextAttachmentInput,
+        response: { 200: AgentContextAttachment },
+      },
+    },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      return service.setContext(workspaceId, req.params.id, req.query.repoId, req.body.paths);
+    },
+  );
 
   app.get('/agents/:id', { schema: { params: IdParams, response: { 200: Agent } } }, async (req) => {
     const { workspaceId } = await getContext(app.container, req);

@@ -70,13 +70,12 @@ describe("BlastRadiusCard", () => {
     const caller = { name: "start", file: "src/server.ts", line: 9 };
     const first = { symbol: "rateLimit", callers: [caller], endpoints_affected: [], crons_affected: [] };
     const quiet = { symbol: "unused", callers: [], endpoints_affected: [], crons_affected: [] };
-    const two: BlastRadius = { ...BLAST, downstream: [first, { ...first, symbol: "other" }, quiet] };
+    const second = { ...first, symbol: "other", callers: [{ name: "boot", file: "src/other.ts", line: 3 }] };
+    const two: BlastRadius = { ...BLAST, downstream: [first, second, quiet] };
     mockApi(() => two);
     renderCard();
-    const openOf = (symbol: string) => (screen.getByText(symbol).closest("details") as HTMLDetailsElement | null)?.open;
-    await screen.findByText("rateLimit");
-    expect(openOf("rateLimit")).toBe(true);
-    expect(openOf("other")).toBe(false);
+    expect(await screen.findByRole("link", { name: "src/server.ts:9" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "src/other.ts:3", hidden: true })).not.toBeVisible();
     expect(screen.queryByText("unused")).not.toBeInTheDocument();
     expect(screen.getByText("1 more changed symbol has no downstream callers.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "graph" }));

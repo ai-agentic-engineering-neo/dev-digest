@@ -1,5 +1,5 @@
 import type { LogLine } from "@devdigest/ui";
-import type { IntentConfidence, RunIntentTrace, RunTrace } from "@devdigest/shared";
+import type { IntentConfidence, RunIntentTrace, RunTrace, SpecReadStatus } from "@devdigest/shared";
 import { formatCost, formatTokenPair } from "../../../helpers";
 
 interface RawEvent {
@@ -62,4 +62,23 @@ export function intentTraceSummary(intent: RunIntentTrace): {
   return intent.note
     ? { key: base, confidence: null, values: { note: intent.note } }
     : { key: `${base}NoNote`, confidence: null, values: {} };
+}
+
+/** One "Specs read" row: a legacy string has no tokens and no status. */
+export interface SpecReadRow {
+  path: string;
+  tokens: number | null;
+  status: SpecReadStatus | null;
+}
+
+/** Normalise `specs_read` (objects since M5, plain path strings before) into display rows. */
+export function specReadRows(specs: RunTrace["specs_read"]): SpecReadRow[] {
+  return specs.map((sp) =>
+    typeof sp === "string" ? { path: sp, tokens: null, status: null } : { path: sp.path, tokens: sp.tokens, status: sp.status },
+  );
+}
+
+/** First 7 characters of a commit hash. */
+export function shortCommit(sha: string): string {
+  return sha.slice(0, 7);
 }

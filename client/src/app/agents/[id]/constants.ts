@@ -14,6 +14,7 @@ export interface EditorTab {
 export const TABS = [
   { key: "config", labelKey: "editor.tabs.config", icon: "Settings" },
   { key: "skills", labelKey: "editor.tabs.skills", icon: "Sparkles" },
+  { key: "context", labelKey: "editor.tabs.context", icon: "Folder" },
 ] as const satisfies readonly EditorTab[];
 
 export type AgentTab = (typeof TABS)[number]["key"];

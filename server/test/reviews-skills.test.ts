@@ -96,6 +96,9 @@ function setup(skills: EffectiveSkill[]) {
     events: new RunBus(),
     skills: { effectiveSkills: async () => skills },
     tokens: { count: (s) => s.length },
+    agentContext: { contextPaths: async () => [] },
+    skillContext: { contextPathsForSkills: async () => new Map() },
+    projectContext: { readForRun: async () => ({ cloned: true, commit: null, docs: [] }) },
   });
 
   const run = async () => {

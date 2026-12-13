@@ -92,11 +92,19 @@ export function chevronFor(open: boolean): CSSProperties {
  * Row background per line kind (add/del tinted, others transparent); a line
  * with a finding also gets a coloured bar on its left edge (inset shadow, not a border).
  */
-export function lineRowFor(kind: Line["kind"], findingColor?: string): CSSProperties {
+export function lineRowFor(kind: Line["kind"], findingColor?: string, focused?: boolean): CSSProperties {
   const background = kind === "add" ? "var(--code-add)" : kind === "del" ? "var(--code-del)" : "transparent";
   const row: CSSProperties = { display: "flex", alignItems: "stretch", fontSize: 13, lineHeight: "20px", background };
+  if (focused) return { ...row, outline: "2px solid var(--accent)", outlineOffset: -2 };
   return findingColor ? { ...row, boxShadow: `inset 3px 0 0 ${findingColor}` } : row;
 }
+
+/** The visible mark of a deep-linked line, in the gutter. */
+export const focusMarker: CSSProperties = {
+  width: 8,
+  flexShrink: 0,
+  background: "var(--accent)",
+};
 
 /** Gutter sign colour per line kind. */
 export function lineSignFor(kind: Line["kind"]): CSSProperties {

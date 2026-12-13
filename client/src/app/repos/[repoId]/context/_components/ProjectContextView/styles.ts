@@ -1,0 +1,61 @@
+import type { CSSProperties } from "react";
+
+/** Styles for the Project Context page body: a side panel and the document pane, both full height. */
+export const s = {
+  page: { display: "flex", height: "100%", minHeight: 0 } satisfies CSSProperties,
+  left: {
+    width: 264,
+    flexShrink: 0,
+    display: "flex",
+    flexDirection: "column",
+    minHeight: 0,
+    borderRight: "1px solid var(--border)",
+    background: "var(--bg-surface)",
+  } satisfies CSSProperties,
+  header: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 4,
+    padding: "calc(var(--gap) + 2px) calc(var(--gap) + 2px) var(--gap)",
+  } satisfies CSSProperties,
+  label: {
+    fontSize: 11,
+    fontWeight: 700,
+    letterSpacing: "0.04em",
+    textTransform: "uppercase",
+    color: "var(--text-muted)",
+  } satisfies CSSProperties,
+  repoName: {
+    margin: 0,
+    fontSize: 11.5,
+    fontWeight: 500,
+    fontFamily: "var(--font-mono)",
+    color: "var(--text-secondary)",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  } satisfies CSSProperties,
+  globs: { margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 2 } satisfies CSSProperties,
+  glob: {
+    fontFamily: "var(--font-mono)",
+    fontSize: 11,
+    color: "var(--text-muted)",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  } satisfies CSSProperties,
+  toolbar: { display: "flex", alignItems: "center", gap: 4, marginTop: "calc(var(--gap) - 4px)" } satisfies CSSProperties,
+  filter: {
+    flex: 1,
+    minWidth: 0,
+    padding: "5px 9px",
+    borderRadius: 6,
+    border: "1px solid var(--border)",
+    background: "var(--bg-primary)",
+    color: "var(--text-primary)",
+    fontSize: 12,
+  } satisfies CSSProperties,
+  list: { flex: 1, minHeight: 0, overflow: "auto", padding: "0 8px var(--gap)" } satisfies CSSProperties,
+  notice: { margin: 0, padding: "4px 9px", fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
+  right: { flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" } satisfies CSSProperties,
+} as const;

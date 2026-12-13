@@ -78,10 +78,14 @@ flowchart TB
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
     intent["intent<br/>/pulls/:id/intent · /pulls/:id/intent/recompute"]
+    brief["brief<br/>/pulls/:id/brief"]
   end
   subgraph Agents["Agents"]
-    agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
-    skills["skills<br/>/skills · /skills/:id/versions · /skills/import"]
+    agents["agents<br/>/agents · /agents/:id · /agents/:id/skills · /agents/:id/context"]
+    skills["skills<br/>/skills · /skills/:id/versions · /skills/import · /skills/:id/context"]
+  end
+  subgraph Context["Project context"]
+    projectContext["project-context<br/>/repos/:id/context · /repos/:id/context/file"]
   end
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
@@ -106,6 +110,7 @@ flowchart TB
 | `EMBEDDINGS_ENABLED` | `false` | memory/RAG embeddings (OpenAI); off → **zero** OpenAI calls |
 | `REPO_INTEL_ENABLED` | `true` | repo skeleton + callers in the prompt; `false` → ripgrep-only |
 | `DEVDIGEST_CLONE_DIR` | `./clones` | imported-repo checkouts (git-ignored) |
+| `PROJECT_CONTEXT_GLOBS` | `**/{specs,docs,insights}/**/*.md;**/INSIGHTS.md` | globs, relative to a clone, of the documents offered as project context; separate globs with `;` (the default has commas inside braces). Unset or blank → the default |
 | `DEVDIGEST_SECRETS_PATH` | `~/.devdigest/secrets.json` | overrides the secrets file path (the hermetic e2e stack points it at an empty temp file) |
 | `LOG_LEVEL` | `info` (`silent` in test) | pino level |
 | `NODE_ENV` | `development` | `test` → silent logs + global rate-limit disabled |
@@ -175,6 +180,42 @@ like the other feature models. The default is `openrouter` /
 There are no new env vars. GitHub reads use the configured `GITHUB_TOKEN`; with
 none, linked docs are read from the clone and issues are recorded unfetched.
 
+## Project context (M5)
+
+The `project-context` module lists a repository's own markdown documents from
+its clone, and the `agents` and `skills` modules store which paths each uses.
+The review run reads the attached documents and passes them to the model as
+fenced untrusted data (see the [module internals](docs/architecture.md#project-context-m5)).
+Shapes are the Zod schemas in `src/vendor/shared/contracts/platform.ts`
+(`ContextListing`, `ContextDocument`, `ContextDocAgent`, `ContextFileContent`, `ContextAttachmentInput`,
+`ContextAttachment`, `AgentContextAttachment`) and `trace.ts` (`RunSpecRead`).
+
+| Route | What it does |
+|-------|--------------|
+| `GET /repos/:id/context` | Lists documents in the clone that match `PROJECT_CONTEXT_GLOBS`: `{ documents, truncated, reason, globs }`. Each document has `path`, `type` (`spec`, `doc`, `insight`), `title`, `size_bytes`, `tokens` (an estimate, `ceil(size_bytes / 4)`), `used_by` and `used_by_count`. `used_by` is `{ id, name }[]`: the workspace's agents whose effective documents for this repository contain the path, either attached directly or inherited through an enabled link to an enabled skill. Each agent appears once, sorted by name (ignoring case), then id; `used_by_count` is its length. Only `.md` files up to 2 MiB are listed, never under `node_modules`, `.git` or `vendor`, never symlinks, at most 1,000 sorted by path (`truncated: true` beyond that). No clone → 200 with `documents: []` and `reason: "no_clone"`. |
+| `GET /repos/:id/context/file?path=` | Returns `{ path, content }` for a listed document. 404 for any other path. |
+| `GET /agents/:id/context?repoId=` | Returns `{ repo_id, paths, inherited }`: the agent's ordered paths and the paths its enabled skills bring (`inherited`, in run order). |
+| `PUT /agents/:id/context?repoId=` | Body `{ paths }`. Replaces the agent's list for that repository. A real change bumps the agent version and snapshots the paths in `AgentVersionConfig.context_docs`; an identical list writes nothing. |
+| `GET /skills/:id/context?repoId=` | Returns `{ repo_id, paths }`. |
+| `PUT /skills/:id/context?repoId=` | Body `{ paths }`. Replaces the skill's list. Does not create a skill version. |
+
+A `PUT` removes duplicate paths (first one wins), then answers 400
+`invalid_context_path` if a path is absolute, contains `..` or a NUL byte, or is
+not in the repository's current listing; nothing is stored. Unknown agent,
+skill, repository or document answer 404; a missing or malformed `repoId`
+answers 422. Only paths are stored (`agent_context_docs`, `skill_context_docs`,
+migration `0020`), never document text.
+
+**In a run.** The executor takes the agent's paths, then each enabled skill's
+paths in run order, keeping the first occurrence of a path. It reads each from
+the clone and counts exact tokens. `RunTrace.specs_read` records every document
+as `{ path, source, tokens, status }` (`source` is `agent` or the skill name;
+`status` is `read`, `missing`, `no_clone` or `over_budget`), and
+`context_commit` records the clone's HEAD commit. A document that would take
+the run over 8,000 tokens (`PROJECT_CONTEXT_MAX_TOKENS`) is left out as
+`over_budget` and the next one is tried. A missing file or clone never fails the
+run. Traces stored before M5 hold plain path strings and still parse.
+
 ## Smart Diff (M3)
 
 The `smart-diff` module groups a PR's stored files by role and reports which
@@ -227,6 +268,56 @@ the total callers of a request, not per symbol. `BFS_DEPTH` is not used by
 `getBlastRadius`: callers are direct only. The fallback path (flag off, no
 index, index failed) always answers `degraded: true, reason: "no_data"` without
 `factsByFile`, so it has no per-symbol endpoints or crons.
+
+## PR Brief (M5)
+
+The `brief` module generates a short brief of a PR (summary, risks, review
+focus) with one structured model call over facts that already exist, and stores
+it in `pr_brief`. Module internals are in the
+[architecture doc](docs/architecture.md#pr-brief-m5). Shapes are the Zod schemas
+`PrBrief`, `ReviewFocusItem` and `BriefResponse` in
+`src/vendor/shared/contracts/brief.ts`; routes are in
+`src/modules/brief/routes.ts`; the tunables are in `src/modules/brief/constants.ts`.
+
+| Route | What it does |
+|-------|--------------|
+| `GET /pulls/:id/brief` | Returns `{ brief, stale }`: the stored brief (or `null`) and whether its `head_sha` differs from the PR's current head. Makes no LLM or GitHub call. A stored row that no longer parses as `PrBrief` reads as `null`. |
+| `POST /pulls/:id/brief` | No body. Generates now with one LLM call (no retry, 60 s timeout), replaces the stored brief and returns `{ brief, stale: false }`. Concurrent calls for the same PR share one call. |
+
+A brief holds `summary` (at most 800 characters), `risks` (at most 5: `kind`,
+`title`, `explanation`, `severity` `high`/`medium`/`low`, `file_refs`),
+`review_focus` (at most 7: `file`, `line`, `reason`) and the metadata
+`head_sha`, `generated_at`, `provider`, `model`, `missing` and `trimmed`.
+
+**Grounding.** Before storing, `validateBrief` drops any risk none of whose
+`file_refs` names a changed file or a file of the blast radius, and any focus
+item whose file is not in the PR or whose line is outside that file's new-side
+hunk ranges. An unknown risk `kind` becomes `other`.
+
+**Inputs.** The prompt holds the PR title and description, changed files with
+their roles (Smart Diff `classifyFile`) and new-side line ranges (never hunk
+bodies), the stored intent, the blast radius, the findings of each agent's
+latest review, and up to 3 project documents attached to enabled agents. All of
+it is fenced untrusted data and capped to an 8,000-token budget; what the
+budget cuts is listed in `trimmed`. An input that was not available is listed in
+`missing` (for example `intent:not_computed`, `blast:no_data`,
+`specs:none_attached`); neither blocks generation. The allowed values are
+`MISSING` and `TRIMMED` in `src/modules/brief/constants.ts`.
+
+**Model.** The call uses the `risk_brief` feature model, set under Settings →
+Models.
+
+| Status | Code | When |
+|--------|------|------|
+| 404 | `not_found` | Unknown pull request, or one outside the workspace |
+| 409 | `not_configured` | `POST`: no API key for the `risk_brief` provider |
+| 422 | `validation_error` | `:id` is not a valid id |
+| 422 | `no_changed_files` | `POST`: the PR has no stored changed files (open `GET /pulls/:id` first) |
+| 502 | `brief_failed` | `POST`: the model call failed or returned an invalid answer; nothing is stored |
+
+The routes have no per-route rate limit; only the global one applies.
+`pnpm db:seed` stores a brief for demo PR #483 (`seedDemoBrief`, never
+overwrites an existing one) so the Overview shows it with no model call.
 
 ## Testing
 

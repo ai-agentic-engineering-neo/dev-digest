@@ -3,4 +3,4 @@
  * be imported with no HTTP or DB (a later lesson uses it as a filter before
  * prompt assembly).
  */
-export { classifyFile } from './domain.js';
+export { classifyFile, latestReviewPerAgent } from './domain.js';

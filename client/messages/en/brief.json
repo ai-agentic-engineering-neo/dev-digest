@@ -8,12 +8,69 @@
   "noRisks": "No notable risks flagged.",
   "noHistory": "No prior PRs overlap these files.",
   "overlap": "{count} overlap",
-  "unavailable": "Brief not available yet.",
-  "unavailableHint": "Run a review or open the PR to compute it.",
   "why": {
     "title": "git-why",
     "blame": "blame",
     "noHistory": "No history available for this line.",
     "noCommits": "No commits found for this line."
+  },
+  "card": {
+    "title": "PR Brief",
+    "empty": "No brief yet",
+    "emptyBody": "Generate a Why+Risk brief for this PR.",
+    "generate": "Generate brief",
+    "generating": "Generating brief…",
+    "refresh": "Refresh",
+    "retry": "Retry",
+    "summary": "Summary",
+    "risks": "Risk areas",
+    "focus": "Review focus — read these first",
+    "noFocus": "No reading order is available — browse Files changed.",
+    "stale": "Out of date — new commits since this brief",
+    "error": "Couldn't generate the brief: {reason}",
+    "notConfigured": "The Risk Brief model has no API key.",
+    "notConfiguredLink": "Set it in Settings → Models",
+    "openAt": "Open {file} line {line}",
+    "openFile": "Open {file}",
+    "fileNotInDiff": "File not in this PR's diff",
+    "expand": "Show explanation",
+    "collapse": "Hide explanation"
+  },
+  "missing": {
+    "intentNotComputed": "Generated without intent: not computed yet",
+    "intentFailed": "Generated without intent: derivation failed",
+    "blastNoData": "Generated without blast radius: no data",
+    "blastFlagOff": "Generated without blast radius: turned off",
+    "blastIndexFailed": "Generated without blast radius: repository not indexed",
+    "blastRepoTooLarge": "Generated without blast radius: repository too large",
+    "blastIndexPartial": "Blast radius partial: the repository index is incomplete",
+    "blastCallerLimit": "Blast radius partial: caller limit reached",
+    "specsNoneAttached": "Generated without specs: none attached",
+    "specsNoClone": "Generated without specs: no local clone",
+    "generic": "Generated without {input}: {reason}"
+  },
+  "trimmed": {
+    "specs": "Trimmed to fit: specs",
+    "findings": "Trimmed to fit: findings",
+    "blastCallers": "Trimmed to fit: blast radius callers",
+    "files": "Trimmed to fit: files",
+    "description": "Trimmed to fit: description",
+    "hunkRanges": "Trimmed to fit: changed line ranges",
+    "blastSymbols": "Trimmed to fit: changed symbols",
+    "generic": "Trimmed to fit: {input}"
+  },
+  "severity": {
+    "high": "High severity",
+    "medium": "Medium severity",
+    "low": "Low severity"
+  },
+  "kind": {
+    "security": "Security",
+    "dependency": "Dependency",
+    "performance": "Performance",
+    "data": "Data / migration",
+    "api_contract": "API contract",
+    "config": "Config / infra",
+    "other": "Other"
   }
 }

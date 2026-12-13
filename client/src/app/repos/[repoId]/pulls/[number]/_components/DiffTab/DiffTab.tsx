@@ -3,7 +3,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { SectionLabel, Button, Skeleton } from "@devdigest/ui";
-import { DiffViewer, type DiffCommentApi, type DiffFindingsApi } from "@/components/diff-viewer";
+import { DiffViewer, type DiffCommentApi, type DiffFindingsApi, type DiffFocus } from "@/components/diff-viewer";
 import { usePrComments, useCreatePrComment, usePrReviews } from "@/lib/hooks/reviews";
 import { useSmartDiff } from "@/lib/hooks/smart-diff";
 import type { FindingRecord, PrFile, SmartDiff, SmartDiffRole } from "@devdigest/shared";
@@ -19,6 +19,7 @@ import {
   filesWithFindingsCount,
   findingsInFiles,
   firstSeverityIn,
+  groupHoldsFocus,
   hasAnyReview,
   isGroupOpenByDefault,
   visibilityToggle,
@@ -33,9 +34,11 @@ interface DiffTabProps {
   canComment?: boolean;
   repoFullName?: string | null;
   headSha?: string | null;
+  /** Deep link (`?file=&line=`): that file opens and scrolls into view. */
+  focus?: DiffFocus | null;
 }
 
-export function DiffTab({ prId, filesCount, files, canComment, repoFullName, headSha }: DiffTabProps) {
+export function DiffTab({ prId, filesCount, files, canComment, repoFullName, headSha, focus }: DiffTabProps) {
   const t = useTranslations("prReview");
   const {
     data: comments,
@@ -146,6 +149,7 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
           findings={findings}
           commenting={commenting}
           findingsApi={findingsApi}
+          focus={focus}
           groupOpen={groupOpen}
           onToggleGroup={(role, open) => setGroupOpen((prev) => ({ ...prev, [role]: open }))}
         />
@@ -161,11 +165,12 @@ interface DiffBodyProps {
   findings: FindingRecord[];
   commenting: DiffCommentApi;
   findingsApi: DiffFindingsApi;
+  focus?: DiffFocus | null;
   groupOpen: Partial<Record<SmartDiffRole, boolean>>;
   onToggleGroup: (role: SmartDiffRole, open: boolean) => void;
 }
 
-function DiffBody({ mode, files, smartDiff, findings, commenting, findingsApi, groupOpen, onToggleGroup }: DiffBodyProps) {
+function DiffBody({ mode, files, smartDiff, findings, commenting, findingsApi, focus, groupOpen, onToggleGroup }: DiffBodyProps) {
   const t = useTranslations("prReview");
   if (mode === "placeholder") {
     return (
@@ -177,7 +182,7 @@ function DiffBody({ mode, files, smartDiff, findings, commenting, findingsApi, g
   }
   // "grouped" implies the roles are there; the check narrows the type.
   if (mode === "flat" || !smartDiff) {
-    return <DiffViewer files={files} commenting={commenting} findings={findingsApi} />;
+    return <DiffViewer files={files} commenting={commenting} findings={findingsApi} focus={focus} />;
   }
   return (
     <div style={s.groups} role="region" aria-label={t("smartDiff.groupedByRole")}>
@@ -190,9 +195,9 @@ function DiffBody({ mode, files, smartDiff, findings, commenting, findingsApi, g
             files={g.files}
             findingFiles={findingFiles}
             topSeverity={firstSeverityIn(g.files, findings)}
-            open={groupOpen[g.role] ?? isGroupOpenByDefault(g.role, findingFiles > 0)}
+            open={groupOpen[g.role] ?? (groupHoldsFocus(g.files, focus) || isGroupOpenByDefault(g.role, findingFiles > 0))}
             onToggle={(open) => onToggleGroup(g.role, open)}
-            viewer={{ commenting, findings: findingsApi }}
+            viewer={{ commenting, findings: findingsApi, focus }}
           />
         );
       })}

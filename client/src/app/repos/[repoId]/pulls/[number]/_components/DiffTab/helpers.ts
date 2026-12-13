@@ -1,4 +1,5 @@
 import type { FindingRecord, PrFile, ReviewRecord, Severity, SmartDiff, SmartDiffRole } from "@devdigest/shared";
+import type { DiffFocus } from "@/components/diff-viewer";
 import type { DiffOrder } from "../DiffOrderToggle";
 import { DEFAULT_OPEN_ROLES, FALLBACK_ROLE } from "./constants";
 
@@ -90,4 +91,9 @@ export function diffBodyMode(
   if (state.loading && order === "smart") return "placeholder";
   if (order === "original" || state.error || !state.hasRoles) return "flat";
   return "grouped";
+}
+
+/** Whether the deep-linked file is one of the group's files. */
+export function groupHoldsFocus(groupFiles: PrFile[], focus: DiffFocus | null | undefined): boolean {
+  return !!focus && groupFiles.some((f) => f.path === focus.path);
 }

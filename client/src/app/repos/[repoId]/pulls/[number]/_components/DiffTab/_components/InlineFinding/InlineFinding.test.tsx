@@ -6,7 +6,7 @@ import prReview from "../../../../../../../../../../messages/en/prReview.json";
 
 const mutate = vi.fn();
 // The eval-case action has its own tests; keep this suite free of its data hooks.
-vi.mock("../../../FindingCard/_components/EvalCaseAction", () => ({ EvalCaseAction: () => null }));
+vi.mock("@/components/finding-card/_components/EvalCaseAction", () => ({ EvalCaseAction: () => null }));
 vi.mock("@/lib/hooks/reviews", () => ({
   useFindingAction: () => ({ mutate, isPending: false }),
 }));

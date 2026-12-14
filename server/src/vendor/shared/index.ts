@@ -27,3 +27,4 @@ export * from './contracts/eval.js';
 export * from './contracts/observability.js';
 export * from './contracts/productionize.js';
 export * from './adapters.js';
+export * from './grouping.js';

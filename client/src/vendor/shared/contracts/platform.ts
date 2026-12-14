@@ -332,10 +332,33 @@ export const PullLookup = z.object({
 export type PullLookup = z.infer<typeof PullLookup>;
 
 // ---- Run request (review trigger; owned by A2, contract lives here) ----
-export const RunRequest = z.object({
-  agentId: z.string().optional(),
-  all: z.boolean().optional(),
-});
+/** Max distinct agents in one multi-agent run. */
+export const MAX_AGENTS_PER_RUN = 10;
+
+export const RunRequest = z
+  .object({
+    agentId: z.string().optional(),
+    all: z.boolean().optional(),
+    /** Multi-agent run: distinct agent ids (repeats allowed, treated as one). */
+    agentIds: z.array(z.string().uuid()).min(1).optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.agentIds === undefined) return;
+    if (val.agentId !== undefined || val.all !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['agentIds'],
+        message: 'agentIds cannot be combined with agentId or all',
+      });
+    }
+    if (new Set(val.agentIds).size > MAX_AGENTS_PER_RUN) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['agentIds'],
+        message: `agentIds may contain at most ${MAX_AGENTS_PER_RUN} distinct ids`,
+      });
+    }
+  });
 export type RunRequest = z.infer<typeof RunRequest>;
 
 // ---- Structured API error envelope (returned by the API; UX taxonomy is FE) ----

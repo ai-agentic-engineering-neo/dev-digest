@@ -1,0 +1,1 @@
+export { AlsoFoundByChip } from "./AlsoFoundByChip";

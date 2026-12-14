@@ -4,7 +4,7 @@
 import React from "react";
 import type { FindingRecord } from "@devdigest/shared";
 import { useFindingAction } from "@/lib/hooks/reviews";
-import { FindingCard } from "@/app/repos/[repoId]/pulls/[number]/_components/FindingCard";
+import { FindingCard } from "@/components/finding-card";
 
 export function InlineFinding({
   finding,

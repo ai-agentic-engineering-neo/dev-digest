@@ -45,7 +45,9 @@ export function usePrRuns(prId: string | null | undefined) {
     queryFn: () => api.get<RunSummary[]>(`/pulls/${prId}/runs`),
     enabled: !!prId,
     refetchInterval: (query) =>
-      (query.state.data ?? []).some((r) => r.status === "running") ? 4000 : false,
+      (query.state.data ?? []).some((r) => r.status === "running" || r.status === "queued")
+        ? 4000
+        : false,
   });
 }
 
@@ -187,6 +189,8 @@ export function useFindingAction() {
         reply ? { reply } : undefined,
       ),
     onSuccess: (_d, { prId }) => {
+      // The finding may be shown on a multi-agent results page, which has no PR query.
+      qc.invalidateQueries({ queryKey: ["multi-agent-run"] });
       if (!prId) return;
       qc.invalidateQueries({ queryKey: ["reviews", prId] });
       qc.invalidateQueries({ queryKey: smartDiffKey(prId) });

@@ -11,7 +11,11 @@
     "title": "Where agents disagree",
     "onlyConflicts": "Show only conflicts",
     "empty": "No conflicts — the agents agree on every flagged location.",
-    "didNotFlag": "did not flag"
+    "didNotFlag": "did not flag",
+    "didNotRun": "did not run",
+    "pending": "pending",
+    "location": "{file}:{line}",
+    "toggleLabel": "Show only conflicts"
   },
   "tabs": {
     "noSummary": "No summary."
@@ -23,6 +27,15 @@
     "toolCalls": "Tool calls",
     "rawOutput": "Raw output",
     "noToolCalls": "No tool calls recorded.",
+    "gate": {
+      "title": "Grounding gate",
+      "counts": "{kept} kept · {dropped} dropped",
+      "kept": "kept",
+      "dropped": "dropped",
+      "notReached": "The run ended before the grounding gate ran.",
+      "notRecorded": "not recorded",
+      "none": "The model proposed no findings."
+    },
     "findings": "Findings",
     "noFindings": "No findings for this run.",
     "suggestedFix": "Suggested fix:",
@@ -112,27 +125,71 @@
   },
   "page": {
     "title": "Multi-Agent Review",
-    "subtitle": "this PR through every enabled agent in parallel",
-    "selectPr": "Select PR",
-    "prItem": "#{number} · {title}",
-    "view": {
-      "columns": "columns",
-      "tabs": "tabs"
-    },
-    "runAll": "Run all agents",
-    "running": "Running…",
-    "meta": "{count} agents · fan-out via p-queue · {duration}s total · {cost}",
+    "crumb": "Multi-Agent Review",
+    "retry": "Retry",
+    "loadError": {
+      "title": "Couldn't load the run setup",
+      "body": "The pull requests, agents or estimates could not be loaded."
+    }
+  },
+  "configure": {
+    "subtitle": "Run one pull request through several agents in parallel",
+    "prLabel": "Pull request",
+    "prPlaceholder": "Pick a pull request first",
+    "prOption": "#{number} · {title}",
+    "agents": "Agents",
+    "selectAll": "Select all",
+    "estimateDuration": "~{seconds}s",
+    "noEstimate": "no estimate yet",
+    "summary": "{seconds}s · {cost} · parallel",
+    "summaryPartial": "{seconds}s · {cost} · parallel (partial estimate)",
+    "summaryNone": "no estimate yet · parallel",
+    "run": "Run multi-agent review ({count})",
+    "starting": "Starting…",
+    "needPr": "Pick a pull request first",
+    "needAgent": "Check at least one agent to run",
     "noAgents": {
       "title": "Enable agents to run reviews",
-      "body": "Multi-agent review runs the PR through every enabled agent in parallel. You have no agents enabled yet.",
+      "body": "Multi-agent review runs a pull request through several enabled agents in parallel. You have no agents enabled yet.",
       "cta": "Go to Agents"
+    }
+  },
+  "results": {
+    "agentsParallel": "{count, plural, one {# selected agent} other {# selected agents}} · parallel",
+    "totalDuration": "{seconds}s total",
+    "duplicatesGrouped": "{count, plural, one {# duplicate finding grouped} other {# duplicate findings grouped}}",
+    "diffOnly": "diff-only (repo not indexed)",
+    "configureRun": "Configure run",
+    "earlierRuns": "Earlier runs",
+    "earlierRun": "{when} · {status} · {count, plural, one {# agent} other {# agents}}",
+    "viewMode": "View mode",
+    "viewColumns": "Columns",
+    "viewTabs": "Tabs",
+    "columnsRegion": "Agent columns",
+    "status": {
+      "queued": "queued",
+      "running": "running",
+      "done": "done",
+      "partial": "partial",
+      "failed": "failed",
+      "cancelled": "cancelled"
     },
-    "noRun": {
-      "title": "No multi-agent run yet",
-      "bodyReady": "Run all enabled agents on this PR to see N columns + conflicts.",
-      "bodySelect": "Select a PR to begin.",
-      "cta": "Run all agents"
-    },
-    "crumb": "Multi-Agent Review"
+    "score": "Score",
+    "noScore": "—",
+    "duration": "{seconds}s",
+    "cancel": "Cancel",
+    "waiting": "Waiting for a free slot…",
+    "starting": "Starting…",
+    "alsoFoundBy": "also found by: {names}",
+    "summary": "Summary",
+    "learn": "Learn",
+    "learnDisabled": "Learn is not available yet",
+    "tabsAgents": "Agents",
+    "statusAnnouncement": "{agent}: {status}",
+    "loadError": {
+      "title": "Couldn't load this multi-agent review",
+      "body": "The results could not be loaded.",
+      "retry": "Retry"
+    }
   }
 }

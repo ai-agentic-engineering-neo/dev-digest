@@ -1,8 +1,12 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
 import type { AgentRunRow } from '../../../db/rows.js';
 import type { RunSummary, RunTrace } from '@devdigest/shared';
+import { REAPED_RUN_ERROR } from '../constants.js';
+
+/** Statuses of a run that has not ended yet. */
+const IN_FLIGHT = ['queued', 'running'] as const;
 
 function toRunSummary(run: AgentRunRow, agentName: string | null): RunSummary {
   return {
@@ -22,12 +26,14 @@ function toRunSummary(run: AgentRunRow, agentName: string | null): RunSummary {
     ran_at: run.ranAt ? run.ranAt.toISOString() : null,
     score: run.score,
     blockers: run.blockers,
+    started_at: run.startedAt ? run.startedAt.toISOString() : null,
+    finished_at: run.finishedAt ? run.finishedAt.toISOString() : null,
   };
 }
 
 // ---- in-flight / history --------------------------------------------------
 
-/** In-flight runs for a PR (status='running') — the server-side source of
+/** In-flight runs for a PR (status='queued' or 'running') — the server-side source of
  *  truth for "which agents are running now". Joined with the agent name. */
 export async function activeRunsForPull(
   db: Db,
@@ -47,7 +53,7 @@ export async function activeRunsForPull(
       and(
         eq(t.agentRuns.workspaceId, workspaceId),
         eq(t.agentRuns.prId, prId),
-        eq(t.agentRuns.status, 'running'),
+        inArray(t.agentRuns.status, [...IN_FLIGHT]),
       ),
     );
   return rows.map((r) => ({
@@ -110,30 +116,30 @@ export async function deleteAgentRun(
   return rows.length > 0;
 }
 
-/** Mark a still-running run as cancelled (no-op if it already finished). */
+/** Mark a still-queued or running run as cancelled (no-op if it already ended). */
 export async function cancelRunIfRunning(db: Db, runId: string): Promise<boolean> {
   const rows = await db
     .update(t.agentRuns)
-    .set({ status: 'cancelled' })
-    .where(and(eq(t.agentRuns.id, runId), eq(t.agentRuns.status, 'running')))
+    .set({ status: 'cancelled', finishedAt: sql`now()` })
+    .where(and(eq(t.agentRuns.id, runId), inArray(t.agentRuns.status, [...IN_FLIGHT])))
     .returning({ id: t.agentRuns.id });
   return rows.length > 0;
 }
 
-/** On boot: any run still 'running' is orphaned (its process died / restarted),
- *  so mark it failed. Prevents permanently stuck "running" runs in the UI. */
+/** On boot: any run still 'queued' or 'running' is orphaned (its process died /
+ *  restarted), so mark it failed. Prevents permanently stuck runs in the UI. */
 export async function reapStaleRunningRuns(db: Db): Promise<number> {
   const rows = await db
     .update(t.agentRuns)
-    .set({ status: 'failed' })
-    .where(eq(t.agentRuns.status, 'running'))
+    .set({ status: 'failed', error: REAPED_RUN_ERROR, finishedAt: sql`now()` })
+    .where(inArray(t.agentRuns.status, [...IN_FLIGHT]))
     .returning({ id: t.agentRuns.id });
   return rows.length;
 }
 
 // ---- observability: agent_runs + run_traces -------------------------------
 
-/** Create an agent_runs row in `running` state; returns its id (= the runId). */
+/** Create an agent_runs row in `queued` state; returns its id (= the runId). */
 export async function createAgentRun(
   db: Db,
   values: {
@@ -152,13 +158,27 @@ export async function createAgentRun(
       prId: values.prId,
       provider: values.provider,
       model: values.model,
-      status: 'running',
+      status: 'queued',
       source: 'local',
     })
     .returning({ id: t.agentRuns.id });
   return row!.id;
 }
 
+/** queued → running (sets started_at). False when the run is no longer queued (e.g. cancelled). */
+export async function markRunStarted(db: Db, runId: string): Promise<boolean> {
+  const rows = await db
+    .update(t.agentRuns)
+    .set({ status: 'running', startedAt: sql`now()` })
+    .where(and(eq(t.agentRuns.id, runId), eq(t.agentRuns.status, 'queued')))
+    .returning({ id: t.agentRuns.id });
+  return rows.length > 0;
+}
+
+/**
+ * Move a run to an end state. Only a queued/running row is updated, so an
+ * already ended row (e.g. `cancelled`) is never overwritten; false = not updated.
+ */
 export async function completeAgentRun(
   db: Db,
   runId: string,
@@ -178,10 +198,11 @@ export async function completeAgentRun(
     /** Failure reason (status='failed') / cancellation note. Null clears it. */
     error?: string | null;
   },
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const rows = await db
     .update(t.agentRuns)
     .set({
+      finishedAt: sql`now()`,
       status: values.status,
       durationMs: values.durationMs,
       tokensIn: values.tokensIn,
@@ -193,7 +214,9 @@ export async function completeAgentRun(
       blockers: values.blockers ?? null,
       error: values.error ?? null,
     })
-    .where(eq(t.agentRuns.id, runId));
+    .where(and(eq(t.agentRuns.id, runId), inArray(t.agentRuns.status, [...IN_FLIGHT])))
+    .returning({ id: t.agentRuns.id });
+  return rows.length > 0;
 }
 
 /** Persist the WHOLE run log as ONE document. PK = runId → agent_runs. */

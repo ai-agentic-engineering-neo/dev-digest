@@ -15,3 +15,5 @@ export type FindingRow = typeof t.findings.$inferSelect;
 export type PullRow = typeof t.pullRequests.$inferSelect;
 export type ReviewRow = typeof t.reviews.$inferSelect;
 export type AgentRunRow = typeof t.agentRuns.$inferSelect;
+export type MultiAgentRunRow = typeof t.multiAgentRuns.$inferSelect;
+export type MultiAgentRunAgentRow = typeof t.multiAgentRunAgents.$inferSelect;

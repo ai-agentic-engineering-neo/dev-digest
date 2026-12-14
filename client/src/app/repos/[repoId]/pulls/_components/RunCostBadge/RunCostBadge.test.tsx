@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../../../../../../../messages/en/prReview.json";
-import { formatCost } from "../../helpers";
+import { formatCost } from "@/lib/format";
 import { RunCostBadge, type RunCostBadgeVariant } from "./RunCostBadge";
 
 afterEach(cleanup);

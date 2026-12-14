@@ -3,7 +3,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import type { IntentSource, PrIntentRecord } from "@devdigest/shared";
-import { formatCost } from "@/app/repos/[repoId]/pulls/helpers";
+import { formatCost } from "@/lib/format";
 import { KNOWN_REASONS } from "../../constants";
 import { formatComputedAt, splitSources } from "../../helpers";
 import { s } from "../../styles";

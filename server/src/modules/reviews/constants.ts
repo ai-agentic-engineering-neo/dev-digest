@@ -10,3 +10,9 @@
  * model's context.
  */
 export const REVIEW_STRATEGY = 'single-pass' as const;
+
+/** Most agent runs of one request executing at the same time; the rest wait `queued`. */
+export const MAX_PARALLEL_AGENTS = 4;
+
+/** Error text of a run that was queued/running when the server restarted. */
+export const REAPED_RUN_ERROR = 'Server restarted while the run was in flight';

@@ -28,6 +28,11 @@ import {
   Settings,
   Repo,
   PrDetail,
+  RunRequest,
+  RunSummary,
+  ReviewRunResponse,
+  MultiAgentRun,
+  MAX_AGENTS_PER_RUN,
 } from '@devdigest/shared';
 
 /**
@@ -448,5 +453,102 @@ describe('Skill eval contracts', () => {
       last_result: null,
     });
     expect(r.success).toBe(true);
+  });
+});
+
+describe('Multi-agent review contracts', () => {
+  const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const baseTrace = {
+    config: { agent: 'A', model: 'm' },
+    stats: { duration_ms: 1, tokens_in: 1, tokens_out: 1, findings: 0, grounding: '0/0 passed' },
+    prompt_assembly: { system: 's', user: 'u' },
+    tool_calls: [],
+    raw_output: '{}',
+    memory_pulled: [],
+    specs_read: [],
+    log: [],
+  };
+
+  it('RunRequest keeps the legacy shapes and an empty body', () => {
+    // Legacy bodies still parse unchanged.
+    expect(RunRequest.safeParse({}).success).toBe(true);
+    expect(RunRequest.safeParse({ agentId: 'a' }).success).toBe(true);
+    expect(RunRequest.safeParse({ all: true }).success).toBe(true);
+  });
+
+  it('RunRequest accepts agentIds up to the distinct limit and rejects empty or oversized', () => {
+    // An empty array is rejected (422).
+    expect(RunRequest.safeParse({ agentIds: [] }).success).toBe(false);
+    // The maximum number of distinct ids is accepted.
+    const ten = Array.from({ length: MAX_AGENTS_PER_RUN }, (_, i) => uuid(i));
+    expect(RunRequest.safeParse({ agentIds: ten }).success).toBe(true);
+    // One more distinct id is rejected.
+    expect(RunRequest.safeParse({ agentIds: [...ten, uuid(99)] }).success).toBe(false);
+    // Non-uuid ids are rejected.
+    expect(RunRequest.safeParse({ agentIds: ['nope'] }).success).toBe(false);
+  });
+
+  it('RunRequest rejects agentIds mixed with agentId or all', () => {
+    // Mixing the multi-agent form with a legacy field is rejected.
+    expect(RunRequest.safeParse({ agentIds: [uuid(1)], agentId: 'a' }).success).toBe(false);
+    expect(RunRequest.safeParse({ agentIds: [uuid(1)], all: true }).success).toBe(false);
+  });
+
+  it('RunRequest accepts duplicate ids (counted once toward the limit)', () => {
+    // 12 entries with only 2 distinct ids pass.
+    const dup = Array.from({ length: 12 }, (_, i) => uuid(i % 2));
+    expect(RunRequest.safeParse({ agentIds: dup }).success).toBe(true);
+  });
+
+  it('RunTrace without grounding_gate (old trace) parses; with it parses too', () => {
+    // A trace stored before the feature has no gate decisions.
+    expect(RunTrace.parse(baseTrace).grounding_gate).toBeUndefined();
+    // A trace with decisions keeps them.
+    const t = RunTrace.parse({
+      ...baseTrace,
+      grounding_gate: {
+        reached: true,
+        decisions: [
+          { title: 'x', file: 'a.ts', start_line: 1, end_line: 2, status: 'kept', reason: null },
+          { title: 'y', file: 'a.ts', start_line: 3, end_line: 3, status: 'dropped', reason: 'outside diff' },
+        ],
+      },
+    });
+    expect(t.grounding_gate?.decisions).toHaveLength(2);
+    // An unknown decision status is rejected.
+    expect(
+      RunTrace.safeParse({
+        ...baseTrace,
+        grounding_gate: {
+          reached: true,
+          decisions: [{ title: 'x', file: 'a', start_line: 1, end_line: 1, status: 'maybe', reason: null }],
+        },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('RunSummary parses without started_at/finished_at; ReviewRunResponse needs multi_agent_run_id', () => {
+    const summary = {
+      run_id: 'r', agent_id: null, agent_name: null, provider: null, model: null, status: 'queued',
+      error: null, duration_ms: null, tokens_in: null, tokens_out: null, cost_usd: null,
+      findings_count: null, grounding: null, ran_at: null, score: null, blockers: null,
+    };
+    // Old rows without the new timestamps parse.
+    expect(RunSummary.safeParse(summary).success).toBe(true);
+    expect(RunSummary.safeParse({ ...summary, started_at: 't', finished_at: null }).success).toBe(true);
+    // The response carries the id (or null for legacy requests).
+    expect(ReviewRunResponse.safeParse({ pr_id: 'p', runs: [], reviews: [], multi_agent_run_id: null }).success).toBe(true);
+    expect(ReviewRunResponse.safeParse({ pr_id: 'p', runs: [], reviews: [] }).success).toBe(false);
+  });
+
+  it('MultiAgentRun parses a minimal run', () => {
+    // A run with no columns still satisfies the contract.
+    expect(
+      MultiAgentRun.safeParse({
+        id: 'm', pr_id: 'p', pr_number: null, pr_title: null, ran_at: 't', status: 'running',
+        agent_count: 0, diff_only: false, total_duration_ms: 0, total_cost_usd: null,
+        duplicates_grouped: 0, columns: [], groups: [], conflicts: [],
+      }).success,
+    ).toBe(true);
   });
 });

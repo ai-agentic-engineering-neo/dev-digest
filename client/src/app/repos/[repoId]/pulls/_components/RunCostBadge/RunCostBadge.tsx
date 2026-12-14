@@ -8,7 +8,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
-import { formatCost, formatTokens } from "../../helpers";
+import { formatCost, formatTokens } from "@/lib/format";
 
 export type RunCostBadgeVariant = "cost" | "timeline" | "inout";
 

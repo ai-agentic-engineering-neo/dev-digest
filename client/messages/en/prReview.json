@@ -103,9 +103,29 @@
     "running": "Running…",
     "runReview": "Run Review",
     "mergedWarning": "Already merged — review is informational",
-    "mergedTooltip": "This PR is already merged; running a review won’t affect the merged code."
+    "mergedTooltip": "This PR is already merged; running a review won’t affect the merged code.",
+    "picker": {
+      "title": "PICK AGENTS TO RUN",
+      "selectAll": "Select all",
+      "clear": "Clear",
+      "run": "Run multi-agent review ({count})",
+      "starting": "Starting…",
+      "needAgent": "Check at least one agent to run",
+      "estimate": "~{seconds}s",
+      "noEstimate": "no estimate",
+      "agentLabel": "Run {name}"
+    }
+  },
+  "findingsGroup": {
+    "title": "Findings",
+    "hint": "latest review of each agent · similar findings grouped",
+    "alsoFoundBy": "also found by: {names}",
+    "groupOf": "{count, plural, one {# finding} other {# findings}} from different agents",
+    "expand": "Show every finding of this group",
+    "collapse": "Hide the findings of this group"
   },
   "runStatus": {
+    "queued": "queued",
     "elapsed": "Running · {count} agent(s)",
     "approved": "approved",
     "reviewed": "reviewed",

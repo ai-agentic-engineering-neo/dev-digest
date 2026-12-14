@@ -16,6 +16,11 @@ describe('toWriteError', () => {
     expect(toWriteError({ status, message: 'Resource not accessible' }).kind).toBe('no_access');
   });
 
+  it('keeps the HTTP status of the GitHub response', () => {
+    // The status is what tells a 404 (repo not visible) from a 403 (permission or SSO).
+    expect(toWriteError({ status: 404, message: 'Not Found' }).status).toBe(404);
+  });
+
   it('maps 5xx and timeouts to transient', () => {
     // Retryable failures are classified as transient.
     expect(toWriteError({ status: 502, message: 'bad gateway' }).kind).toBe('transient');

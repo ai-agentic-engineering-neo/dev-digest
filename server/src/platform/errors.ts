@@ -50,6 +50,8 @@ export class GitHubWriteError extends ExternalServiceError {
   constructor(
     public readonly kind: 'no_access' | 'workflow_scope' | 'transient' | 'permanent',
     message: string,
+    /** HTTP status of the GitHub response, when there was one. */
+    public readonly status?: number,
   ) {
     super(message);
     this.name = 'GitHubWriteError';

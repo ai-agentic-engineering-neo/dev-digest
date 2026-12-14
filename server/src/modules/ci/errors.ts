@@ -39,6 +39,10 @@ export const githubTokenMissing = () =>
 
 const MAX_MESSAGE = 200;
 
+/** GitHub's own status and message, so a 404 or an SSO 403 is not reported as a missing permission. */
+const githubSaid = (err: GitHubWriteError) =>
+  ` GitHub said: ${err.status ?? 'no status'} ${err.message.slice(0, MAX_MESSAGE)}`;
+
 /** Any failure of a GitHub call → a CI app error whose message never carries a token. */
 export function toCiGithubError(err: unknown, repo: string): AppError {
   if (err instanceof CiError) return err;
@@ -47,14 +51,14 @@ export function toCiGithubError(err: unknown, repo: string): AppError {
     if (err.kind === 'workflow_scope') {
       return new CiError(
         'github_workflow_scope',
-        "The GitHub token cannot write workflow files. Classic token: add the 'workflow' scope. Fine-grained token: 'Workflows: write'.",
+        `The GitHub token cannot write workflow files. Classic token: add the 'workflow' scope. Fine-grained token: 'Workflows: write'.${githubSaid(err)}`,
         403,
       );
     }
     if (err.kind === 'no_access') {
       return new CiError(
         'github_no_write_access',
-        `The GitHub token has no write access to ${repo}. It needs 'Contents: write' and 'Pull requests: write'.`,
+        `The GitHub token has no write access to ${repo}. It needs 'Contents: write' and 'Pull requests: write'.${githubSaid(err)}`,
         403,
       );
     }

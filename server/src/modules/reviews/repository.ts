@@ -19,6 +19,8 @@ export type { FindingRow, PullRow, ReviewRow };
 import * as reviewRepo from './repository/review.repo.js';
 import * as runRepo from './repository/run.repo.js';
 import * as pullRepo from './repository/pull.repo.js';
+import * as multiRepo from './repository/multi-agent.repo.js';
+import type { AgentRunRow, MultiAgentRunAgentRow, MultiAgentRunRow } from '../../db/rows.js';
 
 export class ReviewRepository {
   constructor(private db: Db) {}
@@ -103,12 +105,12 @@ export class ReviewRepository {
     return runRepo.runInWorkspace(this.db, workspaceId, runId);
   }
 
-  /** Mark a still-running run as cancelled (no-op if it already finished). */
+  /** Mark a still-queued or running run as cancelled (no-op if it already ended). */
   cancelRunIfRunning(runId: string): Promise<boolean> {
     return runRepo.cancelRunIfRunning(this.db, runId);
   }
 
-  /** On boot: any run still 'running' is orphaned (its process died / restarted),
+  /** On boot: any run still 'queued'/'running' is orphaned (its process died / restarted),
    *  so mark it failed. Prevents permanently stuck "running" runs in the UI. */
   reapStaleRunningRuns(): Promise<number> {
     return runRepo.reapStaleRunningRuns(this.db);
@@ -143,7 +145,12 @@ export class ReviewRepository {
 
   // ---- observability: agent_runs + run_traces ----------------------------
 
-  /** Create an agent_runs row in `running` state; returns its id (= the runId). */
+  /** Run `fn` with a repository bound to one DB transaction (rolled back on throw). */
+  withTransaction<T>(fn: (repo: ReviewRepository) => Promise<T>): Promise<T> {
+    return this.db.transaction((tx) => fn(new ReviewRepository(tx as unknown as Db)));
+  }
+
+  /** Create an agent_runs row in `queued` state; returns its id (= the runId). */
   createAgentRun(values: {
     workspaceId: string;
     agentId: string | null;
@@ -154,6 +161,12 @@ export class ReviewRepository {
     return runRepo.createAgentRun(this.db, values);
   }
 
+  /** queued → running; false when the run is no longer queued (cancelled meanwhile). */
+  markRunStarted(runId: string): Promise<boolean> {
+    return runRepo.markRunStarted(this.db, runId);
+  }
+
+  /** Move a queued/running run to an end state; false when it had already ended. */
   completeAgentRun(
     runId: string,
     values: {
@@ -172,7 +185,7 @@ export class ReviewRepository {
       /** Failure reason (status='failed') / cancellation note. Null clears it. */
       error?: string | null;
     },
-  ): Promise<void> {
+  ): Promise<boolean> {
     return runRepo.completeAgentRun(this.db, runId, values);
   }
 
@@ -188,5 +201,49 @@ export class ReviewRepository {
 
   getRunTrace(runId: string): Promise<RunTrace | undefined> {
     return runRepo.getRunTrace(this.db, runId);
+  }
+
+  // ---- multi-agent runs ----------------------------------------------------
+
+  insertMultiAgentRun(values: {
+    workspaceId: string;
+    prId: string;
+    diffOnly: boolean;
+  }): Promise<MultiAgentRunRow> {
+    return multiRepo.insertMultiAgentRun(this.db, values);
+  }
+
+  insertMultiAgentLinks(
+    links: {
+      multiAgentRunId: string;
+      agentRunId: string;
+      position: number;
+      agentId: string | null;
+      agentName: string;
+    }[],
+  ): Promise<void> {
+    return multiRepo.insertLinks(this.db, links);
+  }
+
+  getMultiAgentRun(workspaceId: string, id: string) {
+    return multiRepo.getMultiAgentRun(this.db, workspaceId, id);
+  }
+
+  listMultiAgentRunsForPull(workspaceId: string, prId: string) {
+    return multiRepo.listMultiAgentRunsForPull(this.db, workspaceId, prId);
+  }
+
+  columnsForGroup(
+    multiAgentRunId: string,
+  ): Promise<{ link: MultiAgentRunAgentRow; run: AgentRunRow | null }[]> {
+    return multiRepo.columnsForGroup(this.db, multiAgentRunId);
+  }
+
+  reviewsForRuns(runIds: string[]): Promise<{ review: ReviewRow; findings: FindingRow[] }[]> {
+    return multiRepo.reviewsForRuns(this.db, runIds);
+  }
+
+  recentDoneRuns(workspaceId: string, agentIds: string[], limit: number) {
+    return multiRepo.recentDoneRuns(this.db, workspaceId, agentIds, limit);
   }
 }

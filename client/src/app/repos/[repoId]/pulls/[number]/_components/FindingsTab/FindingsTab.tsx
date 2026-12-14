@@ -5,6 +5,7 @@ import { Icon, Badge, Button, SectionLabel, EmptyState } from "@devdigest/ui";
 import { RunStatus } from "../RunStatus";
 import { RunHistory } from "../RunHistory/RunHistory";
 import { ReviewRunAccordion } from "../ReviewRunAccordion";
+import { GroupedFindings } from "./_components/GroupedFindings";
 import { s } from "./styles";
 import type { FindingRecord, ReviewRecord, RunSummary, PrCommit } from "@devdigest/shared";
 import type { UseMutationResult } from "@tanstack/react-query";
@@ -144,6 +145,10 @@ export function FindingsTab({
             onDelete={handleDelete}
           />
         </div>
+      )}
+
+      {prId && (
+        <GroupedFindings prId={prId} reviews={runs} repoFullName={repoFullName} headSha={headSha} />
       )}
 
       <SectionLabel

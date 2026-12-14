@@ -30,6 +30,7 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-11-26 — `ConfigTab` resets its form by remounting on `key={skill.version}`, not by a prop-sync effect (which wiped drafts when the card toggle refetched the list); name/description/type edits made elsewhere don't bump the version, so an open form won't follow them (`SkillPanel/_components/ConfigTab`).
 - 2026-11-27 — Severity sort weight lives only in `src/lib/severity.ts` and "a run finished" detection only in `src/lib/hooks/run-settled.ts` — reuse them instead of adding copies (`SEVERITY_RANK`, `useOnRunSettled`).
 - 2026-12-09 — A test nested at `_components/X/_components/Y/` needs one more `"../"` per nesting level to reach `messages/en/eval.json` (11 for `PromoteConfirm.test.tsx`) — count the levels instead of copying a sibling's path (`CompareModal/_components/PromoteConfirm`).
+- 2026-12-14 — `groupFindings` in `vendor/shared/grouping.ts` is the first runtime (non-type) export of `@devdigest/shared` used by the client; `next build` compiled it for the PR page, but it was never opened in a browser, so check `?tab=findings` in `next dev` after touching the shared index (`FindingsTab/_components/GroupedFindings`).
 
 ## Tool & Library Notes
 <!-- Dependency / CLI quirks, versions. -->

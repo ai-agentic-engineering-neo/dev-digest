@@ -128,4 +128,20 @@ describe("RunHistory — severity icons + hover", () => {
     renderRuns([run({ findings_count: 1 })]);
     expect(screen.getByText(/1 finding/)).toBeInTheDocument();
   });
+
+  it("a queued run reads 'queued' and cannot be deleted, like a running one", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+        <RunHistory
+          runs={[run({ run_id: "q", status: "queued" }), run({ run_id: "d", status: "done" })]}
+          onOpenTrace={() => {}}
+          onDelete={() => {}}
+        />
+      </NextIntlClientProvider>,
+    );
+    // The queued run has its own label.
+    expect(screen.getByText("queued")).toBeInTheDocument();
+    // Only the finished run offers the delete action.
+    expect(screen.getAllByRole("button", { name: "Delete run" })).toHaveLength(1);
+  });
 });

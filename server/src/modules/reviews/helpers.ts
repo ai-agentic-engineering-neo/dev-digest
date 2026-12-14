@@ -2,7 +2,7 @@
  * Pure helpers for the review service (side-effect free; operate purely on
  * their arguments — no DB / network / `this`).
  */
-import type { Finding } from '@devdigest/shared';
+import type { Finding, GroundingDecision } from '@devdigest/shared';
 import type { FindingRow, PullRow, ReviewRow } from '../../db/rows.js';
 
 // reduceReviews + sliceDiff live in @devdigest/reviewer-core (pure engine logic
@@ -121,4 +121,31 @@ export function pickRunnable<A extends { id: string }>(
     agent,
     runningRunId: running.find((r) => r.agent_id === agent.id)?.run_id ?? null,
   }));
+}
+
+/** Repeated ids count once; first occurrence order is kept (REQ-31). */
+export function dedupeIds(ids: string[]): string[] {
+  return [...new Set(ids)];
+}
+
+/**
+ * The grounding gate's verdict on every finding the model proposed: kept ones
+ * first, then dropped ones with the gate's reason.
+ */
+export function buildGateDecisions(
+  kept: Finding[],
+  dropped: { finding: Finding; reason: string }[],
+): GroundingDecision[] {
+  const decision = (f: Finding, status: 'kept' | 'dropped', reason: string | null): GroundingDecision => ({
+    title: f.title,
+    file: f.file,
+    start_line: f.start_line,
+    end_line: f.end_line,
+    status,
+    reason,
+  });
+  return [
+    ...kept.map((f) => decision(f, 'kept', null)),
+    ...dropped.map((d) => decision(d.finding, 'dropped', d.reason)),
+  ];
 }

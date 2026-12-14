@@ -30,5 +30,8 @@ test-results/
 # /sdd-run state and reports
 .claude/sdd-runs/
 
+# git worktrees created by Claude Code sessions
+.claude/worktrees/
+
 # skill-creator eval workspaces (runs, grading, viewer data)
 .claude/skills/*-workspace/

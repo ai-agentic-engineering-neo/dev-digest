@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pickRunnable, taskLine } from '../src/modules/reviews/helpers.js';
+import { pickRunnable, taskLine, dedupeIds, buildGateDecisions } from '../src/modules/reviews/helpers.js';
 
 /**
  * Unit coverage for the review task-line. The key invariant: our trusted
@@ -47,5 +47,26 @@ describe('pickRunnable', () => {
       { run_id: 'r-null', agent_id: null },
     ]);
     expect(picked.every((p) => p.runningRunId === null)).toBe(true);
+  });
+});
+
+describe('dedupeIds', () => {
+  it('keeps the first occurrence of each id, in order', () => {
+    // Expect: repeats collapse and order follows first appearance.
+    expect(dedupeIds(['b', 'a', 'b', 'c', 'a'])).toEqual(['b', 'a', 'c']);
+  });
+});
+
+describe('buildGateDecisions', () => {
+  const f = (title: string) =>
+    ({ title, file: 'a.ts', start_line: 1, end_line: 2 }) as never;
+
+  it('lists kept findings first, then dropped ones with the gate reason', () => {
+    const out = buildGateDecisions([f('k')], [{ finding: f('d'), reason: 'off diff' }]);
+    // Expect: counts equal kept/dropped and only dropped carry a reason.
+    expect(out).toEqual([
+      { title: 'k', file: 'a.ts', start_line: 1, end_line: 2, status: 'kept', reason: null },
+      { title: 'd', file: 'a.ts', start_line: 1, end_line: 2, status: 'dropped', reason: 'off diff' },
+    ]);
   });
 });

@@ -13,4 +13,8 @@ describe("activeKeyFor", () => {
     expect(activeKeyFor("/repos/x/context")).toBe("context");
     expect(activeKeyFor("/repos/x/pulls")).toBe("pulls");
   });
+  it("highlights Multi-Agent Review on every one of its pages", () => {
+    expect(activeKeyFor("/multi-agent")).toBe("multi-agent");
+    expect(activeKeyFor("/multi-agent/runs/abc")).toBe("multi-agent");
+  });
 });

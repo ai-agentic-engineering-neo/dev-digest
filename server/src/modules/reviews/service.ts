@@ -13,7 +13,7 @@ import { ReviewRepository } from './repository.js';
 import { type ReviewDto, type ReviewDtoFinding } from './helpers.js';
 import { ReviewRunExecutor, type Logger } from './run-executor.js';
 import { actOnFinding as actOnFindingImpl } from './findings.js';
-import { pickRunnable, reviewToDto } from './helpers.js';
+import { pickRunnable, reviewToDto, dedupeIds } from './helpers.js';
 import { buildSmartDiff, currentOpenFindings } from './smart-diff/index.js';
 
 // Re-export DTO types + converters for backward-compatible imports from
@@ -54,22 +54,48 @@ export class ReviewService {
    */
   async resolveTargets(
     workspaceId: string,
-    opts: { agentId?: string; all?: boolean },
+    opts: { agentId?: string; all?: boolean; agentIds?: string[] },
   ): Promise<AgentRow[]> {
+    if (opts.agentIds) {
+      // Every check happens before any write; repeated ids count once.
+      const agents: AgentRow[] = [];
+      for (const id of dedupeIds(opts.agentIds)) {
+        const agent = await this.agents.getById(workspaceId, id);
+        if (!agent) throw new NotFoundError('Agent not found');
+        agents.push(agent);
+      }
+      for (const agent of agents) this.assertEnabled(agent);
+      return agents;
+    }
     if (opts.all) return this.agents.listEnabled(workspaceId);
     if (opts.agentId) {
       const agent = await this.agents.getById(workspaceId, opts.agentId);
       if (!agent) throw new NotFoundError('Agent not found');
-      if (!agent.enabled) {
-        throw new AppError(
-          'agent_disabled',
-          `Agent "${agent.name}" is disabled. Enable it or pick another agent.`,
-          409,
-        );
-      }
+      this.assertEnabled(agent);
       return [agent];
     }
-    throw new AppError('invalid_run_request', 'Provide agentId or all:true', 400);
+    throw new AppError('invalid_run_request', 'Provide agentId, agentIds or all:true', 400);
+  }
+
+  private assertEnabled(agent: AgentRow): void {
+    if (!agent.enabled) {
+      throw new AppError(
+        'agent_disabled',
+        `Agent "${agent.name}" is disabled. Enable it or pick another agent.`,
+        409,
+      );
+    }
+  }
+
+  /** True when the repository was not (fully) indexed: reviews use the diff only. */
+  private async isDiffOnly(repoId: string): Promise<boolean> {
+    if (!this.container.config.repoIntelEnabled) return true;
+    try {
+      const state = await this.container.repoIntel.getIndexState(repoId);
+      return state.status === 'degraded' || state.status === 'failed';
+    } catch {
+      return true;
+    }
   }
 
   /** Delete a whole review run (one agent's pass) + its findings (cascade). */
@@ -122,8 +148,9 @@ export class ReviewService {
     workspaceId: string,
     prId: string,
     targets: AgentRow[],
+    opts: { group: boolean },
     logger?: Logger,
-  ): Promise<{ runs: ReviewRunTarget[]; reviews: ReviewDto[] }> {
+  ): Promise<{ runs: ReviewRunTarget[]; reviews: ReviewDto[]; multi_agent_run_id: string | null }> {
     const pull = await this.repo.getPull(workspaceId, prId);
     if (!pull) throw new NotFoundError('Pull request not found');
     const repo = await this.repo.getRepo(pull.repoId);
@@ -131,28 +158,47 @@ export class ReviewService {
 
     // Create the agent_run rows up front so a runId is available IMMEDIATELY —
     // the client persists these in global state and subscribes to the SSE
-    // stream. The actual (slow) review runs in the background below.
-    const runs: ReviewRunTarget[] = [];
-    const jobs: { agent: AgentRow; runId: string }[] = [];
+    // stream. The actual (slow) review runs in the background below. A group
+    // (multi-agent run + its rows + links) is written in ONE transaction.
     const running = await this.repo.activeRunsForPull(workspaceId, prId);
-    for (const { agent, runningRunId } of pickRunnable(targets, running)) {
-      const runId =
-        runningRunId ??
-        (await this.repo.createAgentRun({
-          workspaceId,
-          agentId: agent.id,
-          prId,
-          provider: agent.provider,
-          model: agent.model,
-        }));
-      runs.push({
-        run_id: runId,
-        agent_id: agent.id,
-        agent_name: agent.name,
-        reused: runningRunId !== null,
-      });
-      if (runningRunId === null) jobs.push({ agent, runId });
-    }
+    const diffOnly = opts.group ? await this.isDiffOnly(pull.repoId) : false;
+    const { runs, jobs, multiAgentRunId } = await this.repo.withTransaction(async (tx) => {
+      const runs: ReviewRunTarget[] = [];
+      const jobs: { agent: AgentRow; runId: string }[] = [];
+      for (const { agent, runningRunId } of pickRunnable(targets, running)) {
+        const runId =
+          runningRunId ??
+          (await tx.createAgentRun({
+            workspaceId,
+            agentId: agent.id,
+            prId,
+            provider: agent.provider,
+            model: agent.model,
+          }));
+        runs.push({
+          run_id: runId,
+          agent_id: agent.id,
+          agent_name: agent.name,
+          reused: runningRunId !== null,
+        });
+        if (runningRunId === null) jobs.push({ agent, runId });
+      }
+      let multiAgentRunId: string | null = null;
+      if (opts.group) {
+        const group = await tx.insertMultiAgentRun({ workspaceId, prId, diffOnly });
+        multiAgentRunId = group.id;
+        await tx.insertMultiAgentLinks(
+          runs.map((r, position) => ({
+            multiAgentRunId: group.id,
+            agentRunId: r.run_id,
+            position,
+            agentId: r.agent_id,
+            agentName: r.agent_name,
+          })),
+        );
+      }
+      return { runs, jobs, multiAgentRunId };
+    });
 
     // Fire-and-forget: the HTTP response returns now with the runIds; reviews
     // are persisted as each agent finishes and the client refetches on SSE done.
@@ -163,7 +209,7 @@ export class ReviewService {
       });
     }
 
-    return { runs, reviews: [] };
+    return { runs, reviews: [], multi_agent_run_id: multiAgentRunId };
   }
 
   private publish(runId: string, kind: RunEventKind, msg: string, data?: unknown) {

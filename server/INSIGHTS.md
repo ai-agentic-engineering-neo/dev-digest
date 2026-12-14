@@ -42,6 +42,8 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-12-09 — The `agents` table has no `updatedAt` column, so `getById` rows carry no such key and `toMatchObject({...agent, updatedAt: expect.anything()})` fails (`test/agents-versions.it.test.ts`).
 - 2026-12-10 — Skill eval runs live in `eval_runs` with `agent_id` NULL (`owner_kind='skill'`, host in `host_agent_id` + `snapshot->'host'`); agent views stay clean only because they `innerJoin(agents, eval_runs.agent_id)` — NEVER turn those into left joins (`modules/eval/repository.ts`).
 - 2026-12-14 — `MockGitHubClient.findOpenPr`/`openPullRequest` are keyed by repo + head branch (they used to be global, so one test's PR leaked into every other); an `.it` test that installs several agents must use one repo per agent, because a second agent in the same repo is a 409 `repo_has_other_agent` (`adapters/mocks.ts`, `test/ci-export.it.test.ts`).
+- 2026-12-14 — `RunBus.complete()` deletes the cancel flag, and `ReviewService.cancelRun` calls `cancel` then `complete`, so a running agent never sees `isCancelled`; the executor checks `isCancelled || isComplete`, and `completeAgentRun` only updates `queued|running` rows so a late `done` cannot overwrite `cancelled` (`platform/sse.ts`, `modules/reviews/run-executor.ts`, `repository/run.repo.ts`).
+- 2026-12-14 — `ReviewRunResponse.multi_agent_run_id` is required (null for legacy `agentId`/`all` requests); any server code or test fixture that builds the response must set it or typecheck breaks (`vendor/shared/contracts/review-api.ts`).
 
 ## Tool & Library Notes
 <!-- Dependency / CLI quirks, versions. -->

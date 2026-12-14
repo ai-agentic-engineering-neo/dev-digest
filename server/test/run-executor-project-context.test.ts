@@ -68,6 +68,7 @@ function setup(opts: { pc?: ResolvedRunContext | Error; failLlm?: boolean }) {
   } as unknown as Container;
   const traces = new Map<string, RunTrace>();
   const repo = {
+    markRunStarted: async () => true,
     completeAgentRun: async () => undefined,
     saveRunTrace: async (id: string, t: RunTrace) => void traces.set(id, t),
     insertReview: async () => ({ id: 'rev-1' }),

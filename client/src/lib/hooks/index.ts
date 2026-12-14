@@ -14,3 +14,4 @@ export * from "./context-docs";
 export * from "./onboarding";
 export * from "./eval";
 export * from "./ci";
+export * from "./multi-agent";

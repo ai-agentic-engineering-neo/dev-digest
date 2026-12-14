@@ -92,6 +92,28 @@ export const ProjectContextTrace = z.object({
 });
 export type ProjectContextTrace = z.infer<typeof ProjectContextTrace>;
 
+export const AgentRunStatus = z.enum(['queued', 'running', 'done', 'failed', 'cancelled']);
+export type AgentRunStatus = z.infer<typeof AgentRunStatus>;
+
+/** One finding the model proposed, and what the grounding gate did with it. */
+export const GroundingDecision = z.object({
+  title: z.string(),
+  file: z.string(),
+  start_line: z.number().int(),
+  end_line: z.number().int(),
+  status: z.enum(['kept', 'dropped']),
+  /** Gate's reason for a dropped finding; null when kept. */
+  reason: z.string().nullable(),
+});
+export type GroundingDecision = z.infer<typeof GroundingDecision>;
+
+/** Grounding-gate outcome of a run. `reached: false` = ended before the gate. */
+export const GroundingGate = z.object({
+  reached: z.boolean(),
+  decisions: z.array(GroundingDecision),
+});
+export type GroundingGate = z.infer<typeof GroundingGate>;
+
 /** The single-document trace stored in `run_traces.trace`. */
 export const RunTrace = z.object({
   config: z.object({
@@ -109,6 +131,8 @@ export const RunTrace = z.object({
   memory_pulled: z.array(MemoryPulled),
   specs_read: z.array(z.string()),
   project_context: ProjectContextTrace.optional(),
+  /** Absent on traces stored before the gate was recorded ("not recorded"). */
+  grounding_gate: GroundingGate.optional(),
   log: z.array(RunLogLine),
 });
 export type RunTrace = z.infer<typeof RunTrace>;
@@ -123,7 +147,7 @@ export const RunSummary = z.object({
   agent_name: z.string().nullable(),
   provider: z.string().nullable(),
   model: z.string().nullable(),
-  status: z.string().nullable(), // running | done | failed | cancelled
+  status: z.string().nullable(), // queued | running | done | failed | cancelled
   error: z.string().nullable(),
   duration_ms: z.number().int().nullable(),
   tokens_in: z.number().int().nullable(),
@@ -137,6 +161,8 @@ export const RunSummary = z.object({
   // findings that trip the agent's gate. Null on failed/cancelled runs.
   score: z.number().int().nullable(),
   blockers: z.number().int().nullable(),
+  started_at: z.string().nullish(),
+  finished_at: z.string().nullish(),
 });
 export type RunSummary = z.infer<typeof RunSummary>;
 

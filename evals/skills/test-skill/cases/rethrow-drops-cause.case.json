@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "name": "rethrow-drops-cause",
+  "pr_meta": {
+    "title": "Wrap account lookup failures in a domain error",
+    "description": "Callers should see AccountLoadError instead of raw repository errors."
+  },
+  "diff": "diff --git a/src/modules/accounts/account-loader.ts b/src/modules/accounts/account-loader.ts\n--- a/src/modules/accounts/account-loader.ts\n+++ b/src/modules/accounts/account-loader.ts\n@@ -8,2 +8,7 @@\n export async function loadAccount(repo: AccountRepo, id: string): Promise<Account> {\n+  try {\n+    return await repo.findById(id);\n+  } catch (error) {\n+    throw new AccountLoadError(`could not load account ${id}`);\n+  }\n }\n",
+  "expectations": [
+    {
+      "kind": "must_find",
+      "file": "src/modules/accounts/account-loader.ts",
+      "start_line": 12,
+      "end_line": 12
+    }
+  ],
+  "practices": [
+    "The rationale says that the original error is lost"
+  ]
+}

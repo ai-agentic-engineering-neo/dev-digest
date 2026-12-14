@@ -11,6 +11,9 @@ vi.mock("../../../../../lib/hooks/agents", () => ({
   useProviderModels: () => ({ data: [{ id: "gpt-4.1", provider: "openai" }] }),
 }));
 
+// The Evals tab has its own suite (EvalsTab.test.tsx).
+vi.mock("./_components/EvalsTab", () => ({ EvalsTab: () => <div>evals-tab-body</div> }));
+
 import { AgentEditor } from "./AgentEditor";
 
 afterEach(cleanup);
@@ -44,5 +47,14 @@ describe("A2 Agent Editor (smoke)", () => {
     expect(screen.getByText("Config")).toBeInTheDocument();
     expect(screen.getByText("Configuration")).toBeInTheDocument();
     expect(screen.getByText("Save agent")).toBeInTheDocument();
+  });
+
+  it("lists an Evals tab and renders its body when selected", () => {
+    renderWithIntl(<AgentEditor agent={AGENT} tab="evals" onTab={() => {}} />);
+    // the tab button exists next to Config/Skills/Context
+    expect(screen.getByRole("button", { name: "Evals" })).toBeInTheDocument();
+    // and its content replaces the Config form
+    expect(screen.getByText("evals-tab-body")).toBeInTheDocument();
+    expect(screen.queryByText("Save agent")).toBeNull();
   });
 });

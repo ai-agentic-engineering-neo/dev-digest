@@ -29,6 +29,7 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 
 - 2026-11-26 — `ConfigTab` resets its form by remounting on `key={skill.version}`, not by a prop-sync effect (which wiped drafts when the card toggle refetched the list); name/description/type edits made elsewhere don't bump the version, so an open form won't follow them (`SkillPanel/_components/ConfigTab`).
 - 2026-11-27 — Severity sort weight lives only in `src/lib/severity.ts` and "a run finished" detection only in `src/lib/hooks/run-settled.ts` — reuse them instead of adding copies (`SEVERITY_RANK`, `useOnRunSettled`).
+- 2026-12-09 — A test nested at `_components/X/_components/Y/` needs one more `"../"` per nesting level to reach `messages/en/eval.json` (11 for `PromoteConfirm.test.tsx`) — count the levels instead of copying a sibling's path (`CompareModal/_components/PromoteConfirm`).
 
 ## Tool & Library Notes
 <!-- Dependency / CLI quirks, versions. -->
@@ -49,6 +50,10 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-12-03 — `apiFetch` wraps network failures in `ApiError` with status 0 (code `network_error`), so a "retry only non-ApiError" rule never retries a real network failure — check `status === 0` if a retry is wanted (`lib/hooks/onboarding.ts` · `retryNetworkOnly`).
 - 2026-12-03 — A `MermaidDiagram` click test must `await act(async () => {})` after the SVG appears: the `ok` state commit attaches the delegated click listener and `waitFor` on the DOM can return before it (`components/mermaid-diagram/MermaidDiagram.test.tsx`).
 - 2026-12-03 — next-intl `t()` does not take a ReactNode value; to style part of a message use `t.rich` with a tag such as `<name>{repo}</name>` (`tour/_components/OnboardingTourView`).
+- 2026-12-09 — Adding a child that uses data hooks to the shared `FindingCard` breaks every parent suite that mocks `@/lib/hooks/*` partially (`FindingsPanel`, `DiffTab`, `InlineFinding`) — mock the child module in those suites (`vi.mock("…/EvalCaseAction")`) instead of widening each hook mock (`FindingCard/_components/EvalCaseAction`).
+- 2026-12-09 — Recharts `ResponsiveContainer` renders nothing under jsdom, so chart behaviour is only testable as pure helpers; keep row building and markers in `helpers.ts` (`app/eval/agents/[id]/…/TrendChart` · `trendRows`, `datasetChangeIndexes`). `vendor/ui` `LineChart` cannot show null gaps or custom markers, which is why TrendChart uses Recharts directly.
+- 2026-12-09 — `@devdigest/ui` has no `Circle` icon; use `Dot` (`vendor/ui/icons.tsx`).
+- 2026-12-10 — next-intl messages treat `{` as ICU syntax, so a placeholder like `{ "a": 1 }` in `client/messages/en/*.json` breaks formatting — use plain text (`skillEvals` paste placeholder).
 
 ## Recurring Errors & Fixes
 <!-- `exact error text` — cause — fix. -->
@@ -89,6 +94,15 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 
 ### 2026-12-04 — PR Brief UI (plan `specs/2026-12-04-pr-brief.plan.md`)
 - Added jsdom `scrollIntoView`, bracket-path vitest filter, `Skeleton`/`RunCostBadge` test notes and the no-clickable-child-in-disclosure-row rule.
+
+### 2026-12-09 — Eval pipeline UI (plan `specs/2026-12-09-eval-pipeline.plan.md`)
+- Added the FindingCard child-mock rule, the Recharts/jsdom limit and the missing `Circle` icon.
+
+### 2026-12-09 — Eval promote run (plan `specs/2026-12-09-eval-promote-run.plan.md`)
+- Added the nested messages-path depth note.
+
+### 2026-12-10 — sdd-run skill-evals
+- Skill evals run: ICU `{` in message files.
 
 ## Open Questions
 <!-- - [ ] YYYY-MM-DD — question — look at: … -->

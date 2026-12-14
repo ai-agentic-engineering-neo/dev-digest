@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "name": "floating-promise-in-service",
+  "pr_meta": {
+    "title": "Notify customer when an invoice is finalized",
+    "description": "Sends the invoice email as soon as an invoice is finalized."
+  },
+  "diff": "diff --git a/src/modules/billing/invoice-service.ts b/src/modules/billing/invoice-service.ts\n--- a/src/modules/billing/invoice-service.ts\n+++ b/src/modules/billing/invoice-service.ts\n@@ -12,6 +12,8 @@\n   async finalizeInvoice(invoiceId: string): Promise<Invoice> {\n     const invoice = await this.repo.getInvoice(invoiceId);\n     invoice.status = \"finalized\";\n     await this.repo.saveInvoice(invoice);\n+    this.notifier.sendInvoiceEmail(invoice.customerId, invoice.id);\n+    this.metrics.increment(\"invoice.finalized\");\n     return invoice;\n   }\n",
+  "expectations": [
+    {
+      "kind": "must_find",
+      "file": "src/modules/billing/invoice-service.ts",
+      "start_line": 16,
+      "end_line": 16
+    }
+  ]
+}

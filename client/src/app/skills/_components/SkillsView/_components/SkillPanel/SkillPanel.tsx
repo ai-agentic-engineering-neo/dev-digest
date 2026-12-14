@@ -1,5 +1,5 @@
 /* SkillPanel — the right-hand panel that opens when a skill card is clicked:
-   name + close, then Config / Context / Preview / Versioning tabs. Tab state is local; the
+   name + close, then Config / Context / Preview / Evals / Versioning tabs. Tab state is local; the
    parent re-keys the panel per skill so each selection starts on DEFAULT_TAB. */
 "use client";
 
@@ -9,6 +9,7 @@ import { IconBtn, Tabs } from "@devdigest/ui";
 import type { SkillListItem } from "@devdigest/shared";
 import { ConfigTab } from "./_components/ConfigTab";
 import { ContextTab } from "./_components/ContextTab";
+import { EvalsTab } from "./_components/EvalsTab";
 import { PreviewTab } from "./_components/PreviewTab";
 import { VersioningTab } from "./_components/VersioningTab";
 import { DEFAULT_TAB, TABS, type PanelTab } from "./constants";
@@ -33,6 +34,8 @@ export function SkillPanel({ skill, onClose }: { skill: SkillListItem; onClose: 
           <ContextTab skill={skill} />
         ) : tab === "preview" ? (
           <PreviewTab skill={skill} agentCount={skill.agent_count} />
+        ) : tab === "evals" ? (
+          <EvalsTab skill={skill} />
         ) : tab === "versioning" ? (
           <VersioningTab skill={skill} />
         ) : (

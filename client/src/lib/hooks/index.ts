@@ -12,3 +12,4 @@ export * from "./intent";
 export * from "./blast";
 export * from "./context-docs";
 export * from "./onboarding";
+export * from "./eval";

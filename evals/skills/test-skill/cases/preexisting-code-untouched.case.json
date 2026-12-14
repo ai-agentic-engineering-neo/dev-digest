@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "preexisting-code-untouched",
+  "pr_meta": {
+    "title": "Rename the audit label constant",
+    "description": "Only renames a constant; no behaviour change."
+  },
+  "diff": "diff --git a/src/modules/audit/audit-hooks.ts b/src/modules/audit/audit-hooks.ts\n--- a/src/modules/audit/audit-hooks.ts\n+++ b/src/modules/audit/audit-hooks.ts\n@@ -8,5 +8,5 @@\n export async function onUserDeleted(userId: string, deps: Deps): Promise<void> {\n   deps.mailer.sendGoodbye(userId);\n-  deps.audit.label = \"user-removed\";\n+  deps.audit.label = AUDIT_LABEL_USER_DELETED;\n   await deps.repo.markDeleted(userId);\n }\n",
+  "expectations": [
+    {
+      "kind": "must_not_flag",
+      "scope": "whole_diff"
+    }
+  ]
+}

@@ -10,6 +10,8 @@ const api = vi.hoisted(() => ({
   reviews: [] as unknown[],
   smartDiff: undefined as unknown,
 }));
+// The eval-case action has its own tests; keep this suite free of its data hooks.
+vi.mock("../FindingCard/_components/EvalCaseAction", () => ({ EvalCaseAction: () => null }));
 vi.mock("@/lib/hooks/reviews", () => ({
   usePrComments: () => ({ data: [] }),
   useCreatePrComment: () => ({ mutateAsync: vi.fn(), isPending: false }),

@@ -19,11 +19,13 @@ on:
     paths:
       - 'server/**'
       - 'reviewer-core/**'
+      - 'evals/src/scoring/match-vectors.json'
       - '.github/workflows/server-unit.yml'
   pull_request:
     paths:
       - 'server/**'
       - 'reviewer-core/**'
+      - 'evals/src/scoring/match-vectors.json'
       - '.github/workflows/server-unit.yml'
 
 permissions:

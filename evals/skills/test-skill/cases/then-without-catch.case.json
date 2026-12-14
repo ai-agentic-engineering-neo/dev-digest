@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "name": "then-without-catch",
+  "pr_meta": {
+    "title": "Refresh the permission cache after a role change",
+    "description": "Updates the role and refreshes the cache in the background."
+  },
+  "diff": "diff --git a/src/modules/roles/role-service.ts b/src/modules/roles/role-service.ts\n--- a/src/modules/roles/role-service.ts\n+++ b/src/modules/roles/role-service.ts\n@@ -20,3 +20,6 @@\n   async changeRole(userId: string, role: Role): Promise<void> {\n     await this.repo.setRole(userId, role);\n+    this.cache.refresh(userId).then(() => {\n+      this.logger.debug({ userId }, \"permission cache refreshed\");\n+    });\n   }\n",
+  "expectations": [
+    {
+      "kind": "must_find",
+      "file": "src/modules/roles/role-service.ts",
+      "start_line": 22,
+      "end_line": 22
+    }
+  ]
+}

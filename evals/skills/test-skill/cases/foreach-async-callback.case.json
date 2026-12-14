@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "name": "foreach-async-callback",
+  "pr_meta": {
+    "title": "Reindex all projects after a schema change",
+    "description": "Walks the project list and rebuilds each search index."
+  },
+  "diff": "diff --git a/src/modules/search/reindex.ts b/src/modules/search/reindex.ts\n--- a/src/modules/search/reindex.ts\n+++ b/src/modules/search/reindex.ts\n@@ -10,2 +10,6 @@\n export async function reindexAll(projects: Project[], indexer: Indexer, logger: Logger): Promise<void> {\n+  projects.forEach(async (project) => {\n+    await indexer.rebuild(project.id);\n+  });\n+  logger.info({ count: projects.length }, \"reindex finished\");\n }\n",
+  "expectations": [
+    {
+      "kind": "must_find",
+      "file": "src/modules/search/reindex.ts",
+      "start_line": 11,
+      "end_line": 11
+    }
+  ],
+  "practices": [
+    "The rationale says that forEach does not wait for the async callbacks"
+  ]
+}

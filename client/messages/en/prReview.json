@@ -189,5 +189,12 @@
     "openTrace": "Open run trace & logs",
     "deleteRun": "Delete run",
     "tokens": "{count} tok"
+  },
+  "evalCase": {
+    "action": "Turn into eval case",
+    "exists": "Eval case exists",
+    "notActedOn": "Accept or dismiss the finding first",
+    "noAgent": "This review has no agent, so there is nothing to evaluate.",
+    "agentMissing": "The agent that produced this review no longer exists."
   }
 }

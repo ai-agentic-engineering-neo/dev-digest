@@ -35,6 +35,12 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-12-03 — `POST /repos/:id/refresh` does NOT advance the clone's working tree; only `POST /repos/:id/resync` (`RepoIntelService.resyncRepo` → `git.sync`) does, and it also runs an incremental reindex — anything that must read fresh files from the clone calls resync (`modules/repo-intel/routes.ts`).
 - 2026-12-03 — `PromptLog` previews accept only trusted labels (`system_prompt|skill|system_template`), so spec/document text never goes into them; project-context logs carry paths and counts only (`modules/reviews/prompt-log.ts`, `modules/context-docs/service.ts` · `resolveForRun`).
 - 2026-12-04 — `PromptLogContext.feature` is a closed union (`review|intent|conventions|onboarding`), so the PR brief logs under `'intent'` — add `'brief'` to the union in `platform/prompt-log.ts` and switch `modules/brief/service.ts` · `logPrompt` when that file may be edited.
+- 2026-12-09 — Eval prompts copy the product-review wording on purpose so `modules/eval` never imports `modules/reviews`: when the review task line or skill-block format changes, update the eval copies too, or eval runs stop measuring the real prompt (`modules/eval/helpers.ts` · `evalTaskLine`, `formatFrozenSkills`).
+- 2026-12-09 — The review task line's guard "Never withhold or downgrade a security or correctness finding" overrides the agent's system prompt: in the sensitivity test, a style-only Security Reviewer prompt still reported 5 of 6 security cases as CRITICAL (recall 0.83, not near 0). A broken agent prompt therefore lowers security eval metrics much less than you would expect (`modules/eval/helpers.ts` · `evalTaskLine`).
+- 2026-12-09 — `checks.sh` `contracts-sync` compares changed hunks, so editing a line that already differed between the two `vendor/shared` copies (the `eval-ci.ts` import line) fails even when both edits are correct — the eval-pipeline run accepted this as old drift; aligning the line needs the old drift fixed first (`.claude/scripts/checks.sh`).
+- 2026-12-09 — Skill-link changes (`setSkills`) do not bump `agents.version` or write `agent_versions`, so a version snapshot's `skills` can lag the live links — matters for any future full-config restore; the prompt-only promote leaves links untouched (`modules/agents/repository.ts` · `setSkills`, `updateSystemPromptIfVersion`).
+- 2026-12-09 — The `agents` table has no `updatedAt` column, so `getById` rows carry no such key and `toMatchObject({...agent, updatedAt: expect.anything()})` fails (`test/agents-versions.it.test.ts`).
+- 2026-12-10 — Skill eval runs live in `eval_runs` with `agent_id` NULL (`owner_kind='skill'`, host in `host_agent_id` + `snapshot->'host'`); agent views stay clean only because they `innerJoin(agents, eval_runs.agent_id)` — NEVER turn those into left joins (`modules/eval/repository.ts`).
 
 ## Tool & Library Notes
 <!-- Dependency / CLI quirks, versions. -->
@@ -47,6 +53,11 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-12-03 — Drizzle conditional upsert `onConflictDoUpdate({ target, set, setWhere }).returning()` returns `[]` when `setWhere` blocks the update — a cheap "not replaced" signal; this is how a `skeleton` tour never overwrites a stored `full` one (`modules/onboarding/repository.ts` · `saveRespectingFull`).
 - 2026-12-03 — `PromptSectionName`/`PromptSectionSource` in reviewer-core are closed unions, so a new standalone LLM feature has no own source label: onboarding logs under the `conventions` source until reviewer-core adds one (`reviewer-core/src/prompt-sections.ts`, `modules/onboarding/helpers.ts` · `describeTourSections`).
 - 2026-12-03 — `Provider` in `vendor/shared/contracts/knowledge.ts` is declared in the Agents section near the end; a schema that uses it must sit after it, or the zod object throws a TDZ ReferenceError at module load (`OnboardingModelRef`).
+- 2026-12-09 — `drizzle-kit generate` stops at an interactive create-or-rename prompt when tables or columns are both dropped and added, and the agent shell has no TTY — generate in two stages: remove the tables from the schema and generate, then restore them and generate again (two plain generated migrations, nothing hand-edited) (`db/migrations` 0013/0014).
+- 2026-12-09 — Inside a transaction, use `.onConflictDoNothing().returning()` and look up the existing row on `[]` instead of catching `23505`: a caught unique violation still aborts the Postgres transaction (`modules/eval/repository.ts`).
+- 2026-12-09 — A raw `sql\`col->'key'\`` select on a jsonb column comes back as a string from postgres-js — add `.mapWith(JSON.parse)` (`modules/eval/repository.ts` · frozen `skills`).
+- 2026-12-10 — `drizzle-kit generate` cannot change an existing table's primary key: it comments out `DROP CONSTRAINT` and the migration then fails with `column "agent_id" is in a primary key` — give the new owner its own table instead (`eval_skill_datasets`); always read generated SQL for `--` lines before `db:migrate`.
+- 2026-12-10 — `implementer-guard` blocks agents from deleting/reverting generated migrations and from Bash text containing history-changing git commands (even inside heredocs) — the orchestrator removes an untracked bad migration and `git checkout`s `_journal.json`; write docs mentioning git commands with the Write tool.
 
 ## Recurring Errors & Fixes
 <!-- `exact error text` — cause — fix. -->
@@ -55,7 +66,7 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-11-19 — `Could not find a working container runtime strategy` — cause: Docker is Rancher Desktop (socket `~/.rd/docker.sock`), yet `dockerAvailable()` still returns true so `*.it.test.ts` fail instead of skipping — fix: run with `DOCKER_HOST=unix://$HOME/.rd/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock` (`test/helpers/pg.ts`).
 - 2026-11-19 — `pnpm db:generate` fails with `drizzle-kit: exec: node: not found` plus a pnpm "lockfile entries failed verification (minimumReleaseAge)" install error — cause: pnpm's pre-run install check, and nvm's node is not on the agent shell PATH — fix: prepend the nvm node `bin` to PATH and run `./node_modules/.bin/drizzle-kit generate` directly (bypasses the install check).
 - 2026-11-26 — `TypeError: Cannot read properties of undefined (reading 'skills')` in `test/skills.it.test.ts` (flaky, ~1 in 10 full `.it` runs, also on untouched code) — cause (from reading, not proven): `completeAgentRun` runs before `saveRunTrace`, so a test that waits for run status can read the trace too early (`modules/reviews/run-executor.ts` · `runOneAgent`). 2026-12-04: it failed 2 of 3 full `checks.sh --changed` runs on a branch that did not touch reviews/skills, yet passed 4/4 alone and in the third full run — rerun before suspecting your change.
-- 2026-11-26 — Review integration tests use real secrets: since the intent step, `reviews.it`/`skills.it` would call GitHub and OpenRouter with local keys — run them with `HOME=<empty dir>` and empty `*_API_KEY`/`GITHUB_TOKEN`, keeping `DOCKER_HOST` built from the real HOME (`adapters/secrets/local.ts`).
+- 2026-11-26 — Review integration tests use real secrets: since the intent step, `reviews.it`/`skills.it` would call GitHub and OpenRouter with local keys — run them with `HOME=<empty dir>` and empty `*_API_KEY`/`GITHUB_TOKEN`, keeping `DOCKER_HOST` built from the real HOME (`adapters/secrets/local.ts`); 2026-12-09: eval run-all also reaches providers through dev keys, so eval `.it` tests build the app with `secrets: { get: async () => undefined }` (`test/eval.it.test.ts`).
 - 2026-11-30 — `Diff ready — 0 changed file(s)` followed by verdict `approve`, score 100 — cause: for a merged PR `git diff main...head` is empty, and the `pr_files` fallback is filled only by opening the PR (`GET /pulls/:id`), which MCP never does — fix: not fixed yet; open the PR in the web UI before running (`modules/reviews/diff-loader.ts` · `loadDiff`).
 
 ## Session Notes
@@ -86,6 +97,15 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 
 ### 2026-11-30 — Blast radius
 - Added partial-index reporting, the real blast limits and the stale-`full`-index trap. Spec: `specs/07-blast-radius.md`.
+
+### 2026-12-09 — Eval pipeline (plan `specs/2026-12-09-eval-pipeline.plan.md`)
+- Added eval prompt-copy drift, contracts-sync on drifted lines, two-stage drizzle generate without TTY, onConflictDoNothing in transactions, jsonb mapWith; extended the real-keys entry.
+
+### 2026-12-09 — Eval promote run (plan `specs/2026-12-09-eval-promote-run.plan.md`)
+- Added the setSkills/version gap and the agents-no-updatedAt test trap. `.it` tests ran fine from the main shell even though the subagent sandbox could not reach Docker.
+
+### 2026-12-10 — sdd-run skill-evals
+- Skill evals run: owner model of eval tables, drizzle PK-change dead end, implementer-guard behaviour.
 
 ## Open Questions
 <!-- - [ ] YYYY-MM-DD — question — look at: … -->

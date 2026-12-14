@@ -1,0 +1,296 @@
+[
+  {
+    "name": "same file overlapping",
+    "expectation": {
+      "kind": "must_find",
+      "file": "src/a.ts",
+      "start_line": 10,
+      "end_line": 20
+    },
+    "findings": [
+      {
+        "file": "src/a.ts",
+        "start_line": 15,
+        "end_line": 25
+      }
+    ],
+    "expected_match": true
+  },
+  {
+    "name": "expectation path has leading ./",
+    "expectation": {
+      "kind": "must_find",
+      "file": "./src/a.ts",
+      "start_line": 10,
+      "end_line": 20
+    },
+    "findings": [
+      {
+        "file": "src/a.ts",
+        "start_line": 10,
+        "end_line": 20
+      }
+    ],
+    "expected_match": true
+  },
+  {
+    "name": "finding path has leading ./",
+    "expectation": {
+      "kind": "must_find",
+      "file": "src/a.ts",
+      "start_line": 10,
+      "end_line": 20
+    },
+    "findings": [
+      {
+        "file": "./src/a.ts",
+        "start_line": 10,
+        "end_line": 20
+      }
+    ],
+    "expected_match": true
+  },
+  {
+    "name": "only one leading ./ is stripped",
+    "expectation": {
+      "kind": "must_find",
+      "file": "././a.ts",
+      "start_line": 1,
+      "end_line": 5
+    },
+    "findings": [
+      {
+        "file": "a.ts",
+        "start_line": 1,
+        "end_line": 5
+      }
+    ],
+    "expected_match": false
+  },
+  {
+    "name": "inclusive touching edge at end",
+    "expectation": {
+      "kind": "must_find",
+      "file": "src/a.ts",
+      "start_line": 10,
+      "end_line": 20
+    },
+    "findings": [
+      {
+        "file": "src/a.ts",
+        "start_line": 20,
+        "end_line": 30
+      }
+    ],
+    "expected_match": true
+  },
+  {
+    "name": "inclusive touching edge at start",
+    "expectation": {
+      "kind": "must_find",
+      "file": "src/a.ts",
+      "start_line": 10,
+      "end_line": 20
+    },
+    "findings": [
+      {
+        "file": "src/a.ts",
+        "start_line": 1,
+        "end_line": 10
+      }
+    ],
+    "expected_match": true
+  },
+  {
+    "name": "adjacent non-overlap after",
+    "expectation": {
+      "kind": "must_find",
+      "file": "src/a.ts",
+      "start_line": 10,
+      "end_line": 20
+    },
+    "findings": [
+      {
+        "file": "src/a.ts",
+        "start_line": 21,
+        "end_line": 30
+      }
+    ],
+    "expected_match": false
+  },
+  {
+    "name": "adjacent non-overlap before",
+    "expectation": {
+      "kind": "must_find",
+      "file": "src/a.ts",
+      "start_line": 10,
+      "end_line": 20
+    },
+    "findings": [
+      {
+        "file": "src/a.ts",
+        "start_line": 1,
+        "end_line": 9
+      }
+    ],
+    "expected_match": false
+  },
+  {
+    "name": "reversed finding range overlapping",
+    "expectation": {
+      "kind": "must_find",
+      "file": "src/a.ts",
+      "start_line": 10,
+      "end_line": 20
+    },
+    "findings": [
+      {
+        "file": "src/a.ts",
+        "start_line": 15,
+        "end_line": 5
+      }
+    ],
+    "expected_match": true
+  },
+  {
+    "name": "reversed finding range not overlapping",
+    "expectation": {
+      "kind": "must_find",
+      "file": "src/a.ts",
+      "start_line": 10,
+      "end_line": 20
+    },
+    "findings": [
+      {
+        "file": "src/a.ts",
+        "start_line": 5,
+        "end_line": 1
+      }
+    ],
+    "expected_match": false
+  },
+  {
+    "name": "different file",
+    "expectation": {
+      "kind": "must_find",
+      "file": "src/a.ts",
+      "start_line": 10,
+      "end_line": 20
+    },
+    "findings": [
+      {
+        "file": "src/b.ts",
+        "start_line": 10,
+        "end_line": 20
+      }
+    ],
+    "expected_match": false
+  },
+  {
+    "name": "case-sensitive path",
+    "expectation": {
+      "kind": "must_find",
+      "file": "src/A.ts",
+      "start_line": 10,
+      "end_line": 20
+    },
+    "findings": [
+      {
+        "file": "src/a.ts",
+        "start_line": 10,
+        "end_line": 20
+      }
+    ],
+    "expected_match": false
+  },
+  {
+    "name": "whole_diff with one finding",
+    "expectation": {
+      "kind": "must_not_flag",
+      "scope": "whole_diff"
+    },
+    "findings": [
+      {
+        "file": "src/a.ts",
+        "start_line": 1,
+        "end_line": 1
+      }
+    ],
+    "expected_match": true
+  },
+  {
+    "name": "whole_diff with no findings",
+    "expectation": {
+      "kind": "must_not_flag",
+      "scope": "whole_diff"
+    },
+    "findings": [],
+    "expected_match": false
+  },
+  {
+    "name": "multiple findings only one matches",
+    "expectation": {
+      "kind": "must_find",
+      "file": "src/a.ts",
+      "start_line": 10,
+      "end_line": 20
+    },
+    "findings": [
+      {
+        "file": "src/b.ts",
+        "start_line": 10,
+        "end_line": 20
+      },
+      {
+        "file": "src/a.ts",
+        "start_line": 1,
+        "end_line": 2
+      },
+      {
+        "file": "src/a.ts",
+        "start_line": 18,
+        "end_line": 19
+      }
+    ],
+    "expected_match": true
+  },
+  {
+    "name": "multiple findings none match",
+    "expectation": {
+      "kind": "must_find",
+      "file": "src/a.ts",
+      "start_line": 10,
+      "end_line": 20
+    },
+    "findings": [
+      {
+        "file": "src/b.ts",
+        "start_line": 10,
+        "end_line": 20
+      },
+      {
+        "file": "src/a.ts",
+        "start_line": 1,
+        "end_line": 2
+      }
+    ],
+    "expected_match": false
+  },
+  {
+    "name": "range must_not_flag shape matches overlapping finding",
+    "expectation": {
+      "kind": "must_not_flag",
+      "file": "src/a.ts",
+      "start_line": 10,
+      "end_line": 20
+    },
+    "findings": [
+      {
+        "file": "src/a.ts",
+        "start_line": 12,
+        "end_line": 12
+      }
+    ],
+    "expected_match": true
+  }
+]

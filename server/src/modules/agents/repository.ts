@@ -48,6 +48,15 @@ export interface LinkedSkillRow {
   order: number;
 }
 
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+/** Outcome of the atomic prompt swap (`updateSystemPromptIfVersion`). */
+export type PromptUpdateResult =
+  | { kind: 'updated'; before: number; after: number }
+  | { kind: 'agent_changed'; currentVersion: number }
+  | { kind: 'already_current' }
+  | { kind: 'not_found' };
+
 export class AgentsRepository {
   constructor(private db: Db) {}
 
@@ -156,9 +165,56 @@ export class AgentsRepository {
     return row;
   }
 
-  private async snapshotVersion(row: AgentRow, version: number): Promise<void> {
-    const skills = await this.skillIdsForAgent(row.id);
-    await this.db
+  /**
+   * Replace ONLY the system prompt, guarded by the caller's expected version.
+   * Lock, version check, update and version snapshot run in one transaction;
+   * a concurrent racer waits on the row lock and then sees `agent_changed`.
+   * The version check wins over the equality check.
+   */
+  async updateSystemPromptIfVersion(
+    workspaceId: string,
+    agentId: string,
+    expectedVersion: number,
+    systemPrompt: string,
+  ): Promise<PromptUpdateResult> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(t.agents)
+        .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.id, agentId)))
+        .for('update');
+      if (!row) return { kind: 'not_found' };
+      if (row.version !== expectedVersion) {
+        return { kind: 'agent_changed', currentVersion: row.version };
+      }
+      if (row.systemPrompt === systemPrompt) return { kind: 'already_current' };
+      const after = expectedVersion + 1;
+      const [updated] = await tx
+        .update(t.agents)
+        .set({ systemPrompt, version: after })
+        .where(
+          and(
+            eq(t.agents.id, agentId),
+            eq(t.agents.workspaceId, workspaceId),
+            eq(t.agents.version, expectedVersion),
+          ),
+        )
+        .returning();
+      if (!updated) {
+        const [now] = await tx
+          .select({ version: t.agents.version })
+          .from(t.agents)
+          .where(eq(t.agents.id, agentId));
+        return { kind: 'agent_changed', currentVersion: now?.version ?? expectedVersion };
+      }
+      await this.snapshotVersion(updated, after, tx);
+      return { kind: 'updated', before: expectedVersion, after };
+    });
+  }
+
+  private async snapshotVersion(row: AgentRow, version: number, exec: Db | Tx = this.db): Promise<void> {
+    const skills = await this.skillIdsForAgent(row.id, exec);
+    await exec
       .insert(t.agentVersions)
       .values({
         agentId: row.id,
@@ -200,8 +256,8 @@ export class AgentsRepository {
   // ---- agent_skills link table (A2 owns the agent side) -------------------
 
   /** Skills linked to an agent, in `order` ascending. */
-  async linkedSkills(agentId: string): Promise<LinkedSkillRow[]> {
-    const rows = await this.db
+  async linkedSkills(agentId: string, exec: Db | Tx = this.db): Promise<LinkedSkillRow[]> {
+    const rows = await exec
       .select({ skill: t.skills, order: t.agentSkills.order })
       .from(t.agentSkills)
       .innerJoin(t.skills, eq(t.agentSkills.skillId, t.skills.id))
@@ -210,8 +266,8 @@ export class AgentsRepository {
     return rows.map((r) => ({ skill: r.skill, order: r.order }));
   }
 
-  async skillIdsForAgent(agentId: string): Promise<string[]> {
-    const links = await this.linkedSkills(agentId);
+  async skillIdsForAgent(agentId: string, exec: Db | Tx = this.db): Promise<string[]> {
+    const links = await this.linkedSkills(agentId, exec);
     return links.map((l) => l.skill.id);
   }
 

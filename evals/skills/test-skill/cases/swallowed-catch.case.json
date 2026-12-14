@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "name": "swallowed-catch",
+  "pr_meta": {
+    "title": "Store settled payments one by one",
+    "description": "Upserts each settled payment so one bad record does not block the others."
+  },
+  "diff": "diff --git a/src/modules/billing/payment-sync.ts b/src/modules/billing/payment-sync.ts\n--- a/src/modules/billing/payment-sync.ts\n+++ b/src/modules/billing/payment-sync.ts\n@@ -20,7 +20,13 @@\n export async function syncPayments(client: PaymentsClient, repo: PaymentRepo, logger: Logger): Promise<number> {\n   const remote = await client.listSettled();\n   let synced = 0;\n   for (const payment of remote) {\n+    try {\n+      await repo.upsertPayment(payment);\n+      synced += 1;\n+    } catch (err) {\n+      logger.error({ err, paymentId: payment.id }, \"failed to store payment\");\n+    }\n   }\n   return synced;\n }\n",
+  "expectations": [
+    {
+      "kind": "must_find",
+      "file": "src/modules/billing/payment-sync.ts",
+      "start_line": 27,
+      "end_line": 27
+    }
+  ],
+  "practices": [
+    "The proposed fix rethrows the error or returns a typed failure, not just a log line"
+  ]
+}

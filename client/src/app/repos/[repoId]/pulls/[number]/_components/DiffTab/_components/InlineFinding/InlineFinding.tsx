@@ -28,6 +28,7 @@ export function InlineFinding({
       }
       repoFullName={repoFullName}
       headSha={headSha}
+      prId={prId}
     />
   );
 }

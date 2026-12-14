@@ -52,6 +52,18 @@ describe.each([
     tab(true); // backward from the first wraps to the last
     expect(document.activeElement).toBe(last);
   });
+
+  it("renders in document.body, outside ancestors that set opacity or a stacking context", () => {
+    render(
+      <div data-testid="host" style={{ opacity: 0.6 }}>
+        <Dialog title="t" onClose={() => {}}>body</Dialog>
+      </div>,
+    );
+    const dialog = screen.getByRole("dialog");
+    // Expected: the dialog is portalled out of the dimmed host, directly under <body>'s tree.
+    expect(screen.getByTestId("host").contains(dialog)).toBe(false);
+    expect(document.body.contains(dialog)).toBe(true);
+  });
 });
 
 describe("stacked dialogs", () => {

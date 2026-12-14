@@ -15,7 +15,14 @@ import {
   Conformance,
   OnboardingTour,
   OnboardingTourResponse,
-  EvalRun,
+  EvalRunSummary,
+  EvalExpectation,
+  EvalRunStartInput,
+  EvalCase,
+  EvalCaseFile,
+  SkillEvalRunStartInput,
+  EvalPromoteBody,
+  EvalPromoteResult,
   MemoryItem,
   RunTrace,
   Settings,
@@ -192,18 +199,53 @@ describe('AI contracts parse fixtures', () => {
       }),
     ).not.toThrow();
     expect(OnboardingTour.safeParse({ ...tour, mode: 'bogus' }).success).toBe(false);
+    // a full EvalRunSummary fixture parses
+    const uuid = '11111111-1111-4111-8111-111111111111';
     expect(() =>
-      EvalRun.parse({
-        recall: 0.82,
-        precision: 0.91,
-        citation_accuracy: 0.95,
-        traces_passed: 17,
-        traces_total: 20,
-        duration_ms: 12000,
-        cost_usd: 0.23,
-        per_trace: [{ name: 't01', pass: true, expected: 'x', actual: 'x' }],
+      EvalRunSummary.parse({
+        id: uuid,
+        agent_id: uuid,
+        agent_name: 'Security Reviewer',
+        status: 'succeeded',
+        reason: null,
+        started_at: '2026-12-09T00:00:00.000Z',
+        finished_at: '2026-12-09T00:01:00.000Z',
+        duration_ms: 60000,
+        agent_version: 3,
+        provider: 'openai',
+        model: 'gpt-4.1',
+        strategy: 'auto',
+        skills: [{ id: 's1', name: 'sec', version: 1 }],
+        dataset_version: 2,
+        case_count: 4,
+        trials: 1,
+        progress: { completed: 4, total: 4 },
+        metrics: {
+          recall: 0.8,
+          precision: 0.9,
+          grounding_pass_rate: 1,
+          cases_passed: 3,
+          cases_scored: 4,
+          invalid_citations: 0,
+          unlabelled_findings: 1,
+        },
+        cost_usd: 0.12,
+        cost_partial: false,
       }),
     ).not.toThrow();
+    // whole_diff and range expectations parse
+    expect(EvalExpectation.safeParse({ kind: 'must_not_flag', scope: 'whole_diff' }).success).toBe(true);
+    expect(
+      EvalExpectation.safeParse({ kind: 'must_find', file: 'a.ts', start_line: 2, end_line: 5 }).success,
+    ).toBe(true);
+    // a reversed range is rejected
+    expect(
+      EvalExpectation.safeParse({ kind: 'must_find', file: 'a.ts', start_line: 5, end_line: 2 }).success,
+    ).toBe(false);
+    // trials is bounded to 1..5 and defaults to 1
+    expect(EvalRunStartInput.safeParse({ trials: 0 }).success).toBe(false);
+    expect(EvalRunStartInput.safeParse({ trials: 6 }).success).toBe(false);
+    expect(EvalRunStartInput.parse({}).trials).toBe(1);
     expect(() =>
       MemoryItem.parse({
         content: 'c',
@@ -324,5 +366,87 @@ describe('PrBrief contract', () => {
     expect(PrFile.safeParse(f).success).toBe(true);
     expect(PrFile.safeParse({ ...f, status: 'modified' }).success).toBe(true);
     expect(PrFile.safeParse({ ...f, status: 'bogus' }).success).toBe(false);
+  });
+});
+
+describe('Eval promote contracts', () => {
+  it('EvalPromoteBody accepts a positive integer version', () => {
+    // a valid expected version parses
+    expect(EvalPromoteBody.safeParse({ expected_agent_version: 3 }).success).toBe(true);
+  });
+
+  it.each([
+    ['missing', {}],
+    ['zero', { expected_agent_version: 0 }],
+    ['negative', { expected_agent_version: -1 }],
+    ['non-integer', { expected_agent_version: 1.5 }],
+    ['string', { expected_agent_version: '3' }],
+    ['unknown key', { expected_agent_version: 3, system_prompt: 'x' }],
+  ])('EvalPromoteBody rejects %s', (_name, body) => {
+    // invalid or extra input is rejected
+    expect(EvalPromoteBody.safeParse(body).success).toBe(false);
+  });
+
+  it('EvalPromoteResult parses a fixture', () => {
+    // a well-formed result parses
+    expect(
+      EvalPromoteResult.safeParse({
+        agent_id: '11111111-1111-4111-8111-111111111111',
+        agent_version_before: 4,
+        agent_version_after: 5,
+        restored_from_version: 2,
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe('Skill eval contracts', () => {
+  const caseFile = {
+    schema_version: 1,
+    name: 'c',
+    pr_meta: { title: 't', description: null },
+    diff: 'diff --git a/a.ts b/a.ts',
+    expectations: [{ kind: 'must_not_flag', scope: 'whole_diff' }],
+  };
+
+  it('EvalCaseFile accepts object fields and strips unknown keys', () => {
+    // a well-formed file with optional fields parses and drops unknown keys
+    const r = EvalCaseFile.safeParse({ ...caseFile, practices: ['p'], threshold: 0.5, extra: 1 });
+    expect(r.success).toBe(true);
+    expect(r.success && 'extra' in r.data).toBe(false);
+  });
+
+  it('EvalCaseFile rejects schema_version 2', () => {
+    // an unknown schema version is rejected
+    expect(EvalCaseFile.safeParse({ ...caseFile, schema_version: 2 }).success).toBe(false);
+  });
+
+  it('SkillEvalRunStartInput bounds trials to 1..5', () => {
+    const host_agent_id = '11111111-1111-4111-8111-111111111111';
+    // trials 0 and 6 are rejected, default is 1
+    expect(SkillEvalRunStartInput.safeParse({ host_agent_id, trials: 0 }).success).toBe(false);
+    expect(SkillEvalRunStartInput.safeParse({ host_agent_id, trials: 6 }).success).toBe(false);
+    expect(SkillEvalRunStartInput.parse({ host_agent_id }).trials).toBe(1);
+  });
+
+  it('EvalCase accepts agent_id null for skill-owned cases', () => {
+    // a skill-owned case has agent_id null and a skill_id
+    const r = EvalCase.safeParse({
+      id: '11111111-1111-4111-8111-111111111111',
+      agent_id: null,
+      skill_id: '22222222-2222-4222-8222-222222222222',
+      name: 'n',
+      status: 'confirmed',
+      input_diff: 'd',
+      input_files: [],
+      pr_meta: { title: 't', description: null },
+      expectations: caseFile.expectations,
+      source_finding_id: null,
+      notes: null,
+      created_at: 'x',
+      updated_at: 'x',
+      last_result: null,
+    });
+    expect(r.success).toBe(true);
   });
 });

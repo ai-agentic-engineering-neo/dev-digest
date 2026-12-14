@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { IconBtn } from "../primitives";
 import { useDialogA11y } from "./useDialogA11y";
 
@@ -18,7 +19,9 @@ export function Drawer({
   footer?: React.ReactNode;
 }) {
   const { ref, titleId } = useDialogA11y(onClose);
-  return (
+  // Portalled to <body> so no ancestor (opacity, transform, z-index stacking context) can dim or trap the overlay.
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div style={{ position: "fixed", inset: 0, display: "flex", justifyContent: "flex-end", zIndex: 50 }}>
       <div
         onClick={onClose}
@@ -67,6 +70,7 @@ export function Drawer({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

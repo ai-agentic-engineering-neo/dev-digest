@@ -5,7 +5,7 @@
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { SKILLS_DIR, AGENTS_DIR } from "./paths.js";
+import { SKILLS_DIR, EVAL_SKILLS_DIR, AGENTS_DIR } from "./paths.js";
 
 function stripFrontmatter(md: string): string {
   if (md.startsWith("---")) {
@@ -15,9 +15,29 @@ function stripFrontmatter(md: string): string {
   return md;
 }
 
+/**
+ * Where a skill lives: `evals/skills/<name>/` (eval-only skills, invisible to Claude Code) or
+ * `.claude/skills/<name>/`. A name present in both is ambiguous and fails loudly.
+ */
+export function resolveSkillDir(
+  skillName: string,
+  dirs: { claude: string; evals: string } = { claude: SKILLS_DIR, evals: EVAL_SKILLS_DIR },
+): string {
+  const claudeDir = join(dirs.claude, skillName);
+  const evalsDir = join(dirs.evals, skillName);
+  const inClaude = existsSync(join(claudeDir, "SKILL.md"));
+  const inEvals = existsSync(join(evalsDir, "SKILL.md"));
+  if (inClaude && inEvals) {
+    throw new Error(
+      `skill "${skillName}" exists in both ${join(evalsDir, "SKILL.md")} and ${join(claudeDir, "SKILL.md")}; keep only one`,
+    );
+  }
+  return inEvals ? evalsDir : claudeDir;
+}
+
 /** SKILL.md plus every references/*.md — the full payload the harness would assemble. */
 export function skillContent(skillName: string): string {
-  const dir = join(SKILLS_DIR, skillName);
+  const dir = resolveSkillDir(skillName);
   const skillMd = join(dir, "SKILL.md");
   if (!existsSync(skillMd)) throw new Error(`SKILL.md not found: ${skillMd}`);
   const parts = [readFileSync(skillMd, "utf8")];

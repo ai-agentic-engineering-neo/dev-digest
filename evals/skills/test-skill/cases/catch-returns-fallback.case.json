@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "name": "catch-returns-fallback",
+  "pr_meta": {
+    "title": "Look up the exchange rate with a safe default",
+    "description": "Returns 1 when the rate service cannot be reached."
+  },
+  "diff": "diff --git a/src/modules/billing/exchange-rate.ts b/src/modules/billing/exchange-rate.ts\n--- a/src/modules/billing/exchange-rate.ts\n+++ b/src/modules/billing/exchange-rate.ts\n@@ -5,2 +5,8 @@\n export async function getRate(client: RatesClient, currency: string, logger: Logger): Promise<number> {\n+  try {\n+    return await client.fetchRate(currency);\n+  } catch (err) {\n+    logger.warn({ err, currency }, \"rate lookup failed\");\n+    return 1;\n+  }\n }\n",
+  "expectations": [
+    {
+      "kind": "must_find",
+      "file": "src/modules/billing/exchange-rate.ts",
+      "start_line": 8,
+      "end_line": 8
+    }
+  ],
+  "practices": [
+    "The proposed fix surfaces the failure to the caller instead of returning the default rate silently"
+  ]
+}

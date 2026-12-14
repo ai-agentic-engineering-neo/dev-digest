@@ -176,3 +176,50 @@ d('GET /agents/:id/versions', () => {
     expect(await service.getVersion(defaultWs!, foreign.id, 1)).toBeUndefined();
   });
 });
+
+d('AgentsRepository.updateSystemPromptIfVersion', () => {
+  let pg: PgFixture;
+  let repo: AgentsRepository;
+  let workspaceId: string;
+
+  beforeAll(async () => {
+    pg = await startPg();
+    await seed(pg.handle.db);
+    repo = new AgentsRepository(pg.handle.db);
+    const [ws] = await pg.handle.db.select().from(t.workspaces);
+    workspaceId = ws!.id;
+  });
+  afterAll(async () => {
+    await pg?.stop();
+  });
+
+  const create = () =>
+    repo.insert({ workspaceId, name: 'Prompt Agent', provider: 'openai', model: 'gpt-4o-mini', systemPrompt: 'P1', strategy: 'single-pass' });
+
+  it('swaps only the prompt, bumps the version once and snapshots it', async () => {
+    const agent = await create();
+    const res = await repo.updateSystemPromptIfVersion(workspaceId, agent.id, 1, 'P2');
+    // Result reports before/after.
+    expect(res).toEqual({ kind: 'updated', before: 1, after: 2 });
+    const after = await repo.getById(workspaceId, agent.id);
+    // Only prompt and version differ from the original row.
+    expect(after).toMatchObject({ ...agent, systemPrompt: 'P2', version: 2 });
+    const versions = await repo.listVersions(agent.id);
+    // v2 recorded with the new prompt and the unchanged model.
+    expect(versions.map((v) => v.version)).toEqual([2, 1]);
+    expect(versions[0]!.configJson).toMatchObject({ system_prompt: 'P2', model: 'gpt-4o-mini' });
+  });
+
+  it('agent_changed, already_current and not_found change nothing', async () => {
+    const agent = await create();
+    // Stale version wins even when the prompt is equal.
+    expect(await repo.updateSystemPromptIfVersion(workspaceId, agent.id, 7, 'P1')).toEqual({ kind: 'agent_changed', currentVersion: 1 });
+    // Same prompt at the right version.
+    expect(await repo.updateSystemPromptIfVersion(workspaceId, agent.id, 1, 'P1')).toEqual({ kind: 'already_current' });
+    // Unknown agent.
+    expect(await repo.updateSystemPromptIfVersion(workspaceId, '00000000-0000-0000-0000-000000000000', 1, 'x')).toEqual({ kind: 'not_found' });
+    // Row and history untouched.
+    expect((await repo.getById(workspaceId, agent.id))!.version).toBe(1);
+    expect(await repo.listVersions(agent.id)).toHaveLength(1);
+  });
+});

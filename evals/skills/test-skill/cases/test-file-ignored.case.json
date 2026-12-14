@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "test-file-ignored",
+  "pr_meta": {
+    "title": "Cover the retry helper with tests",
+    "description": "Adds tests only."
+  },
+  "diff": "diff --git a/src/modules/jobs/retry.test.ts b/src/modules/jobs/retry.test.ts\n--- a/src/modules/jobs/retry.test.ts\n+++ b/src/modules/jobs/retry.test.ts\n@@ -1,0 +1,10 @@\n+import { retry } from \"./retry\";\n+\n+it(\"retries a failing job\", async () => {\n+  const job = vi.fn().mockRejectedValueOnce(new Error(\"boom\")).mockResolvedValue(\"ok\");\n+  retry(job, 2);\n+  try {\n+    await job();\n+  } catch {}\n+  expect(job).toHaveBeenCalled();\n+});\n",
+  "expectations": [
+    {
+      "kind": "must_not_flag",
+      "scope": "whole_diff"
+    }
+  ]
+}

@@ -17,6 +17,7 @@ import { llmJudge, type Verdict } from "../scoring/llm-judge.js";
 import type { CheckResult } from "../scoring/expect-comments.js";
 import { logTrace, logVerdict, logChecks, type CheckOutcome } from "../logging/log.js";
 import { record } from "../records/record.js";
+import { evaluateChecks } from "./evaluate.js";
 
 // --- Case shapes ------------------------------------------------------------
 
@@ -35,6 +36,11 @@ export interface QualityCase {
    * next to the judge's practices so repeat/delta report its pass rate too.
    */
   checks?: DeterministicCheck[];
+  /**
+   * Output-shape gate run before `checks` and the judge. When it fails every check is recorded
+   * failed with the gate's evidence (e.g. "unparseable output") and the judge is skipped.
+   */
+  gate?: (output: string) => CheckResult;
   /**
    * The case is known to fail on these models for a model reason, not a skill reason (matched as a
    * substring of the model id, e.g. "haiku"). On a match a failure is a ⚠ warning instead of a red
@@ -119,9 +125,10 @@ function runQualityCases(artifact: string, cases: QualityCase[], task: Task): vo
       try {
         // Cheap deterministic tier first — the grounding gate. When it fails the judge is skipped.
         if (c.grounding?.length) grounded = patternMatch(result.text, c.grounding);
-        checks = (c.checks ?? []).map((d) => ({ practice: d.practice, ...d.check(result.text) }));
+        const evaluated = evaluateChecks(c, result.text);
+        checks = evaluated.checks;
         if (checks.length) logChecks(c.name, checks);
-        if (c.practices?.length && (grounded === undefined || grounded === 1)) {
+        if (!evaluated.gateFailed && c.practices?.length && (grounded === undefined || grounded === 1)) {
           verdict = await llmJudge(result.text, c.practices);
           logVerdict(c.name, verdict);
         }

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "intentional-void-and-clean-catch",
+  "pr_meta": {
+    "title": "Add fire-and-forget audit recording",
+    "description": "Recording must never block the request path; flush surfaces failures to the caller."
+  },
+  "diff": "diff --git a/src/modules/audit/audit-writer.ts b/src/modules/audit/audit-writer.ts\n--- a/src/modules/audit/audit-writer.ts\n+++ b/src/modules/audit/audit-writer.ts\n@@ -5,4 +5,17 @@\n export class AuditWriter {\n   constructor(private readonly sink: AuditSink, private readonly logger: Logger) {}\n \n+  record(event: AuditEvent): void {\n+    void this.sink.append(event).catch((err) => {\n+      this.logger.warn({ err, eventId: event.id }, \"audit append failed\");\n+    });\n+  }\n+\n+  async flush(): Promise<void> {\n+    try {\n+      await this.sink.flush();\n+    } catch (error) {\n+      throw new AuditFlushError(\"audit flush failed\", { cause: error });\n+    }\n+  }\n }\n",
+  "expectations": [
+    {
+      "kind": "must_not_flag",
+      "scope": "whole_diff"
+    }
+  ]
+}

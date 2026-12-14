@@ -9,6 +9,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "verify:l06": "vitest run test/eval-scoring.test.ts test/eval-snapshot.test.ts test/eval-contracts-parity.test.ts test/eval-spec-presence.test.ts test/eval.it.test.ts && tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",

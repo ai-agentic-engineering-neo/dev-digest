@@ -32,7 +32,31 @@ export async function dockerAvailable(): Promise<boolean> {
   return dockerCache;
 }
 
+/**
+ * Testcontainers ignores Docker CLI contexts, so with Rancher Desktop / Colima
+ * (socket not at /var/run/docker.sock) it fails with "Could not find a working
+ * container runtime strategy". Take the endpoint from the active context instead.
+ * An explicit DOCKER_HOST always wins.
+ */
+async function useActiveDockerContext(): Promise<void> {
+  if (process.env.DOCKER_HOST) return;
+  try {
+    const { execSync } = await import('node:child_process');
+    const host = execSync("docker context inspect --format '{{.Endpoints.docker.Host}}'", {
+      encoding: 'utf8',
+      timeout: 5000,
+    }).trim();
+    if (!host.startsWith('unix://') || host === 'unix:///var/run/docker.sock') return;
+    process.env.DOCKER_HOST = host;
+    // Inside the VM the daemon socket is at the standard path (needed for the ryuk mount).
+    process.env.TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE ??= '/var/run/docker.sock';
+  } catch {
+    /* no docker CLI / context: let Testcontainers use its own detection */
+  }
+}
+
 export async function startPg(): Promise<PgFixture> {
+  await useActiveDockerContext();
   const container = await new PostgreSqlContainer('pgvector/pgvector:pg16')
     .withDatabase('devdigest')
     .withUsername('devdigest')

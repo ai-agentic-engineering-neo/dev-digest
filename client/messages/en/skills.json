@@ -99,6 +99,7 @@
     "tabs": {
       "config": "Config",
       "preview": "Preview",
+      "evals": "Evals",
       "versioning": "Versioning",
       "context": "Context"
     },

@@ -10,5 +10,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const EVALS_DIR = join(HERE, "..", "..");
 export const REPO_ROOT = join(EVALS_DIR, "..");
 export const SKILLS_DIR = join(REPO_ROOT, ".claude", "skills");
+export const EVAL_SKILLS_DIR = join(EVALS_DIR, "skills");
 export const AGENTS_DIR = join(REPO_ROOT, ".claude", "agents");
 export const RESULTS_DIR = join(EVALS_DIR, "results");

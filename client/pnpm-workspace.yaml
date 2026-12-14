@@ -1,2 +1,5 @@
 allowBuilds:
   esbuild: set this to true or false
+overrides:
+  postcss: ^8.5.23
+  katex: ^0.18.2

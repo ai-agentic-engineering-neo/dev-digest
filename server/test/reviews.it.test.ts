@@ -238,6 +238,63 @@ describeIfDocker('A2 reviews + agents (Testcontainers pg)', () => {
     await app.close();
   });
 
+  it('PR-list findings: latest review round only (newest review per agent); null when never reviewed', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+
+    const getTimestamp = (minute: number) => new Date(Date.UTC(2026, 11, 14, 12, minute));
+    const createFinding = (reviewId: string, severity: string, title: string) => ({
+      reviewId,
+      severity,
+      title,
+      category: 'bug',
+      file: 'src/a.ts',
+      startLine: 1,
+      endLine: 2,
+      rationale: 'why',
+      confidence: 0.9,
+    });
+
+    const before = (await app.inject({ method: 'GET', url: `/repos/${pr.repoId}/pulls` })).json();
+    expect(before.find((listedPr: { id: string }) => listedPr.id === pr.id).findings).toBeNull();
+
+    // Agent ids are not FKs on reviews, so plain uuids stand in for two agents.
+    const secAgent = '00000000-0000-4000-8000-000000000001';
+    const perfAgent = '00000000-0000-4000-8000-000000000002';
+    const [oldSec, newSec, perf] = await pg.handle.db
+      .insert(t.reviews)
+      .values([
+        { workspaceId, prId: pr.id, agentId: secAgent, kind: 'review', createdAt: getTimestamp(0) },
+        { workspaceId, prId: pr.id, agentId: secAgent, kind: 'review', createdAt: getTimestamp(2) },
+        { workspaceId, prId: pr.id, agentId: perfAgent, kind: 'review', createdAt: getTimestamp(1) },
+      ])
+      .returning();
+    await pg.handle.db.insert(t.findings).values([
+      createFinding(oldSec!.id, 'CRITICAL', 'stale sec finding'),
+      createFinding(newSec!.id, 'WARNING', 'latest sec finding'),
+      createFinding(perf!.id, 'SUGGESTION', 'perf finding'),
+    ]);
+
+    const list = (await app.inject({ method: 'GET', url: `/repos/${pr.repoId}/pulls` })).json();
+    const listed = list.find((listedPr: { id: string }) => listedPr.id === pr.id);
+
+    const titles = listed.findings.map((listedFinding: { title: string }) => listedFinding.title).sort();
+    expect(titles).toEqual(['latest sec finding', 'perf finding']);
+
+    const perfFinding = listed.findings.find((listedFinding: { title: string }) => listedFinding.title === 'perf finding');
+    expect(perfFinding).toMatchObject({
+      severity: 'SUGGESTION',
+      category: 'bug',
+      file: 'src/a.ts',
+      start_line: 1,
+      end_line: 2,
+      rationale: 'why',
+      confidence: 0.9,
+    });
+
+    await app.close();
+  });
+
   it('PR-list cost is null (not 0) when the PR has no done run', async () => {
     const app = await appWith(REVIEW_FIXTURE);
     const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);

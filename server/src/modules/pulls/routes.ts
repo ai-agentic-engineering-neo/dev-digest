@@ -1,13 +1,19 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { and, desc, eq, inArray } from 'drizzle-orm';
-import type { PrMeta, PrDetail, GitHubClient, PrReviewComment } from '@devdigest/shared';
+import type { PrMeta, PrDetail, GitHubClient, PrReviewComment, PrFindingSummary } from '@devdigest/shared';
 import { PrCommentInput } from '@devdigest/shared';
 import * as t from '../../db/schema.js';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { AppError, NotFoundError } from '../../platform/errors.js';
-import { deriveReviewStatus, calculateLatestRoundCost, type DoneRunCost } from './helpers.js';
+import {
+  deriveReviewStatus,
+  calculateLatestRoundCost,
+  pickLatestRoundReviewIds,
+  mapFindingToSummary,
+  type DoneRunCost,
+} from './helpers.js';
 
 /**
  * F1 — pulls module. PR import via Octokit (list + per-PR detail).
@@ -111,21 +117,41 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       }
     }
 
-    // Latest-review SCORE per PR for the list's score ring. Computed on read
-    // from reviews (no FK denorm); the list is small, so one IN-query + JS
-    // grouping is cheap. (The per-severity FINDINGS breakdown is intentionally
-    // not surfaced on the list — findings live on the PR detail page.)
+    // Latest-review SCORE per PR for the list's score ring, and the latest
+    // review round's FINDINGS (newest review per agent) for the FINDINGS
+    // column + popover. Computed on read from reviews (no FK denorm); the list
+    // is small, so IN-queries + JS grouping are cheap.
     const prIds = rows.map((prRow) => prRow.id);
     const latestReviewByPr = new Map<string, { score: number | null }>();
+    const findingsByPr = new Map<string, PrFindingSummary[]>();
     if (prIds.length > 0) {
       const reviewRows = await container.db
-        .select({ prId: t.reviews.prId, score: t.reviews.score })
+        .select({ id: t.reviews.id, prId: t.reviews.prId, agentId: t.reviews.agentId, score: t.reviews.score })
         .from(t.reviews)
         .where(and(inArray(t.reviews.prId, prIds), eq(t.reviews.kind, 'review')))
         .orderBy(desc(t.reviews.createdAt));
       // Rows are newest-first → first seen per PR is the latest review.
       for (const rv of reviewRows) {
         if (!latestReviewByPr.has(rv.prId)) latestReviewByPr.set(rv.prId, { score: rv.score });
+      }
+
+      const roundReviewIds = pickLatestRoundReviewIds(reviewRows);
+      const prIdByReview = new Map(reviewRows.map((reviewRow) => [reviewRow.id, reviewRow.prId]));
+
+      // Every reviewed PR gets a (possibly empty) list; never-reviewed PRs stay
+      // null so the UI can tell "no findings" from "not reviewed".
+      for (const reviewId of roundReviewIds) findingsByPr.set(prIdByReview.get(reviewId)!, []);
+
+      if (roundReviewIds.length > 0) {
+        const findingRows = await container.db
+          .select()
+          .from(t.findings)
+          .where(inArray(t.findings.reviewId, roundReviewIds));
+
+        for (const finding of findingRows) {
+          const prId = prIdByReview.get(finding.reviewId)!;
+          findingsByPr.get(prId)!.push(mapFindingToSummary(finding));
+        }
       }
     }
 
@@ -182,6 +208,7 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
         updated_at: prRow.updatedAt?.toISOString() ?? null,
         score: review ? review.score : null,
         cost_usd: calculateLatestRoundCost(doneRunsByPr.get(prRow.id) ?? []),
+        findings: findingsByPr.get(prRow.id) ?? null,
       };
     });
   });

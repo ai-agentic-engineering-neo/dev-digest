@@ -1,0 +1,95 @@
+import type { CSSProperties } from "react";
+import { POPOVER_MAX_HEIGHT, POPOVER_WIDTH } from "./constants";
+
+/** Co-located styles for the findings summary (counts trigger + popover). */
+export const styles = {
+  getTriggerStyle: (open: boolean): CSSProperties => ({
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 10,
+    padding: "2px 4px",
+    margin: "0 -4px",
+    border: "none",
+    borderRadius: 5,
+    background: open ? "var(--bg-hover)" : "transparent",
+    cursor: "pointer",
+    font: "inherit",
+  }),
+  getCountStyle: (color: string): CSSProperties => ({
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 4,
+    fontSize: 12,
+    fontWeight: 600,
+    color,
+    borderBottom: `1px dotted ${color}`,
+    paddingBottom: 1,
+  }),
+  getPopoverStyle: (position: CSSProperties): CSSProperties => ({
+    position: "fixed",
+    ...position,
+    zIndex: 1000,
+    width: POPOVER_WIDTH,
+    background: "var(--bg-elevated)",
+    border: "1px solid var(--border-strong)",
+    borderRadius: 10,
+    boxShadow: "var(--shadow-modal)",
+    // No side padding here: the scrolling list runs edge to edge so its
+    // scrollbar sits flush with the popover's border (sides are padded inside).
+    padding: "12px 0",
+    cursor: "default",
+    textAlign: "left",
+  }),
+  heading: {
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    fontSize: 11,
+    fontWeight: 700,
+    letterSpacing: "0.06em",
+    color: "var(--text-muted)",
+    textTransform: "uppercase",
+    margin: "0 12px 9px",
+  } satisfies CSSProperties,
+  list: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 9,
+    maxHeight: POPOVER_MAX_HEIGHT,
+    overflow: "auto",
+    margin: 0,
+    padding: "0 12px",
+    listStyle: "none",
+    // Thin, popover-colored scrollbar (overrides the global ::-webkit-scrollbar,
+    // whose thumb border is the page background and shows as a dark ring here).
+    scrollbarWidth: "thin",
+    scrollbarColor: "var(--border-strong) transparent",
+  } satisfies CSSProperties,
+  getItemStyle: (last: boolean): CSSProperties => ({
+    paddingBottom: last ? 0 : 9,
+    borderBottom: last ? "none" : "1px solid var(--border)",
+  }),
+  titleRow: { display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" } satisfies CSSProperties,
+  title: { fontSize: 13, fontWeight: 600, color: "var(--text-primary)" } satisfies CSSProperties,
+  metaRow: { display: "flex", alignItems: "center", gap: 10, marginTop: 5 } satisfies CSSProperties,
+  // The path truncates so the confidence stays on one line beside it.
+  location: {
+    fontSize: 11.5,
+    color: "var(--accent-text)",
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  } satisfies CSSProperties,
+  confidence: { flexShrink: 0, whiteSpace: "nowrap" } satisfies CSSProperties,
+  rationale: {
+    fontSize: 12,
+    color: "var(--text-secondary)",
+    lineHeight: 1.45,
+    marginTop: 5,
+    display: "-webkit-box",
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: "vertical",
+    overflow: "hidden",
+  } satisfies CSSProperties,
+} as const;

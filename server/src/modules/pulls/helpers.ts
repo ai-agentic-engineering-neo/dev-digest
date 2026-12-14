@@ -1,4 +1,5 @@
-import type { PrStatus } from '@devdigest/shared';
+import type { PrFindingSummary, PrStatus } from '@devdigest/shared';
+import type { FindingRow } from '../../db/rows.js';
 
 /**
  * PR-list rollup helpers (pure — no DB / `this`, so they unit-test cleanly).
@@ -82,4 +83,50 @@ export function calculateLatestRoundCost(runs: DoneRunCost[]): number | null {
   }
 
   return total;
+}
+
+/** One `kind='review'` review row, as the PR-list FINDINGS rollup consumes it. */
+export interface ReviewRoundRow {
+  id: string;
+  prId: string;
+  agentId: string | null;
+}
+
+/**
+ * PR-list FINDINGS: the latest review round = the newest review per (PR,
+ * agent) — the same round `calculateLatestRoundCost` sums. Returns the ids of
+ * those reviews; their findings make up the column + popover. Reviews whose
+ * agent was deleted (agent_id null) are grouped as one "agent" per PR.
+ *
+ * `reviews` must be newest first (any mix of PRs).
+ */
+export function pickLatestRoundReviewIds(reviews: ReviewRoundRow[]): string[] {
+  const seenKeys = new Set<string>();
+  const latestReviewIds: string[] = [];
+
+  for (const review of reviews) {
+    // Newest first → the first review seen per (PR, agent) is its latest.
+    const key = `${review.prId}:${review.agentId ?? ''}`;
+    if (seenKeys.has(key)) continue;
+
+    seenKeys.add(key);
+    latestReviewIds.push(review.id);
+  }
+
+  return latestReviewIds;
+}
+
+/** A `findings` row → the slice the PR list's FINDINGS popover shows. */
+export function mapFindingToSummary(row: FindingRow): PrFindingSummary {
+  return {
+    id: row.id,
+    severity: row.severity as PrFindingSummary['severity'],
+    category: row.category as PrFindingSummary['category'],
+    title: row.title,
+    file: row.file,
+    start_line: row.startLine,
+    end_line: row.endLine,
+    rationale: row.rationale,
+    confidence: row.confidence,
+  };
 }

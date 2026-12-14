@@ -6,7 +6,13 @@
  * + age, so it gets unit coverage independent of the route's queries.
  */
 import { describe, it, expect } from 'vitest';
-import { deriveReviewStatus, calculateLatestRoundCost, rollupSeverities, STALE_DAYS } from '../src/modules/pulls/helpers.js';
+import {
+  deriveReviewStatus,
+  calculateLatestRoundCost,
+  pickLatestRoundReviewIds,
+  rollupSeverities,
+  STALE_DAYS,
+} from '../src/modules/pulls/helpers.js';
 
 const DAY = 86_400_000;
 const now = Date.UTC(2026, 5, 11);
@@ -102,5 +108,31 @@ describe('calculateLatestRoundCost', () => {
 
   it('a genuine zero cost stays 0', () => {
     expect(calculateLatestRoundCost([{ agentId: 'free', costUsd: 0 }])).toBe(0);
+  });
+});
+
+describe('pickLatestRoundReviewIds', () => {
+  it('keeps the newest review per (PR, agent) from newest-first rows', () => {
+    expect(
+      pickLatestRoundReviewIds([
+        { id: 'r4', prId: 'pr1', agentId: 'sec' }, // latest sec on pr1
+        { id: 'r3', prId: 'pr1', agentId: 'perf' }, // latest perf on pr1
+        { id: 'r2', prId: 'pr1', agentId: 'sec' }, // older sec re-run → skipped
+        { id: 'r1', prId: 'pr2', agentId: 'sec' }, // same agent, other PR → kept
+      ]),
+    ).toEqual(['r4', 'r3', 'r1']);
+  });
+
+  it('groups reviews of deleted agents (null agent_id) as one agent per PR', () => {
+    expect(
+      pickLatestRoundReviewIds([
+        { id: 'r2', prId: 'pr1', agentId: null },
+        { id: 'r1', prId: 'pr1', agentId: null },
+      ]),
+    ).toEqual(['r2']);
+  });
+
+  it('returns nothing for no reviews', () => {
+    expect(pickLatestRoundReviewIds([])).toEqual([]);
   });
 });

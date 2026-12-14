@@ -3,8 +3,9 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Icon, CircularScore, type IconName } from "@devdigest/ui";
-import type { RunSummary, PrCommit } from "@devdigest/shared";
+import type { FindingRecord, RunSummary, PrCommit } from "@devdigest/shared";
 import { RunCostBadge } from "@/components/run-cost-badge";
+import { FindingsSummary } from "@/components/findings-summary";
 
 /**
  * PR timeline — every agent run interleaved with the PR's commits, newest-first
@@ -16,6 +17,9 @@ import { RunCostBadge } from "@/components/run-cost-badge";
  * run that found blockers reads "rejected" (red), never a green "done". Outcome
  * is derived from the denormalized blocker/finding counts on the run row, so it
  * matches the CI gate (deterministic) rather than the model's verdict.
+ *
+ * A settled run with findings shows per-severity counts that open a popover of
+ * that run's findings (from the review it produced — `findingsByRun`).
  */
 
 type Outcome = { key: string; color: string; bg: string; icon: IconName };
@@ -88,12 +92,15 @@ function tsOf(timestamp: string | null | undefined): number {
 export function RunHistory({
   runs,
   commits = [],
+  findingsByRun,
   onOpenTrace,
   onGoToReview,
   onDelete,
 }: {
   runs: RunSummary[];
   commits?: PrCommit[];
+  /** Findings of the review each run produced, by run id (from the PR's loaded reviews). */
+  findingsByRun?: ReadonlyMap<string, FindingRecord[]>;
   /** Open the trace + log drawer for a run (the logs icon). */
   onOpenTrace: (runId: string) => void;
   /** Jump to this run's inline review accordion below (clicking the agent name). */
@@ -150,6 +157,7 @@ export function RunHistory({
         const run = item.run;
         const outcome = outcomeOf(run);
         const settled = run.status === "done";
+        const runFindings = findingsByRun?.get(run.run_id) ?? [];
         return (
           <div key={`run:${run.run_id}`} style={rowStyle}>
             <Badge color={outcome.color} bg={outcome.bg} icon={outcome.icon}>
@@ -190,8 +198,13 @@ export function RunHistory({
                 </div>
               )}
               {settled && (
-                <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  {t("runStatus.findings", { count: run.findings_count ?? 0 })}
+                <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2, fontSize: 12, color: "var(--text-muted)" }}>
+                  {runFindings.length > 0 ? (
+                    <FindingsSummary findings={runFindings} heading="run" />
+                  ) : (
+                    // No review to read findings from (none yet, or it was deleted) → plain count.
+                    t("runStatus.findings", { count: run.findings_count ?? 0 })
+                  )}
                   {(run.blockers ?? 0) > 0 ? t("runStatus.blockers", { count: run.blockers ?? 0 }) : ""}
                 </div>
               )}

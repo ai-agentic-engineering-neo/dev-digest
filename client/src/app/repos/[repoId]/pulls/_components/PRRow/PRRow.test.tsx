@@ -3,16 +3,20 @@
  * badge), and a dash — never "$0.00" — when the PR has no cost data.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { screen, cleanup } from "@testing-library/react";
+import { screen, cleanup, fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "@/test/render";
 import type { PrMeta } from "@/lib/types";
 import { PRRow } from "./PRRow";
 
+const push = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn() }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  push.mockClear();
+});
 
 function pr(overrides: Partial<PrMeta>): PrMeta {
   return {
@@ -47,5 +51,59 @@ describe("PRRow cost column", () => {
   it("shows a dash, not $0.00, when the PR has no cost data", () => {
     renderRow(pr({ cost_usd: null, score: null }));
     expect(screen.getByTestId("run-cost-badge").textContent).toBe("—");
+  });
+});
+
+describe("PRRow findings column", () => {
+  const findings: NonNullable<PrMeta["findings"]> = [
+    {
+      id: "f1",
+      severity: "CRITICAL",
+      category: "security",
+      title: "Hardcoded Stripe secret key",
+      file: "src/config.ts",
+      start_line: 12,
+      end_line: 12,
+      rationale: "A live key is committed.",
+      confidence: 0.98,
+    },
+    {
+      id: "f2",
+      severity: "SUGGESTION",
+      category: "style",
+      title: "Extract magic number",
+      file: "src/limit.ts",
+      start_line: 28,
+      end_line: 28,
+      rationale: "3600 appears twice.",
+      confidence: 0.62,
+    },
+  ];
+
+  it("shows the latest round's counts; clicking them opens the popover without opening the PR", () => {
+    renderRow(pr({ findings }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Show findings: 1 critical, 1 suggestion" }));
+
+    expect(screen.getByRole("dialog", { name: "2 findings" })).toHaveTextContent("Hardcoded Stripe secret key");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("clicking elsewhere on the row still opens the PR", () => {
+    renderRow(pr({ findings }));
+
+    fireEvent.click(screen.getByText("Add rate limiting to public API endpoints"));
+
+    expect(push).toHaveBeenCalledWith("/repos/repo-1/pulls/482");
+  });
+
+  it("shows a dash when the PR was never reviewed or has no findings", () => {
+    renderRow(pr({ findings: null }));
+    expect(screen.queryByRole("button", { name: /show findings/i })).not.toBeInTheDocument();
+
+    cleanup();
+
+    renderRow(pr({ findings: [] }));
+    expect(screen.queryByRole("button", { name: /show findings/i })).not.toBeInTheDocument();
   });
 });

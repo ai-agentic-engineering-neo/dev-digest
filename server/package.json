@@ -39,6 +39,7 @@
     "picomatch": "^4.0.7",
     "postgres": "^3.4.9",
     "simple-git": "^4.1.0",
+    "yaml": "^2.9.1",
     "zod": "^3.25.76"
   },
   "devDependencies": {

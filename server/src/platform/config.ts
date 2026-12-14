@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { z } from 'zod';
 import { homedir } from 'node:os';
 import { join, isAbsolute, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Central, zod-validated environment config. Loaded once at startup.
@@ -42,6 +43,8 @@ const EnvSchema = z.object({
     (v) => (v === '' ? undefined : v),
     z.enum(['off', 'summary', 'verbose']).default('summary'),
   ),
+  // Built agent-runner bundle shipped into exported CI repos (not a secret).
+  DEVDIGEST_RUNNER_BUNDLE: z.string().optional(),
   CI: z.string().optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // `.env` (and .env.example) ship `LOG_LEVEL=` empty; an empty string is not a
@@ -90,6 +93,8 @@ export type AppConfig = {
    * EXACTLY like the ripgrep-only baseline.
    */
   repoIntelEnabled: boolean;
+  /** Absolute path of the built agent-runner bundle (`agent-runner/dist/index.js` by default). */
+  runnerBundlePath: string;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -103,6 +108,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const cloneDirRaw =
     parsed.DEVDIGEST_CLONE_DIR ?? join(homedir(), '.devdigest', 'workspace');
   const cloneDir = isAbsolute(cloneDirRaw) ? cloneDirRaw : resolve(process.cwd(), cloneDirRaw);
+  const runnerRaw =
+    parsed.DEVDIGEST_RUNNER_BUNDLE?.trim() ||
+    fileURLToPath(new URL('../../../agent-runner/dist/index.js', import.meta.url));
+  const runnerBundlePath = isAbsolute(runnerRaw) ? runnerRaw : resolve(process.cwd(), runnerRaw);
   return {
     databaseUrl: parsed.DATABASE_URL,
     apiPort: parsed.API_PORT,
@@ -127,5 +136,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     promptLogDowngraded,
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
+    runnerBundlePath,
   };
 }

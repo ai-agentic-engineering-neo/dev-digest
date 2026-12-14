@@ -79,6 +79,14 @@ install_if_needed server
 # without its deps the API crashes at boot with ERR_MODULE_NOT_FOUND. It uses npm.
 [ -d reviewer-core/node_modules ] || { log "installing deps in reviewer-core"; (cd reviewer-core && npm ci); }
 
+# The "Export to CI" feature ships agent-runner's bundle into target repos. It is
+# a local build artifact (dist/ is gitignored); a failed build is not fatal, the
+# export API then answers 503 runner_bundle_missing.
+if [ "$DB_ONLY" -eq 0 ] && [ ! -f agent-runner/dist/index.js ]; then
+  log "building agent-runner bundle (needed for Export to CI)"
+  (cd agent-runner && pnpm install --frozen-lockfile=false && pnpm build) || warn "runner bundle not built — Export to CI will answer 503 until you run: cd agent-runner && pnpm install && pnpm build"
+fi
+
 # --- migrate + seed ----------------------------------------------------------
 log "applying migrations"
 (cd server && pnpm db:migrate)

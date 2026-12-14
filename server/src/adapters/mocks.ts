@@ -32,6 +32,10 @@ import type {
   AuthWorkspace,
   SecretsProvider,
   SecretKey,
+  GitHubActionsClient,
+  RunnerBundleSource,
+  WorkflowRunMeta,
+  ArtifactFileResult,
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './git/diff-parser.js';
 
@@ -128,15 +132,34 @@ export interface MockGitHubOptions {
   comments?: PrReviewComment[];
   /** Repo files served by getFileAtRef, by path (any ref). */
   files?: Record<string, string>;
+  /** Workflow runs by `owner/name`, returned by listWorkflowRuns. */
+  workflowRuns?: Record<string, WorkflowRunMeta[]>;
+  /** Artifact file results by workflow run id. */
+  artifacts?: Record<number, ArtifactFileResult>;
+  /** Make a method throw; also mutable later through the `failOn` property. */
+  failOn?: Partial<Record<'commitFiles' | 'openPullRequest' | 'listWorkflowRuns', Error>>;
 }
 
-export class MockGitHubClient implements GitHubClient {
+export class MockGitHubClient implements GitHubClient, GitHubActionsClient {
   public posted: { n: number; review: GitHubReviewPayload }[] = [];
   public openedPrs: OpenPrPayload[] = [];
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
+  private prUrls = new Map<string, string>();
+  /** Mutable so a test can fail a call and then let the retry succeed. */
+  public failOn: NonNullable<MockGitHubOptions['failOn']>;
 
-  constructor(private opts: MockGitHubOptions = {}) {}
+  /** Mutable fixtures for the Actions reads (by `owner/name`, and by run id). */
+  public workflowRuns: Record<string, WorkflowRunMeta[]>;
+  public artifacts: Record<number, ArtifactFileResult>;
+  /** `owner/name` repos whose listWorkflowRuns throws. */
+  public failRepos = new Set<string>();
+
+  constructor(private opts: MockGitHubOptions = {}) {
+    this.failOn = { ...opts.failOn };
+    this.workflowRuns = { ...opts.workflowRuns };
+    this.artifacts = { ...opts.artifacts };
+  }
 
   async listPullRequests(_repo: RepoRef): Promise<PrMeta[]> {
     return (
@@ -219,19 +242,23 @@ export class MockGitHubClient implements GitHubClient {
     };
   }
 
-  async openPullRequest(_repo: RepoRef, payload: OpenPrPayload): Promise<{ url: string }> {
+  async openPullRequest(repo: RepoRef, payload: OpenPrPayload): Promise<{ url: string }> {
+    if (this.failOn?.openPullRequest) throw this.failOn.openPullRequest;
     this.openedPrs.push(payload);
-    return { url: 'https://github.com/mock/mock/pull/1' };
+    const url = `https://github.com/${repo.owner}/${repo.name}/pull/${this.openedPrs.length}`;
+    this.prUrls.set(`${repo.owner}/${repo.name}#${payload.head}`, url);
+    return { url };
   }
 
   async commitFiles(_repo: RepoRef, payload: CommitFilesPayload): Promise<{ branch: string }> {
+    if (this.failOn?.commitFiles) throw this.failOn.commitFiles;
     this.committed.push(payload);
     return { branch: payload.branch };
   }
 
-  async findOpenPr(_repo: RepoRef, branch: string): Promise<{ url: string } | null> {
-    const pr = this.openedPrs.find((p) => p.head === branch);
-    return pr ? { url: 'https://github.com/mock/mock/pull/1' } : null;
+  async findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null> {
+    const url = this.prUrls.get(`${repo.owner}/${repo.name}#${branch}`);
+    return url ? { url } : null;
   }
 
   async getIssue(_repo: RepoRef, n: number): Promise<IssueMeta> {
@@ -245,6 +272,35 @@ export class MockGitHubClient implements GitHubClient {
 
   async currentLogin(): Promise<string> {
     return this.opts.login ?? 'mock-user';
+  }
+
+  async listWorkflowRuns(
+    repo: RepoRef,
+    _workflowFile: string,
+    _opts: { perPage: number },
+  ): Promise<WorkflowRunMeta[]> {
+    if (this.failOn?.listWorkflowRuns) throw this.failOn.listWorkflowRuns;
+    if (this.failRepos.has(`${repo.owner}/${repo.name}`)) throw new Error('rate limited');
+    return this.workflowRuns[`${repo.owner}/${repo.name}`] ?? [];
+  }
+
+  async readRunArtifactFile(
+    _repo: RepoRef,
+    runId: number,
+    _artifactName: string,
+    _fileName: string,
+    _opts: { maxBytes: number },
+  ): Promise<ArtifactFileResult> {
+    return this.artifacts[runId] ?? { status: 'missing' };
+  }
+}
+
+/** Runner bundle source returning fixed contents (`null` = bundle not built). */
+export class MockRunnerBundleSource implements RunnerBundleSource {
+  readonly location = '/mock/agent-runner/dist/index.js';
+  constructor(private content: string | null = '// mock runner bundle\n') {}
+  async read(): Promise<string | null> {
+    return this.content;
   }
 }
 

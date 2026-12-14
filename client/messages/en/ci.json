@@ -1,42 +1,21 @@
 {
-  "runs": {
-    "emptyTitle": "No CI runs yet",
-    "emptyBody": "Once you export an agent to CI, every automated review shows up here.",
-    "title": "CI Runs",
-    "subtitle": "Agent reviews executed inside CI · not local runs",
-    "autoRefresh": "auto-refresh on",
-    "refresh": "Refresh",
-    "refreshing": "Refreshing…",
-    "filters": {
-      "last7Days": "Last 7 days",
-      "allAgents": "All agents",
-      "allRepos": "All repos",
-      "allStatuses": "All statuses"
-    },
-    "table": {
-      "timestamp": "Timestamp",
-      "pullRequest": "Pull request",
-      "source": "Source",
-      "findings": "Findings",
-      "cost": "Cost",
-      "status": "Status"
-    },
-    "view": "View",
-    "status": {
-      "succeeded": "Succeeded",
-      "noFindings": "No findings",
-      "failed": "Failed",
-      "running": "Running"
-    }
+  "page": {
+    "crumb": "CI Runs"
+  },
+  "status": {
+    "succeeded": "Succeeded",
+    "no_findings": "No findings",
+    "failed": "Failed",
+    "running": "Running"
   },
   "exportWizard": {
     "title": "Export to CI",
     "subtitle": "Run {agentName} automatically on pull requests",
-    "thisAgent": "this agent",
     "back": "Back",
     "continue": "Continue",
     "install": "Install",
     "installing": "Installing…",
+    "close": "Close",
     "steps": {
       "target": "Target",
       "preview": "Preview",
@@ -54,53 +33,124 @@
       "cliDesc": "devdigest review --pr"
     },
     "recommended": "recommended",
+    "comingSoon": "Coming soon",
     "repoLabel": "Target repository",
-    "repoHint": "owner/name — the repo to add the workflow to",
-    "repoPlaceholder": "acme/payments-api",
+    "repoPlaceholder": "Select a repository",
+    "noReposTitle": "No repository connected",
+    "noReposBody": "Connect a repository before exporting this agent to CI.",
+    "addRepo": "Add a repository",
     "filesToCreate": "FILES TO CREATE",
     "generating": "Generating…",
     "editable": "editable",
+    "readOnly": "read-only",
+    "workflowAria": "Workflow file contents",
+    "editedNotice": "The edited workflow is no longer checked by DevDigest. It is installed exactly as written.",
+    "bundleSize": "{size} KB bundle. Showing the first part only; the full file is installed.",
     "triggerLabel": "Trigger",
+    "triggersRequired": "Select at least one trigger.",
+    "triggers": {
+      "opened": "pull_request:opened",
+      "synchronize": "pull_request:synchronize",
+      "reopened": "pull_request:reopened"
+    },
     "postResultsLabel": "Post results as",
     "postAs": {
-      "githubReview": "GitHub review",
-      "prComment": "PR comment",
+      "github_review": "GitHub review",
+      "pr_comment": "PR comment",
       "none": "None (exit code only)"
     },
-    "blockMergeTitle": "Block merge on findings",
-    "blockMergeDesc": "Requires a GitHub App — not available with PAT in local mode",
-    "installCardTitle": "Open a PR with these files",
-    "installCardBody": "DevDigest opens a PR in {repo} titled “Add DevDigest CI review” with the {count} generated files.",
-    "ownerRepo": "owner/repo",
-    "secretNote": "Add {key} to the repo's Actions secrets before the workflow runs."
+    "blockMergeInfo": "To block merges: set Fail CI on (CI tab) so the run exits non-zero, then add a required status check in the branch protection of the repository. No GitHub App needed.",
+    "confirmOverwrite": "You edited the workflow by hand. Changing these options regenerates it and discards your edits. Continue?",
+    "installOpenPrTitle": "Open a PR with these files",
+    "installOpenPrBody": "DevDigest opens a PR in {repo} titled “Add DevDigest CI review” with the {count} generated files.",
+    "installZipTitle": "Copy files as a zip — add them manually",
+    "installZipBody": "Downloads a zip with the files at their repository paths.",
+    "helpLink": "Need help? See the GitHub Action setup docs →",
+    "errors": {
+      "repo_has_other_agent": "This repository already runs a different agent in CI. Only one agent per repository is supported."
+    },
+    "success": {
+      "title": "Installed",
+      "prOpened": "A pull request was opened in {repo}.",
+      "viewPr": "View pull request",
+      "zipDownloaded": "The zip was downloaded. Add the files to {repo} manually.",
+      "checklist": "Next steps",
+      "stepSecret": "Add the repository secret {secret} in the repository settings.",
+      "stepCheck": "Add the required status check {check} in branch protection.",
+      "stepForks": "Pull requests from forks are skipped, and a skipped required check counts as passing on GitHub.",
+      "stepActionsRead": "Refreshing CI Runs needs a GitHub token with “Actions: read”.",
+      "stepPrCheck": "The check of the install PR itself fails until {secret} is set.",
+      "secretsDocs": "Repository secrets docs",
+      "statusChecksDocs": "Required status checks docs"
+    }
   },
   "ciTab": {
-    "heading": "Continuous Integration",
-    "subtitle": "Run this agent automatically on pull requests in a target repo.",
-    "exportToCi": "Export to CI",
-    "publish": "Publish to CI",
-    "update": "Update CI",
-    "noRepo": "Connect a repository first",
-    "empty": "Not deployed to CI yet. Use “Publish to CI” to open a PR that adds the workflow + agent config.",
-    "installed": "installed {date}"
+    "heading": "CI deployment",
+    "activeBadge": "Active in {count} {count, plural, one {repo} other {repos}}",
+    "update": "Update CI config",
+    "updating": "Updating…",
+    "add": "Add to CI",
+    "addRepository": "+ Add repository",
+    "failOnTitle": "Fail CI on",
+    "failOnBody": "Exit non-zero when a finding at or above this severity lands. Pair with a required status check to block merges.",
+    "failOn": {
+      "critical": "Critical",
+      "warning": "Warning +",
+      "never": "Never"
+    },
+    "failOnNotice": "The change applies to installed repositories only after “Update CI config”.",
+    "githubActions": "GitHub Actions",
+    "noRunsYet": "No runs yet",
+    "ago": {
+      "now": "just now",
+      "minutes": "{n}m ago",
+      "hours": "{n}h ago",
+      "days": "{n}d ago"
+    },
+    "emptyTitle": "Not deployed to CI yet",
+    "emptyBody": "Export this agent to run it automatically on every pull request in a GitHub repository.",
+    "loadError": "Could not load the CI deployment.",
+    "retry": "Retry",
+    "updateResultsTitle": "Update results",
+    "updateOk": "PR",
+    "blocked": {
+      "disabled": "Enable the agent to add it to CI.",
+      "provider": "Only OpenRouter agents can run in CI."
+    }
   },
-  "publishDialog": {
-    "title": "Publish to CI",
-    "subtitle": "Run {agentName} on every pull request in {repo}",
-    "intro": "Opens a pull request in {repo} adding a GitHub Actions workflow + this agent's config under .devdigest/. On every PR the agent reviews the diff.",
-    "filesLabel": "FILES",
-    "generating": "Generating…",
-    "secretNote": "Add {key} to the repo's Actions secrets before the workflow runs. GITHUB_TOKEN is provided automatically.",
-    "cancel": "Cancel",
-    "publish": "Publish",
-    "publishing": "Publishing…",
-    "republish": "Re-publish (update)",
-    "doneTitle": "Published",
-    "doneBody": "Opened/updated a pull request in {repo} with the workflow + agent config.",
-    "openPr": "View pull request",
-    "close": "Close"
-  },
-  "page": {
-    "crumb": "CI Runs"
+  "runs": {
+    "title": "CI Runs",
+    "subtitle": "Agent reviews executed inside CI · not local runs",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "loading": "Loading CI runs",
+    "refreshErrors": "Some repositories could not be refreshed",
+    "filters": {
+      "repo": "Repository",
+      "agent": "Agent",
+      "status": "Status",
+      "allRepos": "All repos",
+      "allAgents": "All agents",
+      "allStatuses": "All statuses"
+    },
+    "table": {
+      "repo": "Repository",
+      "pr": "PR",
+      "agent": "Agent",
+      "status": "Status",
+      "findings": "Findings",
+      "cost": "Cost",
+      "duration": "Duration",
+      "job": "Job"
+    },
+    "viewJob": "View job ↗",
+    "emptyTitle": "No CI runs yet",
+    "emptyBody": "Once you add an agent to CI, every automated review shows up here.",
+    "emptyCta": "Go to agents",
+    "loadError": "Could not load CI runs",
+    "pageOf": "Page {page} of {pages}",
+    "prev": "Previous",
+    "next": "Next",
+    "unknown": "—"
   }
 }

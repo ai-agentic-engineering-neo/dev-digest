@@ -28,6 +28,8 @@ import {
   Settings,
   Repo,
   PrDetail,
+  CiInstallInput,
+  CiRunsQuery,
 } from '@devdigest/shared';
 
 /**
@@ -448,5 +450,31 @@ describe('Skill eval contracts', () => {
       last_result: null,
     });
     expect(r.success).toBe(true);
+  });
+});
+
+describe('Agent CI export contracts', () => {
+  it('CiInstallInput applies defaults and accepts a valid body', () => {
+    const r = CiInstallInput.parse({ repo: 'acme/app', triggers: ['opened'] });
+    // default action is open_pr
+    expect(r.action).toBe('open_pr');
+    // default post_as is github_review
+    expect(r.post_as).toBe('github_review');
+  });
+
+  it('CiInstallInput rejects an invalid repo and empty triggers', () => {
+    // a repo without owner/name shape is rejected
+    expect(CiInstallInput.safeParse({ repo: 'nope', triggers: ['opened'] }).success).toBe(false);
+    // an empty triggers list is rejected (REQ-14)
+    expect(CiInstallInput.safeParse({ repo: 'acme/app', triggers: [] }).success).toBe(false);
+  });
+
+  it('CiRunsQuery coerces page from a string and defaults to 1', () => {
+    // querystring "3" becomes the number 3
+    expect(CiRunsQuery.parse({ page: '3' }).page).toBe(3);
+    // missing page defaults to 1
+    expect(CiRunsQuery.parse({}).page).toBe(1);
+    // page 0 is rejected
+    expect(CiRunsQuery.safeParse({ page: '0' }).success).toBe(false);
   });
 });

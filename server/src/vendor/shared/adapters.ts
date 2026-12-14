@@ -298,3 +298,39 @@ export interface SecretsProvider {
    */
   set?(key: SecretKey, value: string): Promise<void>;
 }
+
+// ---------- Agent CI export ports ----------
+export interface WorkflowRunMeta {
+  id: number;
+  status: string;
+  conclusion: string | null;
+  html_url: string;
+  created_at: string;
+  run_started_at: string | null;
+  pr_number: number | null;
+}
+
+export type ArtifactFileResult =
+  | { status: 'ok'; content: string }
+  | { status: 'missing' | 'too_large' | 'not_text' };
+
+export interface GitHubActionsClient {
+  listWorkflowRuns(
+    repo: RepoRef,
+    workflowFile: string,
+    opts: { perPage: number },
+  ): Promise<WorkflowRunMeta[]>;
+  readRunArtifactFile(
+    repo: RepoRef,
+    runId: number,
+    artifactName: string,
+    fileName: string,
+    opts: { maxBytes: number },
+  ): Promise<ArtifactFileResult>;
+}
+
+export interface RunnerBundleSource {
+  /** contents, or null when the file is absent */
+  read(): Promise<string | null>;
+  readonly location: string;
+}

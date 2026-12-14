@@ -45,6 +45,17 @@ export class GitHubReadError extends ExternalServiceError {
   }
 }
 
+/** A failed GitHub write (commit / PR), classified by the adapter. Messages never carry the token. */
+export class GitHubWriteError extends ExternalServiceError {
+  constructor(
+    public readonly kind: 'no_access' | 'workflow_scope' | 'transient' | 'permanent',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'GitHubWriteError';
+  }
+}
+
 export class ConfigError extends AppError {
   constructor(message: string, details?: unknown) {
     super('config_error', message, 500, details);

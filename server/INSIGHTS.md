@@ -41,6 +41,7 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-12-09 — Skill-link changes (`setSkills`) do not bump `agents.version` or write `agent_versions`, so a version snapshot's `skills` can lag the live links — matters for any future full-config restore; the prompt-only promote leaves links untouched (`modules/agents/repository.ts` · `setSkills`, `updateSystemPromptIfVersion`).
 - 2026-12-09 — The `agents` table has no `updatedAt` column, so `getById` rows carry no such key and `toMatchObject({...agent, updatedAt: expect.anything()})` fails (`test/agents-versions.it.test.ts`).
 - 2026-12-10 — Skill eval runs live in `eval_runs` with `agent_id` NULL (`owner_kind='skill'`, host in `host_agent_id` + `snapshot->'host'`); agent views stay clean only because they `innerJoin(agents, eval_runs.agent_id)` — NEVER turn those into left joins (`modules/eval/repository.ts`).
+- 2026-12-14 — `MockGitHubClient.findOpenPr`/`openPullRequest` are keyed by repo + head branch (they used to be global, so one test's PR leaked into every other); an `.it` test that installs several agents must use one repo per agent, because a second agent in the same repo is a 409 `repo_has_other_agent` (`adapters/mocks.ts`, `test/ci-export.it.test.ts`).
 
 ## Tool & Library Notes
 <!-- Dependency / CLI quirks, versions. -->
@@ -68,6 +69,8 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-11-26 — `TypeError: Cannot read properties of undefined (reading 'skills')` in `test/skills.it.test.ts` (flaky, ~1 in 10 full `.it` runs, also on untouched code) — cause (from reading, not proven): `completeAgentRun` runs before `saveRunTrace`, so a test that waits for run status can read the trace too early (`modules/reviews/run-executor.ts` · `runOneAgent`). 2026-12-04: it failed 2 of 3 full `checks.sh --changed` runs on a branch that did not touch reviews/skills, yet passed 4/4 alone and in the third full run — rerun before suspecting your change.
 - 2026-11-26 — Review integration tests use real secrets: since the intent step, `reviews.it`/`skills.it` would call GitHub and OpenRouter with local keys — run them with `HOME=<empty dir>` and empty `*_API_KEY`/`GITHUB_TOKEN`, keeping `DOCKER_HOST` built from the real HOME (`adapters/secrets/local.ts`); 2026-12-09: eval run-all also reaches providers through dev keys, so eval `.it` tests build the app with `secrets: { get: async () => undefined }` (`test/eval.it.test.ts`).
 - 2026-11-30 — `Diff ready — 0 changed file(s)` followed by verdict `approve`, score 100 — cause: for a merged PR `git diff main...head` is empty, and the `pr_files` fallback is filled only by opening the PR (`GET /pulls/:id`), which MCP never does — fix: not fixed yet; open the PR in the web UI before running (`modules/reviews/diff-loader.ts` · `loadDiff`).
+
+- 2026-12-14 — `server-typecheck` FAIL with `Cannot find module 'openai'`/`'zod'` in `reviewer-core/src/llm/*` plus TS2322 in `adapters/llm/{anthropic,openai}.ts` — cause: a fresh worktree has no `reviewer-core/node_modules` (only `dev.sh` installs it) — fix: `cd reviewer-core && npm ci`, then rerun `checks.sh`; the failure is not caused by your change.
 
 ## Session Notes
 <!-- ### YYYY-MM-DD — task, then 1–3 bullets of what was added. -->
@@ -107,5 +110,11 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 ### 2026-12-10 — sdd-run skill-evals
 - Skill evals run: owner model of eval tables, drizzle PK-change dead end, implementer-guard behaviour.
 
+### 2026-12-14 — sdd-run agent CI export (plan `specs/2026-12-14-agent-ci-export.plan.md`)
+- Added the per-repo MockGitHubClient PR keying, the missing `reviewer-core/node_modules` typecheck failure, and two deferred security items as open questions.
+
 ## Open Questions
 <!-- - [ ] YYYY-MM-DD — question — look at: … -->
+
+- [ ] 2026-12-14 — `CiResultArtifact` ints (`findings_count`, `critical`, `duration_ms`, …) have no `.max()` but the `ci_runs` columns are Postgres `integer`: an artifact with `1e12` makes `recordCompletedRun` throw, so that repo's refresh fails on every call (security review, MEDIUM, deferred) — look at: `vendor/shared/contracts/eval-ci.ts` (both copies), `modules/ci/service.ts` · `refresh`.
+- [ ] 2026-12-14 — `extractSingleFile` trusts the zip header's `originalSize`; a falsified header could inflate far past 64 KB before the post-inflate length check (security review, MEDIUM, deferred) — look at: whether fflate `unzipSync` enforces the declared size, `adapters/github/artifact-zip.ts`.

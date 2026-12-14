@@ -54,6 +54,7 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-12-09 — Recharts `ResponsiveContainer` renders nothing under jsdom, so chart behaviour is only testable as pure helpers; keep row building and markers in `helpers.ts` (`app/eval/agents/[id]/…/TrendChart` · `trendRows`, `datasetChangeIndexes`). `vendor/ui` `LineChart` cannot show null gaps or custom markers, which is why TrendChart uses Recharts directly.
 - 2026-12-09 — `@devdigest/ui` has no `Circle` icon; use `Dot` (`vendor/ui/icons.tsx`).
 - 2026-12-10 — next-intl messages treat `{` as ICU syntax, so a placeholder like `{ "a": 1 }` in `client/messages/en/*.json` breaks formatting — use plain text (`skillEvals` paste placeholder).
+- 2026-12-14 — A zip-download test that stubs `URL.createObjectURL` must also stub `HTMLAnchorElement.prototype.click`, or jsdom logs "Not implemented: navigation"; `Modal` portals to `document.body`, so `screen` still finds its content (`ExportCiWizard/ExportCiWizard.test.tsx`).
 
 ## Recurring Errors & Fixes
 <!-- `exact error text` — cause — fix. -->
@@ -103,6 +104,9 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 
 ### 2026-12-10 — sdd-run skill-evals
 - Skill evals run: ICU `{` in message files.
+
+### 2026-12-14 — sdd-run agent CI export (plan `specs/2026-12-14-agent-ci-export.plan.md`)
+- Added the jsdom zip-download stub rule.
 
 ## Open Questions
 <!-- - [ ] YYYY-MM-DD — question — look at: … -->

@@ -96,6 +96,18 @@ with five tools: `list_agents`, `run_agent_on_pr`, `get_findings`,
 `cd mcp && npm install`, start the API (`./scripts/dev.sh`), then open Claude
 Code in the repo root: [`.mcp.json`](.mcp.json) registers the server.
 
+## Export to CI (GitHub Actions)
+
+An agent can be exported to a repository as a GitHub Actions workflow
+(agent page → **Add to CI**). The export ships the prebuilt `agent-runner`
+bundle, so build it once: `cd agent-runner && pnpm install && pnpm build`
+(`./scripts/dev.sh` does this when `agent-runner/dist/index.js` is missing).
+The server reads `agent-runner/dist/index.js` by default; set
+`DEVDIGEST_RUNNER_BUNDLE` to use another path. Without the bundle the export
+API answers 503 `runner_bundle_missing`. In the target repo add the secret
+`OPENROUTER_API_KEY`; refreshing **CI Runs** needs a GitHub token with
+"Actions: read".
+
 ## Prerequisites
 
 - **Node** ≥ 22 · **pnpm** ≥ 10 (`npm i -g pnpm`) · **Docker** (for Postgres)

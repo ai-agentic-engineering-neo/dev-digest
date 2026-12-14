@@ -11,6 +11,9 @@ vi.mock("../../../../../lib/hooks/agents", () => ({
   useProviderModels: () => ({ data: [{ id: "gpt-4.1", provider: "openai" }] }),
 }));
 
+// The CI tab has its own suite (CiTab.test.tsx).
+vi.mock("./_components/CiTab", () => ({ CiTab: () => <div>ci-tab-body</div> }));
+
 // The Evals tab has its own suite (EvalsTab.test.tsx).
 vi.mock("./_components/EvalsTab", () => ({ EvalsTab: () => <div>evals-tab-body</div> }));
 
@@ -55,6 +58,15 @@ describe("A2 Agent Editor (smoke)", () => {
     expect(screen.getByRole("button", { name: "Evals" })).toBeInTheDocument();
     // and its content replaces the Config form
     expect(screen.getByText("evals-tab-body")).toBeInTheDocument();
+    expect(screen.queryByText("Save agent")).toBeNull();
+  });
+
+  it("lists a CI tab after Evals and renders its body when selected", () => {
+    renderWithIntl(<AgentEditor agent={AGENT} tab="ci" onTab={() => {}} />);
+    // the tab button exists
+    expect(screen.getByRole("button", { name: "CI" })).toBeInTheDocument();
+    // and its content replaces the Config form
+    expect(screen.getByText("ci-tab-body")).toBeInTheDocument();
     expect(screen.queryByText("Save agent")).toBeNull();
   });
 });

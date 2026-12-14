@@ -77,6 +77,9 @@ importers:
       simple-git:
         specifier: ^4.1.0
         version: 4.1.0(supports-color@7.2.0)
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
       zod:
         specifier: ^3.25.76
         version: 3.25.76

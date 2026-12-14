@@ -168,3 +168,93 @@ export const HookScanResult = z.object({
   findings: z.array(Finding),
 });
 export type HookScanResult = z.infer<typeof HookScanResult>;
+
+// ===========================================================================
+// Agent CI export — wizard, overview, CI Runs page (agent-ci-export spec)
+// ===========================================================================
+
+export const CiTrigger = z.enum(['opened', 'synchronize', 'reopened']);
+export type CiTrigger = z.infer<typeof CiTrigger>;
+
+export const CiPostAs = z.enum(['github_review', 'pr_comment', 'none']);
+export type CiPostAs = z.infer<typeof CiPostAs>;
+
+/** Request body for `POST /agents/:id/export-ci/preview`. */
+export const CiPreviewInput = z.object({
+  repo: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
+  triggers: z.array(CiTrigger).min(1).max(3),
+  post_as: CiPostAs.default('github_review'),
+});
+export type CiPreviewInput = z.infer<typeof CiPreviewInput>;
+/** Caller-facing input type — `.default()` fields stay optional (web hooks). */
+export type CiPreviewInputBody = z.input<typeof CiPreviewInput>;
+
+export const CiPreview = z.object({ files: z.array(CiFile) });
+export type CiPreview = z.infer<typeof CiPreview>;
+
+/** Request body for `POST /agents/:id/export-ci`. */
+export const CiInstallInput = CiPreviewInput.extend({
+  action: z.enum(['open_pr', 'files']).default('open_pr'),
+  workflow: z.string().min(1).max(65536).optional(),
+});
+export type CiInstallInput = z.infer<typeof CiInstallInput>;
+/** Caller-facing input type — `.default()` fields stay optional (web hooks). */
+export type CiInstallInputBody = z.input<typeof CiInstallInput>;
+
+export const CiLatestRun = z.object({
+  status: CiRunStatus,
+  ran_at: z.string().nullable(),
+  github_url: z.string().nullable(),
+});
+export type CiLatestRun = z.infer<typeof CiLatestRun>;
+
+export const CiInstallationView = CiInstallation.extend({ latest_run: CiLatestRun.nullable() });
+export type CiInstallationView = z.infer<typeof CiInstallationView>;
+
+export const CiAgentOverview = z.object({ installations: z.array(CiInstallationView) });
+export type CiAgentOverview = z.infer<typeof CiAgentOverview>;
+
+export const CiUpdateRepoResult = z.object({
+  installation_id: z.string(),
+  repo: z.string(),
+  pr_url: z.string().nullable(),
+  error: z.string().nullable(),
+});
+export type CiUpdateRepoResult = z.infer<typeof CiUpdateRepoResult>;
+
+export const CiUpdateResult = z.object({ results: z.array(CiUpdateRepoResult) });
+export type CiUpdateResult = z.infer<typeof CiUpdateResult>;
+
+/** Querystring of `GET /ci/runs`. */
+export const CiRunsQuery = z.object({
+  repo: z.string().optional(),
+  agent_id: z.string().uuid().optional(),
+  status: CiRunStatus.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+});
+export type CiRunsQuery = z.infer<typeof CiRunsQuery>;
+
+export const CiRunRow = CiRun.extend({
+  repo: z.string().nullable(),
+  agent_id: z.string().nullable(),
+  error: z.string().nullable(),
+});
+export type CiRunRow = z.infer<typeof CiRunRow>;
+
+export const CiRunsPage = z.object({
+  items: z.array(CiRunRow),
+  total: z.number().int(),
+  page: z.number().int(),
+  page_size: z.number().int(),
+});
+export type CiRunsPage = z.infer<typeof CiRunsPage>;
+
+export const CiRefreshRepoError = z.object({ repo: z.string(), error: z.string() });
+export type CiRefreshRepoError = z.infer<typeof CiRefreshRepoError>;
+
+export const CiRefreshResult = z.object({
+  ingested: z.number().int(),
+  updated: z.number().int(),
+  errors: z.array(CiRefreshRepoError),
+});
+export type CiRefreshResult = z.infer<typeof CiRefreshResult>;

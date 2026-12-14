@@ -12,9 +12,13 @@ import type {
   CommitFilesPayload,
   IssueMeta,
   FileAtRefResult,
+  GitHubActionsClient,
+  WorkflowRunMeta,
+  ArtifactFileResult,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
-import { toReadError } from './errors.js';
+import { toReadError, toWriteError } from './errors.js';
+import { extractSingleFile } from './artifact-zip.js';
 
 const TIMEOUT = 30_000;
 
@@ -28,7 +32,7 @@ function mapStatus(state: string, merged: boolean | undefined): PrStatus {
  * GitHubClient over Octokit REST — thin. PAT auth (fine-grained).
  * Reads PR list/detail/files/commits/issue; posts reviews; opens PRs.
  */
-export class OctokitGitHubClient implements GitHubClient {
+export class OctokitGitHubClient implements GitHubClient, GitHubActionsClient {
   private octokit: Octokit;
 
   constructor(token: string) {
@@ -263,7 +267,9 @@ export class OctokitGitHubClient implements GitHubClient {
         })(),
         TIMEOUT,
       ),
-    );
+    ).catch((err: unknown) => {
+      throw toWriteError(err);
+    });
   }
 
   async commitFiles(
@@ -284,7 +290,8 @@ export class OctokitGitHubClient implements GitHubClient {
             const ref = await g.getRef({ owner, repo: name, ref: `heads/${payload.branch}` });
             parentSha = ref.data.object.sha;
             branchExists = true;
-          } catch {
+          } catch (err) {
+            if ((err as { status?: number }).status !== 404) throw err;
             const baseRef = await g.getRef({ owner, repo: name, ref: `heads/${payload.base}` });
             parentSha = baseRef.data.object.sha;
           }
@@ -331,7 +338,9 @@ export class OctokitGitHubClient implements GitHubClient {
         })(),
         TIMEOUT,
       ),
-    );
+    ).catch((err: unknown) => {
+      throw toWriteError(err);
+    });
   }
 
   async findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null> {
@@ -397,6 +406,76 @@ export class OctokitGitHubClient implements GitHubClient {
     const bytes = Buffer.from(data.content, 'base64');
     if (bytes.includes(0)) return { status: 'not_text' };
     return { status: 'ok', content: bytes.toString('utf8') };
+  }
+
+  async listWorkflowRuns(
+    repo: RepoRef,
+    workflowFile: string,
+    opts: { perPage: number },
+  ): Promise<WorkflowRunMeta[]> {
+    const res = await withRetry(() =>
+      withTimeout(
+        this.octokit.rest.actions.listWorkflowRuns({
+          owner: repo.owner,
+          repo: repo.name,
+          workflow_id: workflowFile,
+          event: 'pull_request',
+          per_page: opts.perPage,
+        }),
+        TIMEOUT,
+      ),
+    ).catch((err: unknown) => {
+      throw toReadError(err);
+    });
+    return res.data.workflow_runs.map((r) => ({
+      id: r.id,
+      status: r.status ?? 'unknown',
+      conclusion: r.conclusion ?? null,
+      html_url: r.html_url,
+      created_at: r.created_at,
+      run_started_at: r.run_started_at ?? null,
+      pr_number: r.pull_requests?.[0]?.number ?? null,
+    }));
+  }
+
+  async readRunArtifactFile(
+    repo: RepoRef,
+    runId: number,
+    artifactName: string,
+    fileName: string,
+    opts: { maxBytes: number },
+  ): Promise<ArtifactFileResult> {
+    try {
+      const list = await withRetry(() =>
+        withTimeout(
+          this.octokit.rest.actions.listWorkflowRunArtifacts({
+            owner: repo.owner,
+            repo: repo.name,
+            run_id: runId,
+            per_page: 100,
+          }),
+          TIMEOUT,
+        ),
+      );
+      const artifact = list.data.artifacts.find((a) => a.name === artifactName && !a.expired);
+      if (!artifact) return { status: 'missing' };
+      // Compressed size is a lower bound of the content size, so over the cap is skipped unread.
+      if (artifact.size_in_bytes > opts.maxBytes) return { status: 'too_large' };
+      const dl = await withRetry(() =>
+        withTimeout(
+          this.octokit.rest.actions.downloadArtifact({
+            owner: repo.owner,
+            repo: repo.name,
+            artifact_id: artifact.id,
+            archive_format: 'zip',
+          }),
+          TIMEOUT,
+        ),
+      );
+      return extractSingleFile(new Uint8Array(dl.data as ArrayBuffer), fileName, opts.maxBytes);
+    } catch (err) {
+      throw toReadError(err);
+    }
   }
 
   async currentLogin(): Promise<string> {

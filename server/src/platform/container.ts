@@ -6,6 +6,8 @@ import type {
   CodeIndex,
   Embedder,
   LLMProvider,
+  GitHubActionsClient,
+  RunnerBundleSource,
 } from '@devdigest/shared';
 import type { AppConfig } from './config.js';
 import type { Db } from '../db/client.js';
@@ -14,6 +16,7 @@ import { runBus, type RunBus } from './sse.js';
 import { LocalSecretsProvider } from '../adapters/secrets/local.js';
 import { LocalNoAuthProvider } from '../adapters/auth/local.js';
 import { OctokitGitHubClient } from '../adapters/github/octokit.js';
+import { FsRunnerBundleSource } from '../adapters/runner-bundle/fs.js';
 import { SimpleGitClient } from '../adapters/git/simple-git.js';
 import { RipgrepCodeIndex } from '../adapters/codeindex/ripgrep.js';
 import { OpenAIProvider } from '../adapters/llm/openai.js';
@@ -49,6 +52,10 @@ export interface ContainerOverrides {
   secrets?: SecretsProvider;
   auth?: AuthProvider;
   github?: GitHubClient;
+  /** GitHub Actions reads (CI runs ingest) — tests inject the same mock as `github`. */
+  githubActions?: GitHubActionsClient;
+  /** Built agent-runner bundle source (CI export). */
+  runnerBundle?: RunnerBundleSource;
   git?: GitClient;
   codeIndex?: CodeIndex;
   embedder?: Embedder;
@@ -77,6 +84,8 @@ export class Container {
 
   private _git?: GitClient;
   private _github?: GitHubClient;
+  private _githubAdapter?: OctokitGitHubClient;
+  private _runnerBundle?: RunnerBundleSource;
   private _codeIndex?: CodeIndex;
   private _embedder?: Embedder;
   private llmCache = new Map<string, LLMProvider>();
@@ -202,11 +211,29 @@ export class Container {
 
   async github(): Promise<GitHubClient> {
     if (this.overrides.github) return this.overrides.github;
-    if (this._github) return this._github;
+    return this.octokit();
+  }
+
+  /** GitHub Actions reads; shares the cached Octokit instance with `github()`. */
+  async githubActions(): Promise<GitHubActionsClient> {
+    if (this.overrides.githubActions) return this.overrides.githubActions;
+    return this.octokit();
+  }
+
+  private async octokit(): Promise<OctokitGitHubClient> {
+    if (this._githubAdapter) return this._githubAdapter;
     const token = await this.secrets.get('GITHUB_TOKEN');
     if (!token) throw new ConfigError('GITHUB_TOKEN is not configured');
-    this._github = new OctokitGitHubClient(token);
-    return this._github;
+    this._githubAdapter = new OctokitGitHubClient(token);
+    this._github = this._githubAdapter;
+    return this._githubAdapter;
+  }
+
+  /** The built agent-runner bundle shipped with every CI export. */
+  get runnerBundle(): RunnerBundleSource {
+    if (this.overrides.runnerBundle) return this.overrides.runnerBundle;
+    this._runnerBundle ??= new FsRunnerBundleSource(this.config.runnerBundlePath);
+    return this._runnerBundle;
   }
 
   /** Resolve an LLM provider by id; constructs from the secret key, cached. */
@@ -284,6 +311,7 @@ export class Container {
   invalidateSecretCaches(): void {
     this.llmCache.clear();
     this._github = undefined;
+    this._githubAdapter = undefined;
     this._embedder = undefined;
   }
 }

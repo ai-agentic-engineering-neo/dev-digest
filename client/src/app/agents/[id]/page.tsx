@@ -5,20 +5,24 @@
 
 import React from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Button, Dropdown, ErrorState, Skeleton, Icon, Badge } from "@devdigest/ui";
 import { AppShell } from "../../../components/app-shell";
 import { AgentCard } from "../_components/AgentCard";
 import { AgentEditor } from "./_components/AgentEditor";
+import { ExportCiWizard, ciBlockReason } from "./_components/ExportCiWizard";
 import { useAgents, useAgent, useUpdateAgent } from "../../../lib/hooks/agents";
 import { ApiError } from "../../../lib/api";
 
-const VALID_TABS = ["config", "skills", "context", "evals"];
+const VALID_TABS = ["config", "skills", "context", "evals", "ci"];
 
 export default function AgentEditorPage() {
   const params = useParams<{ id: string }>();
   const search = useSearchParams();
   const router = useRouter();
   const { id } = params;
+  const tc = useTranslations("ci");
+  const [wizardOpen, setWizardOpen] = React.useState(false);
 
   const { data: agents } = useAgents();
   const { data: agent, isLoading, isError, error, refetch } = useAgent(id);
@@ -30,6 +34,9 @@ export default function AgentEditorPage() {
     sp.set("tab", t);
     router.replace(`/agents/${id}?${sp.toString()}`);
   };
+
+  const blockKey = agent ? ciBlockReason(agent) : null;
+  const blockReason = blockKey ? tc(`ciTab.blocked.${blockKey}`) : null;
 
   const crumb = [
     { label: "Skills Lab" },
@@ -108,18 +115,41 @@ export default function AgentEditorPage() {
                 {agent.provider}/{agent.model}
               </Badge>
               {!agent.enabled && <Badge color="var(--text-muted)">disabled</Badge>}
-              <div style={{ marginLeft: "auto" }}>
+              <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+                <Button
+                  kind="secondary"
+                  size="sm"
+                  icon="Workflow"
+                  disabled={!!blockKey}
+                  title={blockReason ?? undefined}
+                  aria-describedby={blockReason ? "add-to-ci-reason" : undefined}
+                  onClick={() => setWizardOpen(true)}
+                >
+                  {tc("ciTab.add")}
+                </Button>
+                {blockReason && (
+                  <span id="add-to-ci-reason" hidden>
+                    {blockReason}
+                  </span>
+                )}
                 <Button kind="secondary" size="sm" icon="GitPullRequest" onClick={() => router.push("/")}>
                   Run on a PR…
                 </Button>
               </div>
             </div>
             <div style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
-              <AgentEditor agent={agent} tab={tab} onTab={setTab} />
+              <AgentEditor
+                agent={agent}
+                tab={tab}
+                onTab={setTab}
+                onAddToCi={() => setWizardOpen(true)}
+                addToCiBlockedReason={blockReason}
+              />
             </div>
           </div>
         )}
       </div>
+      {wizardOpen && agent && <ExportCiWizard key={agent.id} agent={agent} onClose={() => setWizardOpen(false)} />}
     </AppShell>
   );
 }

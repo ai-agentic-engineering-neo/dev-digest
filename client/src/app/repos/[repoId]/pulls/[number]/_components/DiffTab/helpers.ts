@@ -146,3 +146,37 @@ export function tokenBaseline(reviews: readonly ReviewRecord[]): TokenBaseline {
 export function newTokensSince(baseline: TokenBaseline, reviews: readonly ReviewRecord[]): number {
   return reviews.filter((r) => !baseline.ids.has(r.id)).reduce((n, r) => n + tokensOf(r), 0);
 }
+
+export interface BriefDeepLink {
+  file: string | null;
+  line: number | null;
+  lineHonoured: boolean;
+  notice: "lineStale" | "fileNotInDiff" | null;
+}
+
+const SHA_RE = /^[0-9a-f]{7,40}$/;
+const LINE_RE = /^[0-9]{1,7}$/;
+const MAX_LINE = 1_000_000;
+
+/**
+ * Brief deep link params (`file`, `line`, `sha`) — all untrusted. `file` must be a current PR path;
+ * `line` is honoured only when `sha` is well-formed and equals BOTH the PR head and the loaded diff
+ * revision (R12), otherwise the link degrades to file-level (`lineStale`).
+ */
+export function parseBriefDeepLink(
+  params: URLSearchParams,
+  paths: ReadonlySet<string>,
+  headSha: string | null,
+  diffSha: string | null,
+): BriefDeepLink {
+  const rawFile = params.get("file");
+  if (rawFile === null || rawFile === "") return { file: null, line: null, lineHonoured: false, notice: null };
+  if (!paths.has(rawFile)) return { file: null, line: null, lineHonoured: false, notice: "fileNotInDiff" };
+  const rawLine = params.get("line");
+  const n = rawLine !== null && LINE_RE.test(rawLine) ? Number(rawLine) : NaN;
+  const line = n >= 1 && n <= MAX_LINE ? n : null;
+  if (line === null) return { file: rawFile, line: null, lineHonoured: false, notice: null };
+  const sha = params.get("sha");
+  const honoured = sha !== null && SHA_RE.test(sha) && sha === headSha && sha === diffSha;
+  return { file: rawFile, line, lineHonoured: honoured, notice: honoured ? null : "lineStale" };
+}

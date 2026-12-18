@@ -1,0 +1,7 @@
+# pnpm 11+ reads build approvals and overrides here, not from package.json
+allowBuilds:
+  esbuild: true
+onlyBuiltDependencies:
+  - esbuild
+overrides:
+  "@modelcontextprotocol/sdk": ^1.32.0

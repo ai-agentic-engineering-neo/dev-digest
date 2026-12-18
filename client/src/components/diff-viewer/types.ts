@@ -14,6 +14,8 @@ export interface FileAnnotations {
   lineBadge?: (ln: Line) => React.ReactNode;
   /** Rendered under the row, after comment threads (e.g. finding cards). */
   afterLine?: (ln: Line) => React.ReactNode;
+  /** Wordless: true for the line that is the current deep-link target. */
+  lineCurrent?: (ln: Line) => boolean;
   /** Rendered at the end of the file body. */
   bottom?: React.ReactNode;
 }

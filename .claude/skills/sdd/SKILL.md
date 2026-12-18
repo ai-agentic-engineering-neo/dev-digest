@@ -84,6 +84,10 @@ recorded under `final` and acceptance is SKIPPED) + `verify run --label final --
 parallel** `architecture-reviewer` (mode diff) and `plan-verifier` on that one state id, each told not to read the
 other's artifacts. Record the arch verdict with `evidence.py record-arch`. G6.
 
+**Report location.** The main session saves the final plan-verifier report (it has no Write) as
+`<feature-dir>/verification-report.md` next to `spec.md`/`plan.md`, with the state id / commit SHA it describes
+in the header, and lists it in the final report. Commit it only when the user asks.
+
 ### 7 Fix loop
 Follow `fix-loop.md`: triage table → **STOP 3** (user picks) → fix tasks → incremental re-verify and re-review. Limit:
 2 rounds + one user-granted escalation.

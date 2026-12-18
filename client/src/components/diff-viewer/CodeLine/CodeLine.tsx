@@ -18,6 +18,7 @@ export function CodeLine({
   tone,
   badge,
   after,
+  current,
 }: {
   ln: Line;
   path: string;
@@ -29,6 +30,8 @@ export function CodeLine({
   badge?: React.ReactNode;
   /** Optional node rendered under the row, after comment threads. */
   after?: React.ReactNode;
+  /** Marks the row as the current deep-link target (aria-current="location"). */
+  current?: boolean;
 }) {
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
@@ -48,6 +51,8 @@ export function CodeLine({
   return (
     <div
       style={cs.rowWrap}
+      data-new-line={ln.newNo ?? undefined}
+      aria-current={current ? "location" : undefined}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >

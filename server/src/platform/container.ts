@@ -245,6 +245,24 @@ export class Container {
   }
 
   /**
+   * Single-transport-request provider for callers that must not multiply
+   * requests (PR brief). openai/anthropic honour `transportRetries`; the
+   * OpenRouter SDK client is built uncached with `maxRetries: 0`.
+   */
+  async llmSingleShot(id: 'openai' | 'anthropic' | 'openrouter'): Promise<LLMProvider> {
+    const injected = this.overrides.llm?.[id];
+    if (injected) return injected;
+    if (id !== 'openrouter') return this.llm(id);
+    const key = await this.secrets.get('OPENROUTER_API_KEY');
+    if (!key) throw new ConfigError('OPENROUTER_API_KEY is not configured');
+    return new OpenRouterProvider(key, {
+      maxRetries: 0,
+      estimateCost: (model, tokensIn, tokensOut) =>
+        this.priceBook.estimate(model, tokensIn, tokensOut),
+    });
+  }
+
+  /**
    * S11 (security hardening) — a provider built from a CANDIDATE key,
    * neither read from nor written to the secrets store and not cached. Used
    * by "Test connection" so a typo is verified before it can overwrite a

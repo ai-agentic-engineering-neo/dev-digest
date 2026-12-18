@@ -170,6 +170,105 @@
         "config": "Config",
         "other": "Other"
       }
+    },
+    "brief": {
+      "title": "PR risk brief",
+      "emptyTitle": "No brief yet",
+      "emptyBody": "Generate a brief to see the main risks and where to focus your review.",
+      "generate": "Generate brief",
+      "regenerate": "Regenerate",
+      "generating": "Generating…",
+      "regenerating": "Regenerating…",
+      "noReviewForHead": "No review exists for the current head commit, so findings are not included.",
+      "provenance": {
+        "review": "Based on review {sha}",
+        "brief": "Brief for {sha}",
+        "reviewSummary": "Review summary",
+        "briefCost": "Brief cost: {cost}"
+      },
+      "riskAreas": "Risk areas",
+      "noRisks": "No notable risks found.",
+      "riskBasis": {
+        "finding": "From review finding",
+        "inferred": "Inferred — area to check",
+        "signal": "Rule-based signal"
+      },
+      "basis": {
+        "finding": "Review finding",
+        "core_change": "Core change"
+      },
+      "severity": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "reviewFocus": "Review focus",
+      "outsideDiff": "Outside this diff",
+      "nav": {
+        "lineStale": "This line is out of date for the current diff.",
+        "lineNotShown": "This line is not shown in the diff.",
+        "fileNotInDiff": "This file is not part of the diff.",
+        "back": "Back to brief"
+      },
+      "stale": {
+        "head_changed": "The PR head moved since this brief was generated. Regenerate to refresh it.",
+        "inputs_changed": "The inputs changed since this brief was generated. Regenerate to refresh it."
+      },
+      "source": {
+        "pr_metadata": "PR metadata",
+        "diff": "Diff",
+        "intent": "Intent",
+        "blast_radius": "Blast radius",
+        "findings": "Findings",
+        "linked_issues": "Linked issues",
+        "description": "Description",
+        "project_context": "Project context"
+      },
+      "sourceStatus": {
+        "used": "Used",
+        "missing": "Missing",
+        "stale": "Stale",
+        "degraded": "Degraded",
+        "truncated": "Truncated",
+        "skipped": "Skipped"
+      },
+      "sourceReason": {
+        "none_linked": "Nothing linked",
+        "intent_missing": "No intent available",
+        "intent_stale": "Intent is out of date",
+        "files_revision_unproven": "File revision could not be verified",
+        "flag_off": "Feature is turned off",
+        "index_failed": "Indexing failed",
+        "index_partial": "Indexing is incomplete",
+        "repo_too_large": "Repository is too large",
+        "no_data": "No data available",
+        "no_review_for_head": "No review for the current head",
+        "shed_for_budget": "Trimmed to fit the size budget",
+        "empty": "Empty",
+        "not_enabled": "Not enabled"
+      },
+      "degraded": "The AI summary could not be generated. Only the facts collected from this PR are shown.",
+      "sourcesUnavailable": "Some sources were unavailable, so this brief may be less complete.",
+      "error": {
+        "llm_schema": "The model returned an unexpected response. Try again.",
+        "llm_timeout": "The model took too long to respond. Try again.",
+        "llm_error": "The model request failed. Try again.",
+        "no_llm_key": "No LLM key is configured. Add one in settings.",
+        "input_too_large": "This PR is too large to summarize.",
+        "brief_too_large": "The generated brief was too large to store.",
+        "revision_changed": "The PR changed while the brief was generating. Try again.",
+        "pr_not_found": "This pull request could not be found.",
+        "internal": "Something went wrong. Try again.",
+        "interrupted": "Generation was interrupted. Try again.",
+        "enqueue_failed": "Could not start generation. Try again.",
+        "rate_limited": "Too many requests. Wait a moment and try again."
+      },
+      "loadError": "Couldn't load the brief.",
+      "retry": "Retry",
+      "settingsLink": "Open settings",
+      "generatedAt": "Generated {time}",
+      "model": "Model: {model}",
+      "shedTooltip": "{count} items were trimmed to fit the size budget."
     }
   },
   "detail": {

@@ -75,40 +75,13 @@ export const SERVICE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 /** AC-6 priority list for root scripts and Makefile targets. */
 export const SCRIPT_PRIORITY = ['dev', 'start', 'serve', 'build', 'test', 'lint', 'typecheck'] as const;
 
-// ---- Redaction (AC-59) ----
-export const REDACTED = '[REDACTED]';
-/** AC-59 entropy class: tokens of 32+ chars at >= 4.0 bits per character. */
-export const ENTROPY_MIN_LENGTH = 32;
-export const ENTROPY_MIN_BITS = 4.0;
-
-export interface RedactionPattern {
-  /** Stable class name; the key in `coverage.redactions.*`. */
-  cls: string;
-  /** Global, linear-time regex. Use with `String.replace` (it resets `lastIndex`). */
-  pattern: RegExp;
-  /** Capture group whose text is replaced (the rest of the match is kept). Whole match when absent. */
-  valueGroup?: number;
-}
-
-/**
- * Applied in this fixed order (deterministic counts, AC-7). The entropy class
- * is `ENTROPY_TOKEN_RE` + the thresholds above and runs last, outside this table.
- */
-export const REDACTION_PATTERNS: readonly RedactionPattern[] = [
-  { cls: 'pem', pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/g },
-  { cls: 'sk', pattern: /\bsk[-_](?:live_)?[A-Za-z0-9_-]{20,}/g },
-  { cls: 'aws', pattern: /\bAKIA[0-9A-Z]{16}\b/g },
-  { cls: 'github', pattern: /\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{20,}/g },
-  { cls: 'slack', pattern: /\bxox[abprs]-[A-Za-z0-9-]{10,}/g },
-  { cls: 'google', pattern: /\bAIza[0-9A-Za-z_-]{35}/g },
-  { cls: 'jwt', pattern: /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g },
-  { cls: 'url_userinfo', pattern: /(:\/\/)([^\s/:@]+:[^\s/@]+)(@)/g, valueGroup: 2 },
-  {
-    cls: 'assignment',
-    pattern: /\b(?:password|secret|token|api[_-]?key)\s*[:=]\s*(\S{8,})/gi,
-    valueGroup: 1,
-  },
-];
-
-export const ENTROPY_CLASS = 'entropy';
-export const ENTROPY_TOKEN_RE = /[A-Za-z0-9+/=_-]{32,}/g;
+// ---- Redaction (AC-59): moved to modules/_shared/redact.ts (D1) ----
+export {
+  ENTROPY_CLASS,
+  ENTROPY_MIN_BITS,
+  ENTROPY_MIN_LENGTH,
+  ENTROPY_TOKEN_RE,
+  REDACTED,
+  REDACTION_PATTERNS,
+} from '../_shared/redact.js';
+export type { RedactionPattern } from '../_shared/redact.js';

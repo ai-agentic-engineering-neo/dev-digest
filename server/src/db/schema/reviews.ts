@@ -70,5 +70,26 @@ export const prBrief = pgTable('pr_brief', {
   prId: uuid('pr_id')
     .primaryKey()
     .references(() => pullRequests.id, { onDelete: 'cascade' }),
-  json: jsonb('json').notNull(),
+  json: jsonb('json'),
+  // Brief group (written only with a successful or degraded brief; AC-32)
+  briefHeadSha: text('brief_head_sha'),
+  generatedAt: timestamp('generated_at', { withTimezone: true }),
+  provider: text('provider'),
+  model: text('model'),
+  tokensIn: integer('tokens_in'),
+  tokensOut: integer('tokens_out'),
+  costUsd: doublePrecision('cost_usd'),
+  inputFingerprint: text('input_fingerprint'),
+  schemaVersion: integer('schema_version'),
+  // Attempt group (lifecycle of the latest generation)
+  generationId: uuid('generation_id'),
+  status: text('status', { enum: ['queued', 'running', 'succeeded', 'failed'] }),
+  requestedAt: timestamp('requested_at', { withTimezone: true }),
+  startedAt: timestamp('started_at', { withTimezone: true }),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+  error: text('error'),
+  attemptProvider: text('attempt_provider'),
+  attemptModel: text('attempt_model'),
+  attemptTokensIn: integer('attempt_tokens_in'),
+  attemptTokensOut: integer('attempt_tokens_out'),
 });

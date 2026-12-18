@@ -60,6 +60,12 @@ export class ProjectContextService {
     );
   }
 
+  /** Discovered document paths only; never reads file content (pr-risk-brief D8). */
+  async listDocumentPaths(ws: string, repoId: string): Promise<string[]> {
+    const { files } = await this.discoverFor(ws, repoId);
+    return files.map((f) => f.path);
+  }
+
   async getDocument(ws: string, repoId: string, path: string): Promise<SpecFile> {
     if (!validateAttachPath(path)) throw invalidPath('Invalid document path');
     const { root, files } = await this.discoverFor(ws, repoId);

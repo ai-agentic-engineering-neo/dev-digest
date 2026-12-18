@@ -17,6 +17,7 @@ type Action =
   | { type: "order"; order: DiffOrder }
   | { type: "findingsVisible"; visible: boolean }
   | { type: "toggleGroup"; role: SmartDiffRole }
+  | { type: "openGroup"; role: SmartDiffRole }
   | { type: "fileOpen"; paths: string[]; open: boolean }
   | { type: "closeFinding"; id: string };
 
@@ -39,6 +40,8 @@ function reducer(state: UiState, a: Action): UiState {
       if (!next.delete(a.role)) next.add(a.role);
       return { ...state, openGroups: next };
     }
+    case "openGroup":
+      return state.openGroups.has(a.role) ? state : { ...state, openGroups: new Set(state.openGroups).add(a.role) };
     case "fileOpen":
       return { ...state, fileOpen: { ...state.fileOpen, ...Object.fromEntries(a.paths.map((p) => [p, a.open])) } };
     case "closeFinding":
@@ -54,7 +57,10 @@ export function useDiffUiState() {
     setOrder: (order: DiffOrder) => dispatch({ type: "order", order }),
     setFindingsVisible: (visible: boolean) => dispatch({ type: "findingsVisible", visible }),
     toggleGroup: (role: SmartDiffRole) => dispatch({ type: "toggleGroup", role }),
+    openGroup: (role: SmartDiffRole) => dispatch({ type: "openGroup", role }),
     setFilesOpen: (paths: string[], open: boolean) => dispatch({ type: "fileOpen", paths, open }),
     closeFinding: (id: string) => dispatch({ type: "closeFinding", id }),
   };
 }
+
+export type DiffUiState = ReturnType<typeof useDiffUiState>;

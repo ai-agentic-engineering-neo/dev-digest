@@ -2,8 +2,9 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
+import { useParams, useRouter } from "next/navigation";
 import { SectionLabel, Button, Icon } from "@devdigest/ui";
-import { DiffViewer, type DiffCommentApi } from "@/components/diff-viewer";
+import { DiffViewer, type DiffCommentApi, type FileAnnotations } from "@/components/diff-viewer";
 import { usePrComments, useCreatePrComment } from "@/lib/hooks/reviews";
 import { useSmartDiff } from "@/lib/hooks/core";
 import { notify } from "@/lib/toast";
@@ -13,6 +14,7 @@ import { OrderToggle } from "./_components/OrderToggle";
 import { SmartDiffView } from "./_components/SmartDiffView";
 import { useFindingAnnotations } from "./_components/InlineFindings";
 import { useDiffUiState } from "./useDiffUiState";
+import { useBriefDeepLink } from "./useBriefDeepLink";
 import { useRevisionRetry } from "./useRevisionRetry";
 import { useReviewTokens } from "./useReviewTokens";
 import {
@@ -37,8 +39,22 @@ interface DiffTabProps {
   repoFullName?: string | null;
 }
 
+/** Own component: the router is only needed (and only mounted in the app) once a brief link is open. */
+function BackToBrief({ label }: { label: string }) {
+  const router = useRouter();
+  const route = useParams<{ repoId: string; number: string }>();
+  const back = () =>
+    router.push(`/repos/${encodeURIComponent(route.repoId)}/pulls/${encodeURIComponent(route.number)}?tab=overview`);
+  return (
+    <Button kind="ghost" size="sm" onClick={back}>
+      {label}
+    </Button>
+  );
+}
+
 export function DiffTab({ prId, filesCount, files, canComment, runs, headSha, repoFullName }: DiffTabProps) {
   const t = useTranslations("prReview.smartDiff");
+  const tBrief = useTranslations("prReview.overview.brief");
   const { data: comments } = usePrComments(prId);
   const create = useCreatePrComment(prId);
   const ui = useDiffUiState();
@@ -72,6 +88,27 @@ export function DiffTab({ prId, filesCount, files, canComment, runs, headSha, re
     repoFullName: repoFullName ?? null,
     headSha: headSha ?? null,
   });
+
+  const roleByPath = new Map(
+    smartDiff ? joinGroups(smartDiff.groups, files).flatMap((g) => g.files.map((f) => [f.path, g.role] as const)) : [],
+  );
+  const deepLink = useBriefDeepLink({
+    files: files.map((f) => ({ path: f.path, role: roleByPath.get(f.path) })),
+    headSha: headSha ?? null,
+    diffSha: smartDiff?.head_sha ?? null,
+    diffLoaded: smart.isSuccess || smart.isError,
+    ui,
+    order: shownOrder,
+  });
+  const { currentLine } = deepLink;
+  const annotationsWithCurrent = (file: PrFile): FileAnnotations | undefined => {
+    const base = annotationsFor(file);
+    if (!currentLine || currentLine.path !== file.path) return base;
+    return {
+      ...base,
+      lineCurrent: (ln) => (ln.kind === "add" || ln.kind === "ctx") && ln.newNo === currentLine.line,
+    };
+  };
 
   const commenting: DiffCommentApi = {
     comments: comments ?? [],
@@ -128,6 +165,16 @@ export function DiffTab({ prId, filesCount, files, canComment, runs, headSha, re
           {t(smartDiff.head_sha == null ? "unprovenRevision" : "outOfSync")}
         </div>
       )}
+      {deepLink.fromBrief && (
+        <div style={{ margin: "0 0 10px" }}>
+          <BackToBrief label={tBrief("nav.back")} />
+        </div>
+      )}
+      {deepLink.notice && (
+        <div role="status" style={{ margin: "0 0 10px", fontSize: 13, color: "var(--text-secondary)" }}>
+          {tBrief(`nav.${deepLink.notice}`, { line: deepLink.noticeLine ?? 0 })}
+        </div>
+      )}
       {useSmartOrder ? (
         <SmartDiffView
           groups={joined}
@@ -138,15 +185,17 @@ export function DiffTab({ prId, filesCount, files, canComment, runs, headSha, re
           onFileOpenChange={(path, open) => ui.setFilesOpen([path], open)}
           onSetAllFiles={ui.setFilesOpen}
           commenting={commenting}
-          annotationsFor={annotationsFor}
+          annotationsFor={annotationsWithCurrent}
           headerExtraFor={headerExtraFor}
         />
       ) : (
         <DiffViewer
           files={files}
           commenting={commenting}
-          annotationsFor={annotationsFor}
+          annotationsFor={annotationsWithCurrent}
           headerExtraFor={headerExtraFor}
+          fileOpen={ui.fileOpen}
+          onFileOpenChange={(path, open) => ui.setFilesOpen([path], open)}
         />
       )}
     </section>

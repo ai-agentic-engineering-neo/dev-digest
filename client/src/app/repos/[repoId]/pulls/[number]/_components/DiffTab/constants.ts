@@ -14,3 +14,6 @@ export const ROLE_COLOR: Record<SmartDiffRole, string> = {
   docs: "var(--ok)",
   boilerplate: "var(--text-muted)",
 };
+
+/** How long the deep-linked line stays marked. */
+export const BRIEF_HIGHLIGHT_MS = 2000;

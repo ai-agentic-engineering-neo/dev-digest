@@ -218,6 +218,11 @@ actionable cold.
 **Rule:** ALWAYS build the service from the container in `routes.ts` (or a module `wiring.ts`) and have `app.ts` import it from there — because services take ports by deps object and must not know the Container or the Drizzle repository.
 **Evidence:** `server/src/modules/onboarding/wiring.ts` → `createOnboardingService()`
 
+### 2026-12-09 — "Sources unavailable" banner must follow source statuses, not the LLM outcome
+**Insight:** The brief UI showed "Some sources were unavailable" whenever `coverage.llm === 'failed'`, which blamed sources for a model failure and hid real missing/skipped sources.
+**Rule:** ALWAYS drive the sources banner from `brief.sources[].status` (missing|stale|degraded|skipped) and keep the LLM-failure banner on `coverage.llm` — because the two causes are independent and users act on them differently.
+**Evidence:** `client/.../PrBriefCard/PrBriefCard.tsx` → `UNAVAILABLE_SOURCE_STATUSES`; test `PrBriefCard.sources.test.tsx`
+
 ## Tool & Library Notes
 
 ### 2026-11-25 — Keep dependency-cruiser rule regexes flat and unanchored for pnpm
@@ -316,6 +321,12 @@ actionable cold.
 **Insight:** a block-only `depends_on` parser silently returns `[]` for the flow-list form, so edges vanish with no error; a locked test of another task (AC-6) caught it, not the parser's own tests.
 **Rule:** ALWAYS cover block list, block map and inline flow list for every YAML field a line-based parser reads — because the silent miss shows up two tasks later as a missing graph edge.
 **Evidence:** `server/src/modules/onboarding/domain/compose.ts` → `parseComposeServices`; `server/test/onboarding-compose-internal.test.ts`
+
+### 2026-12-09 — Reasoning-model brief fails "model request failed": hidden reasoning tokens eat max_tokens
+**Insight:** The PR Risk Brief died as `llm_error` ("The model request failed") on deepseek-v4-flash: reasoning tokens count against `max_tokens`, so 1340 of 1500 went to reasoning, `finish_reason=length` cut the JSON, and with `maxRetries: 0` the plain OpenRouter error surfaced as a provider error.
+**Rule:** ALWAYS size `LLM_MAX_TOKENS` for visible output plus reasoning (brief: 6000) and classify a truncated output (`finish_reason=length`) as `llm_schema`, never `llm_error` (EC-39) — because the cap is shared with hidden reasoning and a truncation is a response problem, not a provider outage.
+**Evidence:** `server/src/modules/brief/constants.ts` → `LLM_MAX_TOKENS`; `server/src/modules/brief/generate.ts` → `describeLlmFailure()`; test `brief-llm-failure.test.ts`
+> **Update 2026-12-10:** Same cause hit the Intent classifier: `reviewer-core/src/intent/classify.ts` → `classifyIntent()` had `maxTokens: 800` and failed with "OpenRouter structured output failed schema validation for IntentClassification" (HTTP 502 `intent_failed`); raising it to 6000 fixed it. ALWAYS check every `maxTokens` literal when a structured-output call fails with schema validation.
 
 ## Session Notes
 

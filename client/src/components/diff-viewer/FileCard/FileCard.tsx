@@ -74,7 +74,7 @@ export function FileCard({
 
   return (
     <div style={s.fileCard}>
-      <div onClick={toggle} style={s.fileHeader}>
+      <div onClick={toggle} style={s.fileHeader} data-file-path={file.path} tabIndex={-1}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <Icon.FileText size={14} style={s.fileIcon} />
         <span className="mono" style={s.filePath}>
@@ -109,6 +109,7 @@ export function FileCard({
                 tone={annotations?.lineTone?.(ln)}
                 badge={annotations?.lineBadge?.(ln)}
                 after={annotations?.afterLine?.(ln)}
+                current={annotations?.lineCurrent?.(ln)}
               />
             ))
           )}

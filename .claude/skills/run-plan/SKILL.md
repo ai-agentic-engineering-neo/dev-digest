@@ -51,6 +51,8 @@ acceptance` after each wave/task, register every agent with `run.py register`. F
 Exactly as `/sdd` phase 6: `snapshot take --label final` → `verify run --label final --no-reuse` (no `--base`) +
 `--checks contracts` → `acceptance run` → `checks/approval.txt` → **in parallel** `architecture-reviewer` (diff) and
 `plan-verifier` on that state id, independent of each other. `evidence.py record-arch`.
+Save the final plan-verifier report as `<feature-dir>/verification-report.md` (next to spec/plan, state id / SHA in
+the header); no commit unless the user asks.
 
 ### 4 Fix loop (autonomous, bounded by `max-fix`)
 Triage into the table format, then decide **without asking**:

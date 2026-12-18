@@ -9,7 +9,8 @@ import type {
 } from '@devdigest/shared';
 
 /** Per-class redaction counts (`coverage.redactions.*`). */
-export type RedactionCounts = Record<string, number>;
+import type { RedactionCounts } from '../_shared/redact.js';
+export type { RedactionCounts };
 
 /** One allowlisted file that was read (text already redacted by the caller). */
 export interface ManifestFile {

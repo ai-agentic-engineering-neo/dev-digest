@@ -223,6 +223,11 @@ actionable cold.
 **Rule:** ALWAYS set an inline `!important` through `setAttribute('style', …)` when a test asserts it, and verify real Mermaid node ids (`flowchart-n<i>-…`) by hand on a rendered page — because jsdom cannot prove either.
 **Evidence:** `client/src/components/mermaid-diagram/helpers.ts` → `applyNodeStroke`; `ArchitectureSection.components.test.tsx` "AC-24"
 
+### 2026-12-09 — TanStack Query results reach React via a real setTimeout(0)
+**Insight:** In hook tests with `vi.useFakeTimers()`, after `advanceTimersByTimeAsync(pollMs)` the refetch has fired (request count is right) but `result.current.data` is still the old value: notifyManager delivers to React through a real `setTimeout(0)` that fake timers don't flush; an extra `advanceTimersByTimeAsync(0)` does not help either.
+**Rule:** ALWAYS assert polled data with `await vi.waitFor(() => expect(...))` and keep request-count assertions synchronous — because the count proves the interval, waitFor absorbs the delivery tick.
+**Evidence:** `client/src/lib/hooks/brief.test.ts` "AC-48 polls GET every 2 s…"
+
 ## Recurring Errors & Fixes
 
 ### 2026-11-22 — "borderColor … conflicting borderLeftColor" warning in FindingsPanel tests is pre-existing

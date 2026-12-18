@@ -13,7 +13,7 @@ import { EVIDENCE_COLOR, RISK_ICON } from "./constants";
 import { formatGeneratedAt, isSourceUsed, shortSha, sourceLabel, sourceTooltip, toRiskKind } from "./helpers";
 import { s } from "./styles";
 
-export function IntentCard({ prId }: { prId: string }) {
+export function IntentCard({ prId, hideRiskChips = false }: { prId: string; hideRiskChips?: boolean }) {
   const t = useTranslations("prReview.overview.intent");
   const { data, isLoading, isError, refetch } = usePrIntent(prId);
   const regenerate = useRegenerateIntent(prId);
@@ -71,12 +71,12 @@ export function IntentCard({ prId }: { prId: string }) {
       >
         {t("title")}
       </SectionLabel>
-      <IntentBody intent={intent} />
+      <IntentBody intent={intent} hideRiskChips={hideRiskChips} />
     </section>
   );
 }
 
-function IntentBody({ intent }: { intent: PrIntentRecord }) {
+function IntentBody({ intent, hideRiskChips }: { intent: PrIntentRecord; hideRiskChips: boolean }) {
   const t = useTranslations("prReview.overview.intent");
   const generatedAt = formatGeneratedAt(intent.generated_at);
   const CheckIcon = Icon.Check;
@@ -123,7 +123,7 @@ function IntentBody({ intent }: { intent: PrIntentRecord }) {
         </div>
       </div>
 
-      {intent.risk_areas.length > 0 && (
+      {!hideRiskChips && intent.risk_areas.length > 0 && (
         <div>
           <div style={s.colTitle("var(--text-muted)")}>{t("riskAreas")}</div>
           <div style={s.chips}>

@@ -17,12 +17,17 @@ export function DiffViewer({
   commenting,
   annotationsFor,
   headerExtraFor,
+  fileOpen,
+  onFileOpenChange,
 }: {
   files: PrFile[];
   commenting?: DiffCommentApi;
   /** Per-file line slots (AD6); absent → plain diff. */
   annotationsFor?: (file: PrFile) => FileAnnotations | undefined;
   headerExtraFor?: (file: PrFile) => React.ReactNode;
+  /** Optional controlled open state keyed by path; absent → uncontrolled. */
+  fileOpen?: Readonly<Record<string, boolean>>;
+  onFileOpenChange?: (path: string, open: boolean) => void;
 }) {
   const t = useTranslations("shell");
   if (!files || files.length === 0) {
@@ -37,6 +42,8 @@ export function DiffViewer({
           commenting={commenting}
           annotations={annotationsFor?.(f)}
           headerExtra={headerExtraFor?.(f)}
+          open={fileOpen?.[f.path]}
+          onOpenChange={onFileOpenChange ? (o) => onFileOpenChange(f.path, o) : undefined}
         />
       ))}
     </div>

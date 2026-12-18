@@ -114,6 +114,17 @@ actionable cold.
 **Rule:** ALWAYS cite parent requirements as `<parent-slug>/AC-n` in sub-feature spec and plan, and ALWAYS run `run.py new --feature <slug> --feature-dir <sub-dir>` before spawning spec-creator/implementation-planner — because fixing either after approval forces a spec re-approval.
 **Evidence:** `scripts/agent/plan_lint.py` `norm_ids`; `specs/onboarding-generator/system-diagram/spec.md` (18 citations rewritten, re-approved)
 
+### 2026-12-09 — Locked tests written without a GREEN dry-run can contain defects
+**Insight:** Of 8 client RED tests locked for pr-risk-brief, 3 had defects in the test itself (ambiguous `document.querySelector` across two files with equal patches; a "no nav text" helper contradicting a required Back button; `mockFetch` object route ignoring status). Implementers correctly refused to edit them, costing a relock round each.
+**Rule:** Before locking RED tests, have each assertion reviewed against a reference/fake implementation or scope queries to one container and use function-form `mockFetch` routes — because a relock needs `--by-user` and a `--relock` replaces the whole manifest (server seal was lost once).
+**Evidence:** commits 99be1db, 6b5399c (pr-risk-brief); `lock_tests.py lock --relock` replaced the manifest
+
+### 2026-12-12 — Skill evals: classify a failure before changing a practice or the skill
+**Insight:** Context: a skill case scores worse with the skill than without (evals/, unit-testing). Mistake: I loosened the token-expiry practice from "1 ms earlier" to "1 ms or 1 s" because the skill's example uses 1 s. The rerun showed all 5 with-skill passes use 1 s, so the gain came from the looser grader, and a 1 s step misses a seconds-truncation bug on a ms-precision `Date`. I also turned one fixture's contract ("rejection propagates unchanged", digest AC-3) into a general SKILL.md §1 rule, which contradicts intent AC-3 (wrap in `LlmUnavailableError` with `cause`). I then graded the orchestrator, which has no spec, against that rule.
+**Rule:** ALWAYS label each failing practice as a skill defect (fix the skill), a grading defect (the practice demands what no contract states: fix the practice) or a model limitation (change nothing). Never loosen a practice to match a skill example, and require in a practice only what the fixture's spec or contract states — because otherwise the pass rate rises while the skill and the grader both get worse.
+**Evidence:** evals/results/benchmarks/2026-12-12T13-25-47-515Z (expiry 5/5 vs 5/5, every candidate "just before" = 09:59:59); fixtures/intent.spec.md AC-3 vs digest.spec.md AC-3; fixtures/pr-review.ts has no spec
+> **Update 2026-12-12:** a fourth label, the check demands text the prompt does not ask for: discount-fix required the test file in the reply although the prompt asks only for changed files, so every correct baseline (discount.ts only) failed (0/3). Grade only what the prompt asks the reply to contain.
+
 ## Codebase Patterns
 
 ### 2026-12-04 — Derive MCP tool annotations from the real call graph
@@ -158,12 +169,32 @@ actionable cold.
 **Rule:** ALWAYS name EC tests with an AC tag, wrap presence checks in `waitFor(() => expect(queryBy…).not.toBeNull())`, and pass `--files` explicitly or from Python/bash arrays — because otherwise the RED check reports wrong_reason or INCOMPLETE.
 **Evidence:** `scripts/agent/red_check.py` → `classify()`, `TAG_RX`
 
+### 2026-12-09 — red_check.py: variadic --exclude swallows file args; no `timeout` on macOS
+**Insight:** `red_check.py` for the server lane failed with "No test files found" because a variadic `--exclude` consumed the file arguments, and it shells out to `timeout`, absent on macOS.
+**Rule:** Run vitest `--reporter=json` directly and classify with `red_check.classify`, or fix the arg order — because the script's failure looks like an empty RED set, not a CLI bug.
+**Evidence:** `scripts/agent/red_check.py` (pr-risk-brief RED-A, 2026-12-09)
+
+### 2026-12-12 — Skill benchmark is textual grading only; append_insight.py has no --help
+**Insight:** `pnpm eval:benchmark` scores a skill with regex checks on the reply's code plus an LLM judge. The generated tests are never compiled, run or mutation-tested. Separately, `append_insight.py --help` treats `--help` as a file path and creates a file named `--help` from the template.
+**Rule:** ALWAYS report skill-benchmark results as textual grading, not as test quality, and never pass `--help` to append_insight.py — because a "pass" says only that the text looks right, and the script writes the stray file into the working directory.
+**Evidence:** evals/src/scoring/code-checks.ts, evals/src/scoring/llm-judge.ts (nothing runs vitest/tsc on outputs); stray ./--help removed 2026-12-12
+
 ## Recurring Errors & Fixes
 
 ### 2026-12-09 — run.py writes ONE global CURRENT.json, so a concurrent session silently redirects every default --run-dir
 **Insight:** another session started its own run mid-task; `snapshot.py take`, `verify.py` and `lock_tests.py verify` with no `--run-dir` then used the other run (the `locked` check even vanished from the verify table instead of failing loudly).
 **Rule:** ALWAYS pass `--run-dir <run>` explicitly to snapshot, verify, acceptance and lock_tests once more than one session can be active, and check `locked` appears in the verify table — because the defaults follow `~/.claude/agent-runs/CURRENT.json`, which any `run.py new` overwrites.
 **Evidence:** `scripts/agent/run.py` → `current`; `~/.claude/agent-runs/CURRENT.json`
+
+### 2026-12-12 — Eval runner: `allowedTools: []` does not remove tools; content-only cases explored the repo
+**Insight:** Context: content-only skill cases in evals/ (runClaude with no allowedTools, permissionMode "dontAsk", cwd = repo root). Mistake: the runner assumed an empty allow-list means no tools and only told the model "you have NO tools". `allowedTools` only auto-approves; read-only built-ins (Read, Glob, Artifact) still ran. Haiku tried to write the orchestrator tests into server/, read mocks.ts and spent all 7 turns with no code (0/3 with skill), and earlier reports said tools were disabled.
+**Rule:** ALWAYS pass `tools: []` to the Agent SDK when a case must have no tools, and check `trace.tools` in records.jsonl before trusting a benchmark — because allowedTools/dontAsk only gate approval, so the tool list stays visible and turns are spent on exploration that differs between configurations.
+**Evidence:** evals/src/runtime/run-claude.ts (tools: []); benchmark 2026-12-12T14-23-26-267Z records: orchestrator candidate 3/3 runs with Glob/Read, 7 turns, 0 expect(; smoke run after fix: tools [], 1 turn
+
+### 2026-12-12 — Targeted isReviewStale benchmark (tools off): lift is real, cost is ~1.4-1.8x, n=3 is thin
+**Insight:** Context: evals/ unit-testing, haiku-4-5 as task and judge, `tools: []`, cases "freezes the clock" + "review orchestrator", 3 runs per config. With skill 83% vs 50% without. isReviewStale: with skill 2/3 (A1-A3 and the A4 regex 3/3; one run failed the judge because a comment restated the code, "age 0 ms, far below 7 day threshold"); without skill 0/3 (A1 and A3 pass, A2 0/3: afterEach without `vi.useRealTimers()`; A4 0/3: no comments at all; the judge never ran, so coverage is unscored). Orchestrator 3/3 in both configs (it was 0/3 with the skill while tools were on). Cost with skill: output tokens about 1.4x, duration 1.6-1.8x, with 0 tool calls, so the extra comes from longer tests and a comment above every expect.
+**Rule:** ALWAYS read an eval lift together with token and duration cost, and treat n=3 differences of one run as noise — because the skill added nothing on the orchestrator case yet cost 41% more output tokens, and results before the prompt/tool change (14-23-26 report) are not comparable with these.
+**Evidence:** evals/results/benchmarks/2026-12-12T14-58-11-862Z/benchmark.md; records.jsonl `failed_checks` field; functional correctness and mutation score remain unverified until the execution grader exists
 
 ## Session Notes
 

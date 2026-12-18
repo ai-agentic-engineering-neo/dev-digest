@@ -68,6 +68,7 @@ flowchart TB
     pulls["pulls<br/>/pulls/:id · /pulls/:id/comments"]
     polling["polling<br/>/repos/:id/poll"]
     smartDiff["smart-diff<br/>/pulls/:id/smart-diff"]
+    brief["brief<br/>/pulls/:id/brief"]
   end
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
@@ -131,6 +132,49 @@ source for the client card and the MCP `get_blast_radius` tool.
 `degraded:false` with an empty `downstream` means "no callers found"; `degraded:true` (`index_partial`, `no_data`, …)
 never does. Callers are matched by symbol NAME (same-name symbols in two changed files merge); endpoints/crons are
 attributed per caller file (endpoint-looking strings in test files count too).
+
+### PR Risk Brief routes (`modules/brief/`)
+
+Workspace-scoped. `routes.ts` → `BriefService` → `BriefRepository` (table `pr_brief`, one row per PR);
+the generation runs as the `brief-generate` job (`BRIEF_JOB_KIND`). Contracts: `PrBriefState`,
+`BriefGenerateAccepted` (`src/vendor/shared/contracts/brief.ts`).
+
+| Method | Path | Response | Errors |
+|---|---|---|---|
+| GET | `/pulls/:id/brief` | → `PrBriefState`: `brief` (nullable), `latest_generation`, `stale` + `stale_reasons`, `pr_head_sha` | 400 `invalid_pr_id`, 404 |
+| POST | `/pulls/:id/brief` | → `202 { generation_id, status }`; rate limit 6 / minute | 400 `invalid_pr_id`, 404, 429, 503 (`brief_enqueue_failed`, `brief_busy`) |
+
+`:id` is validated loosely in the route; a non-UUID id is answered by the service with `400 invalid_pr_id`
+(not the app-wide `422`). An unknown or foreign PR is `404`.
+
+**Generation lifecycle.** The POST claims the row with a compare-and-set in SQL (`pr_id`, `generation_id`,
+expected status, live lease; lease checks use the DB clock): `queued` (lease 300 s) → `running` (lease 90 s)
+→ `succeeded` | `failed`. A second POST while a lease is live is single-flight: it returns the active
+`generation_id` instead of starting another. An expired `queued`/`running` row is read as `failed`. The
+handler has a 55 s deadline (`HANDLER_DEADLINE_MS`; LLM call timeout 45 s). When the model output is
+unusable or unavailable, the stored brief is the deterministic degraded content (facts only, no model
+text); `degraded` is a property of the brief content, not a generation status. A failed enqueue marks
+the row `failed` (`enqueue_failed`) and returns 503.
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued: POST claims row
+  queued --> running: handler starts (CAS)
+  running --> succeeded: brief stored
+  running --> failed: error or 55 s deadline
+  queued --> failed: lease expired / enqueue failed
+  running --> failed: lease expired / boot reaper
+```
+
+**Boot reaper.** `BriefService.reapInterrupted` (called from `src/app.ts`) marks every `queued`/`running`
+row `failed` with `interrupted`. It assumes a **single API instance per database**: with several
+instances, one boot would fail another instance's live generation.
+
+**Migration `0017_cheerful_mach_iv.sql`** is additive: `pr_brief.json` becomes nullable and generation /
+attempt columns are added (`generation_id`, `status`, `requested_at`, `started_at`, `finished_at`, `error`,
+`brief_head_sha`, `input_fingerprint`, `schema_version`, provider/model/token/cost columns). Rollback:
+first `DELETE FROM pr_brief WHERE json IS NULL` (rows that only hold an attempt), then restore
+`json NOT NULL` and drop the added columns.
 
 ### Project Context routes (F002, `modules/project-context/`)
 

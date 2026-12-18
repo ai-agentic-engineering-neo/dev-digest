@@ -91,6 +91,26 @@ affected endpoint/cron chips, a Tree view and an own-SVG Graph view (opens as a 
 with a text alternative). An incomplete index shows a reason-specific warning, never "no callers"; "Re-index"
 is a manual button (`useReindexRepoIntel`), never automatic.
 
+**PR Risk Brief.** The Overview tab shows the brief card (`.../OverviewTab/_components/PrBriefCard/`;
+hooks in `src/lib/hooks/brief.ts`): `usePrBrief` → `GET /pulls/:id/brief`, polled every 2 s while the latest
+generation is `queued` / `running`; `useGeneratePrBrief` → `POST /pulls/:id/brief` (202 seeds a queued state,
+then refetches). The card shows its own error state for GET failures and toasts 429 / 503 itself. Risk and
+focus items link to the Files changed tab with a deep link (`BriefRef`):
+
+```mermaid
+flowchart LR
+  card["Overview: PrBriefCard"] -->|"?tab=diff&file=&line=&sha="| diff["DiffTab: useBriefDeepLink"]
+  diff --> check{"file in diff?<br/>sha = PR head = diff head?"}
+  check -->|yes| open["open file, scroll, mark line"]
+  check -->|no| notice["notice: fileNotInDiff / lineStale / lineNotShown"]
+```
+
+`?tab=diff&file=<path>&line=<n>&sha=<head sha>` is untrusted input, parsed by `parseBriefDeepLink`
+(`DiffTab/helpers.ts`): `file` must be one of the PR's files (else a "file not in diff" notice); `line` is
+honoured only when `sha` is a valid sha equal to both `pr.head_sha` and the loaded smart-diff `head_sha`,
+otherwise the file opens without the line and a "line stale" notice is shown. If the line is not rendered,
+a "line not shown" notice appears. In Smart order the file's group is opened first.
+
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts: `g p` pull requests, `g s` skills, `g a` agents). The
 agent editor and the Skills page share the master-detail shell in

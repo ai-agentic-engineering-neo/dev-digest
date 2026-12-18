@@ -63,7 +63,7 @@ export async function classifyIntent(input: ClassifyIntentInput): Promise<Classi
       { role: 'user', content: user },
     ],
     temperature: 0,
-    maxTokens: 800,
+    maxTokens: 6000,
     maxRetries: 1, // one repair retry
     ...(input.sessionId ? { sessionId: input.sessionId } : {}),
   });

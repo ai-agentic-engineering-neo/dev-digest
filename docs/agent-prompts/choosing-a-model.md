@@ -28,6 +28,9 @@ tokens** (observed: 9k–17k total). The `$/run` column below uses that estimate
 bigger diffs scale up linearly. Prices are OpenRouter list prices (USD per 1M
 tokens) as surfaced by the studio's model list; verify live before relying on them.
 
+Reasoning models write far more than this estimate: `deepseek-v4.1-flash` used 8K–40K
+output tokens per review here, for answers of only 2K–4K characters.
+
 | Model | in / out ($/M) | ~$/run | Notes |
 |---|---|---|---|
 | `deepseek/deepseek-v4-flash` *(current default)* | 0.09 / 0.18 | **~$0.0015** | Fast, nearly free. Severity inflation + weak instruction-following. |
@@ -62,6 +65,8 @@ tokens) as surfaced by the studio's model list; verify live before relying on th
 3. Compare the runs in the timeline + the raw model output in each run's trace
    (`run_traces.raw_output`). Look at: were the findings real, was severity honest,
    did the verdict match the findings, any duplicates or false trifecta?
+4. Run each version at least twice. Identical runs can differ: the same prompt, model
+   and PR gave scores of 97 and 88.
 
 Because `score` and the merge gate are derived deterministically from the grounded
 findings (not the model's self-report), the comparison is apples-to-apples across

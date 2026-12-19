@@ -26,6 +26,10 @@
 - `@devdigest/shared` exists twice — change both, then diff them:
   - `server/src/vendor/shared` (used by server + reviewer-core)
   - `client/src/vendor/shared` (a copy that has already drifted)
+- Package knowledge lives in two folders:
+  - `docs/`: how something works now
+  - `specs/`: what it must do; a PR that changes this behavior also updates the spec
+- One package → that package's folders; several packages → root `docs/` and `docs/specs/`.
 
 ## Do-not-touch
 

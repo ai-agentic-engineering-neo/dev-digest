@@ -1,14 +1,15 @@
-import type { PrStatus } from '@devdigest/shared';
+import type { PrFindingSummary, PrStatus } from '@devdigest/shared';
+import type { FindingRow } from '../../db/rows.js';
 
 /**
  * PR-list rollup helpers (pure — no DB / `this`, so they unit-test cleanly).
  *
  * The Pull Requests list shows, per PR: the latest review's SCORE, a FINDINGS
- * severity breakdown, a review STATUS, and the latest review round's COST
- * (`calculateLatestRoundCost`). The DB `status` column holds
- * GitHub's merge state (open/merged/closed); the review status
- * (needs_review / reviewed / stale) is DERIVED here for OPEN PRs from the
- * commit a review last ran against (`lastReviewedSha`) vs the PR head, plus age.
+ * severity breakdown, a review STATUS, and the total COST of its completed runs
+ * (summed in SQL by the route). The DB `status` column holds GitHub's merge
+ * state (open/merged/closed); the review status (needs_review / reviewed /
+ * stale) is DERIVED here for OPEN PRs from the commit a review last ran against
+ * (`lastReviewedSha`) vs the PR head, plus age.
  */
 
 /** Open PRs whose current head was reviewed but untouched this long read "stale". */
@@ -55,31 +56,50 @@ export function deriveReviewStatus(args: {
   return 'reviewed';
 }
 
-/** One `done` agent run's cost, as the PR-list COST rollup consumes it. */
-export interface DoneRunCost {
+/** One `kind='review'` review row, as the PR-list FINDINGS rollup consumes it. */
+export interface ReviewRoundRow {
+  id: string;
+  prId: string;
   agentId: string | null;
-  costUsd: number | null;
 }
 
 /**
- * PR-list COST: the latest review round = the newest `done` run per agent,
- * summed. Runs with an unknown cost are skipped; null when no run in the round
- * has a known cost (the UI shows "—", never "$0.00"). Runs whose agent was
- * deleted (agent_id null) are grouped as one "agent".
+ * PR-list FINDINGS: the latest review round = the newest review per (PR,
+ * agent). Unlike COST, which totals every completed run, re-runs are left out
+ * here: they would count the same issue twice. Returns the ids of those
+ * reviews; their findings make up the column + popover. Reviews without an
+ * agent_id (e.g. seeded ones) are grouped as one "agent" per PR. A deleted
+ * agent's reviews keep its id, so they still count as that agent's.
  *
- * `runs` must be ONE PR's done runs, newest first.
+ * `reviews` must be newest first (any mix of PRs).
  */
-export function calculateLatestRoundCost(runs: DoneRunCost[]): number | null {
-  const countedAgents = new Set<string | null>();
-  let total: number | null = null;
+export function pickLatestRoundReviewIds(reviews: ReviewRoundRow[]): string[] {
+  const seenKeys = new Set<string>();
+  const latestReviewIds: string[] = [];
 
-  for (const run of runs) {
-    // Newest first → the first run seen per agent is its latest; skip re-runs.
-    if (countedAgents.has(run.agentId)) continue;
-    countedAgents.add(run.agentId);
+  for (const review of reviews) {
+    // Newest first → the first review seen per (PR, agent) is its latest.
+    const key = `${review.prId}:${review.agentId ?? ''}`;
+    if (seenKeys.has(key)) continue;
 
-    if (run.costUsd != null) total = (total ?? 0) + run.costUsd;
+    seenKeys.add(key);
+    latestReviewIds.push(review.id);
   }
 
-  return total;
+  return latestReviewIds;
+}
+
+/** A `findings` row → the slice the PR list's FINDINGS popover shows. */
+export function mapFindingToSummary(row: FindingRow): PrFindingSummary {
+  return {
+    id: row.id,
+    severity: row.severity as PrFindingSummary['severity'],
+    category: row.category as PrFindingSummary['category'],
+    title: row.title,
+    file: row.file,
+    start_line: row.startLine,
+    end_line: row.endLine,
+    rationale: row.rationale,
+    confidence: row.confidence,
+  };
 }

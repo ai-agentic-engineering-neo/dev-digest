@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Icon, Avatar, Badge, CircularScore } from "@devdigest/ui";
 import type { PrMeta } from "@/lib/types";
 import { RunCostBadge } from "@/components/run-cost-badge";
+import { FindingsSummary } from "@/components/findings-summary";
 import { SIZE_COLOR, STATUS_META } from "../../constants";
 import { relativeTime, sizeOf } from "../../helpers";
 import { s } from "../../styles";
@@ -55,11 +56,20 @@ export function PRRow({ pr, repoId }: { pr: PrMeta; repoId: string }) {
         )}
       </div>
       <div>
+        {/* Latest review round's findings; counts open a popover (the row click is stopped). */}
+        {pr.findings && pr.findings.length > 0 ? (
+          <FindingsSummary findings={pr.findings} heading="pr" />
+        ) : (
+          <span style={s.muted}>—</span>
+        )}
+      </div>
+      <div>
         <Badge dot color={st.c} bg="transparent">
           {t(`list.status.${st.labelKey}`)}
         </Badge>
       </div>
-      <div>
+      {/* Every completed run, unlike FINDINGS (latest round only) — hence the tooltip. */}
+      <div title={t("list.costTooltip")}>
         <RunCostBadge variant="compact" costUsd={pr.cost_usd} />
       </div>
       <div style={s.updatedCell}>{relativeTime(pr.updated_at)}</div>

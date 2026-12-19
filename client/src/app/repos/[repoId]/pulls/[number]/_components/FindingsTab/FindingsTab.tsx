@@ -67,6 +67,19 @@ export function FindingsTab({
   // opens + scrolls to that run's accordion below. The nonce re-triggers the
   // scroll even when the same run is clicked twice.
   const [target, setTarget] = React.useState<{ runId: string; n: number } | null>(null);
+
+  // Each review records the run that produced it — the timeline's per-run
+  // severity counts + popover read the already-loaded findings through this.
+  const findingsByRun = React.useMemo(() => {
+    const findingsByRunId = new Map<string, FindingRecord[]>();
+
+    for (const review of runs) {
+      if (review.run_id) findingsByRunId.set(review.run_id, review.findings);
+    }
+
+    return findingsByRunId;
+  }, [runs]);
+
   const handleGoToReview = useCallback((runId: string) => {
     setTarget((previous) => ({ runId, n: (previous?.n ?? 0) + 1 }));
   }, []);
@@ -131,6 +144,7 @@ export function FindingsTab({
           <RunHistory
             runs={prRuns ?? []}
             commits={prCommits}
+            findingsByRun={findingsByRun}
             onOpenTrace={handleOpenTrace}
             onGoToReview={handleGoToReview}
             onDelete={handleDelete}

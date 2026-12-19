@@ -35,4 +35,6 @@ npm run typecheck    # == build
 ## Use when
 
 - Changing the pipeline, public API or prompt slots → read `README.md`
+- Timeouts, retries or cost of a model call → read `docs/llm-provider.md`
+- Changing the line check, score, verdict or blockers → read `specs/review-output.md`
 - A change affects how system prompts become messages → read `../docs/agent-prompts/README.md`

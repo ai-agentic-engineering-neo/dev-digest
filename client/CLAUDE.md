@@ -38,5 +38,7 @@ pnpm build
 ## Use when
 
 - Adding a route/page or a data hook (route map + API surface) → read `README.md`
+- Query keys, polling, what to refresh after an action, live log → read `docs/data-flow.md`
+- Changing the Agent runs tab or the findings popover → read `specs/agent-runs-tab.md`
 - Building a component — check what the kit already provides → read `src/vendor/ui/README.md`
 - Need an endpoint's request/response shape → read `../server/README.md`

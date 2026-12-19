@@ -5,7 +5,7 @@ Show the cost and tokens of each agent run in the UI, using usage data the model
 ## Rules
 
 - **Run cost** = OpenRouter's billed cost (`usage.cost`), otherwise a price-table estimate (tokens × price). The UI shows both the same way.
-- **Only completed runs (`status = done`) show a cost.** Failed, cancelled and running runs show "—" and aren't counted in totals.
+- **Only completed runs (`status = done`) show a cost.** Failed, cancelled and running runs show no cost in the Timeline and aren't counted in totals. If such a run has a trace, the trace drawer shows "—".
 - **Missing data shows "—", never "$0.00".** This covers runs from before this feature and models with no known price. A real 0 (free model) shows "$0.00".
 - **PR cost = the total of all completed runs on the PR,** re-runs included. Unknown costs are skipped. If no completed run has a known cost, show "—".
 - **COST and FINDINGS cover different runs.** FINDINGS shows only the latest round (each agent's newest review), because adding up re-runs would count the same issue twice. The COST tooltip says what the number covers.

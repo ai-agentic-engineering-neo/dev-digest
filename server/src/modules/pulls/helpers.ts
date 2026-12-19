@@ -67,8 +67,9 @@ export interface ReviewRoundRow {
  * PR-list FINDINGS: the latest review round = the newest review per (PR,
  * agent). Unlike COST, which totals every completed run, re-runs are left out
  * here: they would count the same issue twice. Returns the ids of those
- * reviews; their findings make up the column + popover. Reviews whose agent was
- * deleted (agent_id null) are grouped as one "agent" per PR.
+ * reviews; their findings make up the column + popover. Reviews without an
+ * agent_id (e.g. seeded ones) are grouped as one "agent" per PR. A deleted
+ * agent's reviews keep its id, so they still count as that agent's.
  *
  * `reviews` must be newest first (any mix of PRs).
  */

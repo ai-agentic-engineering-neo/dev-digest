@@ -60,6 +60,9 @@ pnpm db:seed                   # idempotent; required — the API fails without 
 ## Use when
 
 - Routes, DI/adapters, env vars, what goes into the review prompt → read `README.md`
+- Review runs: statuses, background work, live log, restarts → read `docs/review-run-lifecycle.md`
+- Queries or deletes on runs, reviews or findings → read `docs/data-model.md`
+- Changing a PR list column or status → read `specs/pr-list.md`
 - Indexing, repo map, file rank, `repoIntel.*` facade → read `src/modules/repo-intel/README.md`
 - A `modules/reviews/` change that affects the engine call → read `../reviewer-core/README.md`
 - Adding a test suite or changing the unit/integration split → read `../TESTING.md`

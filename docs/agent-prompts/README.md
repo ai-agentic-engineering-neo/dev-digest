@@ -102,6 +102,8 @@ numbers and gates from what the model returns:
 
 ## How the engine uses the output (why the conventions matter)
 
+Full rules: [review output](../../reviewer-core/specs/review-output.md).
+
 `reviewer-core/src/review/run.ts` + `reduce.ts`:
 
 - **`score` is recomputed**, never trusted from the model:

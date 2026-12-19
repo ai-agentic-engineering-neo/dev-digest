@@ -84,7 +84,7 @@ describe('pickLatestRoundReviewIds', () => {
     ).toEqual(['r4', 'r3', 'r1']);
   });
 
-  it('groups reviews of deleted agents (null agent_id) as one agent per PR', () => {
+  it('groups reviews without an agent_id as one agent per PR', () => {
     expect(
       pickLatestRoundReviewIds([
         { id: 'r2', prId: 'pr1', agentId: null },

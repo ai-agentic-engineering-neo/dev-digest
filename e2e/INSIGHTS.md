@@ -8,6 +8,7 @@
 
 ## What Doesn't Work
 <!-- - **YYYY-MM-DD** — <dead end or antipattern> → <what to do instead>. Evidence: `path/file.ts` (`symbol`). -->
+- **2026-12-19** — A flow that clicks right after `wait --url` fails now and then ("open the PR row — Command failed") → `agent-browser find … click` doesn't wait for the element, and the URL changes before the data loads. Put a `wait --text` for the same text just before the click. Evidence: `specs/04-pr-findings.flow.json`, `specs/05-pr-diff.flow.json`.
 
 ## Codebase Patterns
 <!-- - **YYYY-MM-DD** — <convention or design decision not visible from one file>. Evidence: `path/file.ts` (`symbol`). -->

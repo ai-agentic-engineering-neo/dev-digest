@@ -21,6 +21,7 @@
 
 ## Recurring Errors & Fixes
 <!-- - **YYYY-MM-DD** — <symptom> → cause: <cause> → fix: <fix>. Evidence: `path/file.ts` (`symbol`). -->
+- **2026-12-19** — A cancelled run keeps calling the model and later flips back to `done` → cause: `cancelRun` calls `runBus.cancel()` and then `runBus.complete()`, which deletes the cancel flag, so the engine's next `checkCancelled` sees nothing. `completeAgentRun` then overwrites the row without checking its status. Agents still queued in the same "run all" also start → fix: keep the flag until the executor has seen it, and skip rows that are already `cancelled`. Until that's fixed, only restarting the API stops a run. Evidence: `src/modules/reviews/service.ts` (`cancelRun`), `src/platform/sse.ts` (`complete`), `src/modules/reviews/repository/run.repo.ts` (`completeAgentRun`).
 
 ## Session Notes
 <!-- ### YYYY-MM-DD, then one bullet per point the session accomplished or decided. -->

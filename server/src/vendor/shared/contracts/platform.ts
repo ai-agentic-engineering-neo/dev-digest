@@ -187,8 +187,8 @@ export const PrMeta = z.object({
   updated_at: z.string().nullish(),
   // Latest-review score (list endpoint only; null/absent until reviewed).
   score: z.number().int().nullish(),
-  // Latest-review-round cost in USD: newest done run per agent, summed
-  // (list endpoint only; null when no run has a known cost).
+  // Total cost in USD of all `done` runs, re-runs included
+  // (list endpoint only; null when no such run has a known cost).
   cost_usd: z.number().nullish(),
   // Latest-review-round findings (newest review per agent), for the list's
   // FINDINGS column + popover (list endpoint only; null until reviewed).

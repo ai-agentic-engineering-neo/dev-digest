@@ -221,20 +221,51 @@ describeIfDocker('A2 reviews + agents (Testcontainers pg)', () => {
     await app.close();
   });
 
-  it('PR-list cost counts only done runs: newest done run per agent, failed/running excluded', async () => {
+  it('PR-list cost totals every done run, re-runs included; failed/cancelled/running excluded', async () => {
     const app = await appWith(REVIEW_FIXTURE);
     const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
-    const at = (min: number) => new Date(Date.UTC(2026, 11, 13, 12, min));
-    // Same (null) agent throughout. Newest rows are failed/running WITH a cost —
-    // if the route's status='done' filter were dropped they would win the round.
+
+    const createAgent = async (name: string) => {
+      const payload = { name, provider: 'openai', model: 'gpt-4.1', system_prompt: 'rev' };
+      return (await app.inject({ method: 'POST', url: '/agents', payload })).json();
+    };
+    const firstAgent = await createAgent('Cost Agent A');
+    const secondAgent = await createAgent('Cost Agent B');
+
+    // The excluded rows carry a cost on purpose: without the route's
+    // status='done' filter they would be added to the total.
     await pg.handle.db.insert(t.agentRuns).values([
-      { workspaceId, prId: pr.id, status: 'done', costUsd: 0.5, ranAt: at(0) }, // older done re-run
-      { workspaceId, prId: pr.id, status: 'done', costUsd: 0.002, ranAt: at(1) }, // latest done
-      { workspaceId, prId: pr.id, status: 'failed', costUsd: 9, ranAt: at(2) },
-      { workspaceId, prId: pr.id, status: 'running', costUsd: 7, ranAt: at(3) },
+      { workspaceId, prId: pr.id, agentId: firstAgent.id, status: 'done', costUsd: 0.5 },
+      { workspaceId, prId: pr.id, agentId: firstAgent.id, status: 'done', costUsd: 0.002 }, // re-run
+      { workspaceId, prId: pr.id, agentId: secondAgent.id, status: 'done', costUsd: 0.03 },
+      { workspaceId, prId: pr.id, agentId: firstAgent.id, status: 'failed', costUsd: 9 },
+      { workspaceId, prId: pr.id, agentId: firstAgent.id, status: 'cancelled', costUsd: 8 },
+      { workspaceId, prId: pr.id, agentId: secondAgent.id, status: 'running', costUsd: 7 },
     ]);
+
     const list = (await app.inject({ method: 'GET', url: `/repos/${pr.repoId}/pulls` })).json();
-    expect(list.find((listedPr: { id: string }) => listedPr.id === pr.id).cost_usd).toBe(0.002);
+    const listed = list.find((listedPr: { id: string }) => listedPr.id === pr.id);
+    expect(listed.cost_usd).toBeCloseTo(0.532, 10);
+
+    await app.close();
+  });
+
+  it.each([
+    { name: 'skips done runs with an unknown cost', costs: [null, 0.01], expected: 0.01 },
+    { name: 'is null when every done run has an unknown cost', costs: [null, null], expected: null },
+    { name: 'keeps a genuine zero (free model)', costs: [0], expected: 0 },
+  ])('PR-list cost $name', async ({ costs, expected }) => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+
+    await pg.handle.db
+      .insert(t.agentRuns)
+      .values(costs.map((costUsd) => ({ workspaceId, prId: pr.id, status: 'done', costUsd })));
+
+    const list = (await app.inject({ method: 'GET', url: `/repos/${pr.repoId}/pulls` })).json();
+    const listed = list.find((listedPr: { id: string }) => listedPr.id === pr.id);
+    expect(listed.cost_usd).toBe(expected);
+
     await app.close();
   });
 

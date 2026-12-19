@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { PrMeta, PrDetail, GitHubClient, PrReviewComment, PrFindingSummary } from '@devdigest/shared';
 import { PrCommentInput } from '@devdigest/shared';
 import * as t from '../../db/schema.js';
@@ -9,10 +9,8 @@ import { IdParams } from '../_shared/schemas.js';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import {
   deriveReviewStatus,
-  calculateLatestRoundCost,
   pickLatestRoundReviewIds,
   mapFindingToSummary,
-  type DoneRunCost,
 } from './helpers.js';
 
 /**
@@ -155,13 +153,16 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       }
     }
 
-    // Latest-review-round COST per PR (newest done run per agent, summed).
-    // Same shape as the score lookup: one IN-query, grouped in JS.
-    const doneRunsByPr = new Map<string, DoneRunCost[]>();
+    // Total COST per PR: every `done` run, re-runs included. SUM skips unknown
+    // (null) costs and is null when all are unknown, so the UI can show "—".
+    const totalCostByPr = new Map<string, number | null>();
 
     if (prIds.length > 0) {
-      const runRows = await container.db
-        .select({ prId: t.agentRuns.prId, agentId: t.agentRuns.agentId, costUsd: t.agentRuns.costUsd })
+      const costRows = await container.db
+        .select({
+          prId: t.agentRuns.prId,
+          totalCostUsd: sql<number | null>`sum(${t.agentRuns.costUsd})`,
+        })
         .from(t.agentRuns)
         .where(
           and(
@@ -170,16 +171,11 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
             eq(t.agentRuns.status, 'done'),
           ),
         )
-        .orderBy(desc(t.agentRuns.ranAt));
+        .groupBy(t.agentRuns.prId);
 
-      // Rows are newest-first, so each PR's list stays newest-first too.
-      for (const run of runRows) {
+      for (const costRow of costRows) {
         // `pr_id` is nullable (FK set null on PR delete); this narrows the type.
-        if (!run.prId) continue;
-
-        const prRuns = doneRunsByPr.get(run.prId) ?? [];
-        prRuns.push({ agentId: run.agentId, costUsd: run.costUsd });
-        doneRunsByPr.set(run.prId, prRuns);
+        if (costRow.prId) totalCostByPr.set(costRow.prId, costRow.totalCostUsd);
       }
     }
 
@@ -207,7 +203,7 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
         opened_at: prRow.openedAt?.toISOString() ?? null,
         updated_at: prRow.updatedAt?.toISOString() ?? null,
         score: review ? review.score : null,
-        cost_usd: calculateLatestRoundCost(doneRunsByPr.get(prRow.id) ?? []),
+        cost_usd: totalCostByPr.get(prRow.id) ?? null,
         findings: findingsByPr.get(prRow.id) ?? null,
       };
     });

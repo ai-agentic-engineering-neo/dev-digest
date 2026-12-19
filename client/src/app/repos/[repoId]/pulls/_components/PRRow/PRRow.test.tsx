@@ -1,6 +1,6 @@
 /**
- * PRRow — the COST column shows the PR's latest-review-round cost (compact
- * badge), and a dash — never "$0.00" — when the PR has no cost data.
+ * PRRow — the COST column shows the total cost of the PR's completed runs
+ * (compact badge), and a dash — never "$0.00" — when the PR has no cost data.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { screen, cleanup, fireEvent } from "@testing-library/react";
@@ -51,6 +51,12 @@ describe("PRRow cost column", () => {
   it("shows a dash, not $0.00, when the PR has no cost data", () => {
     renderRow(pr({ cost_usd: null, score: null }));
     expect(screen.getByTestId("run-cost-badge").textContent).toBe("—");
+  });
+
+  it("explains in a tooltip that the cost covers all completed reviews", () => {
+    renderRow(pr({ cost_usd: 0.014 }));
+
+    expect(screen.getByTitle("Total cost of all completed reviews")).toHaveTextContent("$0.014");
   });
 });
 

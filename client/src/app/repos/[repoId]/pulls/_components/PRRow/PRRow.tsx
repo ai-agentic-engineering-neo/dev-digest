@@ -68,7 +68,8 @@ export function PRRow({ pr, repoId }: { pr: PrMeta; repoId: string }) {
           {t(`list.status.${st.labelKey}`)}
         </Badge>
       </div>
-      <div>
+      {/* Every completed run, unlike FINDINGS (latest round only) — hence the tooltip. */}
+      <div title={t("list.costTooltip")}>
         <RunCostBadge variant="compact" costUsd={pr.cost_usd} />
       </div>
       <div style={s.updatedCell}>{relativeTime(pr.updated_at)}</div>

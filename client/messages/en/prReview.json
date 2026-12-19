@@ -98,6 +98,7 @@
       "cost": "Cost",
       "updated": "Updated"
     },
+    "costTooltip": "Total cost of all completed reviews",
     "filesCount": "{count} files",
     "errorTitle": "Couldn’t load pull requests",
     "errorBody": "The engine returned an error.",

@@ -7,15 +7,22 @@ Show the cost and tokens of each agent run in the UI, using usage data the model
 - **Run cost** = OpenRouter's billed cost (`usage.cost`), otherwise a price-table estimate (tokens × price). The UI shows both the same way.
 - **Only completed runs (`status = done`) show a cost.** Failed, cancelled and running runs show "—" and aren't counted in totals.
 - **Missing data shows "—", never "$0.00".** This covers runs from before this feature and models with no known price. A real 0 (free model) shows "$0.00".
-- **PR cost = the latest review round:** each agent's newest completed run on the PR, added up. Unknown costs are skipped. If none of those runs has a cost, show "—".
+- **PR cost = the total of all completed runs on the PR,** re-runs included. Unknown costs are skipped. If no completed run has a known cost, show "—".
+- **COST and FINDINGS cover different runs.** FINDINGS shows only the latest round (each agent's newest review), because adding up re-runs would count the same issue twice. The COST tooltip says what the number covers.
 - **No backfill.** Runs from before this feature stay "—".
 - **No extra model calls.** Cost comes only from usage data already in the LLM response.
+
+## Known limits
+
+- **Failed and cancelled runs have no saved cost,** even if the provider charged for them.
+- **Deleting a run from the Timeline removes its cost from the PR total.** Deleting only its review keeps the cost, because the run stays.
+- **The total is a minimum** when some completed runs have an unknown cost.
 
 ## Where it's shown
 
 | Screen | Content | Variant |
 |---|---|---|
-| Pull Requests list: COST column between Status and Updated | PR latest-round cost, e.g. `$0.014` | compact |
+| Pull Requests list: COST column between Status and Updated | PR total cost, e.g. `$0.014`, with a tooltip | compact |
 | PR detail → Agent runs timeline: run row, under the time | `$0.0013 • 8.2K→1.3K` | detailed |
 | PR detail → Review runs: verdict banner "RUN COST" row | cost and tokens of the run that produced the review | detailed |
 | Agent run drawer → Stats | COST tile between TOKENS and FINDINGS | tile value |
@@ -38,5 +45,5 @@ Show the cost and tokens of each agent run in the UI, using usage data the model
 ## Implementation pointers
 
 - Persist: `server/src/modules/reviews/run-executor.ts`, using `costUsd` from reviewer-core's `ReviewOutcome`.
-- PR rollup: `calculateLatestRoundCost` in `server/src/modules/pulls/helpers.ts`.
+- PR total: `totalCostByPr` in `server/src/modules/pulls/routes.ts`, summed in SQL.
 - UI: `RunCostBadge` in `client/src/components/run-cost-badge/`; `formatUsd` and `formatTokenCount` in `client/src/lib/format-cost.ts`.

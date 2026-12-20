@@ -23,6 +23,9 @@ export const REVIEW_STRATEGY = 'single-pass' as const;
  */
 export const REVIEW_MAX_OUTPUT_TOKENS = 16_384;
 
+/** Most agents' review calls in flight at once for one launch (M7). */
+export const REVIEW_CONCURRENCY = 4;
+
 /**
  * Cap on the diff sent to the model, in characters. About 3.35 chars per token
  * puts 200K chars near 60K tokens: inside a 128K context together with the

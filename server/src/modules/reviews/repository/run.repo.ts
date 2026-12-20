@@ -218,3 +218,60 @@ export async function runCostsForPulls(
     .where(and(inArray(t.agentRuns.prId, prIds), isNotNull(t.agentRuns.costUsd)));
   return rows.flatMap((r) => (r.prId && r.costUsd != null ? [{ prId: r.prId, costUsd: r.costUsd }] : []));
 }
+
+// ---- estimates (multi-agent) ------------------------------------------------
+
+/** A finished local run with known duration and cost: one sample of an estimate. */
+export interface EstimateRunRow {
+  prId: string;
+  status: string;
+  source: 'local' | 'ci';
+  model: string | null;
+  durationMs: number;
+  costUsd: number;
+  ranAt: string;
+}
+
+/**
+ * Past runs of one agent's current model: the newest on `prId` and the newest
+ * `limit` on any PR. Only `done` local runs with a known duration and cost.
+ * The provider is ignored: "current model" is the model name alone.
+ */
+export async function estimateRunsForAgent(
+  db: Db,
+  workspaceId: string,
+  agentId: string,
+  model: string,
+  prId: string,
+  limit: number,
+): Promise<{ thisPr: EstimateRunRow | null; recent: EstimateRunRow[] }> {
+  const base = and(
+    eq(t.agentRuns.workspaceId, workspaceId),
+    eq(t.agentRuns.agentId, agentId),
+    eq(t.agentRuns.status, 'done'),
+    eq(t.agentRuns.source, 'local'),
+    eq(t.agentRuns.model, model),
+    isNotNull(t.agentRuns.durationMs),
+    isNotNull(t.agentRuns.costUsd),
+    isNotNull(t.agentRuns.prId),
+  );
+  const toRow = (r: typeof t.agentRuns.$inferSelect): EstimateRunRow => ({
+    prId: r.prId as string,
+    status: r.status as string,
+    source: r.source,
+    model: r.model,
+    durationMs: r.durationMs as number,
+    costUsd: r.costUsd as number,
+    ranAt: r.ranAt.toISOString(),
+  });
+  const [thisPrRows, recentRows] = await Promise.all([
+    db
+      .select()
+      .from(t.agentRuns)
+      .where(and(base, eq(t.agentRuns.prId, prId)))
+      .orderBy(desc(t.agentRuns.ranAt))
+      .limit(1),
+    db.select().from(t.agentRuns).where(base).orderBy(desc(t.agentRuns.ranAt)).limit(limit),
+  ]);
+  return { thisPr: thisPrRows[0] ? toRow(thisPrRows[0]) : null, recent: recentRows.map(toRow) };
+}

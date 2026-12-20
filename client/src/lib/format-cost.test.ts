@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatCost, formatCostDelta } from "./format-cost";
+import { formatCost, formatCostDelta, formatUsd2 } from "./format-cost";
 
 describe("formatCost", () => {
   it("keeps 3 decimals at ≥ $0.01 and 2 significant digits below", () => {
@@ -21,5 +21,12 @@ describe("formatCostDelta", () => {
   it("signs the change", () => {
     expect(formatCostDelta(0.012)).toBe("+$0.012");
     expect(formatCostDelta(-0.0013)).toBe("−$0.0013");
+  });
+});
+
+describe("formatUsd2", () => {
+  it("prints two decimals", () => {
+    expect(formatUsd2(0.06)).toBe("$0.06");
+    expect(formatUsd2(0.2)).toBe("$0.20");
   });
 });

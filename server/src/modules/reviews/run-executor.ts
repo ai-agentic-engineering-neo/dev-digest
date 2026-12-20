@@ -17,6 +17,7 @@ import { RunLogger } from '../../platform/run-logger.js';
 import {
   MAX_DIFF_CHARS,
   PROJECT_CONTEXT_MAX_TOKENS,
+  REVIEW_CONCURRENCY,
   REVIEW_MAX_OUTPUT_TOKENS,
   REVIEW_STRATEGY,
 } from './constants.js';
@@ -28,6 +29,7 @@ import {
   intentLogLine,
   intentTrace,
   projectContextLogLine,
+  runWithLimit,
   skillsLogLine,
   taskLine,
   toIntentPrompt,
@@ -189,7 +191,14 @@ export class ReviewRunExecutor {
       runLog.info(intentLogLine(intent));
     }
 
-    for (const { agent, runId } of jobs) {
+    // At most REVIEW_CONCURRENCY agents' calls in flight; the next starts as one ends.
+    await runWithLimit(jobs, REVIEW_CONCURRENCY, async ({ agent, runId }) => {
+      // A run cancelled while queued: no LLM call. The DB row is already cancelled.
+      if (this.deps.events.isCancelled(runId)) {
+        this.deps.events.clearCancelled(runId);
+        this.deps.events.complete(runId);
+        return;
+      }
       const agentStart = Date.now();
       logger?.info(
         { runId, agent: agent.name, provider: agent.provider, model: agent.model, prId: pull.id },
@@ -226,7 +235,7 @@ export class ReviewRunExecutor {
           `review: agent "${agent.name}" ${cancelled ? 'cancelled' : 'failed'}`,
         );
       }
-    }
+    });
   }
 
   /** Execute a single agent's review against a PR, streaming progress. */

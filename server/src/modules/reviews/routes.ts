@@ -14,7 +14,6 @@ import { getContext } from '../_shared/context.js';
 import { IdParams, OkResponse } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
 import { liveRunFrames, toSseFrame } from '../../platform/sse.js';
-import { ReviewService } from './service.js';
 
 /**
  * reviews module.
@@ -35,23 +34,7 @@ const RunRequestBody = z.preprocess((body) => body ?? {}, RunRequest);
 export default async function reviewsRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const { container } = app;
-  const service = new ReviewService({
-    store: container.reviewRepo,
-    pulls: container.pullStore,
-    repos: container.repoStore,
-    agents: container.agentsRepo,
-    llm: (provider) => container.llm(provider),
-    git: container.git,
-    parseDiff: container.parseDiff,
-    repoIntel: container.repoIntel,
-    events: container.runBus,
-    skills: container.skillsService,
-    tokens: container.tokenizer,
-    agentContext: container.agentsRepo,
-    skillContext: container.skillsRepo,
-    projectContext: container.projectContextService,
-    intent: (workspaceId, prId, log) => container.intentService.forReview(workspaceId, prId, log),
-  });
+  const service = container.reviewService;
 
   // ---- Run a review (manual trigger) -------------------------------
   // Tight per-route limit: each call can fan out to expensive LLM runs.

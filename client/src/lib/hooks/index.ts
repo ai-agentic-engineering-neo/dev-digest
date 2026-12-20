@@ -12,6 +12,7 @@ export * from "./brief";
 export * from "./smart-diff";
 export * from "./blast";
 export * from "./trace";
+export * from "./multi-agent";
 export * from "./repo-intel";
 export * from "./evals";
 export * from "./ci";

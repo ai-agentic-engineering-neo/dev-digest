@@ -34,6 +34,7 @@ also uses.
 ## What Works
 
 <!-- Approaches and solutions that worked here. -->
+- 2026-12-20 — To assert a `running` state in an `*.it.test.ts`, subclass `MockLLMProvider` so `completeStructured` awaits a gate the test releases; the PR intent call is gated too, which is harmless. Evidence: server/test/multi-agent.it.test.ts:45
 
 ## What Doesn't Work
 
@@ -75,6 +76,7 @@ also uses.
 - 2026-12-06 — A module's `constants.ts` is ring 0: `domain-is-pure` (`server/.dependency-cruiser.cjs:19`) rejects an import of another module's `index.ts` from it, even for a constant. To reuse another module's numbers there, mirror the values and add a guard test that compares each mirror with the real export, as the brief module does. Evidence: server/src/modules/brief/constants.ts:6, server/test/brief-caps.test.ts
 - 2026-12-13 — A new table must also be added to the schema object in `src/db/schema.ts`, not only exported from `schema/<area>.ts`; otherwise `t.<table>` is `undefined` in repositories and fails only at runtime. Evidence: server/src/db/schema.ts:37
 - 2026-12-13 — Tests of the system message an eval or review run sends must use `startsWith(<configured prompt>)`, not equality: `assemblePrompt` prepends a SECURITY preamble. Evidence: server/test/eval-service.test.ts:102
+- 2026-12-20 — A module that passes its logger into the reviews run path must declare a Logger port with the same shape as the reviews one, `debug` included; an info/warn/error-only port fails typecheck when handed to `runReview`. Copy the shape from the reviews ports. Evidence: server/src/modules/reviews/ports.ts:211
 
 ## Tool & Library Notes
 
@@ -181,6 +183,7 @@ also uses.
 - 2026-12-06 — PR Brief (M5, SPEC-03) built through the full pipeline (spec-creator, implementation-planner, cross-model review, run-plan, plan-verifier): new `brief` module, reshaped `PrBrief` contract, one model call per generation; 71 of 71 ACs verified.
 - 2026-12-13 — Built the L06 eval pipeline (M6, SPEC-04, server) through `/run-plan`: `modules/eval` (cases from findings, frozen-snapshot runs, file+line-overlap scoring), promote route, seed of 8 cases, `pnpm verify:l06` (78 tests, model-free) and `pnpm eval:sensitivity` (real OpenRouter: baseline P 82% → changed P 100% → bad R 0%, PASS).
 - 2026-12-20 — SPEC-06 Export to CI: ci module (bundle, export PR, installations, Actions-API ingest into agent_runs + ci_runs), migration 0023, fork-run guard.
+- 2026-12-20 — M7 Multi-Agent Review (SPEC-05) built through run-plan: new `multi-agent` module, link table (migration 0024), `REVIEW_CONCURRENCY = 4` in the reviews executor (applies to every launch), one shared `ReviewService` in the container.
 
 ## Open Questions
 

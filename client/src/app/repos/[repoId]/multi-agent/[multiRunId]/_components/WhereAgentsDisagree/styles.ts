@@ -1,0 +1,31 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  root: { display: "flex", flexDirection: "column", gap: 12, marginTop: 8 } satisfies CSSProperties,
+  head: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 } satisfies CSSProperties,
+  h2: { fontSize: 16, fontWeight: 700 } satisfies CSSProperties,
+  switchRow: { display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--text-secondary)" } satisfies CSSProperties,
+  note: { fontSize: 13, color: "var(--text-muted)" } satisfies CSSProperties,
+  card: { display: "flex", flexDirection: "column", gap: 10, padding: 12, borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg-surface)" } satisfies CSSProperties,
+  cardHead: { display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" } satisfies CSSProperties,
+  location: { fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
+  cells: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 8 } satisfies CSSProperties,
+  cell: (clickable: boolean): CSSProperties => ({
+    display: "flex",
+    flexDirection: "column",
+    gap: 3,
+    padding: "8px 10px",
+    borderRadius: 6,
+    border: "1px solid var(--border)",
+    background: "var(--bg-primary)",
+    textAlign: "left",
+    cursor: clickable ? "pointer" : "default",
+    font: "inherit",
+    color: "inherit",
+  }),
+  agent: { fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
+  take: (color: string): CSSProperties => ({ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, color }),
+  dot: (color: string): CSSProperties => ({ width: 8, height: 8, borderRadius: 99, background: color, flexShrink: 0 }),
+  findingTitle: { fontSize: 12.5, color: "var(--text-secondary)" } satisfies CSSProperties,
+  dismissed: { fontSize: 11.5, color: "var(--text-muted)", fontStyle: "italic" } satisfies CSSProperties,
+} as const;

@@ -31,3 +31,15 @@ describe("Sidebar Eval Dashboard entry", () => {
     expect(screen.getByRole("link", { name: /Eval Dashboard/ }).querySelector('[aria-current="page"]')).not.toBeNull();
   });
 });
+
+describe("Sidebar CI Runs entry", () => {
+  it("sits in the Global group after Skills Lab, links to /ci-runs and is current there", () => {
+    render(<Sidebar ctx={{ repoId: "r1", activeKey: activeKeyFor("/ci-runs") }} />);
+    const ci = screen.getByRole("link", { name: /CI Runs/ });
+    const conventions = screen.getByRole("link", { name: /Conventions/ });
+    expect(screen.getByText("GLOBAL")).toBeInTheDocument();
+    expect(ci).toHaveAttribute("href", "/ci-runs");
+    expect(conventions.compareDocumentPosition(ci) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(ci.querySelector('[aria-current="page"]')).not.toBeNull();
+  });
+});

@@ -1,7 +1,7 @@
 /* hooks/query-keys.ts — the one place a React Query key is spelled.
    Every hook and every invalidation builds its key here, so a query and the
    mutation that refreshes it cannot drift apart. */
-import type { Provider } from "@devdigest/shared";
+import type { CiExportInputBody, CiRunsQuery, Provider } from "@devdigest/shared";
 
 type Id = string | null | undefined;
 
@@ -56,4 +56,12 @@ export const queryKeys = {
   evalSummaryAll: () => ["eval-summary"] as const,
   evalSummary: (agentId: Id, days: number) => ["eval-summary", agentId, days] as const,
   evalDashboard: () => ["eval-dashboard"] as const,
+
+  /** Prefix of every agent's CI installations. */
+  ciInstallationsAll: () => ["ci-installations"] as const,
+  ciInstallations: (agentId: Id) => ["ci-installations", agentId] as const,
+  ciPreview: (agentId: Id, options: CiExportInputBody | null) => ["ci-preview", agentId, options] as const,
+  /** Prefix of every CI runs query, whatever the filters. */
+  ciRunsAll: () => ["ci-runs"] as const,
+  ciRuns: (query: Partial<CiRunsQuery>) => ["ci-runs", query] as const,
 };

@@ -331,6 +331,78 @@ sequenceDiagram
   recorded version's config as a new version, relinks its skills and context
   documents, and drops skills and repositories that no longer exist.
 
+## Export to CI (M6)
+
+`src/modules/ci/` owns `ci_installations` and `ci_runs`. It builds the files
+that put one agent into a repository's GitHub Actions, opens a PR with them, and
+ingests the finished runs. It makes no LLM call and has no LLM dependency. The
+routes are in the [server README](../README.md#export-to-ci-m6); the user-facing
+setup is [ci-export.md](../../docs/ci-export.md); the runner that executes in
+CI is [agent-runner](../../agent-runner/README.md).
+
+```mermaid
+flowchart LR
+  ROUTES["ci/routes.ts"] --> SVC["ci/service.ts<br/>CiService"]
+  ROUTES --> ING["ci/ingest.ts<br/>CiIngestService"]
+  SVC --> DOM["ci/domain.ts + workflow.ts<br/>slugs, manifest, secret scan,<br/>edits, renderWorkflow"]
+  ING --> DOM
+  SVC -->|"CiStore"| REPO["ci/repository.ts<br/>CiRepository"]
+  ING -->|"CiStore"| REPO
+  SVC -->|"CiAgents, CiSkills, CiRepos"| CONT["container.agentsRepo,<br/>skillsService, repoStore"]
+  SVC -->|"YamlWriter, ZipWriter, RunnerBundle"| AD["adapters/ci/index.ts"]
+  SVC -->|"CiGitHub (commitFiles, findOpenPr,<br/>openPullRequest)"| GH["container.github()"]
+  ING -->|"CiActions"| OCT["adapters/github/octokit.ts"]
+  ING -->|"ExternalRunWriter"| RR["container.reviewRepo<br/>insertExternalRun"]
+  ING -->|"CiPulls"| PS["container.pullStore"]
+```
+
+Wiring is at the top of `ci/routes.ts`; the container supplies `ciYaml`, `ciZip`,
+`runnerBundle` and `githubActions()`. GitHub is passed as a resolver, so a token
+saved in Settings applies without a restart.
+
+- **Preview, export, zip** share `CiService.buildBundle`: load the agent (404 if
+  it is not in the workspace), resolve the repository by `full_name` (404 if not
+  imported), refuse when another agent is installed there, read the runner
+  bundle (409 if absent), then assemble `.devdigest/agents/<slug>.yaml`, one
+  `.devdigest/skills/<slug>.md` per enabled skill, `.devdigest/memory.jsonl`,
+  the runner and the workflow. Export and zip then apply the studio's edits
+  (never to the runner), scan for credential shapes and put the full runner in.
+  The preview and the export answer carry the runner as `contents: ""`.
+- **One commit, then a PR.** `commitFiles` writes to `devdigest/ci` from the
+  default branch; `findOpenPr` reuses an open PR. An error from GitHub that is
+  not an `AppError` becomes `502 github_refused`.
+- **Outdated** is a comparison, not an event: the config hash is the SHA-256 of
+  the manifest and skill bodies, and an installation is outdated when its hash or
+  generator version (`GENERATOR_VERSION`) differs. Export options are not part of
+  the hash.
+- **Refresh** (`CiIngestService.refresh`) works per installation and isolates
+  failures: one error is listed in `errors` and the others still ingest. Only a
+  non-`active` installation does the state check (workflow on the default branch,
+  else open PR). Known GitHub run ids are skipped before any artifact call.
+- **Ingest order.** `claimRun` inserts the `ci_runs` row (unique
+  `github_run_id`, so a repeat refresh stores nothing), then
+  `insertExternalRun` writes `agent_runs` (`source = 'ci'`, `pr_id` null) through
+  the reviews module, then `linkRun`. If the second step throws, `releaseRun`
+  deletes the claim so a later refresh retries.
+- **Untrusted input.** Before the artifact download, a run is dropped when it is
+  `skipped`, has no PR number, comes from another head repository, or is not a
+  `pull_request` event. The artifact must be at most 64 KB, parse as
+  `CiResultArtifact` and carry no credential-shaped text, else the run is stored
+  `failed` / `invalid_artifact`. PR number, commit, link and time come from the
+  Actions run, never the artifact (`ingestDecision`, `ciRunFields` in
+  `domain.ts`). Why runs are pulled at all is in
+  [ADR 0004](../../docs/decisions/0004-ci-runs-pulled-from-actions-api.md).
+- **Octokit Actions calls.** `listCompletedWorkflowRuns` falls back to the
+  repository's run list filtered by workflow path when the per-file route answers
+  404 (a workflow that exists only on a branch). A 410 or 404 on the artifact
+  download means expired, and the artifact counts as absent.
+- **Reviews boundary.** The only change in `modules/reviews/` is
+  `repository/external-run.repo.ts` and one `ReviewRepository` method. PR run
+  history filters by `pr_id`, so CI runs do not show up there.
+
+Not built here: webhook or push ingest, repository secrets, and targets other
+than GitHub Actions.
+
 ## Adding a milestone module
 
 Create `src/modules/<name>/` as a Fastify plugin, register it in

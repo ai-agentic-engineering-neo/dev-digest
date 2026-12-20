@@ -35,3 +35,4 @@ Add a row when a spec is created.
 | [M5-pr-brief.md](M5-pr-brief.md) (SPEC-03) | M5 | approved |
 | [M6-eval-dashboard.md](M6-eval-dashboard.md) | M6 | draft (not scheduled; parts superseded by SPEC-04) |
 | [M6-eval-pipeline.md](M6-eval-pipeline.md) (SPEC-04) | M6 | implemented |
+| [M6-export-to-ci.md](M6-export-to-ci.md) (SPEC-06) | M6 | implemented |

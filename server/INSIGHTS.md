@@ -52,6 +52,7 @@ also uses.
 - 2026-12-06 — Passing `undefined` to a test helper to mean "no such row" when the parameter has a default (`row = CLONED`): JS applies the default, the row always exists and the "unknown repo" case never reaches the service. Type the parameter `Row | null`, pass `null`, and convert inside the helper. Evidence: server/test/project-context-service.test.ts:39
 - 2026-12-06 — Slimming the brief prompt's render (one block per section instead of a fence per value) made the budget test for server AC-21 fail: its `trimmed.length > 3` check depends on how many tokens the fixture renders to. Before changing the prompt format, re-run `test/brief-domain.test.ts` and resize the `heavy()` fixture rather than padding the prompt. Evidence: server/test/brief-domain.test.ts:447
 - 2026-12-13 — Correction to the 2026-11-27 entry on the reaper: `buildApp` no longer runs it. The stale-run, eval-run and job reapers all run in `server.ts` after boot, so `buildApp` in a unit test does not touch `agent_runs`/`eval_runs`; a new boot-time cleanup goes there too, and its test calls the service method (e.g. `evalService.reapInterrupted()`) directly. Evidence: server/src/server.ts:51
+- 2026-12-20 — In a ci `*.it.test.ts`, `MockGitHubClient` returns the same workflow runs for every `ci_installations` row, so a refresh over a workspace that also holds older installations stores those runs once per installation. Finding the stored row by agent then picks the wrong one. Look rows up by `githubRunId` instead. Evidence: server/test/ci-ingest.it.test.ts:151
 
 ## Codebase Patterns
 
@@ -97,6 +98,7 @@ also uses.
 - 2026-12-06 — Node's `path.matchesGlob` does not match dot-directories under `**` (`.devdigest/specs/b.md` fails `**/{specs,docs,insights}/**/*.md`), so project-context has its own matcher, `globToRegExp`. Do not swap it for `path.matchesGlob`: `.devdigest/specs` must stay listed. Evidence: server/src/modules/project-context/domain.ts:22
 - 2026-12-13 — One repository class implementing two store ports cannot give both ports a method with the same name and different arity (TS2393 duplicate implementation); rename the second (e.g. `listRunsForAgent` beside `EvalCaseStore.listForAgent`). Evidence: server/src/modules/eval/repository.ts:404
 - 2026-12-13 — To exercise a "no API key" path without spending tokens, point `DEVDIGEST_SECRETS_PATH` at an empty `{}` JSON file AND set the key env var empty (`OPENROUTER_API_KEY=`): `LocalSecrets` falls back to `process.env`, so the empty file alone still finds a key from `.env`. Evidence: server/src/adapters/secrets/local.ts:21
+- 2026-12-20 — The implementer's guard hook rejects a Bash command whose text contains git state words (`git checkout`) or `curl`, even inside a heredoc. Generated workflow YAML hits this. Write such files with the Write tool, not `cat <<EOF`. Evidence: .claude/agents/hooks/guard.mjs
 
 ## Decisions
 
@@ -128,6 +130,8 @@ also uses.
 
 - 2026-12-06 — `PROJECT_CONTEXT_GLOBS` is separated by `;`, not `,`: the default glob has commas inside `{specs,docs,insights}`. A blank or unset value gives the two defaults. Evidence: server/src/platform/config.ts:100
 - 2026-12-06 — A character cap does not bound tokens: CJK and emoji text runs at about one character per `cl100k_base` token, so a prompt whose uncuttable core is capped only in characters can still exceed a token budget. The brief holds each core value to a token cap as well (character cap ÷ 2, risk-area paths ÷ 3), which bounds the core at 7,000 of 8,000 tokens. Do the same for any new 'always fits' prompt. Evidence: server/specs/M5-pr-brief.md:127
+- 2026-12-20 — A GitHub Actions run list does not prove where a run came from. A fork PR runs its own copy of the workflow file, so it can drop the fork guard and upload a forged `devdigest-result`. `CiIngestService` therefore skips every run with no PR number, a `head_repo` other than the installation repo, or an `event` other than `pull_request`, and it does this before any artifact call. Keep this check ahead of the download. Evidence: server/src/modules/ci/ingest.ts:155
+- 2026-12-20 — ci ingest writes to tables owned by two modules, so it cannot use one transaction. It claims a `ci_runs` row first (unique `github_run_id`; a conflict means the run is skipped), then inserts `agent_runs` through the reviews `insertExternalRun` port, then links the two. If the insert fails, `releaseRun` deletes the claim so the next refresh retries the run. Keep that order. A crash between claim and link leaves an unlinked claim that is never retried. Evidence: server/src/modules/ci/ingest.ts:173
 
 ## Recurring Errors & Fixes
 
@@ -176,6 +180,7 @@ also uses.
 - 2026-12-06 — Built "Used by" for the Project Context page (SPEC-02, server) through `/run-plan`: `usedByPath` in `project-context/domain.ts`, `AgentsRepository.contextUsage`, `SkillsRepository.enabledIds` (ids only, so a listing does not load skill bodies), required `used_by` / `used_by_count` on `ContextDocument`. Unit and the three plan-named `it` files green.
 - 2026-12-06 — PR Brief (M5, SPEC-03) built through the full pipeline (spec-creator, implementation-planner, cross-model review, run-plan, plan-verifier): new `brief` module, reshaped `PrBrief` contract, one model call per generation; 71 of 71 ACs verified.
 - 2026-12-13 — Built the L06 eval pipeline (M6, SPEC-04, server) through `/run-plan`: `modules/eval` (cases from findings, frozen-snapshot runs, file+line-overlap scoring), promote route, seed of 8 cases, `pnpm verify:l06` (78 tests, model-free) and `pnpm eval:sensitivity` (real OpenRouter: baseline P 82% → changed P 100% → bad R 0%, PASS).
+- 2026-12-20 — SPEC-06 Export to CI: ci module (bundle, export PR, installations, Actions-API ingest into agent_runs + ci_runs), migration 0023, fork-run guard.
 
 ## Open Questions
 

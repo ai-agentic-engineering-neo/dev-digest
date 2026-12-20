@@ -45,6 +45,8 @@ const EnvSchema = z.object({
   // e2e stack points it at an empty file so it never reads the user's real keys.
   // '' (an empty `.env` line) falls back to the default.
   DEVDIGEST_SECRETS_PATH: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
+  // Built runner uploaded with the CI export (agent-runner/dist/index.js by default).
+  DEVDIGEST_RUNNER_BUNDLE: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // `.env` (and .env.example) ship `LOG_LEVEL=` empty; an empty string is not a
   // valid enum member, so coerce '' → undefined to fall through to the default.
@@ -71,6 +73,8 @@ export type AppConfig = {
   cloneDir: string;
   /** Absolute path to the writable secrets store (BYO keys from the UI). */
   secretsPath: string;
+  /** Absolute path to the built CI runner bundle. */
+  runnerBundlePath: string;
   nodeEnv: 'development' | 'test' | 'production';
   logLevel: string;
   /** Allowed CORS origin for the Next.js dev server. */
@@ -117,6 +121,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webPort: parsed.WEB_PORT,
     cloneDir,
     secretsPath,
+    runnerBundlePath: resolve(
+      process.cwd(),
+      parsed.DEVDIGEST_RUNNER_BUNDLE ?? '../agent-runner/dist/index.js',
+    ),
     nodeEnv: parsed.NODE_ENV,
     logLevel: parsed.LOG_LEVEL ?? (parsed.NODE_ENV === 'test' ? 'silent' : 'info'),
     webOrigin: `http://localhost:${parsed.WEB_PORT}`,

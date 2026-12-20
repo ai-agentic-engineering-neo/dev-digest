@@ -14,7 +14,7 @@ architecture doc:
 
 ## Package dependencies
 
-Five independent packages, no workspace. They share TypeScript source through
+Six independent packages, no workspace. They share TypeScript source through
 tsconfig path aliases; nothing is published or built in between.
 
 ```mermaid
@@ -27,6 +27,9 @@ flowchart LR
   E2E["e2e/"] -->|"drives a browser against"| CLIENT
   MCP["mcp-server/"] -->|"REST only, 127.0.0.1"| SERVER
   MCP -.->|"alias to ../server/src/vendor/shared"| SSHARED
+  RUNNER["agent-runner/"] -.->|"alias to ../reviewer-core/src"| CORE
+  RUNNER -.->|"alias to ../server/src/vendor/shared"| SSHARED
+  SERVER -.->|"reads the built dist/index.js<br/>(DEVDIGEST_RUNNER_BUNDLE)"| RUNNER
 ```
 
 Rules that follow from this:
@@ -35,6 +38,11 @@ Rules that follow from this:
 - `reviewer-core` imports nothing from `server` except the shared contracts.
 - `mcp` talks to `server` over HTTP only and imports nothing from `server`
   except the shared contracts; it holds no keys and no DB access.
+- `agent-runner` runs in a target repository's GitHub Actions, never in the
+  server. It imports `reviewer-core` and the shared contracts as source and is
+  bundled with `ncc`; the server only reads the built file and embeds it in the
+  export PR. It has no connection to the server at run time: the studio pulls
+  its results ([ci-export.md](ci-export.md)).
 - `e2e` imports no code from any package; it depends on the server's seed data
   and on the client's visible text and routes.
 - `@devdigest/shared` has two physical copies. The server copy is the one the

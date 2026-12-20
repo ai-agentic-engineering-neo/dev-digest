@@ -61,6 +61,8 @@ import { extractEndpoints } from '../adapters/codeindex/extract.js';
 import { readContainedFile } from './contained-read.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
 import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.js';
+import { FileRunnerBundle, FflateZipWriter, YamlTextWriter } from '../adapters/ci/index.js';
+import type { CiActions, RunnerBundle, YamlWriter, ZipWriter } from '../modules/ci/index.js';
 
 /**
  * DI container. One per app instance. Holds config, db, the JobRunner,
@@ -83,6 +85,10 @@ export interface ContainerOverrides {
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
   depgraph?: DepGraph;
   tokenizer?: Tokenizer;
+  /** GitHub Actions read side for the CI ingest (tests share the MockGitHubClient). */
+  githubActions?: CiActions;
+  /** The built CI runner text (tests inject a fake). */
+  runnerBundle?: RunnerBundle;
 }
 
 export class Container {
@@ -95,6 +101,8 @@ export class Container {
 
   private _git?: GitClient;
   private _github?: GitHubClient;
+  private _octokit?: OctokitGitHubClient;
+  private _runnerBundle?: RunnerBundle;
   private _codeIndex?: CodeIndex;
   private _embedder?: Embedder;
   private llmCache = new Map<string, LLMProvider>();
@@ -384,11 +392,30 @@ export class Container {
 
   async github(): Promise<GitHubClient> {
     if (this.overrides.github) return this.overrides.github;
-    if (this._github) return this._github;
+    this._github ??= await this.octokit();
+    return this._github;
+  }
+
+  /** The GitHub Actions read side of the CI ingest: the override, else the cached Octokit client. */
+  async githubActions(): Promise<CiActions> {
+    return this.overrides.githubActions ?? (await this.octokit());
+  }
+
+  /** The built CI runner: the override, else the file at `config.runnerBundlePath`. */
+  get runnerBundle(): RunnerBundle {
+    return (this._runnerBundle ??= this.overrides.runnerBundle ?? new FileRunnerBundle(this.config.runnerBundlePath));
+  }
+
+  /** Writers of the CI export (manifest YAML, zip download). */
+  readonly ciYaml: YamlWriter = new YamlTextWriter();
+  readonly ciZip: ZipWriter = new FflateZipWriter();
+
+  private async octokit(): Promise<OctokitGitHubClient> {
+    if (this._octokit) return this._octokit;
     const token = await this.secrets.get('GITHUB_TOKEN');
     if (!token) throw new NotConfiguredError('GITHUB_TOKEN is not configured');
-    this._github = new OctokitGitHubClient(token);
-    return this._github;
+    this._octokit = new OctokitGitHubClient(token);
+    return this._octokit;
   }
 
   /** Resolve an LLM provider by id; constructs from the secret key, cached. */
@@ -466,6 +493,7 @@ export class Container {
   invalidateSecretCaches(): void {
     this.llmCache.clear();
     this._github = undefined;
+    this._octokit = undefined;
     this._embedder = undefined;
   }
 }

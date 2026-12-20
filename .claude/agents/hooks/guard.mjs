@@ -67,6 +67,7 @@ const TEST_FILE = [
   /^server\/test\//,
   /^reviewer-core\/test\//,
   /^mcp-server\/test\//,
+  /^agent-runner\/src\/.*\.test\.ts$/,
   /^client\/src\/(?!vendor\/).*\.test\.tsx?$/,
   /^client\/src\/test\//,
   /^e2e\/specs\/\d{2}-[a-z0-9-]+\.flow\.json$/,
@@ -76,8 +77,8 @@ const DOC_FILE = [
   /^README\.md$/,
   /^TESTING\.md$/,
   /^docs\/(?!plans\/|agent-prompts\/).+\.md$/,
-  /^(server|client|reviewer-core|mcp-server|e2e)\/README\.md$/,
-  /^(server|client|reviewer-core|mcp-server|e2e)\/docs\/.+\.md$/,
+  /^(server|client|reviewer-core|mcp-server|e2e|agent-runner)\/README\.md$/,
+  /^(server|client|reviewer-core|mcp-server|e2e|agent-runner)\/docs\/.+\.md$/,
   /^server\/src\/modules\/[^/]+\/README\.md$/,
 ];
 const ADR_FILE = /^docs\/decisions\/(README|\d{4}-[a-z0-9-]+)\.md$/;

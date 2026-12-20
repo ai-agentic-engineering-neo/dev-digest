@@ -64,6 +64,7 @@ disable the control that clears the active filter.
 - 2026-12-06 — In a Project Context page test, clicking the folder of the default first document to "open" it: the default document auto-expands its ancestors, so the click closes the folder. Click a row inside the already-open folder instead. Evidence: client/src/app/repos/[repoId]/context/_components/ProjectContextView/ProjectContextView.test.tsx:105
 - 2026-12-13 — `fireEvent.click(await findByRole('button'))` on a button that stays disabled until a list query loads is a silent no-op: `findByRole` resolves at once on the disabled button. Await a list row first (`await findByText(<row>)`), then click. Evidence: client/src/app/agents/[id]/_components/AgentEditor/_components/EvalsTab/EvalsTab.test.tsx:104
 - 2026-12-13 — Polling several runs with `useQueries` and waiting for every `data.status !== 'running'` leaves the UI busy forever when one poll errors (its `data` stays undefined). Count `isError` as ended and show an inline error. Evidence: client/src/app/evals/_components/EvalDashboard/helpers.ts
+- 2026-12-20 — `findByText("acme/api")` fails with "multiple elements" once a page shows the repo both in an installation row and in the shared `CiRunsTable`. Anchor the query on text that only one component renders, such as "Workflow v2". Evidence: client/src/app/agents/[id]/_components/AgentEditor/_components/CiTab/CiTab.test.tsx
 
 ## Codebase Patterns
 
@@ -112,6 +113,7 @@ disable the control that clears the active filter.
 - 2026-12-06 — `@devdigest/ui` `Button` does not forward refs. To return focus to it after an async action, wrap it in an element that holds the ref and focus its `button` child. Evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/PrBriefCard/PrBriefCard.tsx:35
 - 2026-12-06 — The `Markdown` primitive styles only paragraphs, links, inline code and `strong`; headings, lists and tables fall back to the reset and render as plain text. A page that shows a whole document wraps `Markdown` in an element with the `dd-doc` class (`DOC_PROSE_CLASS`), which `src/app/globals.css` styles; do not edit the vendored primitive for this. Evidence: client/src/app/repos/[repoId]/context/_components/DocPane/constants.ts:2
 - 2026-12-13 — `renderWithProviders(...).rerender(ui)` keeps the providers; wrapping `ui` in `NextIntlClientProvider` again nests a second one. Pass the bare component. Evidence: client/src/test/render.tsx:24
+- 2026-12-20 — In a next-intl messages file, a key that appears twice in one object (`"install": "Install"` and later `"install": {…}`) keeps only the last value. `t("install")` then logs INSUFFICIENT_PATH. Give the nested block its own key, such as `installStep`. Evidence: client/messages/en/ci.json:116
 
 ## Decisions
 
@@ -166,6 +168,7 @@ disable the control that clears the active filter.
 - 2026-12-06 — PR Brief block (M5, SPEC-03): `PrBriefCard` above the Intent and Blast radius cards, and a `?tab=diff&file=&line=` deep link with a `focus` prop on the shared diff viewer.
 - 2026-12-06 — Project Context page restyled to the N6 design (look only): full-height side panel, repo name in the breadcrumb, document header bar, document typography.
 - 2026-12-13 — Built the L06 eval pipeline (M6, SPEC-04, client): case editor drawer, FindingCard "Turn into eval case", agent Evals tab, shared runs table + compare/promote modal, `/evals` and `/evals/[agentId]`, sidebar entry. Unit lanes and e2e 9/9 green; `pnpm build` not run (dev stack was up).
+- 2026-12-20 — SPEC-06 Export to CI: CI tab and export wizard on the agent page, /ci-runs page, GLOBAL nav section, api.postBlob.
 
 ## Open Questions
 

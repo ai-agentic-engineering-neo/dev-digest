@@ -17,10 +17,16 @@ import type { ActiveRun, FindingRecord, ReviewRecord, RunSummary, RunTrace } fro
 
 import * as reviewRepo from './repository/review.repo.js';
 import * as runRepo from './repository/run.repo.js';
+import * as externalRunRepo from './repository/external-run.repo.js';
 import type { ReviewOutcome, ReviewStore, RunCompletion } from './ports.js';
 
 export class ReviewRepository implements ReviewStore {
   constructor(private db: Db) {}
+
+  /** Record a CI run (`source = 'ci'`, no pull request) for the ci module's ingest. */
+  insertExternalRun(v: externalRunRepo.ExternalRunInsert): Promise<{ id: string }> {
+    return externalRunRepo.insertExternalRun(this.db, v);
+  }
 
   // ---- reviews + findings -------------------------------------------------
 

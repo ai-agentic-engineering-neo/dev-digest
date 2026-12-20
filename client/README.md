@@ -27,7 +27,9 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context · evals)"]
+  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context · evals · ci)"]
+  CIRUNS["/ci-runs<br/>CI Runs"] -->|"GET /ci/runs<br/>POST /ci/refresh"| API
+  AGENT -->|"/agents/:id/ci/preview · /agents/:id/export-ci(/zip) · /agents/:id/ci/(installations|update)"| API
   EVALS["/evals<br/>Eval Dashboard"] --> AGENTEVAL["/evals/:agentId<br/>history, trend, compare"]
   EVALS -->|"GET /evals/dashboard<br/>POST /eval-runs/run-all"| API
   AGENTEVAL -->|"GET /evals/agents/:id?days= · /eval-runs/:id<br/>POST /agents/:id/eval-runs · /agents/:id/versions/:n/promote"| API
@@ -132,6 +134,25 @@ numbers refresh when it ends. Mutations show their errors inline.
   links to the owning agent's Evals tab when the finding already is a case.
 - Number formatting (`formatRate`, `formatDeltaPoints`, `formatCost`) is in
   `src/lib/eval-metrics.ts`. Case diffs and prompts render as plain text.
+
+- The agent editor's CI tab (`?tab=ci`, `CiTab` under
+  `AgentEditor/_components/`) lists the agent's installations (state, workflow
+  version, "Outdated", latest run), sets "Fail CI on" (saved on change; `any` is
+  set on the Config tab), updates outdated installations, and shows the agent's
+  runs. "Add to CI" opens the `ExportWizard` (Target, Preview, Configure,
+  Install): it previews the generated files, lets you edit all but the runner,
+  and either opens a PR or downloads `devdigest-ci.zip` (`api.postBlob` plus
+  `src/lib/download.ts`). The setup docs link is one constant, `SETUP_DOCS_URL`,
+  pointing at [`docs/ci-export.md`](../docs/ci-export.md). File contents render
+  only inside a textarea.
+- `/ci-runs` (`src/app/ci-runs/`, "CI Runs" under the sidebar's GLOBAL section
+  in `src/vendor/ui/nav.ts`) shows every ingested run with filters for period
+  (7, 30 or 90 days), agent, repository and status, kept in the URL
+  (`?period=&agent=&repo=&status=`). It posts `/ci/refresh` every 60 seconds
+  while the browser tab is visible, and "Refresh" sends `manual: true`. The table
+  is the shared `src/components/ci-runs-table/`; the Actions link renders only
+  for `https://github.com/` URLs. Data hooks are in `src/lib/hooks/ci.ts`; the
+  routes are in the [server README](../server/README.md#export-to-ci-m6).
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated

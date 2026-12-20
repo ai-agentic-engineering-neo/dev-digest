@@ -15,6 +15,7 @@ import blast from './blast/routes.js';
 import projectContext from './project-context/routes.js';
 import brief from './brief/routes.js';
 import evalModule from './eval/routes.js';
+import ci from './ci/routes.js';
 
 /**
  * Module registry. Each feature module is a Fastify plugin in
@@ -46,4 +47,5 @@ export const modules: Record<string, FastifyPluginAsync> = {
   projectContext,
   brief,
   eval: evalModule,
+  ci,
 };

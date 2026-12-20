@@ -14,4 +14,5 @@ export * from "./blast";
 export * from "./trace";
 export * from "./repo-intel";
 export * from "./evals";
+export * from "./ci";
 export * from "./query-keys";

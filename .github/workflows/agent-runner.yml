@@ -1,0 +1,66 @@
+# agent-runner — the CI runner bundled into exported workflows.
+# Type-checks, tests and builds agent-runner. The runner imports reviewer-core
+# and the shared contracts as raw source, so their paths are in the filter and
+# their dependencies are installed (zod from server, openai from reviewer-core).
+name: agent-runner
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'agent-runner/**'
+      - 'reviewer-core/src/**'
+      - 'server/src/vendor/shared/**'
+      - '.github/workflows/agent-runner.yml'
+  pull_request:
+    paths:
+      - 'agent-runner/**'
+      - 'reviewer-core/src/**'
+      - 'server/src/vendor/shared/**'
+      - '.github/workflows/agent-runner.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-runner-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install reviewer-core deps
+        working-directory: reviewer-core
+        run: npm ci
+
+      - name: Install server deps
+        working-directory: server
+        run: pnpm install --frozen-lockfile
+
+      - name: Install agent-runner deps
+        working-directory: agent-runner
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        working-directory: agent-runner
+        run: pnpm typecheck
+
+      - name: Test
+        working-directory: agent-runner
+        run: pnpm test
+
+      - name: Build
+        working-directory: agent-runner
+        run: pnpm build

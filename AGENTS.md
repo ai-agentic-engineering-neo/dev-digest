@@ -22,6 +22,7 @@ Per-package build/test commands live in each package's `AGENTS.md`.
 | `server/` | API, DB, feature modules, `repo-intel` indexer | pnpm |
 | `client/` | web studio | pnpm |
 | `reviewer-core/` | diff → prompt → LLM → grounded findings | npm |
+| `agent-runner/` | CI runner bundled into exported workflows (`ncc` → `dist/index.js`) | pnpm |
 | `mcp-server/` | `devdigest-mcp` stdio MCP server over the local API | npm |
 | `e2e/` | agent-browser CLI flows on seeded data (no Playwright, no LLM) | npm |
 | `server/src/vendor/shared` | `@devdigest/shared` Zod contracts | — |

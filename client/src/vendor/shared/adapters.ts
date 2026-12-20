@@ -90,6 +90,7 @@ export interface Embedder {
 
 // ---------- GitHub (Octokit REST, thin) ----------
 export interface RepoRef {
+  baseUrl?: string;
   owner: string;
   name: string;
 }
@@ -119,7 +120,9 @@ export interface OpenPrPayload {
   body: string;
 }
 
-export interface GitHubClient {
+export type GitHubClient = GitProviderClient;
+
+export interface GitProviderClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
   getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
   postReview(repo: RepoRef, n: number, review: GitHubReviewPayload): Promise<{ id: string }>;

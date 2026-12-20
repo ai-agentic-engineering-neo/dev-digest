@@ -23,6 +23,17 @@
     "toolCalls": "Tool calls",
     "rawOutput": "Raw output",
     "noToolCalls": "No tool calls recorded.",
+    "modelCalls": "Model calls",
+    "noModelCalls": "No model calls recorded for this run.",
+    "llm": {
+      "attempt": "attempt {n}",
+      "finish": "finish",
+      "reasoningTokens": "{count} reasoning tok",
+      "failedSchema": "failed schema",
+      "reasoning": "Reasoning",
+      "noReasoning": "The model returned no reasoning.",
+      "reasoningHidden": "Reasoning hidden by the provider."
+    },
     "findings": "Findings",
     "noFindings": "No findings for this run.",
     "suggestedFix": "Suggested fix:",

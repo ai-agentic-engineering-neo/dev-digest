@@ -1,5 +1,5 @@
 /* TraceBody — the Trace tab content: Configuration, Stats, Findings, Prompt
-   assembly, Tool calls, and Raw output sections for one persisted RunTrace. */
+   assembly, Tool calls, Model calls, and Raw output sections for one persisted RunTrace. */
 "use client";
 
 import React from "react";
@@ -11,6 +11,7 @@ import { formatSeconds, formatTokens } from "../../helpers";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
 import { ToolCallRow } from "../ToolCallRow";
+import { LlmCallRow } from "../LlmCallRow";
 import { PromptBlock } from "../PromptBlock";
 import { FindingsSection } from "../FindingsSection";
 import { Row, Stat } from "../atoms";
@@ -98,6 +99,18 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
           <span style={s.noToolCalls}>{t("trace.noToolCalls")}</span>
         ) : (
           trace.tool_calls.map((tc, i) => <ToolCallRow key={i} tc={tc} />)
+        )}
+      </TraceSection>
+
+      <TraceSection
+        icon="FileText"
+        title={t("trace.modelCalls")}
+        right={<Badge color="var(--text-muted)">{trace.llm_calls?.length ?? 0}</Badge>}
+      >
+        {!trace.llm_calls?.length ? (
+          <span style={s.noToolCalls}>{t("trace.noModelCalls")}</span>
+        ) : (
+          trace.llm_calls.map((c, i) => <LlmCallRow key={i} call={c} />)
         )}
       </TraceSection>
 

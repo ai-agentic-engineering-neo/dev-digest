@@ -66,6 +66,26 @@ export const RunStats = z.object({
 });
 export type RunStats = z.infer<typeof RunStats>;
 
+/**
+ * One attempt of one model call during a review (every chunk, every repair
+ * retry). `reasoning` is the model's thinking text when the provider returns
+ * it; null when it returned none. `reasoning_hidden` = the provider returned
+ * only encrypted reasoning. `parsed` = the reply passed the output schema.
+ */
+export const LlmCall = z.object({
+  chunk: z.string(),
+  attempt: z.number().int(),
+  generation_id: z.string().nullish(),
+  finish_reason: z.string().nullish(),
+  tokens_in: z.number().int(),
+  tokens_out: z.number().int(),
+  reasoning_tokens: z.number().int().nullish(),
+  reasoning: z.string().nullish(),
+  reasoning_hidden: z.boolean(),
+  parsed: z.boolean(),
+});
+export type LlmCall = z.infer<typeof LlmCall>;
+
 /** The single-document trace stored in `run_traces.trace`. */
 export const RunTrace = z.object({
   config: z.object({
@@ -83,6 +103,8 @@ export const RunTrace = z.object({
   memory_pulled: z.array(MemoryPulled),
   specs_read: z.array(z.string()),
   log: z.array(RunLogLine),
+  /** Every model call attempt of the run; absent on traces saved before it existed. */
+  llm_calls: z.array(LlmCall).optional(),
 });
 export type RunTrace = z.infer<typeof RunTrace>;
 

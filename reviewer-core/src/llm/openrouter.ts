@@ -36,6 +36,30 @@ export interface OpenRouterProviderOptions {
   estimateCost?: (model: string, tokensIn: number, tokensOut: number) => number | null;
 }
 
+/** OpenRouter's `reasoning_details` item (only the fields we read). */
+interface ReasoningDetail {
+  type?: string;
+  text?: string;
+  summary?: string;
+}
+
+/**
+ * The model's reasoning from an OpenRouter message: `message.reasoning`, else
+ * the text/summary items of `reasoning_details`. Only encrypted items → no text,
+ * `reasoning_hidden: true`. (Both fields are OpenRouter extensions.)
+ */
+function readReasoning(message: unknown): { reasoning: string | null; reasoning_hidden: boolean } {
+  const m = (message ?? {}) as { reasoning?: string | null; reasoning_details?: ReasoningDetail[] | null };
+  const details = Array.isArray(m.reasoning_details) ? m.reasoning_details : [];
+  const fromDetails = details
+    .map((d) => d.text ?? d.summary)
+    .filter((t): t is string => typeof t === 'string' && t.length > 0)
+    .join('\n');
+  const reasoning = m.reasoning || fromDetails || null;
+  const hidden = !reasoning && details.some((d) => d.type === 'reasoning.encrypted');
+  return { reasoning, reasoning_hidden: hidden };
+}
+
 export class OpenRouterProvider implements LLMProvider {
   readonly id: 'openai' | 'openrouter';
   private client: OpenAI;
@@ -81,6 +105,9 @@ export class OpenRouterProvider implements LLMProvider {
         // OpenRouter usage accounting — ask it to return the REAL generation
         // cost (USD) in `usage.cost`, instead of estimating from a price book.
         ...(this.id === 'openrouter' ? { usage: { include: true } } : {}),
+        // Always ask OpenRouter for the model's reasoning so the run trace can
+        // show what the model was thinking (owner decision, T-27).
+        ...(this.id === 'openrouter' ? { reasoning: { enabled: true } } : {}),
       });
 
       // OpenRouter can return HTTP 200 with no `choices` (an upstream provider
@@ -98,6 +125,16 @@ export class OpenRouterProvider implements LLMProvider {
       if (typeof apiCost === 'number') costFromApi = (costFromApi ?? 0) + apiCost;
 
       const parsed = parseWithRepair(req.schema, lastRaw);
+      req.onAttempt?.({
+        attempt,
+        generation_id: res.id ?? null,
+        finish_reason: choice.finish_reason ?? null,
+        tokens_in: res.usage?.prompt_tokens ?? 0,
+        tokens_out: res.usage?.completion_tokens ?? 0,
+        reasoning_tokens: res.usage?.completion_tokens_details?.reasoning_tokens ?? null,
+        ...readReasoning(choice.message),
+        parsed: parsed.ok,
+      });
       if (parsed.ok) {
         return {
           data: parsed.data,

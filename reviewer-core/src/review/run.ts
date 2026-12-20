@@ -1,5 +1,6 @@
 import type {
   Finding,
+  LlmCall,
   LLMProvider,
   PromptAssembly,
   Review,
@@ -85,6 +86,12 @@ export interface ReviewInput {
   /** Progress sink. */
   onEvent?: (e: ReviewEvent) => void;
   /**
+   * Called once per model call attempt (every chunk, every repair retry), with
+   * the chunk label and the model's reasoning when the provider returns it —
+   * for the run trace. Fires before a failing call throws.
+   */
+  onLlmCall?: (call: LlmCall) => void;
+  /**
    * Cancellation checkpoint, called before each (expensive) chunk LLM call.
    * Supply a function that THROWS to abort mid-run (the caller owns the error
    * type, e.g. the server's RunCancelledError); the engine stays agnostic.
@@ -110,6 +117,17 @@ export interface ReviewOutcome {
   costUsd: number | null;
   /** Joined raw model outputs (for the run trace). */
   raw: string;
+}
+
+/** One Live log line per model call attempt (the reasoning text stays in the trace). */
+function llmCallLine(c: LlmCall): string {
+  const reasoning = c.reasoning
+    ? `reasoning ${c.reasoning.length.toLocaleString('en-US')} chars`
+    : c.reasoning_hidden
+      ? 'reasoning hidden by the provider'
+      : 'no reasoning';
+  const parsed = c.parsed ? '' : ', failed schema';
+  return `Model call ${c.chunk} #${c.attempt}: finish=${c.finish_reason ?? 'unknown'}, ${c.tokens_in}→${c.tokens_out} tok, ${reasoning}${parsed}`;
 }
 
 function selectMode(strategy: ReviewStrategy, diff: UnifiedDiff, threshold: number): ReviewMode {
@@ -178,6 +196,11 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
       messages: a.messages,
       maxRetries,
       ...(input.sessionId ? { sessionId: input.sessionId } : {}),
+      onAttempt: (a) => {
+        const call: LlmCall = { chunk: chunk.label, ...a };
+        emit('tool', llmCallLine(call));
+        input.onLlmCall?.(call);
+      },
     });
     tokensIn += res.tokensIn;
     tokensOut += res.tokensOut;

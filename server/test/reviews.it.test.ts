@@ -7,7 +7,7 @@ import { seed } from '../src/db/seed.js';
 import { MockLLMProvider, MockEmbedder, MockGitClient } from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
-import type { Review } from '@devdigest/shared';
+import type { LLMProvider, Review } from '@devdigest/shared';
 
 const hasDocker = await dockerAvailable();
 const d = hasDocker ? describe : describe.skip;
@@ -118,7 +118,7 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
         embedder: new MockEmbedder(),
         git: new MockGitClient({ diff: DIFF }),
         llm: {
-          [provider]: new MockLLMProvider(provider, { structured }),
+          [provider]: new MockLLMProvider(provider, { structured, reasoning: 'mock reasoning' }),
         },
       },
     });
@@ -202,6 +202,16 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(trace.config.model).toBe('gpt-4.1');
     expect(trace.stats.grounding).toBe('1/2 passed');
     expect(trace.log.length).toBeGreaterThan(0);
+    // every model call attempt is kept in the trace, labelled with its chunk
+    expect(trace.llm_calls.length).toBeGreaterThan(0);
+    expect(trace.llm_calls[0]).toMatchObject({
+      attempt: 1,
+      generation_id: 'mock-gen-1',
+      finish_reason: 'stop',
+      reasoning: 'mock reasoning',
+      parsed: true,
+    });
+    expect(trace.log.some((l: { msg: string }) => l.msg.startsWith('Model call'))).toBe(true);
 
     // agent_runs row populated for A5 to aggregate
     const [run] = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.id, runId));
@@ -209,6 +219,70 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(run!.findingsCount).toBe(1);
     expect(run!.grounding).toBe('1/2 passed');
 
+    await app.close();
+  });
+
+  it('a failed run still persists the model calls made before the failure', async () => {
+    // Every attempt fails the schema: the provider reports both, then throws.
+    const failing: LLMProvider = {
+      id: 'openai',
+      async completeStructured(req) {
+        for (const attempt of [1, 2]) {
+          req.onAttempt?.({
+            attempt,
+            generation_id: `gen-${attempt}`,
+            finish_reason: 'length',
+            tokens_in: 10,
+            tokens_out: 5,
+            reasoning_tokens: null,
+            reasoning: `thought ${attempt}`,
+            reasoning_hidden: false,
+            parsed: false,
+          });
+        }
+        throw new Error('structured output failed schema validation');
+      },
+      async listModels() {
+        return [];
+      },
+      async complete() {
+        throw new Error('not used');
+      },
+      async embed() {
+        return [];
+      },
+    };
+    const app = await buildApp({
+      config: config(),
+      db: pg.handle.db,
+      overrides: { embedder: new MockEmbedder(), git: new MockGitClient({ diff: DIFF }), llm: { openai: failing } },
+    });
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'Failing', provider: 'openai', model: 'gpt-4.1', system_prompt: 's' },
+      })
+    ).json();
+    const body = (
+      await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } })
+    ).json();
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+    const runId = body.runs[0].run_id;
+    const [run] = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.id, runId));
+    expect(run!.status).toBe('failed');
+    // The failure trace is saved right after the status flips — poll briefly for it.
+    let res = await app.inject({ method: 'GET', url: `/runs/${runId}/trace` });
+    for (let i = 0; res.statusCode === 404 && i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 25));
+      res = await app.inject({ method: 'GET', url: `/runs/${runId}/trace` });
+    }
+    const trace = res.json();
+    expect(trace.llm_calls.map((c: { attempt: number; reasoning: string }) => [c.attempt, c.reasoning])).toEqual([
+      [1, 'thought 1'],
+      [2, 'thought 2'],
+    ]);
     await app.close();
   });
 

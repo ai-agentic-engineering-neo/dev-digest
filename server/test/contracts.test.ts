@@ -166,6 +166,36 @@ describe('AI contracts parse fixtures', () => {
       log: [{ t: '00.00', kind: 'info', msg: 'started' }],
     });
     expect(trace.tool_calls).toHaveLength(1);
+    // traces saved before llm_calls existed still parse
+    expect(trace.llm_calls).toBeUndefined();
+  });
+
+  it('RunTrace carries model calls with reasoning', () => {
+    const call = {
+      chunk: 'all files',
+      attempt: 1,
+      generation_id: 'gen-1',
+      finish_reason: 'stop',
+      tokens_in: 100,
+      tokens_out: 50,
+      reasoning_tokens: 20,
+      reasoning: 'thinking…',
+      reasoning_hidden: false,
+      parsed: true,
+    };
+    const trace = RunTrace.parse({
+      config: { agent: 'a', model: 'm' },
+      stats: { duration_ms: 1, tokens_in: 1, tokens_out: 1, findings: 0, grounding: '0/0 passed' },
+      prompt_assembly: { system: 's', user: 'u' },
+      tool_calls: [],
+      raw_output: '',
+      memory_pulled: [],
+      specs_read: [],
+      log: [],
+      llm_calls: [call, { ...call, attempt: 2, reasoning: null, generation_id: null }],
+    });
+    expect(trace.llm_calls?.[0]?.reasoning).toBe('thinking…');
+    expect(trace.llm_calls?.[1]?.reasoning).toBeNull();
   });
 });
 

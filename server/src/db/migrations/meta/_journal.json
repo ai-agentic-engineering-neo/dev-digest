@@ -183,6 +183,13 @@
       "when": 1797776050915,
       "tag": "0025_burly_white_tiger",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797776532217,
+      "tag": "0026_legal_doomsday",
+      "breakpoints": true
     }
   ]
 }

@@ -78,6 +78,9 @@ describe("multi-agent hooks", () => {
     const { result } = renderHook(() => useAgentEstimates("pr1", ["b", "a"]), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(calls[0]?.path).toBe("/agents/estimates");
+    const url = new URL((vi.mocked(globalThis.fetch).mock.calls[0] as unknown[])[0] as string);
+    expect(url.searchParams.get("pr_id")).toBe("pr1");
+    expect(url.searchParams.get("agent_ids")).toBe("a,b");
   });
 
   it("polls the multi-run while a column runs and stops when none does", async () => {

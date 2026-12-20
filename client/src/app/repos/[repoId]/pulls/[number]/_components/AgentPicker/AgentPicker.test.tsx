@@ -105,9 +105,9 @@ describe("AgentPicker", () => {
 
   it("shows no link once the latest read has answered 404", async () => {
     const calls = api();
-    renderWithProviders(<AgentPicker prId="pr1" repoId="r1" />);
+    const { qc } = renderWithProviders(<AgentPicker prId="pr1" repoId="r1" />);
     await waitFor(() => expect(calls.some((c) => c.path === "/pulls/pr1/multi-agent-runs/latest")).toBe(true));
-    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(calls.length));
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
     expect(screen.queryByRole("link", { name: /Open in Multi-Agent Review/ })).toBeNull();
   });
 

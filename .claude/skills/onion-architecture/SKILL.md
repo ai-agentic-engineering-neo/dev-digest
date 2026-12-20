@@ -2,7 +2,7 @@
 name: onion-architecture
 description: "Enforces Onion Architecture in the backend (server/ and reviewer-core/): which ring code belongs to, which imports are allowed, and how services get their dependencies. Use when adding or changing a backend module, route, service, repository, adapter, job or transaction, when deciding where backend code should live, when reviewing a backend diff, or when `pnpm check:layers` fails. Covers Fastify, zod, Drizzle, the DI container and SDK adapters. Not for client/ or e2e/."
 metadata:
-  version: "1.1.2"
+  version: "1.1.3"
 ---
 
 # Onion Architecture
@@ -124,6 +124,7 @@ A simple read needs a thin service, one port and a repository method or two. Don
 ## Existing code
 
 - Older modules break these rules. [layer-map.md](layer-map.md#known-exceptions) explains each group and how to fix it.
+- Planned work is in `server/docs/refactoring-backlog.md`.
 - Don't copy their patterns, and don't refactor them unless asked. Say so when a task touches one.
 - A small edit to an existing handler or function stays where it is, in the style around it. Adding a field is not a reason to add rings.
 - New endpoints and new files follow the rules, even inside an older module.

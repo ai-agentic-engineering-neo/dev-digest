@@ -67,4 +67,5 @@ pnpm db:seed                   # idempotent; required — the API fails without 
 - Changing a PR list column or status → read `specs/pr-list.md`
 - Indexing, repo map, file rank, `repoIntel.*` facade → read `src/modules/repo-intel/README.md`
 - A `modules/reviews/` change that affects the engine call → read `../reviewer-core/README.md`
+- Refactoring existing backend code → read `docs/refactoring-backlog.md`
 - Adding a test suite or changing the unit/integration split → read `../TESTING.md`

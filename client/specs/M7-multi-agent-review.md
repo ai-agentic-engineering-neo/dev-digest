@@ -1,4 +1,4 @@
-# Spec: Multi-Agent Review — picker, Configure run, results page (client) | Spec ID: SPEC-05 | Status: approved
+# Spec: Multi-Agent Review — picker, Configure run, results page (client) | Spec ID: SPEC-05 | Status: implemented
 
 Supersedes: none
 Milestone: M7 · Related specs: [server/specs/M7-multi-agent-review.md](../../server/specs/M7-multi-agent-review.md)
@@ -315,6 +315,7 @@ One spec, two phases: (a) picker, Configure run, results page with columns, tabs
   block; shared finding card and trace drawer; markers removed; suggested phasing added.
 - 2026-12-20 — approved by the user.
 - 2026-12-20 — amendments decided by the user after the planner's requirements review (no AC renumbered;
+- 2026-12-20 — implemented (plan `docs/plans/m7-multi-agent-review.md`); manual browser checks and the 300 ms read timing still open.
   status kept approved): AC-4's "Open in Multi-Agent Review" link comes from
   `GET /pulls/:id/multi-agent-runs/latest` (survives a reload, hidden on 404), added to Module interactions;
   contract notes (`FindingRecord[]` findings, nullable total duration); a review deleted under a `done` run

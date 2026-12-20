@@ -3,7 +3,7 @@
 - Specs: SPEC-05 — [server](../../server/specs/M7-multi-agent-review.md), [client](../../client/specs/M7-multi-agent-review.md)
 - Packages: server, client (contracts in both `@devdigest/shared` copies; `reviewer-core` typecheck only)
 - Execution mode: multi-agent — chosen by the user on 2026-12-20; three lanes, concurrency 2 (user limits, 2026-12-20)
-- Status: approved — 2026-12-20 (user: "Start the plan")
+- Status: implemented — 2026-12-20 (approved by the user: "Start the plan"; manual browser checks and the 300 ms read timing still open)
 
 > **Revision 2 — 2026-12-20 (token-cost limits approved by the user):**
 > - **Exactly three lanes:** `contracts` (S1, alone, first), `server` and `client`, which run in parallel after S1 at

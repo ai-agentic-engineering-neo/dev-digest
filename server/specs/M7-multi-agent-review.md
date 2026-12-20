@@ -1,4 +1,4 @@
-# Spec: Multi-Agent Review — picker, multi-run, cross-agent grouping (server) | Spec ID: SPEC-05 | Status: approved
+# Spec: Multi-Agent Review — picker, multi-run, cross-agent grouping (server) | Spec ID: SPEC-05 | Status: implemented
 
 Supersedes: none
 Milestone: M7 · Related specs: [client/specs/M7-multi-agent-review.md](../../client/specs/M7-multi-agent-review.md)
@@ -308,6 +308,7 @@ AC-26–AC-31); (b) location groups and conflicts (AC-18–AC-25). Phase (b) bui
   columns, conflicts-first order; markers removed; suggested phasing added.
 - 2026-12-20 — approved by the user.
 - 2026-12-20 — amendments decided by the user after the planner's requirements review (no AC renumbered;
+- 2026-12-20 — implemented (plan `docs/plans/m7-multi-agent-review.md`); manual browser checks and the 300 ms read timing still open.
   status kept approved): AC-16 also covers a `done` run whose review was deleted (column and takes `deleted`,
   never `not_flagged`); contracts use `FindingRecord[]` for column findings, add `pr_title`, nullable
   `total_duration_ms`; reviews-module changes listed (shared `ReviewService` in the container, two repository

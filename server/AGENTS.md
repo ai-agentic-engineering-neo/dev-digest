@@ -10,6 +10,7 @@
 ```sh
 pnpm dev                       # tsx watch, :3001
 pnpm typecheck
+pnpm check:layers              # Onion Architecture import rules
 pnpm test                      # unit + integration
 pnpm exec vitest run --exclude '**/*.it.test.ts'    # unit only, no Docker
 pnpm exec vitest run .it.test                        # integration only (testcontainers)
@@ -21,7 +22,7 @@ pnpm db:seed                   # idempotent; required — the API fails without 
 ## Where things live
 
 - `src/app.ts`: plugins, guards, error handler, module registration. `src/server.ts`: entrypoint.
-- `src/modules/<name>/`: `routes.ts` → `service.ts` → `repository.ts`, plus `helpers.ts` and `constants.ts`.
+- `src/modules/<name>/`: `routes.ts` → `service.ts` → `repository.ts`, plus `helpers.ts` and `constants.ts`. New modules also have `types.ts`, `ports.ts` and `wiring.ts`.
 - `src/platform/`: DI container, job runner, SSE run bus, config, errors.
 - `src/adapters/`: LLM, GitHub, git, ast-grep, depgraph, secrets, auth; test doubles in `mocks.ts`.
 - `src/db/schema/*.ts`: Drizzle tables. `src/db/migrations/`: generated SQL.
@@ -37,7 +38,7 @@ pnpm db:seed                   # idempotent; required — the API fails without 
   - scope every query by `workspaceId` from `getContext(container, req)`
   - add a tight per-route `rateLimit` to any endpoint that triggers LLM or GitHub fan-out
 - Throw `AppError` subclasses (`src/platform/errors.ts`); the global handler maps them to status codes.
-- Get external services through `Container` getters, never construct adapters directly — tests swap them via `ContainerOverrides`.
+- Get external services through `Container` getters (in new code, only in `wiring.ts`), never construct adapters directly — tests swap them via `ContainerOverrides`.
 - Read secrets only via `container.secrets` (`SecretsProvider`), never `process.env`. After saving a key, call `container.invalidateSecretCaches()`.
 - Long work (clone, index) goes through `container.jobs.enqueue`; review runs stream progress via `container.runBus`.
 - ESM: relative imports carry the `.js` extension (`./service.js`).
@@ -59,6 +60,7 @@ pnpm db:seed                   # idempotent; required — the API fails without 
 
 ## Use when
 
+- Adding or changing a module, route, service, repository or adapter → use the `onion-architecture` skill, then run `pnpm check:layers`
 - Routes, DI/adapters, env vars, what goes into the review prompt → read `README.md`
 - Review runs: statuses, background work, live log, restarts → read `docs/review-run-lifecycle.md`
 - Queries or deletes on runs, reviews or findings → read `docs/data-model.md`

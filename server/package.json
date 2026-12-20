@@ -9,6 +9,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "check:layers": "depcruise src ../reviewer-core/src --config dependency-cruiser/layer-rules.cjs --ignore-known dependency-cruiser/known-layer-violations.json",
+    "check:layers:update": "depcruise-baseline src ../reviewer-core/src --config dependency-cruiser/layer-rules.cjs --output-to dependency-cruiser/known-layer-violations.json",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",

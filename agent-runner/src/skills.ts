@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { ReadTextFile } from './fs-types.js';
 import path from 'node:path';
 import { RunnerError } from './errors.js';
 
@@ -12,12 +13,12 @@ import { RunnerError } from './errors.js';
 export function loadSkillBodies(
   devdigestDir: string,
   slugs: readonly string[],
-  readFile: typeof readFileSync = readFileSync,
+  readFile: ReadTextFile = readFileSync,
 ): string[] {
   return slugs.map((slug) => {
     const skillPath = path.join(devdigestDir, 'skills', `${slug}.md`);
     try {
-      return readFile(skillPath, 'utf8') as unknown as string;
+      return readFile(skillPath, 'utf8');
     } catch (err) {
       throw new RunnerError(
         `Skill file for slug '${slug}' not found at ${skillPath}: ${(err as Error).message}`,

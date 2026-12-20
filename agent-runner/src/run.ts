@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import type { ReadDirNames, ReadTextFile } from './fs-types.js';
 import type { LLMProvider, GitHubReviewPayload, CiResultArtifact } from '@devdigest/shared';
 import { reviewPullRequest, toReviewPayload, gateTriggered, countBlockers } from '@devdigest/reviewer-core';
 import { loadManifest } from './manifest.js';
@@ -45,8 +46,8 @@ export interface RunCiDeps {
   /** Absolute path to write the `CiResultArtifact` JSON to. */
   resultPath: string;
   fetchImpl?: FetchLike;
-  readFile?: typeof readFileSync;
-  readDir?: typeof readdirSync;
+  readFile?: ReadTextFile;
+  readDir?: ReadDirNames;
   writeFile?: typeof writeFileSync;
   now?: () => number;
   /**
@@ -154,10 +155,10 @@ export async function runCi(deps: RunCiDeps): Promise<RunCiResult> {
     writeFile(deps.resultPath, `${JSON.stringify(artifact, null, 2)}\n`);
 
     // 7. Post per `post_as` (AC-24).
-    if (deps.postAs === 'github_review') {
-      await postGithubReview(ctx, githubToken as string, payload, fetchImpl);
-    } else if (deps.postAs === 'pr_comment') {
-      await postPrComment(ctx, githubToken as string, payload.body, fetchImpl);
+    if (githubToken && deps.postAs === 'github_review') {
+      await postGithubReview(ctx, githubToken, payload, fetchImpl);
+    } else if (githubToken && deps.postAs === 'pr_comment') {
+      await postPrComment(ctx, githubToken, payload.body, fetchImpl);
     }
     // 'none' → post nothing (exit-code only).
 

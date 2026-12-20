@@ -26,4 +26,5 @@ export const s = {
     listStyle: "none",
   } satisfies CSSProperties,
   link: { color: "var(--accent-text)" } satisfies CSSProperties,
+  emptyCta: { textAlign: "center" } satisfies CSSProperties,
 };

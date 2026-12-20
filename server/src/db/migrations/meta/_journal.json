@@ -169,6 +169,13 @@
       "when": 1797769143283,
       "tag": "0023_blushing_talos",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797775334815,
+      "tag": "0024_numerous_kingpin",
+      "breakpoints": true
     }
   ]
 }

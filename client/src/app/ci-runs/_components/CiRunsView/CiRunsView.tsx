@@ -51,7 +51,7 @@ export function CiRunsView() {
     body = (
       <>
         <EmptyState icon="Activity" title={t("emptyTitle")} body={t("emptyBody")} />
-        <div style={{ textAlign: "center" }}>
+        <div style={s.emptyCta}>
           <Link href={AGENTS_PATH} style={s.link}>
             {t("emptyCta")}
           </Link>

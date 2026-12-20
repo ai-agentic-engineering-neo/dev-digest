@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
+import type { ReadDirNames, ReadTextFile } from './fs-types.js';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { AgentManifest } from '@devdigest/shared';
@@ -17,8 +18,8 @@ import { RunnerError } from './errors.js';
 export type { AgentManifest } from '@devdigest/shared';
 
 export interface FsDeps {
-  readFile?: typeof readFileSync;
-  readDir?: typeof readdirSync;
+  readFile?: ReadTextFile;
+  readDir?: ReadDirNames;
 }
 
 /** Find the single agent manifest file under `<devdigestDir>/agents/`. */
@@ -27,7 +28,7 @@ export function findManifestPath(devdigestDir: string, deps: FsDeps = {}): strin
   const agentsDir = path.join(devdigestDir, 'agents');
   let entries: string[];
   try {
-    entries = readDir(agentsDir) as unknown as string[];
+    entries = readDir(agentsDir);
   } catch (err) {
     throw new RunnerError(
       `Agent manifest directory not found: ${agentsDir} (${(err as Error).message})`,
@@ -50,7 +51,7 @@ export function loadAgentManifest(manifestPath: string, deps: FsDeps = {}): Agen
   const readFile = deps.readFile ?? readFileSync;
   let raw: string;
   try {
-    raw = readFile(manifestPath, 'utf8') as unknown as string;
+    raw = readFile(manifestPath, 'utf8');
   } catch (err) {
     throw new RunnerError(
       `Cannot read agent manifest at ${manifestPath}: ${(err as Error).message}`,

@@ -1,5 +1,5 @@
 import type { CiRun } from "@devdigest/shared";
-import { COLUMNS, GITHUB_URL_PREFIX, NO_VALUE } from "./constants";
+import { COLUMNS, GITHUB_URL_PREFIX, NO_VALUE, STATUS_LABEL_KEY } from "./constants";
 
 /** Runs newest first by `ran_at`; a run without a time sorts last. */
 export function sortNewestFirst(runs: readonly CiRun[]): CiRun[] {
@@ -11,14 +11,24 @@ export function isActionsUrl(url: string | null | undefined): url is string {
   return !!url && url.startsWith(GITHUB_URL_PREFIX);
 }
 
-/** `45s`, `1m 12s`, `1h 5m`; no duration → "—". */
-export function formatDuration(ms: number | null | undefined): string {
-  if (ms == null || !Number.isFinite(ms) || ms < 0) return NO_VALUE;
+export type DurationParts =
+  | { key: "seconds"; values: { s: number } }
+  | { key: "minutes"; values: { m: number; s: number } }
+  | { key: "hours"; values: { h: number; m: number } };
+
+/** A duration as a message key under `ci.runs.duration` and its values; no duration → null. */
+export function durationParts(ms: number | null | undefined): DurationParts | null {
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return null;
   const total = Math.round(ms / 1000);
-  if (total < 60) return `${total}s`;
+  if (total < 60) return { key: "seconds", values: { s: total } };
   const minutes = Math.floor(total / 60);
-  if (minutes < 60) return `${minutes}m ${total % 60}s`;
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  if (minutes < 60) return { key: "minutes", values: { m: minutes, s: total % 60 } };
+  return { key: "hours", values: { h: Math.floor(minutes / 60), m: minutes % 60 } };
+}
+
+/** The `ci.runs.status` message key of a run status; null for a missing or unknown status. */
+export function statusLabelKey(status: string | null | undefined): (typeof STATUS_LABEL_KEY)[keyof typeof STATUS_LABEL_KEY] | null {
+  return status && status in STATUS_LABEL_KEY ? STATUS_LABEL_KEY[status as keyof typeof STATUS_LABEL_KEY] : null;
 }
 
 /** A run's duration in ms from either duration field. */

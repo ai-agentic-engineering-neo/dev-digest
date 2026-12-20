@@ -104,7 +104,7 @@ export default async function ciRoutes(appBase: FastifyInstance) {
 
   app.post('/ci/refresh', { schema: { body: RefreshBody, response: { 200: CiRefreshReport } } }, async (req) => {
     const { workspaceId } = await getContext(container, req);
-    return ingest.refresh(workspaceId, req.body as CiRefreshInput);
+    return ingest.refresh(workspaceId, req.body);
   });
 
   app.get('/ci/runs', { schema: { querystring: CiRunsQuery, response: { 200: CiRunList } } }, async (req) => {

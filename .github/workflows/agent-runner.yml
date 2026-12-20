@@ -10,13 +10,21 @@ on:
     paths:
       - 'agent-runner/**'
       - 'reviewer-core/src/**'
+      - 'reviewer-core/package.json'
+      - 'reviewer-core/package-lock.json'
       - 'server/src/vendor/shared/**'
+      - 'server/package.json'
+      - 'server/pnpm-lock.yaml'
       - '.github/workflows/agent-runner.yml'
   pull_request:
     paths:
       - 'agent-runner/**'
       - 'reviewer-core/src/**'
+      - 'reviewer-core/package.json'
+      - 'reviewer-core/package-lock.json'
       - 'server/src/vendor/shared/**'
+      - 'server/package.json'
+      - 'server/pnpm-lock.yaml'
       - '.github/workflows/agent-runner.yml'
 
 permissions:

@@ -18,7 +18,8 @@
  * real world and maps the result onto `process.exitCode`.
  */
 import path from 'node:path';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { OpenRouterProvider } from '@devdigest/reviewer-core';
 import { runCi, type PostAs } from './run.js';
 
@@ -62,10 +63,16 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<number
 
 // Only run when executed directly (CI), never on import (tests import `main`
 // / `runCi` directly and drive them with injected fixtures).
-const isDirectRun =
-  typeof process !== 'undefined' &&
-  process.argv[1] != null &&
-  import.meta.url === `file://${process.argv[1]}`;
+export function isDirectRunOf(metaUrl: string, argv1: string | undefined): boolean {
+  if (!argv1) return false;
+  try {
+    return metaUrl === pathToFileURL(realpathSync(argv1)).href;
+  } catch {
+    return false;
+  }
+}
+
+const isDirectRun = isDirectRunOf(import.meta.url, process.argv[1]);
 
 if (isDirectRun) {
   main().then(

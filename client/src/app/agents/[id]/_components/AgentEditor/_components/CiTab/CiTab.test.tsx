@@ -86,7 +86,7 @@ describe("CiTab", () => {
     expect(within(rows[0]!).getByText("acme/api")).toBeInTheDocument();
     expect(within(rows[0]!).getByText("Active")).toBeInTheDocument();
     expect(within(rows[0]!).getByText("Workflow v2")).toBeInTheDocument();
-    expect(within(rows[0]!).getByText(/Last run: succeeded/)).toBeInTheDocument();
+    expect(within(rows[0]!).getByText(/Last run: Completed/)).toBeInTheDocument();
     expect(within(rows[0]!).queryByText("Outdated")).not.toBeInTheDocument();
     expect(within(rows[1]!).getByText("PR open")).toBeInTheDocument();
     expect(within(rows[1]!).getByText("Outdated")).toBeInTheDocument();

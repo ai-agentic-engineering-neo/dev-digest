@@ -57,7 +57,7 @@ export function InstallStep({
           </div>
         </div>
       )}
-      <div style={{ ...s.card, ...s.primary }}>
+      <div style={s.primaryCard}>
         <div style={s.title}>
           {t("prTitle")}
           <Badge>{t("recommended")}</Badge>

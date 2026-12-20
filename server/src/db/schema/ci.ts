@@ -79,5 +79,7 @@ export const ciRuns = pgTable(
   (t) => ({
     githubRunUq: uniqueIndex('ci_runs_github_run_uq').on(t.githubRunId),
     wsRanIdx: index('ci_runs_ws_ran_idx').on(t.workspaceId, t.ranAt.desc()),
+    wsAgentRanIdx: index('ci_runs_ws_agent_ran_idx').on(t.workspaceId, t.agentId, t.ranAt.desc()),
+    agentRunIdx: index('ci_runs_agent_run_idx').on(t.agentRunId),
   }),
 );

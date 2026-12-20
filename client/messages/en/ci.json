@@ -41,6 +41,11 @@
       "findingsValue": "{critical} critical · {warning} warning · {suggestion} suggestion",
       "empty": "No runs yet."
     },
+    "duration": {
+      "seconds": "{s}s",
+      "minutes": "{m}m {s}s",
+      "hours": "{h}h {m}m"
+    },
     "status": {
       "succeeded": "Completed",
       "no_findings": "No findings",
@@ -156,6 +161,12 @@
       "pr_open": "PR open",
       "active": "Active",
       "pr_closed": "PR closed"
+    },
+    "ago": {
+      "now": "now",
+      "m": "{value}m",
+      "h": "{value}h",
+      "d": "{value}d"
     },
     "row": {
       "target": "Target",

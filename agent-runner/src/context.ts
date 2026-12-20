@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { z } from 'zod';
+import type { ReadTextFile } from './fs-types.js';
 import { RunnerError } from './errors.js';
 
 /**
@@ -34,29 +36,35 @@ export interface PrContext {
   isFork: boolean;
 }
 
-interface PullRequestEventPayload {
-  pull_request?: {
-    number?: number;
-    title?: string;
-    body?: string | null;
-    user?: { login?: string } | null;
-    head?: { repo?: { fork?: boolean } | null };
-  };
-}
+const PullRequestEventPayload = z.object({
+  pull_request: z
+    .object({
+      number: z.number().optional(),
+      title: z.string().optional(),
+      body: z.string().nullable().optional(),
+      user: z.object({ login: z.string().optional() }).nullable().optional(),
+      head: z
+        .object({ repo: z.object({ fork: z.boolean().optional() }).nullable().optional() })
+        .optional(),
+    })
+    .optional(),
+});
+type PullRequestEventPayload = z.infer<typeof PullRequestEventPayload>;
 
 function readEventPayload(
   eventPath: string | undefined,
-  readFile: typeof readFileSync,
+  readFile: ReadTextFile,
 ): PullRequestEventPayload | null {
   if (!eventPath) return null;
   let raw: string;
   try {
-    raw = readFile(eventPath, 'utf8') as unknown as string;
+    raw = readFile(eventPath, 'utf8');
   } catch {
     return null;
   }
   try {
-    return JSON.parse(raw) as PullRequestEventPayload;
+    const parsed = PullRequestEventPayload.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }
@@ -65,7 +73,7 @@ function readEventPayload(
 /** Resolve the PR context from env + (best-effort) event payload. */
 export function resolvePrContext(
   env: CiEnv,
-  readFile: typeof readFileSync = readFileSync,
+  readFile: ReadTextFile = readFileSync,
 ): PrContext {
   const repository = env.GITHUB_REPOSITORY;
   if (!repository || !repository.includes('/')) {

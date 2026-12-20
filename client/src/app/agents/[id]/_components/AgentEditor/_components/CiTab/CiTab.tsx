@@ -12,7 +12,7 @@ import { ExportWizard } from "./_components/ExportWizard";
 import { FailOnSelector } from "./_components/FailOnSelector";
 import { InstallationRow } from "./_components/InstallationRow";
 import { FAIL_ON_OPTIONS, RUNS_PERIOD_DAYS, STATE_KEY } from "./constants";
-import { anyOutdated, relativeAgo } from "./helpers";
+import { anyOutdated } from "./helpers";
 import { s } from "./styles";
 
 export function CiTab({ agent }: { agent: Agent }) {
@@ -68,7 +68,6 @@ export function CiTab({ agent }: { agent: Agent }) {
               key={i.id}
               installation={i}
               stateKey={STATE_KEY[i.state]}
-              latestRunWhen={relativeAgo(i.latest_run?.ran_at)}
             />
           ))}
         </ul>

@@ -9,6 +9,7 @@ import type {
   RepoRef,
 } from '@devdigest/shared';
 import type { EffectiveSkill } from '../skills/index.js';
+import type { ExternalRunStore } from '../reviews/index.js';
 import type { CiRunFields, WorkflowRunMeta } from './domain.js';
 
 export type { EffectiveSkill };
@@ -66,22 +67,8 @@ export interface RunnerBundle {
   read(): Promise<string | null>;
 }
 
-/** The `agent_runs` row of a CI run. Structurally the reviews module's insert. */
-export interface ExternalRunValues {
-  workspaceId: string;
-  agentId: string | null;
-  ranAt: Date;
-  durationMs: number | null;
-  costUsd: number | null;
-  findingsCount: number | null;
-  blockers: number | null;
-  status: 'done' | 'failed';
-  error: string | null;
-}
-
-export interface ExternalRunWriter {
-  insertExternalRun(v: ExternalRunValues): Promise<{ id: string }>;
-}
+/** The `agent_runs` write path of a CI run, owned by the reviews module. */
+export type ExternalRunWriter = ExternalRunStore;
 
 export type Clock = () => Date;
 

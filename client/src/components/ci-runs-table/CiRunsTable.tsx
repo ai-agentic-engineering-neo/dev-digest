@@ -9,9 +9,9 @@ import { useTranslations } from "next-intl";
 import { Badge } from "@devdigest/ui";
 import type { CiRun } from "@devdigest/shared";
 import { formatCost } from "@/lib/format-cost";
-import { NO_VALUE, REASON_LABEL_KEY, STATUS_LABEL_KEY, VERDICT_LABEL_KEY } from "./constants";
+import { NO_VALUE, REASON_LABEL_KEY, VERDICT_LABEL_KEY } from "./constants";
 import {
-  formatDuration,
+  durationParts,
   formatTimestamp,
   isActionsUrl,
   isFailed,
@@ -20,6 +20,7 @@ import {
   runDurationMs,
   severityCounts,
   sortNewestFirst,
+  statusLabelKey,
   visibleColumns,
 } from "./helpers";
 import { s } from "./styles";
@@ -57,7 +58,8 @@ export function CiRunsTable({ runs, hideAgent = false }: { runs: readonly CiRun[
             const failed = isFailed(run);
             const href = prHref(run);
             const counts = failed ? null : severityCounts(run);
-            const status = run.status && run.status in STATUS_LABEL_KEY ? run.status : null;
+            const status = statusLabelKey(run.status);
+            const duration = failed ? null : durationParts(runDurationMs(run));
             const verdict = !failed && run.verdict ? run.verdict : null;
             const reason = failed && run.reason ? run.reason : null;
             return (
@@ -84,9 +86,9 @@ export function CiRunsTable({ runs, hideAgent = false }: { runs: readonly CiRun[
                 <td style={s.td}>{verdict ? t(`verdict.${VERDICT_LABEL_KEY[verdict]}`) : NO_VALUE}</td>
                 <td style={s.td}>{counts ? t("table.findingsValue", counts) : NO_VALUE}</td>
                 <td style={s.td}>{failed ? NO_VALUE : formatCost(run.cost_usd)}</td>
-                <td style={s.td}>{failed ? NO_VALUE : formatDuration(runDurationMs(run))}</td>
+                <td style={s.td}>{duration ? t(`duration.${duration.key}`, duration.values) : NO_VALUE}</td>
                 <td style={s.td}>
-                  {status ? <Badge>{t(`status.${STATUS_LABEL_KEY[status as keyof typeof STATUS_LABEL_KEY]}`)}</Badge> : NO_VALUE}
+                  {status ? <Badge>{t(`status.${status}`)}</Badge> : NO_VALUE}
                   {reason && <span style={s.reason}>{t(`reason.${REASON_LABEL_KEY[reason]}`)}</span>}
                 </td>
                 <td style={s.td}>

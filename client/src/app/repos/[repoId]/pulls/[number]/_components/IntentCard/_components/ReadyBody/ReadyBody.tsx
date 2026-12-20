@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
 import type { PrIntentRecord } from "@devdigest/shared";
 import { formatCost } from "@/lib/format-cost";
-import { relativeTime } from "../../../../../helpers";
+import { relativeTime } from "@/lib/relative-time";
 import { SCOPE_ICON, type ScopeKind } from "../../constants";
 import { hasRiskAreas, hasScope, isEmptyScope, isSafeSourceUrl, showTotalCost, sourceKindKey, sourceStateKey } from "../../helpers";
 import { s } from "../../styles";

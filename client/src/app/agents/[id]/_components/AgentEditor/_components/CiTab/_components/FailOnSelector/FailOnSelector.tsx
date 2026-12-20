@@ -5,6 +5,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import type { CiFailOn } from "@devdigest/shared";
+import { failOnPressed } from "../../helpers";
 import { s } from "./styles";
 
 export function FailOnSelector({
@@ -29,9 +30,9 @@ export function FailOnSelector({
           <button
             key={o.value}
             type="button"
-            aria-pressed={value === o.value}
+            aria-pressed={failOnPressed(value, o.value)}
             disabled={disabled}
-            style={s.option(value === o.value)}
+            style={s.option(failOnPressed(value, o.value))}
             onClick={() => onChange(o.value)}
           >
             {t(o.value)}

@@ -1,6 +1,6 @@
 # Onion Architecture skill
 
-**Version 1.0.0** (2026-12-20)
+**Version 1.1.0** (2026-12-20)
 
 Keeps backend code in `server/` and `reviewer-core/` in the right ring, with imports pointing inward only. Claude loads it when working on backend modules.
 
@@ -8,9 +8,10 @@ Keeps backend code in `server/` and `reviewer-core/` in the right ring, with imp
 
 - `SKILL.md`: rings, where code goes, rules, our design choices, the check. Start here.
 - `examples.md`: today's code next to the version we want, per topic.
+- `layer-map.md`: each tool with its port and adapter, and the known exceptions with their fixes.
 - `README.md`: this file. Sources and changelog.
 - `server/dependency-cruiser/layer-rules.cjs`: the import rules behind `pnpm check:layers`, also run in CI (`server-unit.yml`).
-- `server/dependency-cruiser/known-layer-violations.json`: violations that were there before the rules. It should only shrink.
+- `server/dependency-cruiser/known-layer-violations.json`: violations that were there before the rules. It should only shrink, unless a new rule is added.
 
 ## Sources
 
@@ -23,6 +24,12 @@ Keeps backend code in `server/` and `reviewer-core/` in the right ring, with imp
 - [Onion Architecture](https://herbertograca.com/2017/09/21/onion-architecture/), Herberto Graça, 2017. How it builds on Ports and Adapters. The comments cover where repository interfaces live.
 - [Onion Architecture](https://blog.allegro.tech/2023/02/onion-architecture.html), Tomasz Tarczyński, Allegro Tech, 2023. Three rings are enough, transactions belong to the application ring, and when not to use it.
 - [Layers, Onions, Ports, Adapters: it's all the same](https://blog.ploeh.dk/2013/12/03/layers-onions-ports-adapters-its-all-the-same/), Mark Seemann, 2013. UI code must not depend on data access code.
+- [The Clean Architecture](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html), Robert C. Martin, 2012. Database rows don't cross into inner rings.
+
+### Repositories
+
+- [Repository Pattern](https://www.cosmicpython.com/book/chapter_02_repository), Cosmic Python. "if it's hard to fake, the abstraction is probably too complicated". Also: a simple CRUD app doesn't need it.
+- [Designing the infrastructure persistence layer](https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/infrastructure-persistence-layer-design), Microsoft Learn. One repository for data that changes together, not one per table.
 
 ### Node.js and TypeScript
 
@@ -52,6 +59,11 @@ The docs describe v18. We run v17, which creates the known list with `depcruise-
 - [Rules reference](https://github.com/sverweij/dependency-cruiser/blob/main/doc/rules-reference.md). `forbidden` rules and `$1` groups.
 - [Options reference](https://github.com/sverweij/dependency-cruiser/blob/main/doc/options-reference.md). `tsPreCompilationDeps`, which makes `import type` visible.
 - [Command line](https://github.com/sverweij/dependency-cruiser/blob/main/doc/cli.md). `--ignore-known` and baselines.
+- [Avoid Cross Module Dependencies with Dependency Cruiser](https://dev.to/jacobandrewsky/avoid-cross-module-dependencies-with-dependency-cruiser-3b0b), Jakub Andrzejewski. The `no-circular` rule.
+
+### Similar skill
+
+- [onion-architecture in ai-agentic-engineering-neo/dev-digest](https://github.com/ai-agentic-engineering-neo/dev-digest/tree/lesson-2-lab/skills/.claude/skills/onion-architecture). We took the steps for a new external service, naming ports by need, the tools table and explained exceptions. Ours differs: new violations fail instead of warn, and services don't take `Container`.
 
 ### Writing skills
 
@@ -62,9 +74,16 @@ The docs describe v18. We run v17, which creates the known list with `depcruise-
 
 Change the version here and in the `SKILL.md` frontmatter together:
 
-- **Major:** a rule changes so that code that was fine no longer is.
+- **Major:** an existing rule changes or is removed.
 - **Minor:** a new rule, section or example.
 - **Patch:** wording and links.
+
+### 1.1.0 (2026-12-20)
+
+- Added steps for a new external service, and naming ports by need.
+- Added `layer-map.md`: tools, ports and adapters, and the known exceptions with their fixes.
+- Added the `no-circular` rule, with today's 5 cycles in the known list, and `@vscode/ripgrep` to the SDK list.
+- Added a "Must not import" column, and the rule of one repository for data that changes together. The transaction examples now follow it.
 
 ### 1.0.0 (2026-12-20)
 

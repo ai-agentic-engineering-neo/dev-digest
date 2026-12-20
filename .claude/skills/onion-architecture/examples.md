@@ -164,43 +164,54 @@ await container.db.delete(t.prFiles).where(eq(t.prFiles.prId, pr.id));
 await container.db.insert(t.prFiles).values(rows);
 ```
 
-✅ One repository: its method owns the transaction.
+✅ One repository: a PR's files and commits change together, so one method owns the transaction.
 
 ```ts
-async replaceFiles(pullId: string, files: PrFile[]): Promise<void> {
+async replaceContents(pullId: string, files: PrFile[], commits: PrCommit[]): Promise<void> {
+  const fileRows = files.map((file) => ({ ...file, prId: pullId }));
+  const commitRows = commits.map(({ committed_at, ...commit }) => ({
+    ...commit,
+    prId: pullId,
+    committedAt: committed_at ? new Date(committed_at) : null,
+  }));
+
   await this.db.transaction(async (transaction) => {
     await transaction.delete(t.prFiles).where(eq(t.prFiles.prId, pullId));
-    if (files.length === 0) return;
+    await transaction.delete(t.prCommits).where(eq(t.prCommits.prId, pullId));
 
-    await transaction.insert(t.prFiles).values(files.map((file) => ({ ...file, prId: pullId })));
+    if (fileRows.length > 0) await transaction.insert(t.prFiles).values(fileRows);
+    if (commitRows.length > 0) await transaction.insert(t.prCommits).values(commitRows);
   });
 }
 ```
 
-✅ Several repositories: a port gives the service stores that share one transaction.
+✅ Several repositories: a port gives the service stores that share one transaction. Here, the PR contents are saved and the repo is marked as synced, or neither happens. Both repositories belong to this module, because it can't import the one in `modules/repos`.
 
 ```ts
 // ports.ts
-export interface PullTransactions {
-  run<Result>(
-    work: (stores: { files: PullFileStore; commits: PullCommitStore }) => Promise<Result>,
-  ): Promise<Result>;
+export interface SyncTransactions {
+  run<Result>(work: (stores: { pulls: PullStore; repos: RepoStore }) => Promise<Result>): Promise<Result>;
 }
 ```
 
 ```ts
 // repository.ts
-export function createPullTransactions(db: Db): PullTransactions {
+export function createSyncTransactions(db: Db): SyncTransactions {
   return {
     run: (work) =>
       db.transaction((transaction) =>
-        work({
-          files: new PullFileRepository(transaction),
-          commits: new PullCommitRepository(transaction),
-        }),
+        work({ pulls: new PullRepository(transaction), repos: new RepoSyncRepository(transaction) }),
       ),
   };
 }
+```
+
+```ts
+// service.ts
+await this.deps.transactions.run(async ({ pulls, repos }) => {
+  await pulls.replaceContents(pullId, detail.files, detail.commits);
+  await repos.markSynced(repoId);
+});
 ```
 
 A repository method that opens its own transaction still works here: Drizzle turns the nested one into a savepoint.
@@ -213,11 +224,11 @@ A repository method that opens its own transaction still works here: Drizzle tur
 await this.runCloneJob(payload as CloneJobPayload);
 ```
 
-✅ Parse first, call the network next, open the transaction last:
+✅ Parse first, call the network next, save last:
 
 ```ts
 export interface PullImportServiceDeps {
-  transactions: PullTransactions;
+  pullStore: PullStore;
   // A function, because the token can be added or changed while the API runs.
   getGitHub: () => Promise<GitHubClient>;
 }
@@ -232,10 +243,7 @@ export class PullImportService {
     const github = await this.deps.getGitHub();
     const detail = await github.getPullRequest({ owner, name }, number);
 
-    await this.deps.transactions.run(async ({ files, commits }) => {
-      await files.replaceFiles(pullId, detail.files);
-      await commits.replaceCommits(pullId, detail.commits);
-    });
+    await this.deps.pullStore.replaceContents(pullId, detail.files, detail.commits);
   }
 }
 ```
@@ -245,7 +253,7 @@ export class PullImportService {
 ```ts
 export function registerPullImportJob(container: Container): void {
   const service = new PullImportService({
-    transactions: createPullTransactions(container.db),
+    pullStore: new PullRepository(container.db),
     getGitHub: () => container.github(),
   });
 

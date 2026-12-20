@@ -2,7 +2,7 @@
 name: onion-architecture
 description: "Enforces Onion Architecture in the backend (server/ and reviewer-core/): which ring code belongs to, which imports are allowed, and how services get their dependencies. Use when adding or changing a backend module, route, service, repository, adapter, job or transaction, when deciding where backend code should live, when reviewing a backend diff, or when `pnpm check:layers` fails. Covers Fastify, zod, Drizzle, the DI container and SDK adapters. Not for client/ or e2e/."
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Onion Architecture
@@ -10,16 +10,17 @@ metadata:
 Dependencies point inward only. Inner code declares the interfaces it needs, and outer code implements them.
 
 - Code for each rule: [examples.md](examples.md)
+- Each tool with its port and adapter, and the known exceptions: [layer-map.md](layer-map.md)
 - Sources and changelog: [README.md](README.md)
 
 ## Rings
 
-| Ring | Files | May import |
-|---|---|---|
-| 1. Domain | `reviewer-core/src`, `@devdigest/shared`, and in a module: `types.ts`, `helpers.ts`, `constants.ts` | domain, zod; in a module also `platform/errors.ts` |
-| 2. Application | in a module: `service.ts`, `ports.ts`, executors, pipelines | domain, ports, pure libraries and `platform/` helpers without I/O |
-| 3. Infrastructure | in a module: `routes.ts`, `repository.ts`; also `adapters/`, `db/`, `platform/jobs.ts` | rings 1 and 2, `platform/` helpers, and its own framework, SDK or `db/` |
-| Composition root | `platform/container.ts`, `app.ts`, and `wiring.ts` in a module | container and app: everything; `wiring.ts`: its own module and the container |
+| Ring | Files | May import | Must not import |
+|---|---|---|---|
+| 1. Domain | `reviewer-core/src`, `@devdigest/shared`, and in a module: `types.ts`, `helpers.ts`, `constants.ts` | domain, zod; in a module also `platform/errors.ts` | `ports.ts`, services, anything with I/O |
+| 2. Application | in a module: `service.ts`, `ports.ts`, executors, pipelines | domain, ports, pure libraries and `platform/` helpers without I/O | repositories, `db/`, `adapters/`, SDKs, Fastify, `Container` |
+| 3. Infrastructure | in a module: `routes.ts`, `repository.ts`; also `adapters/`, `db/`, `platform/jobs.ts` | a route or repository: rings 1 and 2 of its module; an adapter: `@devdigest/shared`; all: `platform/` helpers and its own framework, SDK or `db/` | other ring 3 code (a route: the database; an adapter: `modules/`) |
+| Composition root | `platform/container.ts`, `app.ts`, and `wiring.ts` in a module | container and app: everything; `wiring.ts`: its own module and the container | `wiring.ts`: another module's files |
 
 - A route gets its service from `wiring.ts` and calls only that service: never a repository, the database, an adapter or an SDK. `getContext` from `_shared/context.ts` is the one other thing it needs.
 - A repository contains queries only: it never calls a service, an adapter or the container.
@@ -53,6 +54,15 @@ Dependencies point inward only. Inner code declares the interfaces it needs, and
 
 Skip a file the module doesn't need, such as `helpers.ts`.
 
+**New external service** (an SDK, an API or a process)
+
+1. Port: an interface in `vendor/shared/adapters.ts` (both copies). Name it after what the app needs, not the SDK: `GitHubClient`, not `OctokitClient`. No SDK types in it.
+2. Adapter: a class in `adapters/<name>/` that implements the port and wraps the SDK.
+3. Mock: a test double in `adapters/mocks.ts`.
+4. Container: a lazy getter in `platform/container.ts`, and a field in `ContainerOverrides` so tests can pass the mock.
+5. Check: if it comes as a package, add it to `SDKS` in `server/dependency-cruiser/layer-rules.cjs`. Otherwise nothing stops a service from importing it.
+6. Add a row to [layer-map.md](layer-map.md), and pass the port to your service in `wiring.ts`.
+
 **Refactoring an older module** (only when asked)
 
 1. Cover today's behavior with a test if there is none. Responses and status codes must stay the same.
@@ -60,6 +70,7 @@ Skip a file the module doesn't need, such as `helpers.ts`.
 3. Move the decisions from the route to the service.
 4. Replace `Container` in the service with a `deps` object, built in `wiring.ts`.
 5. Run `pnpm check:layers:update`. The list must get shorter, and the diff must only delete entries.
+6. Update the known exceptions in [layer-map.md](layer-map.md#known-exceptions), and any ❌ snippet in [examples.md](examples.md) that showed this code.
 
 ## Rules
 
@@ -76,6 +87,7 @@ Skip a file the module doesn't need, such as `helpers.ts`.
 **Services**
 - The constructor takes one `deps` object with only the ports it uses. Never `Container`, `Db` or a repository class.
 - Report problems by throwing an `AppError` subclass, such as `NotFoundError`. The global handler builds the response, so routes don't send error bodies.
+- Keep ports small. If a port is hard to fake in a test, it does too much.
 - Pass config as values (`cloneDir: string`), not the config object.
 - Logic that depends on the current time takes it as an argument (`now: Date = new Date()`), so tests can set it.
 - GitHub and LLM clients depend on keys that can change at runtime, so inject a function: `getGitHub: () => Promise<GitHubClient>`.
@@ -83,6 +95,7 @@ Skip a file the module doesn't need, such as `helpers.ts`.
 **Drizzle**
 - In a module, only the repository imports `drizzle-orm`, `db/schema` or `db/rows`. This includes `import type`.
 - A repository implements a port and returns types from `types.ts` or `@devdigest/shared`, never `$inferSelect` rows.
+- One repository covers data that changes together, such as a PR with its files and commits. Don't create one per table.
 - A repository may query any table in `db/schema`, also one another module mainly uses. It may not import that module's repository.
 - Scope every query by `workspaceId`. For a table without that column (e.g. `pr_files`), the service first loads the parent row for that workspace.
 
@@ -98,6 +111,7 @@ Skip a file the module doesn't need, such as `helpers.ts`.
 
 **Other modules, jobs and events**
 - Never import from another module's folder, constants included. This applies to `wiring.ts` too.
+- No circular imports. Move the shared part to a file further in, such as `types.ts`.
 - Need another module's feature, the job queue or the run bus? Declare an interface with just the methods you use in your own `ports.ts`, and pass the matching container getter in `wiring.ts`. TypeScript matches them by shape. If there is no getter, add one to `container.ts`.
 - To stream live events, the service returns an `AsyncIterable` and the route turns it into SSE messages.
 - Values that several modules share go in `modules/_shared/constants.ts`. If an older module owns the value, move it there and re-export it from the old file.
@@ -109,7 +123,7 @@ A simple read needs a thin service, one port and a repository method or two. Don
 
 ## Existing code
 
-- Older modules break these rules. They are listed in `server/dependency-cruiser/known-layer-violations.json`.
+- Older modules break these rules. [layer-map.md](layer-map.md#known-exceptions) explains each group and how to fix it.
 - Don't copy their patterns, and don't refactor them unless asked. Say so when a task touches one.
 - A small edit to an existing handler or function stays where it is, in the style around it. Adding a field is not a reason to add rings.
 - New endpoints and new files follow the rules, even inside an older module.
@@ -123,7 +137,7 @@ Our sources disagree on three points. This is what we picked:
 - **A route never calls a repository.** Palermo and Graça let an outer ring call any inner ring. Seemann bans UI code from using data access, and we follow that, so each rule has one place to live.
 - **The service decides what is in a transaction.** Sentry opens it in the controller, Allegro in the application ring. We follow Allegro, and a port hides Drizzle.
 
-Two rules are ours, not from a source: row types never leave the repository, and each module has a `wiring.ts`. The second lets the check tell wiring from a route that reaches for the database.
+Row types never leave the repository, because Martin's Clean Architecture bans passing database rows inward. One rule is our own: each module has a `wiring.ts`, so the check can tell wiring from a route that reaches for the database.
 
 Onion Architecture isn't free. Palermo calls it inappropriate for small websites, and Allegro calls it a poor fit for more technical services. That is why "Keep it small" matters as much as the rings.
 
@@ -135,8 +149,8 @@ Run in `server/` after any backend change:
 pnpm check:layers
 ```
 
-- It fails only on violations that aren't in the known list. Fix the import; never add a new entry to the list.
-- After removing an old violation, run `pnpm check:layers:update`. The diff must only delete entries.
+- It fails only on violations that aren't in `server/dependency-cruiser/known-layer-violations.json`. Fix the import; never add a new entry to the list.
+- After removing an old violation, run `pnpm check:layers:update`. The diff must only delete entries. Only adding a new rule to the check may add some.
 
 The check sees imports, not behavior. It also can't see a new query in a file whose database imports are already in the known list, such as `pulls/routes.ts`. Review these by hand:
 

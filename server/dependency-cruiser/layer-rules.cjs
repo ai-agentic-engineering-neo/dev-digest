@@ -3,7 +3,7 @@
  * The rings and the reasons are in .claude/skills/onion-architecture/SKILL.md.
  *
  * Violations that predate these rules are listed in
- * known-layer-violations.json. That list should only shrink.
+ * known-layer-violations.json. That list should only shrink, unless a rule is added.
  * After fixing one, run `pnpm check:layers:update`.
  */
 
@@ -24,7 +24,7 @@ const FRAMEWORK =
 	"(^|node_modules/)(fastify|fastify-[^/]+|@fastify/[^/]+)(/|$)";
 
 const SDKS =
-	"(^|node_modules/)(octokit|@octokit/[^/]+|openai|@anthropic-ai/[^/]+|simple-git|@ast-grep/[^/]+|js-tiktoken|dependency-cruiser)(/|$)";
+	"(^|node_modules/)(octokit|@octokit/[^/]+|openai|@anthropic-ai/[^/]+|simple-git|@ast-grep/[^/]+|@vscode/ripgrep|js-tiktoken|dependency-cruiser)(/|$)";
 
 const IO_BUILTINS = "^(node:)?(fs|fs/promises|child_process|net|http|https)$";
 
@@ -153,6 +153,14 @@ module.exports = {
 				path: "^src/modules/[^/]+/",
 				pathNot: "^src/modules/($1|_shared)/",
 			},
+		},
+		{
+			name: "no-circular",
+			comment:
+				"Two files that import each other can't both be the inner one. Move the shared part further in.",
+			severity: "error",
+			from: {},
+			to: { circular: true },
 		},
 		{
 			name: "outer-code-no-modules",

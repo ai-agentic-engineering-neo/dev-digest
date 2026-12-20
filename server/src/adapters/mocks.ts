@@ -35,6 +35,8 @@ import type {
   SecretKey,
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './git/diff-parser.js';
+import type { CiActions } from '../modules/ci/ports.js';
+import type { WorkflowRunMeta } from '../modules/ci/domain.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -135,9 +137,25 @@ export interface MockGitHubOptions {
   issues?: Record<number, IssueMeta>;
   /** Earlier PRs returned by listPullsTouchingFiles (default none). */
   priorPulls?: PriorEntry[];
+  /** Completed workflow runs for the CI ingest; `'throw'` makes the listing fail. */
+  workflowRuns?: WorkflowRunMeta[] | 'throw';
+  /** Result artifact per run id (missing → no artifact). */
+  artifacts?: Record<number, { id: number; size_bytes: number; expired: boolean }>;
+  /** Artifact file text keyed by artifact id (missing → null). */
+  artifactFiles?: Record<number, string>;
+  /** `commitFiles` fails with this status/message (e.g. a 403 from a read-only token). */
+  commitError?: { status: number; message: string };
+  /** `openPullRequest` fails with this status/message. */
+  prError?: { status: number; message: string };
+  /** Result of `findOpenPr` (default: the PR opened through `openPullRequest`, if any). */
+  openPr?: { url: string } | null;
 }
 
-export class MockGitHubClient implements GitHubClient {
+function githubError(e: { status: number; message: string }): Error {
+  return Object.assign(new Error(e.message), { status: e.status });
+}
+
+export class MockGitHubClient implements GitHubClient, CiActions {
   public posted: { n: number; review: GitHubReviewPayload }[] = [];
   public openedPrs: OpenPrPayload[] = [];
   public committed: CommitFilesPayload[] = [];
@@ -227,17 +245,23 @@ export class MockGitHubClient implements GitHubClient {
     };
   }
 
-  async openPullRequest(_repo: RepoRef, payload: OpenPrPayload): Promise<{ url: string }> {
+  async openPullRequest(repo: RepoRef, payload: OpenPrPayload): Promise<{ url: string }> {
+    this.calls.push({ method: 'openPullRequest', args: [repo, payload] });
+    if (this.opts.prError) throw githubError(this.opts.prError);
     this.openedPrs.push(payload);
     return { url: 'https://github.com/mock/mock/pull/1' };
   }
 
-  async commitFiles(_repo: RepoRef, payload: CommitFilesPayload): Promise<{ branch: string }> {
+  async commitFiles(repo: RepoRef, payload: CommitFilesPayload): Promise<{ branch: string }> {
+    this.calls.push({ method: 'commitFiles', args: [repo, payload] });
+    if (this.opts.commitError) throw githubError(this.opts.commitError);
     this.committed.push(payload);
     return { branch: payload.branch };
   }
 
-  async findOpenPr(_repo: RepoRef, branch: string): Promise<{ url: string } | null> {
+  async findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null> {
+    this.calls.push({ method: 'findOpenPr', args: [repo, branch] });
+    if (this.opts.openPr !== undefined) return this.opts.openPr;
     const pr = this.openedPrs.find((p) => p.head === branch);
     return pr ? { url: 'https://github.com/mock/mock/pull/1' } : null;
   }
@@ -274,6 +298,33 @@ export class MockGitHubClient implements GitHubClient {
 
   async currentLogin(): Promise<string> {
     return this.opts.login ?? 'mock-user';
+  }
+
+  async listCompletedWorkflowRuns(repo: RepoRef, workflowFile: string, limit: number): Promise<WorkflowRunMeta[]> {
+    this.calls.push({ method: 'listCompletedWorkflowRuns', args: [repo, workflowFile, limit] });
+    if (this.opts.workflowRuns === 'throw') throw new Error('actions unavailable');
+    return (this.opts.workflowRuns ?? []).slice(0, limit);
+  }
+
+  async findRunArtifact(
+    repo: RepoRef,
+    runId: number,
+    name: string,
+  ): Promise<{ id: number; size_bytes: number; expired: boolean } | null> {
+    this.calls.push({ method: 'findRunArtifact', args: [repo, runId, name] });
+    return this.opts.artifacts?.[runId] ?? null;
+  }
+
+  async downloadArtifactFile(
+    repo: RepoRef,
+    artifactId: number,
+    fileName: string,
+    maxBytes: number,
+  ): Promise<{ text: string } | { tooLarge: true } | null> {
+    this.calls.push({ method: 'downloadArtifactFile', args: [repo, artifactId, fileName, maxBytes] });
+    const text = this.opts.artifactFiles?.[artifactId];
+    if (text === undefined) return null;
+    return Buffer.byteLength(text, 'utf8') > maxBytes ? { tooLarge: true } : { text };
   }
 }
 

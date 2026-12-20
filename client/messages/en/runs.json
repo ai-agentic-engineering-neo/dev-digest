@@ -144,7 +144,7 @@
     },
     "runAll": "Run all agents",
     "running": "Running…",
-    "meta": "{count} agents · fan-out via p-queue · {duration}s total · {cost}",
+    "meta": "{count} agents · parallel",
     "noAgents": {
       "title": "Enable agents to run reviews",
       "body": "Multi-agent review runs the PR through every enabled agent in parallel. You have no agents enabled yet.",
@@ -156,6 +156,60 @@
       "bodySelect": "Select a PR to begin.",
       "cta": "Run all agents"
     },
-    "crumb": "Multi-Agent Review"
+    "crumb": "Multi-Agent Review",
+    "stepAgents": "Agents",
+    "pickPrFirst": "Pick a pull request first",
+    "selectAgents": "Select agents",
+    "runOne": "Run 1 agent",
+    "runMany": "Run multi-agent review ({count})",
+    "overLimit": "Up to 8 agents per run",
+    "selectAll": "Select all",
+    "clearAll": "Clear all",
+    "noHistory": "no past runs",
+    "estimate": "{seconds}s · {cost}",
+    "estimateTotal": "≈ {longest}s · {cost} · parallel fan-out",
+    "estimatePartial": "≈ {longest}s · {cost}+ · {missing, plural, one {# agent} other {# agents}} without history",
+    "launchError": "Couldn’t start the run: {message}",
+    "metaDuration": "{duration}s total",
+    "selectedAgents": "{count} selected agents · parallel",
+    "configureRun": "Configure run",
+    "viewTrace": "View trace",
+    "findingsCount": "{count, plural, one {# finding} other {# findings}}",
+    "moreFindings": "+{count} more",
+    "noFindings": "No findings",
+    "status": {
+      "running": "running",
+      "done": "done",
+      "failed": "failed",
+      "cancelled": "cancelled",
+      "deleted": "run deleted"
+    },
+    "notFound": {
+      "title": "Multi-agent run not found",
+      "body": "It may have been deleted, or the link is wrong.",
+      "cta": "Configure run"
+    },
+    "loadError": "Couldn’t load this run",
+    "loading": "Loading…",
+    "disagree": {
+      "title": "Where agents disagree",
+      "onlyConflicts": "Show only conflicts",
+      "noGroups": "No findings to compare",
+      "allAgree": "Agents agree on every location",
+      "updating": "Comparison updates as agents finish",
+      "dismissed": "dismissed",
+      "severity": {
+        "CRITICAL": "Critical",
+        "WARNING": "Warning",
+        "SUGGESTION": "Suggestion"
+      },
+      "take": {
+        "notFlagged": "did not flag",
+        "failed": "failed",
+        "cancelled": "cancelled",
+        "running": "running",
+        "deleted": "run deleted"
+      }
+    }
   }
 }

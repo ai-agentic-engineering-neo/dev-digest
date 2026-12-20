@@ -23,6 +23,7 @@ export const NAV: NavGroup[] = [
     section: "WORKSPACE",
     items: [
       { key: "pulls", label: "Pull Requests", icon: "GitPullRequest", href: "/repos/:repoId/pulls", gKey: "p" },
+      { key: "multi-agent", label: "Multi-Agent Review", icon: "Layers", href: "/repos/:repoId/multi-agent" },
       { key: "context", label: "Project Context", icon: "Folder", href: "/repos/:repoId/context" },
     ],
   },
@@ -34,6 +35,10 @@ export const NAV: NavGroup[] = [
       { key: "eval", label: "Eval Dashboard", icon: "Gauge", href: "/evals" },
       { key: "conventions", label: "Conventions", icon: "ListChecks", href: "/repos/:repoId/conventions", gKey: "c" },
     ],
+  },
+  {
+    section: "GLOBAL",
+    items: [{ key: "ci-runs", label: "CI Runs", icon: "Activity", href: "/ci-runs" }],
   },
 ];
 

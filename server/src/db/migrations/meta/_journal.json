@@ -162,6 +162,34 @@
       "when": 1797170653267,
       "tag": "0022_eval_pipeline_drop",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797769143283,
+      "tag": "0023_blushing_talos",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797775334815,
+      "tag": "0024_numerous_kingpin",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797776050915,
+      "tag": "0025_burly_white_tiger",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797776532217,
+      "tag": "0026_legal_doomsday",
+      "breakpoints": true
     }
   ]
 }

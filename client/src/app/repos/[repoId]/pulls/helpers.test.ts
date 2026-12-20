@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { FindingRecord, ReviewRecord } from "@devdigest/shared";
-import { formatTokenCount, latestFindingsPerAgent, totalFindings } from "./helpers";
+import { latestFindingsPerAgent, totalFindings } from "./helpers";
 
 function finding(id: string, severity: FindingRecord["severity"]): FindingRecord {
   return {
@@ -85,14 +85,5 @@ describe("totalFindings", () => {
     expect(totalFindings({ CRITICAL: 1, WARNING: 2, SUGGESTION: 2 })).toBe(5);
     expect(totalFindings(null)).toBe(0);
     expect(totalFindings(undefined)).toBe(0);
-  });
-});
-
-describe("formatTokenCount", () => {
-  it("compacts thousands and millions", () => {
-    expect(formatTokenCount(800)).toBe("800");
-    expect(formatTokenCount(8200)).toBe("8.2K");
-    expect(formatTokenCount(15000)).toBe("15K");
-    expect(formatTokenCount(1_250_000)).toBe("1.3M");
   });
 });

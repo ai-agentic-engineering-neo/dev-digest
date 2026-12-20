@@ -1,6 +1,6 @@
 # Testing & CI strategy
 
-DevDigest is four independent packages (no workspace), so testing is organised
+DevDigest is six independent packages (no workspace), so testing is organised
 as **one suite per package**, each with its own CI workflow, runner, and path
 filter. A package's suite runs only when that package (or a package it depends
 on at type-check time) changes.
@@ -31,6 +31,7 @@ If a test wouldn't catch a class of regression we care about, we don't write it.
 | server-integration | `server/` | integration (real Postgres) | vitest | `server-integration.yml` | **yes** |
 | reviewer-core | `reviewer-core/` | unit (engine) | vitest | `reviewer-core.yml` | no |
 | mcp | `mcp-server/` | unit (tools, fetch faked) | vitest | `mcp-server.yml` | no |
+| agent-runner | `agent-runner/` | unit (hermetic, LLM stubbed) + build | vitest, `ncc` | `agent-runner.yml` | no |
 | e2e web | `e2e/` | browser e2e (deterministic) | agent-browser + `run.ts` | `e2e-web.yml` | yes (stack) |
 
 ## What each suite covers
@@ -59,6 +60,14 @@ and a `run` with a stubbed model → grounded findings. No DB / GitHub / FS.
 the tool list and one SDK-validated call over `InMemoryTransport`, and a stdio
 smoke test of the bin (needs only `server/package.json`, so it runs in CI). No API,
 LLM or GitHub.
+
+**agent-runner** — `runCi` driven with injected `fetch`, diff, file system and a
+stubbed LLM: manifest loading, the deterministic verdict and blockers written to
+`devdigest-result.json`, and one POST per `post_as`. The `agent-runner.yml`
+workflow also typechecks and builds the `ncc` bundle. It runs when
+`agent-runner/`, `reviewer-core/src/` or `server/src/vendor/shared/` changes, and
+installs `reviewer-core` and `server` dependencies because the runner resolves
+them from source. No network, no key.
 
 **e2e web** — see `e2e/README.md`. Deterministic agent-browser flows over the
 main journeys (boot → PR list → PR detail; agents) against a real seeded stack.

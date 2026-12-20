@@ -28,6 +28,7 @@ import { AgentsRepository } from '../modules/agents/repository.js';
 import { RepoRepository } from '../modules/repos/repository.js';
 import { PullsRepository } from '../modules/pulls/repository.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
+import { ReviewService } from '../modules/reviews/service.js';
 import { SkillsRepository } from '../modules/skills/repository.js';
 import { SkillsService } from '../modules/skills/service.js';
 import { ProjectContextService } from '../modules/project-context/service.js';
@@ -61,6 +62,8 @@ import { extractEndpoints } from '../adapters/codeindex/extract.js';
 import { readContainedFile } from './contained-read.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
 import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.js';
+import { FileRunnerBundle, FflateZipWriter, YamlTextWriter } from '../adapters/ci/index.js';
+import type { CiActions, RunnerBundle, YamlWriter, ZipWriter } from '../modules/ci/index.js';
 
 /**
  * DI container. One per app instance. Holds config, db, the JobRunner,
@@ -83,6 +86,10 @@ export interface ContainerOverrides {
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
   depgraph?: DepGraph;
   tokenizer?: Tokenizer;
+  /** GitHub Actions read side for the CI ingest (tests share the MockGitHubClient). */
+  githubActions?: CiActions;
+  /** The built CI runner text (tests inject a fake). */
+  runnerBundle?: RunnerBundle;
 }
 
 export class Container {
@@ -95,6 +102,8 @@ export class Container {
 
   private _git?: GitClient;
   private _github?: GitHubClient;
+  private _octokit?: OctokitGitHubClient;
+  private _runnerBundle?: RunnerBundle;
   private _codeIndex?: CodeIndex;
   private _embedder?: Embedder;
   private llmCache = new Map<string, LLMProvider>();
@@ -107,6 +116,7 @@ export class Container {
   private _projectContextService?: ProjectContextService;
   private _pullStore?: PullsRepository;
   private _reviewRepo?: ReviewRepository;
+  private _reviewService?: ReviewService;
   private _skillsRepo?: SkillsRepository;
   private _skillsService?: SkillsService;
   private _conventionsService?: ConventionsService;
@@ -169,6 +179,31 @@ export class Container {
 
   get reviewRepo(): ReviewRepository {
     return (this._reviewRepo ??= new ReviewRepository(this.db));
+  }
+
+  /**
+   * The review use cases, built once and shared: its launch queue serializes the
+   * "already running for this PR and agent" check, so the reviews routes and the
+   * multi-agent launch must use the same instance.
+   */
+  get reviewService(): ReviewService {
+    return (this._reviewService ??= new ReviewService({
+      store: this.reviewRepo,
+      pulls: this.pullStore,
+      repos: this.repoStore,
+      agents: this.agentsRepo,
+      llm: (provider) => this.llm(provider),
+      git: this.git,
+      parseDiff: this.parseDiff,
+      repoIntel: this.repoIntel,
+      events: this.runBus,
+      skills: this.skillsService,
+      tokens: this.tokenizer,
+      agentContext: this.agentsRepo,
+      skillContext: this.skillsRepo,
+      projectContext: this.projectContextService,
+      intent: (workspaceId, prId, log) => this.intentService.forReview(workspaceId, prId, log),
+    }));
   }
 
   /**
@@ -384,11 +419,30 @@ export class Container {
 
   async github(): Promise<GitHubClient> {
     if (this.overrides.github) return this.overrides.github;
-    if (this._github) return this._github;
+    this._github ??= await this.octokit();
+    return this._github;
+  }
+
+  /** The GitHub Actions read side of the CI ingest: the override, else the cached Octokit client. */
+  async githubActions(): Promise<CiActions> {
+    return this.overrides.githubActions ?? (await this.octokit());
+  }
+
+  /** The built CI runner: the override, else the file at `config.runnerBundlePath`. */
+  get runnerBundle(): RunnerBundle {
+    return (this._runnerBundle ??= this.overrides.runnerBundle ?? new FileRunnerBundle(this.config.runnerBundlePath));
+  }
+
+  /** Writers of the CI export (manifest YAML, zip download). */
+  readonly ciYaml: YamlWriter = new YamlTextWriter();
+  readonly ciZip: ZipWriter = new FflateZipWriter();
+
+  private async octokit(): Promise<OctokitGitHubClient> {
+    if (this._octokit) return this._octokit;
     const token = await this.secrets.get('GITHUB_TOKEN');
     if (!token) throw new NotConfiguredError('GITHUB_TOKEN is not configured');
-    this._github = new OctokitGitHubClient(token);
-    return this._github;
+    this._octokit = new OctokitGitHubClient(token);
+    return this._octokit;
   }
 
   /** Resolve an LLM provider by id; constructs from the secret key, cached. */
@@ -466,6 +520,7 @@ export class Container {
   invalidateSecretCaches(): void {
     this.llmCache.clear();
     this._github = undefined;
+    this._octokit = undefined;
     this._embedder = undefined;
   }
 }

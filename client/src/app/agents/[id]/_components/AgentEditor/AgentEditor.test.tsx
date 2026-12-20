@@ -33,6 +33,8 @@ function api() {
     if (path === "/providers/openai/models") return [{ id: "gpt-4.1", provider: "openai" }];
     if (path === "/agents/ag1/skills") return LINKS;
     if (path === "/skills") return [];
+    if (path === "/agents/ag1/ci/installations") return [];
+    if (path === "/ci/runs") return { runs: [], truncated: false };
     if (path === "/repos") return [{ id: "r1", full_name: "o/r1" }];
     if (path === "/repos/r1/context") return { documents: [], truncated: false, reason: null, globs: ["docs"] };
     if (path === "/agents/ag1/context") return { repo_id: "r1", paths: ["docs/a.md"], inherited: [] };
@@ -59,6 +61,14 @@ describe("A2 Agent Editor (smoke)", () => {
     expect(screen.getByRole("checkbox", { name: "pr-quality-rubric" })).toBeInTheDocument();
     expect(screen.queryByText("Save agent")).not.toBeInTheDocument();
     expect(calls.map((c) => `${c.method} ${c.path}`)).toContain("GET /agents/ag1/skills");
+  });
+
+  it("shows a CI tab after Evals and renders its content for ?tab=ci", async () => {
+    api();
+    renderWithProviders(<AgentEditor agent={AGENT} tab="ci" onTab={() => {}} />);
+    const labels = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(labels.indexOf("CI")).toBe(labels.indexOf("Evals") + 1);
+    expect(await screen.findByText("Not in CI yet")).toBeInTheDocument();
   });
 
   it("saves only the changed fields, not an enabled toggled elsewhere", async () => {

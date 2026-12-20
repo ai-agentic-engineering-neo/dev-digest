@@ -17,10 +17,19 @@ import type { ActiveRun, FindingRecord, ReviewRecord, RunSummary, RunTrace } fro
 
 import * as reviewRepo from './repository/review.repo.js';
 import * as runRepo from './repository/run.repo.js';
-import type { ReviewOutcome, ReviewStore, RunCompletion } from './ports.js';
+import * as externalRunRepo from './repository/external-run.repo.js';
+import type { ExternalRunInsert, ExternalRunStore, ReviewOutcome, ReviewStore, RunCompletion } from './ports.js';
+import type { EstimateRunRow } from './repository/run.repo.js';
 
-export class ReviewRepository implements ReviewStore {
+export type { EstimateRunRow };
+
+export class ReviewRepository implements ReviewStore, ExternalRunStore {
   constructor(private db: Db) {}
+
+  /** Record a CI run (`source = 'ci'`, no pull request) for the ci module's ingest. */
+  insertExternalRun(v: ExternalRunInsert): Promise<{ id: string }> {
+    return externalRunRepo.insertExternalRun(this.db, v);
+  }
 
   // ---- reviews + findings -------------------------------------------------
 
@@ -85,6 +94,28 @@ export class ReviewRepository implements ReviewStore {
    *  to the workspace. Returns false if not found in the workspace. */
   deleteReview(workspaceId: string, reviewId: string): Promise<boolean> {
     return reviewRepo.deleteReview(this.db, workspaceId, reviewId);
+  }
+
+  // ---- multi-agent estimates (read through a port wired in the container) -----
+
+  /** Past `done` local runs of the agent's current model: newest on this PR and newest `limit` anywhere. */
+  estimateRunsForAgent(
+    workspaceId: string,
+    agentId: string,
+    model: string,
+    prId: string,
+    limit: number,
+  ): Promise<{ thisPr: EstimateRunRow | null; recent: EstimateRunRow[] }> {
+    return runRepo.estimateRunsForAgent(this.db, workspaceId, agentId, model, prId, limit);
+  }
+
+  /** Each agent's newest `review`-kind summary on a PR, from a `done` run. */
+  latestReviewSummaries(
+    workspaceId: string,
+    prId: string,
+    agentIds: string[],
+  ): Promise<{ agentId: string; summary: string | null }[]> {
+    return reviewRepo.latestReviewSummaries(this.db, workspaceId, prId, agentIds);
   }
 
   // ---- PR-list rollups (the pulls module reads these through a port) -----

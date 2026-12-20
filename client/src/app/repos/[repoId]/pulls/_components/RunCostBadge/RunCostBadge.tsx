@@ -8,7 +8,7 @@
 
 import React from "react";
 import { formatCost, NO_COST } from "@/lib/format-cost";
-import { formatTokenPair } from "../../helpers";
+import { formatTokenPair } from "@/lib/token-pair";
 
 export interface RunCostBadgeProps {
   costUsd: number | null | undefined;

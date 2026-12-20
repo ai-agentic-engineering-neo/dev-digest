@@ -5,9 +5,9 @@
 #   scripts/check.sh <package> [lane ...] [-- <vitest filters>]
 #   scripts/check.sh contracts
 #
-#   package: server | client | reviewer-core | mcp-server
-#   lane:    typecheck | lint | deps | test | it      (default: every lane the
-#            package has, except `it`)
+#   package: server | client | reviewer-core | mcp-server | agent-runner
+#   lane:    typecheck | lint | deps | test | it | build  (default: every lane
+#            the package has, except `it` and `build`)
 #   filters: test file names or fragments, passed to vitest for `test` / `it`
 #
 #   scripts/check.sh server typecheck deps
@@ -15,8 +15,8 @@
 #   scripts/check.sh client test -- BlastRadius OverviewTab
 #   scripts/check.sh server it -- test/blast.it.test.ts      (needs Docker)
 #
-# No build lane: `pnpm build` in client shares `.next` with `pnpm dev`; run it
-# by hand. e2e has its own runner: ./scripts/e2e.sh.
+# `build` exists only for agent-runner (ncc, no `.next`): `pnpm build` in client
+# shares `.next` with `pnpm dev`; run it by hand. e2e has its own runner: ./scripts/e2e.sh.
 # CHECK_TAIL=<n> changes how many lines of a failing lane are printed (60).
 set -uo pipefail
 
@@ -61,6 +61,7 @@ case "$pkg" in
   server) default_lanes=(typecheck deps test) ;;
   client) default_lanes=(typecheck lint deps test) ;;
   reviewer-core | mcp-server) default_lanes=(typecheck test) ;;
+  agent-runner) default_lanes=(typecheck test) ;;
   *) echo "unknown package: $pkg" >&2; usage ;;
 esac
 
@@ -84,6 +85,9 @@ for lane in "${lanes[@]}"; do
   case "$pkg:$lane" in
     server:typecheck | client:typecheck) run "$label" "$pkg" pnpm typecheck ;;
     reviewer-core:typecheck | mcp-server:typecheck) run "$label" "$pkg" npm run --silent typecheck ;;
+    agent-runner:typecheck) run "$label" "$pkg" pnpm typecheck ;;
+    agent-runner:build) run "$label" "$pkg" pnpm build ;;
+    agent-runner:test) run "$label" "$pkg" pnpm exec "${VITEST[@]}" ${filters[@]+"${filters[@]}"} ;;
     client:lint) run "$label" "$pkg" pnpm lint ;;
     server:deps | client:deps) run "$label" "$pkg" pnpm deps:validate ;;
     server:test) run "$label" "$pkg" pnpm exec "${VITEST[@]}" --exclude '**/*.it.test.ts' ${filters[@]+"${filters[@]}"} ;;

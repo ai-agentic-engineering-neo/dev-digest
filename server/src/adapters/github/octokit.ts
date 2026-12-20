@@ -14,7 +14,10 @@ import type {
   IssueRef,
   PriorEntry,
 } from '@devdigest/shared';
+import { unzipSync } from 'fflate';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
+import type { CiActions } from '../../modules/ci/ports.js';
+import type { WorkflowRunMeta } from '../../modules/ci/domain.js';
 
 const TIMEOUT = 30_000;
 /** Hard cap on listFiles pages (GitHub itself stops at 3000 files). */
@@ -22,6 +25,23 @@ export const MAX_FILE_PAGES = 30;
 /** Prior-PR lookup: only the first files of the PR are searched, with a short history each. */
 export const PRIOR_MAX_FILES = 5;
 export const PRIOR_COMMITS_PER_FILE = 10;
+
+type ActionsRun = {
+  id: number;
+  conclusion?: string | null;
+  html_url: string;
+  head_sha: string;
+  pull_requests?: { number: number }[] | null;
+  head_repository?: { full_name?: string | null } | null;
+  event?: string | null;
+  run_started_at?: string | null;
+  created_at: string;
+  path?: string;
+};
+
+function isStatus(err: unknown, status: number): boolean {
+  return typeof err === 'object' && err !== null && 'status' in err && err.status === status;
+}
 
 function mapStatus(state: string, merged: boolean | undefined): PrStatus {
   if (merged) return 'merged';
@@ -33,7 +53,7 @@ function mapStatus(state: string, merged: boolean | undefined): PrStatus {
  * GitHubClient over Octokit REST — thin. PAT auth (fine-grained).
  * Reads PR list/detail/files/commits/issue; posts reviews; opens PRs.
  */
-export class OctokitGitHubClient implements GitHubClient {
+export class OctokitGitHubClient implements GitHubClient, CiActions {
   private octokit: Octokit;
 
   constructor(token: string) {
@@ -501,5 +521,129 @@ export class OctokitGitHubClient implements GitHubClient {
       withTimeout(this.octokit.rest.users.getAuthenticated(), TIMEOUT),
     );
     return res.data.login;
+  }
+
+  // ---- GitHub Actions (ci module) -------------------------------------------
+
+  /**
+   * Completed runs of one workflow file. A workflow that exists only on a
+   * branch answers 404 on the per-file route, so fall back to the repository's
+   * pull_request runs filtered by workflow path.
+   */
+  async listCompletedWorkflowRuns(
+    repo: RepoRef,
+    workflowFile: string,
+    limit: number,
+  ): Promise<WorkflowRunMeta[]> {
+    const a = this.octokit.rest.actions;
+    let runs: ActionsRun[];
+    try {
+      const res = await withRetry(() =>
+        withTimeout(
+          a.listWorkflowRuns({
+            owner: repo.owner,
+            repo: repo.name,
+            workflow_id: workflowFile,
+            status: 'completed',
+            per_page: limit,
+          }),
+          TIMEOUT,
+        ),
+      );
+      runs = res.data.workflow_runs;
+    } catch (err) {
+      if (!isStatus(err, 404)) throw err;
+      const res = await withRetry(() =>
+        withTimeout(
+          a.listWorkflowRunsForRepo({
+            owner: repo.owner,
+            repo: repo.name,
+            event: 'pull_request',
+            status: 'completed',
+            per_page: 100,
+          }),
+          TIMEOUT,
+        ),
+      );
+      runs = res.data.workflow_runs.filter((r) => r.path === `.github/workflows/${workflowFile}`);
+    }
+    return runs.slice(0, limit).map((r) => ({
+      id: r.id,
+      conclusion: r.conclusion ?? null,
+      html_url: r.html_url,
+      head_sha: r.head_sha,
+      pr_number: r.pull_requests?.[0]?.number ?? null,
+      head_repo: r.head_repository?.full_name ?? null,
+      event: r.event ?? null,
+      run_started_at: r.run_started_at ?? null,
+      created_at: r.created_at,
+    }));
+  }
+
+  async findRunArtifact(
+    repo: RepoRef,
+    runId: number,
+    name: string,
+  ): Promise<{ id: number; size_bytes: number; expired: boolean } | null> {
+    const res = await withRetry(() =>
+      withTimeout(
+        this.octokit.rest.actions.listWorkflowRunArtifacts({
+          owner: repo.owner,
+          repo: repo.name,
+          run_id: runId,
+          name,
+        }),
+        TIMEOUT,
+      ),
+    );
+    const found = res.data.artifacts.find((x) => x.name === name);
+    return found ? { id: found.id, size_bytes: found.size_in_bytes, expired: found.expired } : null;
+  }
+
+  /**
+   * One file of an artifact zip. The declared and the inflated size are both
+   * checked against `maxBytes`; an expired artifact (410) answers null.
+   */
+  async downloadArtifactFile(
+    repo: RepoRef,
+    artifactId: number,
+    fileName: string,
+    maxBytes: number,
+  ): Promise<{ text: string } | { tooLarge: true } | null> {
+    let data: unknown;
+    try {
+      const res = await withRetry(() =>
+        withTimeout(
+          this.octokit.rest.actions.downloadArtifact({
+            owner: repo.owner,
+            repo: repo.name,
+            artifact_id: artifactId,
+            archive_format: 'zip',
+          }),
+          TIMEOUT,
+        ),
+      );
+      data = res.data;
+    } catch (err) {
+      if (isStatus(err, 410) || isStatus(err, 404)) return null;
+      throw err;
+    }
+    if (!(data instanceof ArrayBuffer)) return null;
+    let tooLarge = false;
+    const out = unzipSync(new Uint8Array(data), {
+      filter: (file) => {
+        if (file.name !== fileName) return false;
+        if (file.originalSize > maxBytes) {
+          tooLarge = true;
+          return false;
+        }
+        return true;
+      },
+    });
+    if (tooLarge) return { tooLarge: true };
+    const bytes = out[fileName];
+    if (!bytes) return null;
+    if (bytes.byteLength > maxBytes) return { tooLarge: true };
+    return { text: Buffer.from(bytes).toString('utf8') };
   }
 }

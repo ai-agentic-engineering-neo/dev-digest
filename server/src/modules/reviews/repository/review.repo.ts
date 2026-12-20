@@ -197,3 +197,31 @@ export async function setFindingDismissed(
     .returning();
   return row && toFinding(row);
 }
+
+/**
+ * The summary of each agent's newest `kind = 'review'` review on a PR, from a
+ * `done` run only. One query; agents with no such review are absent.
+ */
+export async function latestReviewSummaries(
+  db: Db,
+  workspaceId: string,
+  prId: string,
+  agentIds: string[],
+): Promise<{ agentId: string; summary: string | null }[]> {
+  if (agentIds.length === 0) return [];
+  const rows = await db
+    .selectDistinctOn([t.reviews.agentId], { agentId: t.reviews.agentId, summary: t.reviews.summary })
+    .from(t.reviews)
+    .innerJoin(t.agentRuns, eq(t.agentRuns.id, t.reviews.runId))
+    .where(
+      and(
+        eq(t.reviews.workspaceId, workspaceId),
+        eq(t.reviews.prId, prId),
+        eq(t.reviews.kind, 'review'),
+        eq(t.agentRuns.status, 'done'),
+        inArray(t.reviews.agentId, agentIds),
+      ),
+    )
+    .orderBy(t.reviews.agentId, desc(t.reviews.createdAt));
+  return rows.flatMap((r) => (r.agentId ? [{ agentId: r.agentId, summary: r.summary }] : []));
+}

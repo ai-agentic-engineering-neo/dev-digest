@@ -87,6 +87,9 @@ flowchart TB
   subgraph Evals["Evals"]
     evalMod["eval<br/>/agents/:id/eval-cases · /eval-cases/:id · /agents/:id/eval-runs · /eval-runs/:id · /evals/*"]
   end
+  subgraph CI["Export to CI"]
+    ciMod["ci<br/>/agents/:id/ci/preview · /agents/:id/export-ci(/zip) · /agents/:id/ci/(installations|update)<br/>/ci/refresh · /ci/runs"]
+  end
   subgraph Context["Project context"]
     projectContext["project-context<br/>/repos/:id/context · /repos/:id/context/file"]
   end
@@ -114,6 +117,7 @@ flowchart TB
 | `REPO_INTEL_ENABLED` | `true` | repo skeleton + callers in the prompt; `false` → ripgrep-only |
 | `DEVDIGEST_CLONE_DIR` | `./clones` | imported-repo checkouts (git-ignored) |
 | `PROJECT_CONTEXT_GLOBS` | `**/{specs,docs,insights}/**/*.md;**/INSIGHTS.md` | globs, relative to a clone, of the documents offered as project context; separate globs with `;` (the default has commas inside braces). Unset or blank → the default |
+| `DEVDIGEST_RUNNER_BUNDLE` | `../agent-runner/dist/index.js` | the built CI runner that Export to CI embeds in the PR; resolved from the server's working directory. Build it with `cd agent-runner && pnpm install && pnpm build`; missing → `409 runner_bundle_missing` |
 | `DEVDIGEST_SECRETS_PATH` | `~/.devdigest/secrets.json` | overrides the secrets file path (the hermetic e2e stack points it at an empty temp file) |
 | `LOG_LEVEL` | `info` (`silent` in test) | pino level |
 | `NODE_ENV` | `development` | `test` → silent logs + global rate-limit disabled |
@@ -379,6 +383,40 @@ Limits are in `src/modules/eval/constants.ts`. A single-case run skips the
 On boot, `src/server.ts` marks any eval run left `running` as `failed` with
 error `interrupted`. `buildApp` does not, so tests that build the app never
 query the database.
+
+## Export to CI (M6)
+
+`src/modules/ci/` turns one agent into files for a repository's GitHub Actions,
+opens a PR with them, and later pulls the finished runs back. No route makes an
+LLM call. The setup for a user is in [`../docs/ci-export.md`](../docs/ci-export.md);
+how the module is built is in [architecture](docs/architecture.md#export-to-ci-m6);
+why runs are pulled is [ADR 0004](../docs/decisions/0004-ci-runs-pulled-from-actions-api.md).
+The contracts are in `src/vendor/shared/contracts/eval-ci.ts`.
+
+| Method | Path | Does |
+|--------|------|------|
+| `POST` | `/agents/:id/ci/preview` | The bundle files for a repository and options (`CiPreview`). Writes nothing. The runner comes back with `contents: ""`, `size_bytes` and `editable: false` |
+| `POST` | `/agents/:id/export-ci` | Applies the body's file edits, commits all files to `devdigest/ci` (from the repository's default branch), opens or reuses the PR, stores the installation (`CiExport`) |
+| `POST` | `/agents/:id/export-ci/zip` | The same files as `devdigest-ci.zip` (`application/zip`), with the full runner. No GitHub call |
+| `GET` | `/agents/:id/ci/installations` | The agent's installations with `state`, `outdated` and the latest run |
+| `POST` | `/agents/:id/ci/update` | Re-exports every outdated installation from its stored options, overwriting manual edits. One result per installation; a GitHub failure is that entry's `error`, not a 502 |
+| `POST` | `/ci/refresh` | Ingests finished Actions runs for every installation in the workspace. Optional body `{ manual }`; an automatic refresh skips an installation checked within 30 s |
+| `GET` | `/ci/runs` | Stored runs, newest first: `?period_days=7\|30\|90` (default 7), `agent_id`, `repo`, `status`. At most 200, with `truncated` |
+
+| Status | Code | When |
+|--------|------|------|
+| 404 | `not_found` | Unknown or foreign agent, or a repository that is not imported; no GitHub call is made |
+| 409 | `repo_has_other_agent` | Another agent is installed in the repository; `details` has `agent_id` and `agent_name` |
+| 409 | `runner_bundle_missing` | `DEVDIGEST_RUNNER_BUNDLE` points at no file |
+| 409 | `not_configured` | No GitHub token |
+| 422 | `secret_in_bundle` | A file looks like it holds a credential; `details.path` names it. The runner file is not scanned |
+| 422 | `validation_error` | Body, params or query fail the Zod schema |
+| 502 | `github_refused` | GitHub refused the commit or the PR; the message is GitHub's |
+
+Limits and paths are in `src/modules/ci/constants.ts`. The GitHub token needs
+the permissions listed in [ci-export.md](../docs/ci-export.md#studio-token-permissions);
+the Actions calls go through the `CiActions` port, implemented by
+`adapters/github/octokit.ts` and the mock in `adapters/mocks.ts`.
 
 ## Testing
 

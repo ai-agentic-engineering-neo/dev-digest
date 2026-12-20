@@ -40,28 +40,3 @@ export function sizeOf(pr: PrMeta): SizeInfo {
   const size = lines < SIZE_SMALL_MAX ? "S" : lines < SIZE_MEDIUM_MAX ? "M" : "L";
   return { size, lines };
 }
-
-/** Compact relative time for the list's UPDATED column (e.g. "3h", "2d"). */
-export function relativeTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const then = Date.parse(iso);
-  if (Number.isNaN(then)) return "—";
-  const m = Math.max(0, Math.round((Date.now() - then) / 60_000));
-  if (m < 1) return "now";
-  if (m < 60) return `${m}m`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h}h`;
-  return `${Math.round(h / 24)}d`;
-}
-
-/** Compact token count: 800 → "800", 8_200 → "8.2K", 15_000 → "15K", 1_250_000 → "1.3M". */
-export function formatTokenCount(n: number): string {
-  if (n < 1000) return String(n);
-  const [div, unit] = n < 1_000_000 ? [1000, "K"] : [1_000_000, "M"];
-  return `${(n / div).toFixed(1).replace(/\.0$/, "")}${unit}`;
-}
-
-/** "8.2K→1.3K" token in→out summary. */
-export function formatTokenPair(tokensIn: number, tokensOut: number): string {
-  return `${formatTokenCount(tokensIn)}→${formatTokenCount(tokensOut)}`;
-}

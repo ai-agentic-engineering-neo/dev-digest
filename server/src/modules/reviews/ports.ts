@@ -100,6 +100,24 @@ export interface ReviewOutcome {
   trace: RunTrace;
 }
 
+/** One review that ran outside the studio (a CI run), recorded in `agent_runs`. */
+export interface ExternalRunInsert {
+  workspaceId: string;
+  agentId: string | null;
+  ranAt: Date;
+  durationMs: number | null;
+  costUsd: number | null;
+  findingsCount: number | null;
+  blockers: number | null;
+  status: 'done' | 'failed';
+  error: string | null;
+}
+
+/** Write path for runs that happened outside the studio. Used by the ci module's ingest. */
+export interface ExternalRunStore {
+  insertExternalRun(v: ExternalRunInsert): Promise<{ id: string }>;
+}
+
 /** Persistence for reviews, findings, agent runs and run traces. */
 export interface ReviewStore {
   /**

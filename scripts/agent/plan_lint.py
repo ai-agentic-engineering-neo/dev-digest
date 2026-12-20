@@ -120,6 +120,8 @@ def lint(feature_dir: str, repo: Path = ROOT, approvals: Path = specs.APPROVALS)
         if not t["acc"]:
             errs.append(f"{tid}: no typed Acceptance lines")
         for a in t["acc"]:
+            if a["type"] == "cmd" and re.fullmatch(r"(unit|integration)", a["spec"].strip()) and t["wave"] != "0":
+                notes.append(f"{tid}: [{a['id']}] `{a['spec'].strip()}` runs the whole lane: scope it to this task's test files (full suite only at the gates)")
             if a["type"] == "cmd" and not CMD_RX.match(a["spec"]):
                 errs.append(f"{tid}: [{a['id']}] cmd '{a['spec'][:50]}' is not in the runner catalog")
             if a["type"] == "test":

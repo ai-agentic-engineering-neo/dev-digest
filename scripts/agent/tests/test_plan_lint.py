@@ -189,3 +189,14 @@ def test_stub_state_grep_is_rejected_but_expect_zero_is_fine(r):
     ok = PLAN.replace("[T1.A1] cmd: typecheck server", "[T1.A1] grep: `NOT_IMPLEMENTED` in `server/src/**` expect 0")
     assert has(run(r, bad), "Wave 0 stub body")
     assert not has(run(r, ok), "Wave 0 stub body")
+
+
+def test_whole_lane_cmd_is_a_note_not_an_error(r):
+    plan = PLAN.replace("[T2.A1] cmd: typecheck server", "[T2.A1] cmd: unit")
+    (r["repo"] / FD / "plan.md").write_text(plan)
+    errs, notes = pl.lint(FD, r["repo"], r["appr"])
+    assert errs == [] and any("runs the whole lane" in n for n in notes)
+    wave0 = PLAN.replace("[T1.A1] cmd: typecheck server", "[T1.A1] cmd: unit")
+    (r["repo"] / FD / "plan.md").write_text(wave0)
+    assert not any("whole lane" in n for n in pl.lint(FD, r["repo"], r["appr"])[1])
+

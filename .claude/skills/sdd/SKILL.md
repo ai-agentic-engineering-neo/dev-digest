@@ -37,6 +37,8 @@ restate them; obey them. Reply to the user in Ukrainian; code, paths, identifier
 4 RED+lock ─■STOP 3a (only if red suspicious)→ 5 GREEN waves → 6 Final gate → 7 Fix loop ─■STOP 3 (choose fixes)→ 8 Finish
 ```
 
+Token economy (single-agent for `lite` plans, narrow task briefs, targeted checks, checkpoint before `/compact`): `.claude/agents/CONTEXT.md` §9.
+
 Each phase end: write state (`state-resume.md`), then continue automatically **unless** a stop, a red check, a guard
 denial or a contradiction occurs. A stop means: show the artifact path + a ≤10-line summary and wait.
 
@@ -54,6 +56,7 @@ denial or a contradiction occurs. A stop means: show the artifact path + a ≤10
 - **Spec exists:** `specs.py lint`; then the **coverage check** (`coverage.md`) of every design and every `--prompt`
   requirement against the spec's ACs. Gaps ⇒ list them. Draft spec → `spec-creator` extends it; approved spec →
   amendment = a new superseding spec the user approves; never edit an approved spec.
+- **Validate before STOP 1:** `specs.py lint` and `specs.py check <dir>`: no errors; each advisory warning fixed or justified in one line; > 12 ACs → offer F###-NN sub-features first.
 - **STOP 1:** the user approves → `specs.py approve <SPEC> --by-user`. G0.
 
 ### 2 Research (conditional)

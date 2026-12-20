@@ -15,6 +15,8 @@ Shared details are reused from `/sdd` (do not copy them here), read only when th
 (phase 1–2) · [state-resume](../sdd/references/state-resume.md) (phase 0, every transition, `--resume`) ·
 [triage table](../sdd/assets/triage-table.md) (phase 4 report format).
 
+Token economy: `.claude/agents/CONTEXT.md` §9 (a `lite` plan → `mode:single`; narrow task briefs; targeted checks between gates).
+
 ## Inputs
 - positional: feature dir (`specs/<slug>`, `<pkg>/specs/<slug>`) or its `plan.md`.
 - `mode:single` — tasks run one at a time, one fresh implementer per task, in plan order (cheapest; small features).

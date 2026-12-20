@@ -54,6 +54,20 @@ def classify(data: dict, allow_green: set[str] = frozenset()) -> list[dict]:
     return items
 
 
+def duplicates(items: list[dict]) -> list[str]:
+    """Identical test names across the batch: a cheap signal of duplicated coverage (warning only, never changes the verdict)."""
+    seen: dict[str, str] = {}
+    out = []
+    for i in items:
+        if i["test"] == "<suite>":
+            continue
+        k = re.sub(r"\s+", " ", i["test"]).strip().lower()
+        if k in seen:
+            out.append(f"{i['test']!r} ({seen[k]} and {i['file']})")
+        seen.setdefault(k, i["file"])
+    return out
+
+
 def group(files: list[str]) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for f in files:
@@ -109,6 +123,7 @@ def run(a) -> int:
         if f not in skipped and not any(i["file"].endswith(f) for i in items):
             items.append({"file": f, "test": "<file>", "status": "wrong_reason", "detail": ["no test result for this file"]})
     bad = [i for i in items if i["status"] != "red_ok"]
+    dup = duplicates(items)
     verdict = "INCOMPLETE" if incomplete else ("FAIL" if bad or not items else "PASS")
     if out_dir:
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -116,6 +131,8 @@ def run(a) -> int:
     print(f"red_check {verdict}: {len(items) - len(bad)}/{len(items)} tests red for the right reason")
     for i in bad:
         print(f"  {i['status']:12} {i['file']} :: {i['test']} — {' '.join(i['detail'])[:140]}")
+    for d in dup:
+        print("  WARN duplicate test name (merge or parametrize with it.each):", d)
     for m in incomplete:
         print("  INCOMPLETE  ", m)
     return {"PASS": 0, "FAIL": 1, "INCOMPLETE": 2}[verdict]

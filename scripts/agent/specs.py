@@ -251,9 +251,44 @@ def migrate_records(mapping: dict[str, str], repo: Path = ROOT, approvals: Path 
     return [f"{o} -> {n}" for o, n in out.items()]
 
 
+MAX_ACS = int(os.environ.get("SPEC_MAX_ACS", "12"))  # advisory only; 0 disables. Heuristic: ~2 ACs per task x the planner's "> 6 tasks" multi-agent threshold
+
+
+def spec_check(text: str, max_acs: int = MAX_ACS) -> tuple[list[str], list[str]]:
+    """Deterministic spec checks (no LLM), run before the user approves. Returns (errors, warnings).
+
+    errors   = structural, same rules plan_lint enforces later (no AC ids, a repeated AC id, an AC missing from Verification): exit 1.
+    warnings = advisory (duplicate AC text, several `shall`, size above max_acs): never block, never touch approval (`approve` does not call this).
+    """
+    sec = re.search(r"(?ms)^##\s+Acceptance criteria[^\n]*\n(.*?)(?=^##\s|\Z)", text)
+    ver = re.search(r"(?ms)^##\s+Verification[^\n]*\n(.*?)(?=^##\s|\Z)", text)
+    acs = re.findall(r"(?m)^\s*[-*]\s*(AC-\d+)\b(.*)$", sec[1] if sec else "")
+    errs, warns, seen, ids = [], [], {}, set()
+    if not acs:
+        errs.append("no `- AC-n` lines under '## Acceptance criteria'")
+    for aid, body in acs:
+        if aid in ids:
+            errs.append(f"{aid} is defined twice")
+        ids.add(aid)
+        if not ver or not re.search(rf"\b{aid}\b", ver[1]):
+            errs.append(f"{aid} is missing from the Verification table")
+        key = re.sub(r"\s+", " ", re.sub(r"\(US-[^)]*\)|[:.]", "", body)).strip().lower()
+        if key in seen:
+            warns.append(f"{aid} duplicates {seen[key]} (same text): merge or drop it")
+        seen.setdefault(key, aid)
+        if len(re.findall(r"\bshall\b", body)) > 1:
+            warns.append(f"{aid} has more than one 'shall': split it or drop the extra clause (one testable behaviour per AC)")
+    if max_acs and len(acs) > max_acs:
+        warns.append(f"{len(acs)} ACs (> {max_acs}): consider splitting into F###-NN sub-features (one test cycle each)")
+    return errs, warns
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
+    ck = sub.add_parser("check")
+    ck.add_argument("feature_dir")
+    ck.add_argument("--max-acs", type=int, default=MAX_ACS, help="advisory size threshold (env SPEC_MAX_ACS, default 12, 0 = off)")
     n = sub.add_parser("next")
     n.add_argument("--slug", required=True)
     n.add_argument("--scope", default="root")
@@ -277,6 +312,14 @@ def main() -> int:
             for e in errs:
                 print("ERROR:", e)
             print("specs lint:", "OK" if not errs else f"{len(errs)} error(s)")
+            return 1 if errs else 0
+        elif a.cmd == "check":
+            errs, warns = spec_check((ROOT / spec_rel(a.feature_dir)).read_text(encoding="utf-8"), a.max_acs)
+            for x in errs:
+                print("ERROR:", x)
+            for x in warns:
+                print("WARN:", x)
+            print(f"specs check: {len(errs)} error(s) (fix before STOP 1), {len(warns)} advisory warning(s) (fix or justify)")
             return 1 if errs else 0
         elif a.cmd == "migrate-records":
             for line in migrate_records(dict(m.split("=", 1) for m in a.map)):

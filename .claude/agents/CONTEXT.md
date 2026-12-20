@@ -9,6 +9,10 @@ rules live in:
 - the **iteration brief** (`brief.md` in the run dir, path in your prompt) for run-specific facts: environment,
   plan path, rules of this iteration. Facts in the brief are authoritative; do not re-derive them.
 
+**Read map (load only your sections; use `offset`/`limit`, §4):** all roles §1-3, §5, §7; authoring and implementing roles
+(`spec-creator`, `implementation-planner`, `test-writer`, `implementer-*`, `doc-writer`) add §9; `architecture-reviewer` and
+`plan-verifier` add §6 and §8 and skip §9; `researcher` skips §6, §8, §9.
+
 ## 1. Run, brief, artifacts
 
 - Every workflow run has a **run ID**; its directory is `~/.claude/plans/<feature>/runs/<run-id>/` (outside the
@@ -97,3 +101,17 @@ No commits or pushes. No secrets in code, logs or artifacts. Do not touch `serve
 | G7 Pre-push | before push/PR | `pr-self-review` (reuses G5/G6 evidence) | one CRITICAL |
 
 Rules: at most **2** fix/re-review rounds per gate, then stop and report to the user. A conflict between a locked test and the SPEC, or a wrong locked test, is never resolved by an agent: `NEEDS_CONTEXT`, the user decides (`lock_tests.py --relock --by-user`). Evidence is reused only for the same state id and command; BLOCK verdicts are never reused.
+
+## 9. Token economy (canonical; roles only add their own delta, they never restate this)
+
+Quality gates (G0-G7), security, approval and test locking are never traded for tokens. Savings come from doing less *redundant* work.
+
+| Stage | Rule | Mechanism |
+|---|---|---|
+| Spec | Smallest set of ACs that makes the behaviour testable; one behaviour and one `shall` per AC; no AC restated in Goals, Edge cases or Verification (reference the id). More than 12 ACs (heuristic: ~2 ACs per task × the planner's 6-task multi-agent threshold; advisory, `--max-acs` / `SPEC_MAX_ACS`, 0 = off) or 3+ modules → propose F###-NN sub-features. Research is bounded: one pass, ≤ 3 open questions to the user, the rest are labelled assumptions. Validate before asking for approval. | `specs.py lint` + `specs.py check <dir>`: ERRORS (no AC ids, repeated id, AC missing from Verification; exit 1) must be fixed before STOP 1; WARNINGS (duplicate text, several `shall`, size) are advisory: fix or justify. Never part of `approve` |
+| Plan | Tasks independent where possible; the task brief names only its own `plan#T<n>` section, Files owned, ACs and verify commands (never the whole plan). Each task's verify is targeted; the plan states the test scope (which lanes run at the gates, which tests are locked). | `plan_lint.py` (notes a task `unit` / `integration` that runs a whole lane) |
+| Tests | Parametrize (`it.each`) instead of copy-paste cases; shared helpers / fixtures before a 2nd copy; no two tests on one behaviour. Write the FIRST batch (one file / the first 2-3 ACs), run `red_check.py` on it, fix the pattern, only then write the rest and lock. | `red_check.py` (warns on duplicate test names); `lock_tests.py` stays unchanged |
+| Implementation | After a change run only its targeted tests + package typecheck. The full suite runs at G5/G6 through the runner, or earlier only for a wide blast radius (a contract, a shared helper, a hook / global config, 2+ packages). Never re-run on an unchanged state. | `verify.py` reuse of the same state id |
+| Orchestration | A `lite` plan (or ≤ 3 files, one track) is done single-agent in the main session or by one implementer; subagents for standard plans, each with a narrow brief and a fresh context. A subagent is not spawned for a lookup the main session can do with one Grep. | planner's execution-mode criteria (a)(b)(c) |
+| Context | Locate (Grep/Glob) then Read with `offset`/`limit`; do not re-read; short outputs (`--stat`, `head`, `tail -n`, exit code + failing line, not full logs); reports ≤ 250 words (§3), details by path. Before `/compact` or `/clear` write the checkpoint (`sdd-state.json`, then the `engineering-insights` wrap-up). | §3, §4, `state-resume.md` |
+| Metrics | Tokens and cost per role are measured after the run, not guessed. | `workflow-retro` → `session_report.py` (tokens, share and cost per role) |

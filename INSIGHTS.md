@@ -196,6 +196,11 @@ actionable cold.
 **Rule:** ALWAYS read an eval lift together with token and duration cost, and treat n=3 differences of one run as noise — because the skill added nothing on the orchestrator case yet cost 41% more output tokens, and results before the prompt/tool change (14-23-26 report) are not comparable with these.
 **Evidence:** evals/results/benchmarks/2026-12-12T14-58-11-862Z/benchmark.md; records.jsonl `failed_checks` field; functional correctness and mutation score remain unverified until the execution grader exists
 
+### 2026-12-20 — Token-economy rules: one canonical section, enforced by scripts, not repeated per role
+**Insight:** Context: adding token-saving rules to a harness that already had pieces of them (CONTEXT.md §3-4 compact results and progressive loading, implementers' targeted checks, planner single-agent default, `session_report.py` tokens by role). Mistake risk: restating the rules in every agent file and skill makes them drift and costs tokens on every spawn; and prose rules without a check are skipped (spec-creator has no Bash, so it cannot self-run a validator).
+**Rule:** ALWAYS put a workflow-wide rule once in `.claude/agents/CONTEXT.md` §9, give a role file only its own one-line delta plus a pointer, and back it with a deterministic check run by the main session (`specs.py check`, `plan_lint.py` notes, `red_check.py` duplicate warning, `session_report.py` role share and cost) — because a rule an agent cannot execute and nobody verifies is not enforced. Check the agent's `tools` before telling it to run a script.
+**Evidence:** .claude/agents/CONTEXT.md §9; scripts/agent/specs.py `spec_check`; scripts/agent/tests/test_economy.py; cost per role stays `null` until scripts/agent/tariffs.json has a sourced tariff.
+
 ## Session Notes
 
 ## Open Questions

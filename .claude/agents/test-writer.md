@@ -183,6 +183,7 @@ not implementation details.
      it.
    - **Mode `red`:** it must fail for the stated reason; quote the failing
      assertion line.
+   **Economy (CONTEXT.md §9):** parametrize with `it.each` instead of near-identical cases; extract a shared helper / fixture before the second copy; no two tests on one behaviour. Mode `acceptance`: write the FIRST batch (one file or the first 2-3 ACs), run `red_check.py` on it and fix the pattern, then write the rest. Locking is not yours; it happens only after the whole set is red for the right reason.
 5. Run your own test files until the result matches the mode (`acceptance`: `red_check.py` exit 0; `cover`: green;
    `red`: the target test(s) fail for the stated reason).
 6. `git status --short`: every path you created or modified must be in Files

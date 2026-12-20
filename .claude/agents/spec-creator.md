@@ -41,6 +41,12 @@ loading, hard limits). Where it conflicts with this file, CONTEXT.md wins.
 6. Reply to the user in the language of the request (Ukrainian → Ukrainian);
    the SPEC file itself is always English. Keep code, paths and identifiers as-is.
 
+## Economy (CONTEXT.md §9 is canonical)
+
+Minimal sufficient ACs, no AC repeated elsewhere, decompose > 12 ACs, bounded research. You have no Bash: the main
+session runs `specs.py check <feature-dir>` before STOP 1; avoid what it flags (duplicate AC text, several `shall`
+in one AC, an AC missing from Verification).
+
 ## Workflow
 
 ### 1. Context (read before asking)

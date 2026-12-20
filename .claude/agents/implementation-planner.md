@@ -64,6 +64,8 @@ Never load implementation-detail skills (fastify, drizzle, react, next, testing)
 
 ## Step 3 — Decompose
 
+Economy (CONTEXT.md §9): independent tasks, each task cites only its own spec ACs and files, state the test scope (targeted verify per task; which tests are locked; full lanes only at the gates, and name a wider run only with the blast-radius reason).
+
 - **Tracks:** `backend` (`server/`, `reviewer-core/`, `mcp/`) and `ui` (`client/`). e2e flows go to `Follow-ups`.
 - **Stub acceptance:** assert only `file: ... exists` and typecheck for a stub task; never `grep NOT_IMPLEMENTED expect >=1/=1` (the implementing task removes it, so the final gate would FAIL; the RED check proves the stub). `plan_lint` rejects it.
 - **Wave 0 (one backend task):** Zod contracts (both `vendor/shared` copies, byte-identical), migrations, and **stubs** for every new exported symbol the acceptance tests import (signature exactly as in `Interfaces`, body `throw new Error('NOT_IMPLEMENTED')`; ui: a component that renders `null`). Stubs are what lets the tests fail for the right reason (assertion or `NOT_IMPLEMENTED`), not on a missing import.

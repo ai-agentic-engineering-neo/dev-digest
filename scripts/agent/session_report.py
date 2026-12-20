@@ -198,6 +198,8 @@ def by_role(agents: list[dict]) -> dict:
         for k in TOKEN_KEYS:
             o[k] += r[k] or 0
         o["new_tokens"] += a["new_tokens"] or 0
+        if a.get("estimate"):
+            o["usd"] = round(o.get("usd", 0) + a["estimate"]["usd"], 4)
     return dict(out)
 
 
@@ -297,9 +299,12 @@ def render(data: dict, rep: dict, prev) -> str:
         L.append(f"| {a['n']} | {a['subagent_type']} | {_clip(a['description'], 40)} | {','.join(m or '?' for m in a['model']).replace('claude-', '')} | "
                  f"{n(r.get('turns'))} | {n(r.get('tool_calls'))} | {n(a['new_tokens'])} | {n(r.get('cache_read_input_tokens'))} | "
                  f"{'–' if not r.get('duration_s') else round(r['duration_s'] / 60, 1)} | {len(a['edits'])} |")
-    L += ["", "## Tokens by role", "", "| Role | Runs | Turns | New tok (in+out+cache write) | Cache read |", "|---|--:|--:|--:|--:|"]
+    L += ["", "## Tokens by role", "", "| Role | Runs | Turns | Input (uncached) | Output | Cache write | Cache read | Share of new | Cost est. |", "|---|--:|--:|--:|--:|--:|--:|--:|--:|"]
+    tot = sum(o["new_tokens"] for o in rep["by_role"].values()) or 1
     for role, o in sorted(rep["by_role"].items(), key=lambda kv: -kv[1]["new_tokens"]):
-        L.append(f"| {role} | {o['runs']} | {o['turns']} | {n(o['new_tokens'])} | {n(o['cache_read_input_tokens'])} |")
+        usd = f"${o['usd']}" if "usd" in o else "null"
+        L.append(f"| {role} | {o['runs']} | {o['turns']} | {n(o['input_tokens'])} | {n(o['output_tokens'])} | {n(o['cache_creation_input_tokens'])} | {n(o['cache_read_input_tokens'])} | {round(100 * o['new_tokens'] / tot)}% | {usd} |")
+    L += ["", "New = uncached input + output + cache write; cache read is billed at a lower rate and listed apart (never summed into New)."]
     est = [a["estimate"]["usd"] for a in ag if a["estimate"]]
     L += ["", f"Cost estimate: {'$' + str(round(sum(est), 2)) + f' ({len(est)} agents with a tariff)' if est else 'null (no tariff in scripts/agent/tariffs.json)'}", "",
           "## Efficiency", "",

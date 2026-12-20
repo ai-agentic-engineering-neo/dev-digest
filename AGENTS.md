@@ -44,6 +44,9 @@ Local-first AI PR review. 4 standalone packages, **no workspace**: each has its 
   One CRITICAL blocks: a hook (`.claude/settings.json`) and the optional git
   `pre-push` hook (`git config core.hooksPath scripts/git-hooks`) refuse the push
 
+## Agent workflow
+Roles, gates and token-economy rules → `.claude/agents/README.md` and `.claude/agents/CONTEXT.md` (§8 gates, §9 economy).
+
 ## Cross-package gotchas
 - Zod contracts exist in **two copies**: `server/src/vendor/shared` (also used by
   reviewer-core) and `client/src/vendor/shared`. They must stay byte-identical —

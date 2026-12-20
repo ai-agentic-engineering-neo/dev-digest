@@ -41,11 +41,12 @@ specific suspicion; never read them all. Answer, each point backed by an agent n
 3. **Duplication** — files in "Duplicated reads" and context pasted into several prompts; what could be passed once.
 4. **Missed** — compare each agent's task and contract (`.claude/agents/<name>.md`) with its final report: outputs not delivered, spec ACs nobody covered, findings not followed up.
 5. **Verification** — fix rounds; the PASS/PARTIAL/FAIL words are a heuristic, confirm against the verifier's report before quoting.
-6. **Flags** — each flag: real problem or false alarm, and why.
+6. **Economy** — against `CONTEXT.md` §9: the top-2 roles by token share (table "Tokens by role") and whether that share was justified; full-suite runs or whole-plan pastes in a task brief; subagents used for a `lite` plan; compare with the previous run. Report numbers only; cost stays `null` without a tariff.
+7. **Flags** — each flag: real problem or false alarm, and why.
 
 ## 3. Write and return
 
-- **Append** to `retro.md` (do not rewrite or copy the tables): `## Interpretation` with points 1–6, then `## Actions`
+- **Append** to `retro.md` (do not rewrite or copy the tables): `## Interpretation` with points 1–7, then `## Actions`
   with 3 to 5 concrete changes (which agent file, which prompt line, which plan rule), most valuable first.
   File content in English; your reply in the user's language, conclusion first, short.
 - A non-obvious, repeatable lesson goes back to the caller as a **candidate** (title, Insight, Rule, Evidence);

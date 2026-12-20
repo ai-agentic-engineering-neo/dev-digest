@@ -34,6 +34,12 @@ add a parallel file.
 - **Growth:** when a file passes ~300 lines, propose a consolidated version with a short
   category index (skill §9).
 
+## Token economy (main session)
+Rules per stage (spec → metrics) live in one place: `.claude/agents/CONTEXT.md` §9 — do not copy them.
+Main-session essentials: Grep then `Read` with `offset`/`limit`; short command output (`--stat`, `tail`); targeted tests
+after a change, full suite only at the gates; before `/compact` or `/clear` write `sdd-state.json` and run the
+`engineering-insights` wrap-up. Never trade a gate, approval, locked test or security check for tokens.
+
 ## Communication: Progressive Disclosure
 Max signal, min noise. Format only — analyse as deeply as needed.
 1. Lead with the conclusion, then numbered points (stable numbers, so the user can ask "expand #3"); each point self-contained: what, why it matters, how to apply.

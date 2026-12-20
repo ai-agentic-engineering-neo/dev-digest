@@ -16,9 +16,13 @@ export async function loadDiff(
   pull: PullRow,
   repoRow: typeof schema.repos.$inferSelect,
 ): Promise<UnifiedDiff> {
+  if (repoRow.baseUrl && repoRow.baseUrl !== 'https://github.com') {
+    const client = await container.gitlab(repoRow.baseUrl);
+    return fromPatches(await client.reviewPatches(repoRow, pull.number, pull.headSha));
+  }
   try {
     const diff = await container.git.diff(
-      { owner: repoRow.owner, name: repoRow.name },
+      { baseUrl: repoRow.baseUrl, owner: repoRow.owner, name: repoRow.name },
       pull.base,
       pull.headSha,
     );
@@ -31,7 +35,10 @@ export async function loadDiff(
 
 /** Reconstruct a UnifiedDiff from persisted pr_files patches. */
 export async function diffFromPrFiles(repo: ReviewRepository, prId: string): Promise<UnifiedDiff> {
-  const files = await repo.getPrFiles(prId);
+  return fromPatches(await repo.getPrFiles(prId));
+}
+
+function fromPatches(files: { path: string; patch: string | null }[]): UnifiedDiff {
   const parts: string[] = [];
   for (const f of files) {
     if (!f.patch) continue;

@@ -14,6 +14,8 @@ export interface InsertRepo {
   owner: string;
   name: string;
   fullName: string;
+  baseUrl: string;
+  defaultBranch?: string;
   createdBy: string;
 }
 
@@ -21,11 +23,11 @@ export class RepoRepository {
   constructor(private db: Db) {}
 
   /** Find a repo in a workspace by its `owner/name` full name (dedupe on add). */
-  async findByFullName(workspaceId: string, fullName: string): Promise<RepoRow | undefined> {
+  async findByFullName(workspaceId: string, fullName: string, baseUrl: string): Promise<RepoRow | undefined> {
     const [row] = await this.db
       .select()
       .from(t.repos)
-      .where(and(eq(t.repos.workspaceId, workspaceId), eq(t.repos.fullName, fullName)));
+      .where(and(eq(t.repos.workspaceId, workspaceId), eq(t.repos.baseUrl, baseUrl), eq(t.repos.fullName, fullName)));
     return row;
   }
 
@@ -46,6 +48,8 @@ export class RepoRepository {
       .insert(t.repos)
       .values({
         workspaceId: values.workspaceId,
+        baseUrl: values.baseUrl,
+        defaultBranch: values.defaultBranch,
         owner: values.owner,
         name: values.name,
         fullName: values.fullName,

@@ -1,6 +1,6 @@
 import type { Container } from '../../platform/container.js';
 import { type Repo } from '@devdigest/shared';
-import { NotFoundError } from '../../platform/errors.js';
+import { AppError, NotFoundError } from '../../platform/errors.js';
 import { RepoRepository } from './repository.js';
 import { parseRepoUrl, withGitHubToken, toRepoDto } from './helpers.js';
 import {
@@ -28,6 +28,7 @@ export interface CloneJobPayload {
   owner: string;
   name: string;
   url: string;
+  baseUrl?: string;
 }
 
 export class RepoService {
@@ -50,9 +51,10 @@ export class RepoService {
 
   async runCloneJob(payload: CloneJobPayload): Promise<void> {
     const { repoId, owner, name, url } = payload;
-    const token = await this.container.secrets.get(GITHUB_TOKEN_SECRET);
+    const baseUrl = payload.baseUrl ?? 'https://github.com';
+    const token = baseUrl === 'https://github.com' ? await this.container.secrets.get(GITHUB_TOKEN_SECRET) : undefined;
     const cloneUrl = token ? withGitHubToken(url, token) : url;
-    const { path } = await this.container.git.clone({ owner, name }, cloneUrl, {
+    const { path } = await this.container.git.clone({ owner, name, baseUrl }, cloneUrl, {
       depth: CLONE_DEPTH,
     });
     await this.repo.updateClonePath(repoId, path);
@@ -88,18 +90,29 @@ export class RepoService {
     userId: string,
     url: string,
   ): Promise<{ repo: Repo; created: boolean }> {
-    const { owner, name } = parseRepoUrl(url);
+    const { owner, name, baseUrl } = parseRepoUrl(url, this.container.gitlabUrls);
     const fullName = `${owner}/${name}`;
 
-    const existing = await this.repo.findByFullName(workspaceId, fullName);
+    const existing = await this.repo.findByFullName(workspaceId, fullName, baseUrl);
     if (existing) return { repo: toRepoDto(existing), created: false };
 
-    const row = await this.repo.insert({ workspaceId, owner, name, fullName, createdBy: userId });
+    let defaultBranch: string | undefined;
+    if (baseUrl !== 'https://github.com') {
+      try {
+        const client = await this.container.gitlab(baseUrl);
+        defaultBranch = await client.defaultBranch({ owner, name });
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : 'Connection failed';
+        throw new AppError('gitlab_project_unavailable', 'Cannot open GitLab project. ' + reason, 400);
+      }
+    }
+    const row = await this.repo.insert({ workspaceId, owner, name, fullName, baseUrl, defaultBranch, createdBy: userId });
     await this.container.jobs.enqueue(workspaceId, CLONE_JOB_KIND, {
       repoId: row.id,
       owner,
       name,
-      url,
+      baseUrl,
+      url: baseUrl === 'https://github.com' ? url : baseUrl + '/' + fullName + '.git',
     } satisfies CloneJobPayload);
 
     return { repo: toRepoDto(row), created: true };
@@ -118,7 +131,8 @@ export class RepoService {
       repoId: repo.id,
       owner: repo.owner,
       name: repo.name,
-      url: `https://github.com/${repo.fullName}.git`,
+      baseUrl: repo.baseUrl,
+      url: `${repo.baseUrl}/${repo.fullName}.git`,
     } satisfies CloneJobPayload);
     // T2.2 — also enqueue an incremental refresh. The two queue positions are
     // independent (p-queue doesn't FIFO across kinds), but `runIncremental` is

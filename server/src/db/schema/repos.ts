@@ -9,6 +9,7 @@ export const repos = pgTable(
     workspaceId: uuid('workspace_id')
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
+    baseUrl: text('base_url').notNull().default('https://github.com'),
     owner: text('owner').notNull(),
     name: text('name').notNull(),
     fullName: text('full_name').notNull(),
@@ -19,7 +20,7 @@ export const repos = pgTable(
     createdAt: now(),
   },
   (t) => ({
-    uq: uniqueIndex('repos_ws_fullname_uq').on(t.workspaceId, t.fullName),
+    uq: uniqueIndex('repos_ws_fullname_uq').on(t.workspaceId, t.baseUrl, t.fullName),
     wsIdx: index('repos_ws_idx').on(t.workspaceId),
   }),
 );

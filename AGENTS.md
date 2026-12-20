@@ -14,6 +14,7 @@
 
 - `./scripts/dev.sh` — Postgres + migrate + seed + API :3001 + web :3000 (`--db-only`, `--no-seed`, `--no-client`)
 - `./scripts/e2e.sh` — hermetic e2e on isolated ports
+- `git config core.hooksPath .githooks` — once per clone; blocks a push when the self review found something critical
 - Package managers — run commands inside the package:
   - **pnpm**: `server/`, `client/`
   - **npm**: `reviewer-core/`, `e2e/`
@@ -42,6 +43,7 @@
 
 - Stack, architecture, review flow, how to run → read `README.md`
 - Adding/moving tests or editing CI workflows → read `TESTING.md`
+- Before opening a PR → ask the user to run `/pr-self-review`
 - Editing an agent's system prompt or default model → read `docs/agent-prompts/`
 - Working inside a package → read its AGENTS.md: `server/AGENTS.md`, `client/AGENTS.md`, `reviewer-core/AGENTS.md`, `e2e/AGENTS.md`
 - Exception: `e2e/specs/` holds test-flow JSON, not requirements.

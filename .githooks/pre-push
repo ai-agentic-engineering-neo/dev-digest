@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Blocks a push when the self review found something critical, and reminds when there is no review
+# (.claude/skills/pr-self-review).
+# Enable once per clone: git config core.hooksPath .githooks
+exec node "$(git rev-parse --show-toplevel)/.claude/skills/pr-self-review/scripts/review-gate.mjs" pre-push

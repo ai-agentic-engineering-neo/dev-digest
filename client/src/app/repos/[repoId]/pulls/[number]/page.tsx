@@ -77,13 +77,12 @@ export default function PRDetailPage() {
   const findingsCount = allFindings.length;
 
   const repoName = activeRepo?.full_name ?? repoId;
-  // The real "owner/repo" (null until the repo is loaded) — used to build
-  // github.com deep-links for the header and finding file references.
-  const repoFullName = activeRepo?.full_name ?? null;
+  const gitlab = activeRepo?.provider === "gitlab";
+  const repoFullName = activeRepo ? (gitlab ? activeRepo.base_url + "/" : "") + activeRepo.full_name : null;
   const crumb = [
     { label: repoName, mono: true, href: `/repos/${repoId}/pulls` },
-    { label: "Pull Requests", href: `/repos/${repoId}/pulls` },
-    { label: `#${number}`, mono: true },
+    { label: gitlab ? "Merge Requests" : "Pull Requests", href: `/repos/${repoId}/pulls` },
+    { label: (gitlab ? "!" : "#") + number, mono: true },
   ];
 
   // Stale/unknown :repoId → friendly empty state instead of a 404 error.
@@ -127,6 +126,7 @@ export default function PRDetailPage() {
         prId={prId}
         tab={tab}
         findingsCount={findingsCount}
+        gitlab={gitlab}
         githubUrl={repoFullName ? githubPrUrl(repoFullName, pr.number) : null}
         onSetTab={setTab}
         onRunStart={() => setTab("findings")}

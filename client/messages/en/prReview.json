@@ -64,7 +64,7 @@
     "breadcrumb": "Pull Requests",
     "title": "Pull Requests",
     "summary": "{open} open · {needsReview} need review",
-    "loading": "Loading pull requests…",
+    "loading": "Loading requests…",
     "status": {
       "open": "Open",
       "closed": "Closed",
@@ -81,7 +81,7 @@
     },
     "refresh": "Refresh",
     "refreshing": "Refreshing…",
-    "filterPlaceholder": "Filter pull requests…",
+    "filterPlaceholder": "Filter by title or number…",
     "sort": {
       "newest": "Sort: Newest",
       "oldest": "Sort: Oldest"
@@ -96,11 +96,11 @@
       "updated": "Updated"
     },
     "filesCount": "{count} files",
-    "errorTitle": "Couldn’t load pull requests",
+    "errorTitle": "Couldn’t load requests",
     "errorBody": "The engine returned an error.",
-    "emptyTitle": "No pull requests",
-    "emptyAllBody": "No open PRs found for this repo yet. Refresh to sync from GitHub.",
-    "emptyStatusBody": "No PRs with status “{status}”."
+    "emptyTitle": "No requests",
+    "emptyAllBody": "No requests found for this repo yet. Refresh to sync with the remote repository.",
+    "emptyStatusBody": "No requests with status “{status}”."
   },
   "timeline": {
     "goToReview": "Jump to this run’s findings below",

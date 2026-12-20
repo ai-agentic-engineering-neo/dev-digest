@@ -11,7 +11,7 @@ import { SIZE_COLOR, STATUS_META } from "../../constants";
 import { relativeTime, sizeOf } from "../../helpers";
 import { s } from "../../styles";
 
-export function PRRow({ pr, repoId }: { pr: PrMeta; repoId: string }) {
+export function PRRow({ pr, repoId, gitlab }: { gitlab?: boolean; pr: PrMeta; repoId: string }) {
   const t = useTranslations("prReview");
   const router = useRouter();
   const [h, setH] = React.useState(false);
@@ -30,7 +30,7 @@ export function PRRow({ pr, repoId }: { pr: PrMeta; repoId: string }) {
         <div style={s.rowTitleWrap}>
           <div style={s.rowTitle(h)}>{pr.title}</div>
           <span className="mono" style={s.rowNumber}>
-            #{pr.number}
+            {gitlab ? "!" : "#"}{pr.number}
           </span>
         </div>
       </div>

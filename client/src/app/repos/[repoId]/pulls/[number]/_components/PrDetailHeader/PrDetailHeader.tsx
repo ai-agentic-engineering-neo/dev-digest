@@ -12,6 +12,7 @@ interface PrDetailHeaderProps {
   tab: string;
   findingsCount: number;
   /** github.com PR URL; null when the repo's full_name isn't known yet. */
+  gitlab?: boolean;
   githubUrl?: string | null;
   onSetTab: (tab: string) => void;
   onRunStart: () => void;
@@ -23,6 +24,7 @@ export function PrDetailHeader({
   prId,
   tab,
   findingsCount,
+  gitlab,
   githubUrl,
   onSetTab,
   onRunStart,
@@ -49,7 +51,7 @@ export function PrDetailHeader({
         <div style={s.titleCol}>
           <h1 style={s.h1}>
             <span className="mono" style={s.prNumber}>
-              #{pr.number}
+              {gitlab ? "!" : "#"}{pr.number}
             </span>
             {pr.title}
           </h1>
@@ -87,7 +89,7 @@ export function PrDetailHeader({
               githubUrl && window.open(githubUrl, "_blank", "noopener,noreferrer")
             }
           >
-            View on GitHub
+            View on {gitlab ? "GitLab" : "GitHub"}
           </Button>
           {prId && (
             <RunReviewDropdown

@@ -56,6 +56,7 @@ export default function PullsPage() {
       const tb = Date.parse(b.updated_at ?? "") || 0;
       return sort === "oldest" ? ta - tb : tb - ta;
     });
+  const gitlab = activeRepo?.provider === "gitlab";
   const repoName = activeRepo?.full_name ?? repoId;
   const openCount = (pulls ?? []).filter((p) => OPEN_STATUSES.has(p.status)).length;
   const needsReviewCount = (pulls ?? []).filter((p) => p.status === "needs_review").length;
@@ -63,17 +64,17 @@ export default function PullsPage() {
   // Stale/unknown :repoId → friendly empty state instead of a 404 error.
   if (repoNotFound) {
     return (
-      <AppShell crumb={[{ label: repoName, mono: true }, { label: t("list.breadcrumb") }]}>
+      <AppShell crumb={[{ label: repoName, mono: true }, { label: gitlab ? "Merge Requests" : t("list.breadcrumb") }]}>
         <RepoNotFound />
       </AppShell>
     );
   }
 
   return (
-    <AppShell crumb={[{ label: repoName, mono: true }, { label: t("list.breadcrumb") }]}>
+    <AppShell crumb={[{ label: repoName, mono: true }, { label: gitlab ? "Merge Requests" : t("list.breadcrumb") }]}>
       <div style={s.pageHeader}>
         <div>
-          <h1 style={s.pageTitle}>{t("list.title")}</h1>
+          <h1 style={s.pageTitle}>{gitlab ? "Merge Requests" : t("list.title")}</h1>
           <p style={s.pageSubtitle}>
             {pulls
               ? t("list.summary", { open: openCount, needsReview: needsReviewCount })
@@ -99,7 +100,7 @@ export default function PullsPage() {
         <div style={s.headRow}>
           {COLUMN_KEYS.map((key, i) => (
             <div key={key} style={s.headCell(i === COLUMN_KEYS.length - 1)}>
-              {t(`list.columns.${key}`)}
+              {gitlab && key === "pullRequest" ? "Merge request" : t(`list.columns.${key}`)}
             </div>
           ))}
         </div>
@@ -127,7 +128,7 @@ export default function PullsPage() {
             }
           />
         ) : (
-          filtered.map((pr) => <PRRow key={pr.number} pr={pr} repoId={repoId} />)
+          filtered.map((pr) => <PRRow gitlab={gitlab} key={pr.number} pr={pr} repoId={repoId} />)
         )}
       </div>
     </AppShell>

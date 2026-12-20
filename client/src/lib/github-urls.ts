@@ -1,7 +1,3 @@
-/* github-urls.ts — build github.com deep-links from data we already hold.
-   PR detail has repo full_name (owner/repo), PR number, head sha, and finding
-   file/line — enough to open the PR or a file blob at a line range in a new tab. */
-
 const HOST = "https://github.com";
 
 /** Encode a repo-relative path for a URL while keeping "/" separators. */
@@ -12,8 +8,9 @@ function encPath(file: string): string {
     .join("/");
 }
 
-/** https://github.com/{owner}/{repo}/pull/{number} */
+/** GitHub owner/name or an absolute GitLab project URL, including its installation prefix. */
 export function githubPrUrl(repoFullName: string, number: number): string {
+  if (repoFullName.startsWith("https://")) return repoFullName + "/-/merge_requests/" + number;
   return `${HOST}/${repoFullName}/pull/${number}`;
 }
 
@@ -28,10 +25,11 @@ export function githubBlobUrl(
   startLine?: number,
   endLine?: number,
 ): string {
-  let url = `${HOST}/${repoFullName}/blob/${sha}/${encPath(file)}`;
+  const gitlab = repoFullName.startsWith("https://");
+  let url = gitlab ? repoFullName + "/-/blob/" + sha + "/" + encPath(file) : `${HOST}/${repoFullName}/blob/${sha}/${encPath(file)}`;
   if (startLine != null) {
     url += `#L${startLine}`;
-    if (endLine != null && endLine !== startLine) url += `-L${endLine}`;
+    if (endLine != null && endLine !== startLine) url += gitlab ? "-" + endLine : `-L${endLine}`;
   }
   return url;
 }

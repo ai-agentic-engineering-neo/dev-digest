@@ -24,10 +24,12 @@ function StatusBadge({ configured }: { configured: boolean | undefined }) {
 
 function KeyRow({
   label,
+  instance,
   provider,
   hint,
   configured,
 }: {
+  instance?: string;
   label: string;
   provider: ConnTestProvider;
   hint: string;
@@ -42,7 +44,7 @@ function KeyRow({
   const run = async () => {
     setRes(null);
     try {
-      const r = await test.mutateAsync({ provider, key: val.trim() || undefined });
+      const r = await test.mutateAsync({ provider, instance, key: val.trim() || undefined });
       setRes({ ok: r.ok, message: r.message });
     } catch (e) {
       setRes({ ok: false, message: e instanceof ApiError ? e.message : t("apiKeys.testFailed") });
@@ -91,6 +93,16 @@ export function SettingsApiKeys() {
           provider={row.provider}
           hint={t(row.hintKey)}
           configured={status?.[row.provider]}
+        />
+      ))}
+      {status?.gitlabInstances?.map(({ url, configured }) => (
+        <KeyRow
+          key={url}
+          label={"GitLab PAT · " + url}
+          provider="gitlab"
+          instance={url}
+          hint={t("apiKeys.gitlabHint")}
+          configured={configured}
         />
       ))}
     </div>

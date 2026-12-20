@@ -50,11 +50,11 @@ flowchart LR
 ```
 
 The review flow end to end: **add a repo** → server clones it and `repo-intel`
-indexes it (the **Indexed** badge) → **import PRs** from GitHub → open a PR and
+indexes it (the **Indexed** badge) → **import PRs or MRs** from GitHub or GitLab → open a PR and
 **Review** → `reviewer-core` assembles a prompt from the diff + the repo map,
 calls the LLM, validates every finding against the diff (the **grounding gate**
 drops hallucinated line references), and persists structured findings with a
-severity and score. All local; the only outbound calls are to GitHub (PR data)
+severity and score. All local; the only outbound calls are to the repository host (PR or MR data)
 and the LLM (via OpenRouter).
 
 Each package has its own README with deeper diagrams:
@@ -73,12 +73,26 @@ stay the source of truth — `CLAUDE.md` only points at them. Start at the root
 ## What works on day 1
 
 - **Local launch** — one command brings up Postgres (Docker) + API + web.
-- **Settings** — store your LLM API key (OpenAI / Anthropic) and GitHub token.
+- **Settings** — store your LLM API key (OpenAI / Anthropic) and repository tokens.
 - **Add repository** — paste a repo URL; the server clones and indexes it.
 - **Import pull requests** — pull open PRs and their diff, commits, body, and linked issue.
 - **View diff** — GitHub-like diff in the browser.
 - **Agents** — two built-in reviewers (General + Security); create/edit your own (model + system prompt).
 - **Run a review** — single-pass analysis returning structured findings (severity + score), with the grounding gate and repo-map context working from the start.
+
+## GitLab.com and self-managed GitLab
+
+1. On existing installations, run `pnpm db:migrate` from `server/`. Existing repositories keep their GitHub identity and clone paths.
+2. GitLab.com is enabled by default. For additional trusted installations, put their HTTPS base URLs in `server/.env` and restart the API. Include any port and installation prefix. Omit `/api/v4` and the project path.
+
+   ```dotenv
+   GITLAB_URLS=https://git.company.example,https://code.example:8443/gitlab
+   ```
+
+3. Open **Settings → API Keys** and test a personal access token with `api` scope for each installation. A successful test saves the token locally. `GITLAB_TOKEN` is an optional fallback for GitLab.com only. Keep the API local. Both Git and Node must trust the server certificate.
+4. Paste the HTTPS project URL, for example `https://code.example:8443/gitlab/engineering/backend/api.git`. Nested groups are supported. The switcher includes the GitLab host so identically named projects stay distinct.
+
+The studio syncs the 50 most recently updated merge requests, displays diffs and commits, and supports inline discussions and replies. Reviews check the current MR revision through the GitLab API, so they need connectivity. GitLab may limit large diffs. The reviewer stops when GitLab explicitly flags missing changes. The adapter represents a request for changes as a review note and does not enforce a merge block.
 
 ## What you build in the course
 

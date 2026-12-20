@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "devdigest": {
+      "command": "node",
+      "args": ["mcp-server/bin/devdigest-mcp.mjs"],
+      "env": {
+        "DEVDIGEST_API_URL": "http://127.0.0.1:3001",
+        "MCP_TOOL_TIMEOUT": "150000"
+      }
+    }
+  }
+}

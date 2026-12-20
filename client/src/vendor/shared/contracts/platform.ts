@@ -51,9 +51,9 @@ export const FEATURE_MODELS: FeatureModelDef[] = [
   {
     id: 'review_intent',
     label: 'PR Review · Intent',
-    description: 'Derives a PR’s intent and scope before review.',
-    defaultProvider: 'openai',
-    defaultModel: 'gpt-4.1',
+    description: 'Derives a PR’s motivation and scope (cheap model) before review.',
+    defaultProvider: 'openrouter',
+    defaultModel: 'openai/gpt-4.1-mini',
   },
   {
     id: 'risk_brief',
@@ -152,9 +152,37 @@ export const Repo = z.object({
 });
 export type Repo = z.infer<typeof Repo>;
 
+/** Response of `POST /repos/:id/refresh` (a clone + incremental reindex were enqueued). */
+export const RepoRefreshResponse = z.object({ status: z.literal('refreshing') });
+export type RepoRefreshResponse = z.infer<typeof RepoRefreshResponse>;
+
+/** Response of `GET /workspace`: where clones live + a summary of cloned repos. */
+export const WorkspaceOverview = z.object({
+  workspaceId: z.string(),
+  cloneDir: z.string(),
+  repos: z.array(
+    z.object({
+      id: z.string(),
+      full_name: z.string(),
+      clone_path: z.string().nullable(),
+      last_polled_at: z.string().nullable(),
+      cloned: z.boolean(),
+    }),
+  ),
+});
+export type WorkspaceOverview = z.infer<typeof WorkspaceOverview>;
+
 // ---- Pull requests ----
 export const PrStatus = z.enum(['needs_review', 'reviewed', 'stale', 'open', 'closed', 'merged']);
 export type PrStatus = z.infer<typeof PrStatus>;
+
+/** Findings per severity for one PR — the PR list's FINDINGS column. */
+export const PrFindingsCounts = z.object({
+  CRITICAL: z.number().int(),
+  WARNING: z.number().int(),
+  SUGGESTION: z.number().int(),
+});
+export type PrFindingsCounts = z.infer<typeof PrFindingsCounts>;
 
 export const PrMeta = z.object({
   id: z.string().nullish(),
@@ -172,6 +200,12 @@ export const PrMeta = z.object({
   updated_at: z.string().nullish(),
   // Latest-review score (list endpoint only; null/absent until reviewed).
   score: z.number().int().nullish(),
+  // Total USD cost of all agent runs on the PR (list endpoint only;
+  // null/absent when no run has a known cost).
+  total_cost_usd: z.number().nullish(),
+  // Findings per severity, summed over each agent's latest review (list
+  // endpoint only; null/absent until the PR has a review).
+  findings_counts: PrFindingsCounts.nullish(),
 });
 export type PrMeta = z.infer<typeof PrMeta>;
 
@@ -196,6 +230,8 @@ export const IssueMeta = z.object({
   title: z.string(),
   body: z.string().nullish(),
   state: z.string(),
+  /** True when the "issue" is really a pull request (REST `pull_request` key). */
+  is_pull_request: z.boolean().optional(),
 });
 export type IssueMeta = z.infer<typeof IssueMeta>;
 
@@ -241,21 +277,81 @@ export const PrCommentInput = z.object({
 export type PrCommentInput = z.infer<typeof PrCommentInput>;
 
 // ---- Project Context ----
-export const SpecFile = z.object({
-  path: z.string(),
-  content: z.string().nullish(),
-  size: z.number().int().nullish(),
-  updated_at: z.string().nullish(),
-});
-export type SpecFile = z.infer<typeof SpecFile>;
+export const ContextDocType = z.enum(['spec', 'doc', 'insight']);
+export type ContextDocType = z.infer<typeof ContextDocType>;
 
-export const IndexStatus = z.object({
-  status: z.enum(['idle', 'cloning', 'parsing', 'embedding', 'done', 'error']),
-  pct: z.number().min(0).max(100),
-  message: z.string().nullish(),
-  chunks_indexed: z.number().int().nullish(),
+export const ContextDocAgent = z.object({ id: z.string(), name: z.string() });
+export type ContextDocAgent = z.infer<typeof ContextDocAgent>;
+
+export const ContextDocument = z.object({
+  path: z.string(),
+  type: ContextDocType,
+  title: z.string(),
+  size_bytes: z.number().int().nonnegative(),
+  tokens: z.number().int().nonnegative(),
+  used_by: z.array(ContextDocAgent),
+  used_by_count: z.number().int().nonnegative(),
 });
-export type IndexStatus = z.infer<typeof IndexStatus>;
+export type ContextDocument = z.infer<typeof ContextDocument>;
+
+export const ContextListing = z.object({
+  documents: z.array(ContextDocument),
+  truncated: z.boolean(),
+  reason: z.enum(['no_clone']).nullable(),
+  globs: z.array(z.string()),
+});
+export type ContextListing = z.infer<typeof ContextListing>;
+
+export const ContextFileContent = z.object({ path: z.string(), content: z.string() });
+export type ContextFileContent = z.infer<typeof ContextFileContent>;
+
+/** No constraint beyond the count: a bad path is the service's 400, not a 422. */
+export const ContextAttachmentInput = z.object({ paths: z.array(z.string()).max(1000) });
+export type ContextAttachmentInput = z.infer<typeof ContextAttachmentInput>;
+
+export const ContextAttachment = z.object({ repo_id: z.string(), paths: z.array(z.string()) });
+export type ContextAttachment = z.infer<typeof ContextAttachment>;
+
+export const InheritedContextDoc = z.object({
+  path: z.string(),
+  skill_id: z.string(),
+  skill_name: z.string(),
+});
+export type InheritedContextDoc = z.infer<typeof InheritedContextDoc>;
+
+export const AgentContextAttachment = ContextAttachment.extend({
+  inherited: z.array(InheritedContextDoc),
+});
+export type AgentContextAttachment = z.infer<typeof AgentContextAttachment>;
+
+/**
+ * Response of `GET /repos/:id/index-state` (repo-intel). Always answers: a repo
+ * with no index row gets a degraded state (`degraded: true`, `lastIndexedSha: ''`).
+ * `updatedAt` is an ISO timestamp; it advances when a resync writes a new row.
+ */
+export const RepoIntelState = z.object({
+  repoId: z.string(),
+  status: z.enum(['full', 'partial', 'degraded', 'failed']),
+  filesIndexed: z.number().int(),
+  filesSkipped: z.number().int(),
+  durationMs: z.number(),
+  reason: z.string().optional(),
+  lastIndexedSha: z.string(),
+  indexerVersion: z.number().int(),
+  updatedAt: z.string(),
+  degraded: z.boolean().optional(),
+  degradedReason: z.string().optional(),
+});
+export type RepoIntelState = z.infer<typeof RepoIntelState>;
+
+/** 202 body of `POST /repos/:id/resync`: queued (`jobId`), or accepted but degraded. */
+export const ResyncResponse = z.object({
+  status: z.literal('accepted'),
+  jobId: z.string().optional(),
+  degraded: z.boolean().optional(),
+  reason: z.string().optional(),
+});
+export type ResyncResponse = z.infer<typeof ResyncResponse>;
 
 // ---- Run request (review trigger; owned by A2, contract lives here) ----
 export const RunRequest = z.object({

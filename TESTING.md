@@ -1,6 +1,6 @@
 # Testing & CI strategy
 
-DevDigest is four independent packages (no workspace), so testing is organised
+DevDigest is six independent packages (no workspace), so testing is organised
 as **one suite per package**, each with its own CI workflow, runner, and path
 filter. A package's suite runs only when that package (or a package it depends
 on at type-check time) changes.
@@ -30,6 +30,8 @@ If a test wouldn't catch a class of regression we care about, we don't write it.
 | server-unit | `server/` | unit (hermetic) | vitest | `server-unit.yml` | no |
 | server-integration | `server/` | integration (real Postgres) | vitest | `server-integration.yml` | **yes** |
 | reviewer-core | `reviewer-core/` | unit (engine) | vitest | `reviewer-core.yml` | no |
+| mcp | `mcp-server/` | unit (tools, fetch faked) | vitest | `mcp-server.yml` | no |
+| agent-runner | `agent-runner/` | unit (hermetic, LLM stubbed) + build | vitest, `ncc` | `agent-runner.yml` | no |
 | e2e web | `e2e/` | browser e2e (deterministic) | agent-browser + `run.ts` | `e2e-web.yml` | yes (stack) |
 
 ## What each suite covers
@@ -41,7 +43,9 @@ surface (list, diff, findings, run controls) and the agent editor.
 **server-unit** — the DB-free majority: adapters, prompt assembly, grounding,
 repo-intel ranking & indexing, pricing, route smoke. The `typecheck` job also
 runs on Windows, which doubles as the `@ast-grep/napi` prebuilt gate (install
-fails there if the win32 prebuilt is missing).
+fails there if the win32 prebuilt is missing). In `server/` and `reviewer-core/`
+`pnpm typecheck` / `npm run typecheck` checks `src/` and `test/` (via
+`tsconfig.test.json`), so a test file with a type error fails CI.
 
 **server-integration** — the `*.it.test.ts` files. Each starts a real Postgres
 (pgvector) via testcontainers, builds the Fastify app, migrates + seeds, and
@@ -51,6 +55,19 @@ Docker is unavailable.
 
 **reviewer-core** — the pure engine: `toReview` selection, prompt construction,
 and a `run` with a stubbed model → grounded findings. No DB / GitHub / FS.
+
+**mcp** — each tool through its handler with `fetch` faked (`test/fake-api.ts`),
+the tool list and one SDK-validated call over `InMemoryTransport`, and a stdio
+smoke test of the bin (needs only `server/package.json`, so it runs in CI). No API,
+LLM or GitHub.
+
+**agent-runner** — `runCi` driven with injected `fetch`, diff, file system and a
+stubbed LLM: manifest loading, the deterministic verdict and blockers written to
+`devdigest-result.json`, and one POST per `post_as`. The `agent-runner.yml`
+workflow also typechecks and builds the `ncc` bundle. It runs when
+`agent-runner/`, `reviewer-core/src/` or `server/src/vendor/shared/` changes, and
+installs `reviewer-core` and `server` dependencies because the runner resolves
+them from source. No network, no key.
 
 **e2e web** — see `e2e/README.md`. Deterministic agent-browser flows over the
 main journeys (boot → PR list → PR detail; agents) against a real seeded stack.
@@ -62,11 +79,13 @@ No `chat`, no model key.
 # per package
 cd client        && pnpm test           # + pnpm typecheck
 cd reviewer-core && npm test
+cd mcp-server    && npm test           # + npm run typecheck
 
 # server — the unit/integration split (see note below)
 cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'   # unit, no Docker
 cd server && pnpm exec vitest run .it.test                      # integration, needs Docker
 cd server && pnpm test                                          # both
+cd server && pnpm verify:l06                                    # eval pipeline files only; no key, no network
 
 # browser e2e (needs the full stack + agent-browser CLI)
 ./scripts/dev.sh

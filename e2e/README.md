@@ -100,3 +100,9 @@ a CI artifact by `.github/workflows/e2e-web.yml`).
 | `05-pr-diff` | PR #482 → Files changed tab → seeded file renders in the diff viewer |
 | `06-onboarding` | `/onboarding` → add-repository form renders (no submit) |
 | `07-settings` | `/settings/api-keys` + `/settings/models` → section titles render |
+| `08-skills` | `/skills` → seeded `pr-quality-rubric`: Config (v5), Preview, Versions history → Security Reviewer's Skills tab shows 3 of 6 enabled (read-only) |
+| `09-pr-brief` | PR #483 → Overview shows the seeded PR Brief (summary, Review focus) after two loads with no Generate click → focus item "Open src/app.ts line 7" opens Files changed with `src/app.ts` expanded and the line marked |
+
+## More
+
+[Docs](docs/README.md) · [Repo docs](../docs/README.md) · [Specs](specs/README.md) · [Insights](INSIGHTS.md) · [Main README](../README.md)

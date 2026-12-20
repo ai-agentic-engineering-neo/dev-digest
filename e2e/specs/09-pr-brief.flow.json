@@ -1,0 +1,25 @@
+{
+  "name": "PR detail shows the seeded PR brief and a focus item opens its file and line",
+  "description": "From PR #483, the Overview tab shows the seeded PR brief (summary and Review focus) after a plain load and after a fresh load, with no Generate or Refresh click (no model call). Clicking the focus button 'Open src/app.ts line 7' opens Files changed with src/app.ts expanded and the line marked ('Jump target'). Read-only seeded data. Assumes a freshly-seeded DB (see e2e/README.md). Written first (tdd): fails until the brief seed and UI exist.",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["wait", "--text", "Add partial refunds endpoint"], "label": "seeded PR #483 title row is visible" },
+    { "cmd": ["find", "text", "Add partial refunds endpoint", "click"], "label": "open the PR row" },
+    { "cmd": ["wait", "--url", "/pulls/483"], "label": "navigate to the PR detail route" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "PR detail data settles" },
+    { "cmd": ["wait", "--text", "Adds a partial refunds endpoint guarded against over-refunding, registered in the app; the test covers only the happy path."], "label": "the seeded brief summary is visible" },
+    { "cmd": ["wait", "--text", "The new route is registered here"], "label": "the Review focus section renders its first seeded item (the heading is uppercased by CSS, so the item's reason is the text to wait for)" },
+    { "cmd": ["open", "{BASE}/"], "label": "leave the page before the second load" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "back on the PR list" },
+    { "cmd": ["find", "text", "Add partial refunds endpoint", "click"], "label": "reopen PR #483 (fresh load, stored brief only)" },
+    { "cmd": ["wait", "--url", "/pulls/483"], "label": "PR detail route again" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "PR detail data settles again" },
+    { "cmd": ["wait", "--text", "Adds a partial refunds endpoint guarded against over-refunding, registered in the app; the test covers only the happy path."], "label": "the stored brief is shown without generating (client AC-20)" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Open src/app.ts line 7"], "label": "click the focus item for src/app.ts line 7" },
+    { "cmd": ["wait", "--url", "tab=diff"], "label": "Files changed tab is active in the URL" },
+    { "cmd": ["wait", "--url", "file=src"], "label": "the file param names src/app.ts (client AC-15)" },
+    { "cmd": ["wait", "--text", "refundRoutes"], "label": "src/app.ts is expanded and its code renders" },
+    { "cmd": ["find", "label", "Jump target"], "label": "the line marker exists (client AC-16); find locates only, visibility is not asserted" }
+  ]
+}

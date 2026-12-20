@@ -5,7 +5,7 @@ import { MockGitHubClient, MockLLMProvider } from '../src/adapters/mocks.js';
 
 /**
  * No-DB route smoke tests via app.inject(). `/health` and the validation/error
- * envelope don't touch the database (postgres-js connects lazily), so these run
+ * envelope don't touch the database (buildApp never queries; the stale-run reaper lives in server.ts), so these run
  * without Docker. DB-backed routes are covered in integration.test.ts.
  */
 const config = loadConfig({ ...process.env, NODE_ENV: 'test' } as NodeJS.ProcessEnv);
@@ -62,6 +62,19 @@ describe('routes (no DB)', () => {
     });
     expect(res.statusCode).toBe(422);
     expect(res.json().error.code).toBe('validation_error');
+    await app.close();
+  });
+
+  it('intent routes validate the pull id before touching anything', async () => {
+    const app = await buildApp({ config });
+    for (const [method, url] of [
+      ['GET', '/pulls/not-a-uuid/intent'],
+      ['POST', '/pulls/not-a-uuid/intent/recompute'],
+    ] as const) {
+      const res = await app.inject({ method, url });
+      expect(res.statusCode).toBe(422);
+      expect(res.json().error.code).toBe('validation_error');
+    }
     await app.close();
   });
 });

@@ -10,6 +10,7 @@ export interface RequestContext {
  * Resolve the tenancy context for a request via the AuthProvider. In MVP
  * (LocalNoAuthProvider) this always returns the default workspace + system user.
  * Every module uses this so workspace scoping is never forgotten.
+ * Both lookups run in parallel; a failure in either rejects the request.
  */
 export async function getContext(
   container: Container,

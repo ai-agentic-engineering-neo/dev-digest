@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { IntentChangeType, IntentConfidence, IntentSourceKind } from './review-api.js';
 
 /**
  * Run trace. The ENTIRE trace of one run is persisted as a SINGLE
@@ -41,12 +42,21 @@ export const PromptAssembly = z.object({
   skills: z.string().nullish(),
   memory: z.string().nullish(),
   specs: z.string().nullish(),
-  /** Callers-of-changed-symbols digest (repo-intel); null when absent. */
+  /** Callers-of-changed-symbols digest (T1.3); null when absent. */
   callers: z.string().nullish(),
-  /** Repo skeleton / map (repo-intel); null when absent. */
+  /** Repo skeleton / map (T3); null when absent. Enables per-slot token
+      attribution in the run trace. */
   repo_map: z.string().nullish(),
   /** PR author's description/body (truncated); null when absent. */
   pr_description: z.string().nullish(),
+  /** Rendered derived-intent section (M3); null when no intent was passed. */
+  intent: z.string().nullish(),
+  /** Tokens of the skills block (one copy); null when no skills were used. */
+  skills_tokens: z.number().int().nullish(),
+  /** Effective skills injected into this run, in link order. */
+  skills_used: z
+    .array(z.object({ id: z.string(), name: z.string(), version: z.number().int() }))
+    .nullish(),
   user: z.string(),
 });
 export type PromptAssembly = z.infer<typeof PromptAssembly>;
@@ -61,10 +71,42 @@ export const RunStats = z.object({
   duration_ms: z.number().int(),
   tokens_in: z.number().int(),
   tokens_out: z.number().int(),
+  // USD cost of the run; nullish — traces stored before M1 lack the field.
+  cost_usd: z.number().nullish(),
   findings: z.number().int(),
   grounding: z.string(),
 });
 export type RunStats = z.infer<typeof RunStats>;
+
+/** What the intent step contributed to one run (M3). */
+export const RunIntentTrace = z.object({
+  status: z.enum(['used', 'absent', 'failed']),
+  confidence: IntentConfidence.nullish(),
+  change_type: IntentChangeType.nullish(),
+  /** True when the run reused a stored classification (no LLM call for it). */
+  cached: z.boolean(),
+  input_hash: z.string().nullish(),
+  provider: z.string().nullish(),
+  model: z.string().nullish(),
+  tokens_in: z.number().int(),
+  tokens_out: z.number().int(),
+  cost_usd: z.number().nullish(),
+  /** Kinds of the sources that were actually fetched/used. */
+  sources_used: z.array(IntentSourceKind),
+  note: z.string().nullish(),
+});
+export type RunIntentTrace = z.infer<typeof RunIntentTrace>;
+
+export const SpecReadStatus = z.enum(['read', 'missing', 'no_clone', 'over_budget']);
+export type SpecReadStatus = z.infer<typeof SpecReadStatus>;
+
+export const RunSpecRead = z.object({
+  path: z.string(),
+  source: z.string(),
+  tokens: z.number().int().nonnegative(),
+  status: SpecReadStatus,
+});
+export type RunSpecRead = z.infer<typeof RunSpecRead>;
 
 /** The single-document trace stored in `run_traces.trace`. */
 export const RunTrace = z.object({
@@ -81,7 +123,12 @@ export const RunTrace = z.object({
   tool_calls: z.array(ToolCall),
   raw_output: z.string(),
   memory_pulled: z.array(MemoryPulled),
-  specs_read: z.array(z.string()),
+  /** Objects since M5; older traces hold plain path strings. */
+  specs_read: z.array(z.union([RunSpecRead, z.string()])),
+  /** HEAD commit of the clone the documents were read from; absent on older traces. */
+  context_commit: z.string().nullish(),
+  /** Intent step outcome (M3); absent on traces stored before M3. */
+  intent: RunIntentTrace.nullish(),
   log: z.array(RunLogLine),
 });
 export type RunTrace = z.infer<typeof RunTrace>;
@@ -101,6 +148,8 @@ export const RunSummary = z.object({
   duration_ms: z.number().int().nullable(),
   tokens_in: z.number().int().nullable(),
   tokens_out: z.number().int().nullable(),
+  // USD cost; null when unknown or the run did not complete (status != done).
+  cost_usd: z.number().nullable(),
   findings_count: z.number().int().nullable(),
   grounding: z.string().nullable(),
   ran_at: z.string().nullable(),

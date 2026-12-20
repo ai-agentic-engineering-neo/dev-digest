@@ -1,0 +1,2 @@
+CREATE INDEX "ci_runs_ws_agent_ran_idx" ON "ci_runs" USING btree ("workspace_id","agent_id","ran_at" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "ci_runs_agent_run_idx" ON "ci_runs" USING btree ("agent_run_id");

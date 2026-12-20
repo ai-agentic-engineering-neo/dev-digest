@@ -1,84 +1,224 @@
 {
-  "dashboard": {
-    "defaultTitle": "Eval Dashboard",
-    "loading": "Loading eval metrics…",
-    "casesSummary": "{count, plural, one {# eval case} other {# eval cases}} · gold set · {runs, plural, one {# run} other {# runs}}",
-    "configure": "Configure eval cases →",
-    "runEval": "Run eval ({count})",
-    "running": "Running…",
-    "metricTrend": "Metric trend",
-    "recentRuns": "Recent runs",
-    "noRuns": "No runs yet. Create an eval case and run it.",
+  "common": {
+    "never": "never run",
+    "dash": "—",
+    "retry": "Retry",
+    "better": "better",
+    "worse": "worse",
+    "same": "same"
+  },
+  "errors": {
+    "generic": "Something went wrong",
+    "alreadyCase": "Already an eval case",
+    "alreadyCaseLink": "Open the agent's eval cases"
+  },
+  "alert": {
+    "dipped": "{metric} dipped {points}pts on v{version}",
     "metrics": {
-      "recall": "RECALL",
-      "precision": "PRECISION",
-      "citationAccuracy": "CITATION ACCURACY"
-    },
-    "legend": {
       "recall": "Recall",
       "precision": "Precision",
-      "citation": "Citation"
-    },
-    "table": {
-      "ranAt": "Ran at",
-      "recall": "Recall",
-      "precision": "Precision",
-      "citation": "Citation",
-      "pass": "Pass",
-      "cost": "Cost"
-    },
-    "pass": "pass",
-    "fail": "fail"
+      "grounding_pass_rate": "Grounding"
+    }
   },
   "caseEditor": {
     "newCase": "New eval case",
     "caseTitle": "Eval case · {name}",
-    "runCase": "Run case",
-    "running": "Running…",
-    "save": "Save",
-    "saving": "Saving…",
     "nameLabel": "Name",
-    "namePlaceholder": "stripe-key-leak",
-    "inputLabel": "Input",
+    "kindLabel": "Kind",
+    "kind": {
+      "must_find": "MUST FIND",
+      "must_not_flag": "MUST NOT FLAG"
+    },
     "tabs": {
       "diff": "Diff",
-      "prMeta": "PR meta"
+      "files": "Files",
+      "meta": "PR meta"
     },
-    "diffPlaceholder": "--- a/src/config.ts\n+++ b/src/config.ts\n@@ -10,6 +10,7 @@\n+  stripeKey: \"sk_live_...\"",
-    "titleLabel": "Title",
-    "titlePlaceholder": "Add Stripe integration",
-    "bodyLabel": "Body",
-    "bodyPlaceholder": "Wire up payments via Stripe SDK.",
-    "preview": "Preview",
-    "expectedOutput": "Expected output",
+    "diffLabel": "Diff",
+    "diffPlaceholder": "diff --git a/src/config.ts b/src/config.ts\n--- a/src/config.ts\n+++ b/src/config.ts\n@@ -10,6 +10,7 @@",
+    "filesEmpty": "No files in the diff yet",
+    "fileCounts": "+{added} −{removed}",
+    "titleLabel": "PR title",
+    "bodyLabel": "PR body",
+    "notesLabel": "Notes",
+    "expectedLabel": "Expected output",
     "validJson": "valid JSON",
-    "invalidJson": "invalid JSON",
-    "lastRunPassed": "Last run passed",
-    "lastRunFailed": "Last run failed",
-    "resultSummary": "recall {recall}% · precision {precision}% · citation {citation}% · {duration}s"
+    "invalidJson": "Invalid JSON",
+    "skeleton": "Finding skeleton",
+    "draftNotice": "Draft — not used in runs until confirmed",
+    "saveDraft": "Save draft",
+    "save": "Save",
+    "saving": "Saving…",
+    "runOnSave": "Run on save",
+    "runCase": "Run case",
+    "running": "Running…",
+    "saveFirst": "Save first",
+    "saved": "Eval case saved",
+    "lastRun": {
+      "heading": "Last run",
+      "status": {
+        "pass": "Passed",
+        "fail": "Failed",
+        "error": "Error",
+        "never": "Never run"
+      },
+      "counts": "expected {expected}, got {got}",
+      "duration": "{seconds}s"
+    }
+  },
+  "findingAction": {
+    "turnIntoCase": "Turn into eval case",
+    "triageFirst": "Accept or dismiss first",
+    "alreadyCase": "Already an eval case",
+    "openCases": "Open eval cases"
+  },
+  "runsTable": {
+    "empty": "No eval runs yet.",
+    "compare": "Compare",
+    "compareHint": "Check two finished runs to compare them",
+    "select": "Select v{version} run of {date}",
+    "versionValue": "v{version}",
+    "columns": {
+      "started": "Started",
+      "status": "Status",
+      "model": "Model",
+      "version": "Version",
+      "dataset": "Cases set",
+      "recall": "Recall",
+      "precision": "Precision",
+      "grounding": "Grounding",
+      "invalidCitations": "Invalid citations",
+      "pass": "Pass",
+      "cost": "Cost"
+    },
+    "status": {
+      "running": "running",
+      "done": "done",
+      "failed": "failed"
+    },
+    "scope": {
+      "case": "single case",
+      "sensitivity": "sensitivity"
+    }
+  },
+  "compare": {
+    "title": "Compare eval runs",
+    "close": "Close",
+    "older": "Older run",
+    "newer": "Newer run",
+    "model": "Model {model}",
+    "agentVersion": "Agent version v{version}",
+    "datasetVersion": "Cases set {version}",
+    "differentDatasets": "Different case sets — metrics are not directly comparable",
+    "metrics": {
+      "recall": "Recall",
+      "precision": "Precision",
+      "grounding": "Grounding",
+      "invalidCitations": "Invalid citations",
+      "cost": "Cost"
+    },
+    "flipped": "Cases that changed result",
+    "noFlips": "No case changed result",
+    "flip": "{name}: {from} → {to}",
+    "result": {
+      "pass": "pass",
+      "fail": "fail"
+    },
+    "promptDiff": "System prompt changes",
+    "promptSame": "The system prompts are identical",
+    "promptFile": "system-prompt",
+    "loadError": "Could not load the run details",
+    "promote": "Promote v{version}",
+    "promoteTitle": "Promote v{version}?",
+    "promoteConfirm": "Make v{version} the active version of this agent? It is saved as a new version.",
+    "promoteAction": "Promote",
+    "promoted": "v{version} is now active (saved as v{saved})"
+  },
+  "cards": {
+    "recall": "Recall",
+    "precision": "Precision",
+    "grounding": "Grounding pass rate",
+    "invalidCitations": "Invalid citations",
+    "casesPassed": "Cases passed"
   },
   "evalsTab": {
     "metricsTitle": "Eval metrics",
-    "metricsSubtitle": "Recall / Precision / Citation for this agent's eval cases",
+    "metricsSubtitle": "From the latest suite run of this agent",
+    "viewDashboard": "View full dashboard",
     "casesHeading": "Eval cases",
-    "newCase": "New case",
-    "loadingCases": "Loading cases…",
-    "emptyCases": "No eval cases yet. Create one to assert this agent's expected findings on a sample diff.",
-    "neverRun": "never run",
-    "passed": "passed",
-    "failed": "failed",
-    "recallSuffix": " · recall {recall}%",
-    "run": "Run",
+    "newCase": "New eval case",
+    "runAll": "Run all evals",
     "running": "Running…",
-    "edit": "Edit",
-    "delete": "Delete"
+    "addFirst": "Add or confirm an eval case first",
+    "emptyCases": "No eval cases yet. Turn a finding into one or create one by hand.",
+    "draft": "Draft",
+    "neverRun": "never run",
+    "result": "expected {expected, plural, one {# finding} other {# findings}}, got {got}",
+    "assertNot": "assert not flagged",
+    "expects": "{label}",
+    "confirmCase": "Confirm {name}",
+    "runCase": "Run {name}",
+    "editCase": "Edit {name}",
+    "deleteCase": "Delete {name}",
+    "deleteTitle": "Delete eval case",
+    "deleteMessage": "Delete {name}? Its past run results stay in the history.",
+    "delete": "Delete",
+    "runsHeading": "Runs"
   },
   "page": {
     "crumbSkillsLab": "Skills Lab",
     "crumbEvalDashboard": "Eval Dashboard",
-    "crumbAgents": "Agents",
-    "crumbEvals": "Evals",
-    "crumbNewCase": "New case",
-    "crumbEvalCase": "Eval case"
+    "crumbAgent": "Agent"
+  },
+  "agentPage": {
+    "allAgents": "← All agents",
+    "subtitle": "Regression harness · {runs, plural, one {# run} other {# runs}} on the {cases}-case set",
+    "agentSelect": "Agent",
+    "rangeSelect": "Range",
+    "range": "Last {days} days",
+    "runEval": "Run eval",
+    "running": "Running…",
+    "loadError": "Could not load this agent's evals",
+    "trendTitle": "Metric trend",
+    "trendEmpty": "Run the eval twice to see a trend",
+    "trendLine": "{metric}: {first} at the first run, {last} at the latest",
+    "noCases": "No eval cases yet.",
+    "addCases": "Add cases on the agent's Evals tab"
+  },
+  "dashboard": {
+    "title": "Eval Dashboard",
+    "runAll": "Run all agents",
+    "running": "Running…",
+    "loadError": "Could not load the eval dashboard",
+    "pollError": "Could not read the status of a started run",
+    "version": "v{version}",
+    "emptyTitle": "No eval cases yet",
+    "emptyBody": "Turn a finding into one: accept or dismiss it on a pull request, then use Turn into eval case.",
+    "agentsTitle": "Agents",
+    "recentTitle": "Recent runs",
+    "neverRun": "never run",
+    "lastRun": "v{version} · {date} · {passed}/{scored} pass",
+    "recall": "Recall {value}",
+    "precision": "Precision {value}",
+    "grounding": "Grounding {value}",
+    "skippedTitle": "Skipped agents",
+    "skippedLine": "{name}: {reason}",
+    "skip": {
+      "noCases": "no active eval cases",
+      "inProgress": "a run is already in progress",
+      "notConfigured": "the model is not configured",
+      "tooManyCases": "too many eval cases",
+      "unknown": "skipped"
+    },
+    "columns": {
+      "agent": "Agent",
+      "date": "Date",
+      "version": "Version",
+      "status": "Status",
+      "recall": "Recall",
+      "precision": "Precision",
+      "grounding": "Grounding",
+      "pass": "Pass"
+    }
   }
 }

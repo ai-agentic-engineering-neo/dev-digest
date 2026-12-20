@@ -26,7 +26,11 @@ useEffect(() => {
 
 // GOOD: Compute (memoize only if expensive)
 const filteredBlogs = useMemo(
-  () => blogs.filter(b => b.category === selected),
+  () => {
+    return blogs.filter((blog) => {
+      return blog.category === selected;
+    });
+  },
   [blogs, selected],
 );
 ```
@@ -42,7 +46,11 @@ const handleClick = useCallback(() => setOpen(true), []);
 
 // GOOD: Only memoize expensive operations
 const sortedBlogs = useMemo(
-  () => [...blogs].sort((a, b) => new Date(b.date) - new Date(a.date)),
+  () => {
+    return [...blogs].sort((first, second) => {
+      return new Date(second.date) - new Date(first.date);
+    });
+  },
   [blogs],
 );
 ```
@@ -84,37 +92,48 @@ const CATEGORIES = ['Tech', 'Startup', 'Lifestyle'];
 
 // GOOD: Use Tailwind utility classes
 <div className="p-4 bg-white">
+
+// OK: Values only known at runtime
+<div className="fixed" style={{ top: position.top, left: position.left }}>
 ```
 
 ---
 
-## Container / Presenter Split
+## Fetch High, Pass Down
 
 ```jsx
-// BAD: Mixed data fetching and rendering
-const BlogList = () => {
-  const { data, loading, error } = useBlogs();
-  if (loading) return <Loader />;
-  if (error) return <p>Error loading blogs</p>;
-  // ... 150 lines of rendering logic
-};
+// BAD: Every child fetches page data for itself
+const BlogPageView = ({ id }) => (
+  <>
+    <BlogHeader id={id} /> {/* calls useBlog(id) */}
+    <BlogBody id={id} /> {/* calls useBlog(id) again */}
+  </>
+);
 
-// GOOD: Container fetches, presenter renders
-const BlogListContainer = () => {
-  const { data, loading, error } = useBlogs();
-  if (loading) return <Loader />;
-  if (error) return <p>Error loading blogs</p>;
-  if (!data?.blogs?.length) return <p>No blogs found</p>;
-  return <BlogGrid blogs={data.blogs} />;
-};
+// GOOD: The view fetches once, children receive props
+const BlogPageView = ({ id }) => {
+  const { data: blog, isPending, isError } = useBlog(id);
+  if (isPending) {
+    return <Loader />;
+  }
 
-const BlogGrid = ({ blogs }) => {
-  // Pure rendering — no data fetching, no effects
+  if (isError) {
+    return <p>Error loading the blog</p>;
+  }
+
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-      {blogs.map(blog => <BlogCard key={blog._id} blog={blog} />)}
-    </div>
+    <>
+      <BlogHeader title={blog.title} />
+      <BlogBody content={blog.content} />
+      <DeleteBlogButton id={blog.id} />
+    </>
   );
+};
+
+// GOOD: A component may call the hook for its own action
+const DeleteBlogButton = ({ id }) => {
+  const deleteBlog = useDeleteBlog();
+  return <Button onClick={() => deleteBlog.mutate(id)}>Delete</Button>;
 };
 ```
 
@@ -136,13 +155,15 @@ const Home = () => {
 };
 
 // GOOD: State pushed down to where it's used
-const Home = () => (
-  <>
-    <SearchSection /> {/* owns its own search state */}
-    <BlogList />
-    <Newsletter />
-  </>
-);
+const Home = () => {
+  return (
+    <>
+      <SearchSection /> {/* owns its own search state */}
+      <BlogList />
+      <Newsletter />
+    </>
+  );
+};
 
 const SearchSection = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -168,8 +189,14 @@ const BlogDetail = ({ id }) => {
 // GOOD: Use a custom hook
 const BlogDetail = ({ id }) => {
   const { data, loading, error } = useBlog(id);
-  if (loading) return <Loader />;
-  if (error) return <p>Error</p>;
+  if (loading) {
+    return <Loader />;
+  }
+
+  if (error) {
+    return <p>Error</p>;
+  }
+
   return <BlogContent blog={data.blog} />;
 };
 ```
@@ -200,6 +227,30 @@ const handleSubmit = async () => {
 
 ---
 
+## Explicit Returns
+
+```tsx
+// BAD: Implicit return and an if without braces
+const getOpenPulls = (pulls) => pulls.filter((pull) => pull.status === "open");
+if (isPending) return <Loader />;
+
+// GOOD: Braces and a return
+const getOpenPulls = (pulls) => {
+  return pulls.filter((pull) => {
+    return pull.status === "open";
+  });
+};
+
+if (isPending) {
+  return <Loader />;
+}
+
+// OK: A handler that only triggers an action returns nothing
+<Button onClick={() => setOpen(true)} />
+```
+
+---
+
 ## Early Returns for States
 
 ```jsx
@@ -207,9 +258,18 @@ const handleSubmit = async () => {
 return loading ? <Loader /> : error ? <Error /> : data ? <Content data={data} /> : <Empty />;
 
 // GOOD: Early returns
-if (loading) return <Loader />;
-if (error) return <p className="text-red-500">Something went wrong</p>;
-if (!data?.blogs?.length) return <p>No blogs yet</p>;
+if (loading) {
+  return <Loader />;
+}
+
+if (error) {
+  return <p className="text-red-500">Something went wrong</p>;
+}
+
+if (!data?.blogs?.length) {
+  return <p>No blogs yet</p>;
+}
+
 return <BlogGrid blogs={data.blogs} />;
 ```
 
@@ -217,31 +277,27 @@ return <BlogGrid blogs={data.blogs} />;
 
 ## Error Boundaries
 
-```jsx
-import { ErrorBoundary } from 'react-error-boundary';
-import { useLocation } from 'react-router-dom';
+```tsx
+// GOOD: app/blogs/error.tsx — Next.js wraps the route in an error boundary
+"use client";
 
-// BAD: No error boundary — unhandled errors crash the whole app
-const App = () => <Routes>...</Routes>;
-
-// GOOD: Error boundary with route-aware reset and recovery
-const ErrorFallback = ({ error, resetErrorBoundary }) => (
-  <div className="p-8 text-center">
-    <p className="text-red-500">Something went wrong</p>
-    <button onClick={resetErrorBoundary} className="mt-4 px-4 py-2 bg-blue-500 text-white rounded">
-      Try again
-    </button>
-  </div>
-);
-
-const App = () => {
-  const location = useLocation();
+export default function BlogsError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <ErrorBoundary resetKeys={[location.pathname]} FallbackComponent={ErrorFallback}>
-      <Routes>...</Routes>
-    </ErrorBoundary>
+    <div className="p-8 text-center">
+      <p>Something went wrong</p>
+      <button onClick={reset}>Try again</button>
+    </div>
   );
-};
+}
+```
+
+```tsx
+// GOOD: One part of a page may fail without taking down the rest
+const pathname = usePathname();
+
+<ErrorBoundary resetKeys={[pathname]} FallbackComponent={CommentsError}>
+  <Comments />
+</ErrorBoundary>
 ```
 
 ---
@@ -253,18 +309,22 @@ const App = () => {
 {blogs.map((blog, index) => <BlogCard key={index} blog={blog} />)}
 
 // GOOD: Stable unique ID as key
-{blogs.map((blog) => <BlogCard key={blog._id} blog={blog} />)}
+{blogs.map((blog) => {
+  return <BlogCard key={blog._id} blog={blog} />;
+})}
 
 // BAD: Random key — forces full remount every render
 {blogs.map((blog) => <BlogCard key={Math.random()} blog={blog} />)}
 
 // GOOD: Key on Fragment when mapping fragments
-{items.map((item) => (
-  <React.Fragment key={item.id}>
-    <dt>{item.label}</dt>
-    <dd>{item.value}</dd>
-  </React.Fragment>
-))}
+{items.map((item) => {
+  return (
+    <React.Fragment key={item.id}>
+      <dt>{item.label}</dt>
+      <dd>{item.value}</dd>
+    </React.Fragment>
+  );
+})}
 ```
 
 ---
@@ -307,53 +367,6 @@ const App = () => {
 
 ---
 
-## Route-Level Code Splitting
-
-```jsx
-import { lazy, Suspense } from 'react';
-
-// BAD: All pages in main bundle
-import AdminDashboard from './pages/admin/Dashboard';
-import AddBlog from './pages/admin/AddBlog';
-
-// GOOD: Lazy-loaded routes
-const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'));
-const AddBlog = lazy(() => import('./pages/admin/AddBlog'));
-
-const App = () => (
-  <Suspense fallback={<PageLoader />}>
-    <Routes>
-      <Route path="/admin" element={<AdminDashboard />} />
-      <Route path="/admin/add" element={<AddBlog />} />
-    </Routes>
-  </Suspense>
-);
-```
-
----
-
-## Axios Request Cancellation
-
-```jsx
-// BAD: No cleanup — stale responses update unmounted component
-useEffect(() => {
-  axios.get('/api/blogs').then(res => setBlogs(res.data));
-}, []);
-
-// GOOD: Cancel on cleanup with AbortController
-useEffect(() => {
-  const controller = new AbortController();
-  axios.get('/api/blogs', { signal: controller.signal })
-    .then(res => setBlogs(res.data.blogs))
-    .catch(err => {
-      if (!axios.isCancel(err)) setError(err.message);
-    });
-  return () => controller.abort();
-}, []);
-```
-
----
-
 ## React 19: ref as Prop
 
 ```jsx
@@ -363,7 +376,7 @@ const Input = forwardRef((props, ref) => (
 ));
 
 // NEW (React 19): ref as a regular prop
-const Input = ({ ref, ...props }) => (
-  <input ref={ref} {...props} />
-);
+const Input = ({ ref, ...props }) => {
+  return <input ref={ref} {...props} />;
+};
 ```

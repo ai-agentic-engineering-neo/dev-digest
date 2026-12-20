@@ -16,6 +16,8 @@ pnpm build
 
 ## Where things live
 
+Today's layout. New files follow the `frontend-architecture` skill (`.claude/skills/frontend-architecture/SKILL.md`): UI next to its page, logic in `src/domains/<domain>/`. Existing code moves only through `docs/refactoring-backlog.md`.
+
 - `src/app/**/page.tsx`: routes, kept thin.
 - `src/app/**/_components/<Name>/`: feature components, colocated.
 - `src/lib/api.ts` (`apiFetch`, `ApiError`) + `src/lib/hooks/*`: the only data layer.
@@ -25,8 +27,11 @@ pnpm build
 
 ## Conventions
 
-- Component folder shape: `<Name>.tsx`, `index.ts`, `<Name>.test.tsx`, plus `helpers.ts`, `constants.ts`, `styles.ts` as needed. Copy a sibling (e.g. `app/agents/_components/AgentCard/`).
-- Never call `fetch` from components. Add or extend a hook in `src/lib/hooks/*` that uses `api.*`.
+- Component folder shape: `<Name>.tsx`, `index.ts`, `<Name>.test.tsx`. Older folders also have `helpers.ts`, `constants.ts` and `styles.ts`; don't add these to new ones.
+- Styling:
+  - New components: Tailwind classes.
+  - Existing components: inline styles until they are migrated; a small edit keeps their style.
+- Never call `fetch` from components. If the request uses an existing query key, extend the hook file in `src/lib/hooks/*` that owns it; otherwise add it to its domain (see the skill).
 - Import UI only from the `@devdigest/ui` barrel, never from its internal files.
 - User-facing text goes through `useTranslations` + `messages/en/<namespace>.json`.
 - Live run logs use `EventSource` on `/runs/:id/events` (`src/lib/hooks/reviews.ts`); refetch on stream end.
@@ -37,6 +42,8 @@ pnpm build
 
 ## Use when
 
+- Deciding where code goes or what to call it, or moving code → use the `frontend-architecture` skill
+- Refactoring existing client code → read `docs/refactoring-backlog.md`
 - Adding a route/page or a data hook (route map + API surface) → read `README.md`
 - Query keys, polling, what to refresh after an action, live log → read `docs/data-flow.md`
 - Changing the Agent runs tab or the findings popover → read `specs/agent-runs-tab.md`

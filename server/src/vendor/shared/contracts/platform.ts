@@ -103,11 +103,12 @@ export const SettingsUpdate = Settings.partial();
 export type SettingsUpdate = z.infer<typeof SettingsUpdate>;
 
 // ---- Connection test ----
-export const ConnTestProvider = z.enum(['openai', 'anthropic', 'openrouter', 'github']);
+export const ConnTestProvider = z.enum(['openai', 'anthropic', 'openrouter', 'github', 'gitlab']);
 export type ConnTestProvider = z.infer<typeof ConnTestProvider>;
 
 export const ConnTestRequest = z.object({
   provider: ConnTestProvider,
+  instance: z.string().url().optional(),
   /** Optional API key/PAT to persist and then test (BYO key from the UI). */
   key: z.string().min(1).optional(),
 });
@@ -128,6 +129,8 @@ export const SecretsStatus = z.object({
   anthropic: z.boolean(),
   openrouter: z.boolean(),
   github: z.boolean(),
+  gitlab: z.boolean().optional(),
+  gitlabInstances: z.array(z.object({ url: z.string(), configured: z.boolean() })).optional(),
 });
 export type SecretsStatus = z.infer<typeof SecretsStatus>;
 
@@ -143,6 +146,8 @@ export const Repo = z.object({
   owner: z.string(),
   name: z.string(),
   full_name: z.string(),
+  base_url: z.string().optional(),
+  provider: z.enum(['github', 'gitlab']).optional(),
   default_branch: z.string(),
   clone_path: z.string().nullable(),
   last_polled_at: z.string().nullable(),

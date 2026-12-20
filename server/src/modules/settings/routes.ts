@@ -43,7 +43,14 @@ export default async function settingsRoutes(appBase: FastifyInstance) {
         async ([provider, key]) => [provider, Boolean(await container.secrets.get(key))] as const,
       ),
     );
-    return Object.fromEntries(entries) as SecretsStatus;
+    const gitlabInstances = await Promise.all(container.gitlabUrls.map(async url => ({
+      url, configured: Boolean(await container.gitlabToken(url)),
+    })));
+    return {
+      ...Object.fromEntries(entries),
+      gitlab: gitlabInstances.some(instance => instance.configured),
+      gitlabInstances,
+    } as SecretsStatus;
   });
 
   app.put('/settings', { schema: { body: SettingsUpdate } }, async (req) => {
@@ -74,6 +81,16 @@ export default async function settingsRoutes(appBase: FastifyInstance) {
     async (req): Promise<ConnTestResult> => {
     const { provider, key } = req.body;
     try {
+      if (provider === 'gitlab') {
+        const instance = req.body.instance ?? 'https://gitlab.com';
+        const client = await container.gitlab(instance, key);
+        const login = await client.currentLogin();
+        if (key) {
+          if (!container.secrets.set) return { provider, ok: false, message: 'Secrets backend is read-only' };
+          await container.secrets.set(container.gitlabKey(instance), key);
+        }
+        return { provider, ok: true, message: 'Connected as @' + login };
+      }
       // If the UI supplied a key, persist it (BYO key) before testing so the
       // test reflects — and the rest of the app can use — the new value.
       if (key) {

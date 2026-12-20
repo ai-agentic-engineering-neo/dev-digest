@@ -13,6 +13,7 @@ import { join, isAbsolute, resolve } from 'node:path';
  * here would be dead config that never reaches AppConfig.
  */
 const EnvSchema = z.object({
+  GITLAB_URLS: z.string().optional(),
   DATABASE_URL: z
     .string()
     .default('postgres://devdigest:devdigest@localhost:5432/devdigest'),
@@ -39,6 +40,7 @@ const EnvSchema = z.object({
 });
 
 export type AppConfig = {
+  gitlabUrls?: string[];
   databaseUrl: string;
   apiPort: number;
   webPort: number;
@@ -67,6 +69,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     parsed.DEVDIGEST_CLONE_DIR ?? join(homedir(), '.devdigest', 'workspace');
   const cloneDir = isAbsolute(cloneDirRaw) ? cloneDirRaw : resolve(process.cwd(), cloneDirRaw);
   return {
+    gitlabUrls: [...new Set(['https://gitlab.com', ...(parsed.GITLAB_URLS ?? '').split(',')
+      .map(s => s.trim().replace(/\/+$/, '')).filter(Boolean).map(value => {
+        const url = new URL(value);
+        if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
+            url.hostname === 'github.com' || !/^[/a-zA-Z0-9_.-]+$/.test(url.pathname)) {
+          throw new Error('GITLAB_URLS must contain HTTPS GitLab base URLs');
+        }
+        return url.href.replace(/\/+$/, '');
+      })])].sort((a,b) => b.length - a.length),
     databaseUrl: parsed.DATABASE_URL,
     apiPort: parsed.API_PORT,
     webPort: parsed.WEB_PORT,

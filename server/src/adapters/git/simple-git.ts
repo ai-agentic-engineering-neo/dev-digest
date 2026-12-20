@@ -1,5 +1,8 @@
 import { simpleGit, type SimpleGit } from 'simple-git';
-import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { promisify } from 'node:util';
+import { dirname, join } from 'node:path';
 import { mkdir, readFile, access, rm } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import type {
@@ -24,7 +27,7 @@ const RESYNC_FETCH_DEPTH = 50;
  * `<cloneDir>/<owner>/<repo>`. We NEVER execute repo code — only git ops.
  */
 export class SimpleGitClient implements GitClient {
-  constructor(private cloneDir: string) {
+  constructor(private cloneDir: string, private tokenFor?: (url: string) => Promise<string | undefined>) {
     // Force non-interactive auth so an unauthenticated/private clone fails in
     // ~1s with a clear error instead of hanging on a credential prompt until the
     // job timeout. Set on process.env (inherited by git subprocesses) rather
@@ -34,7 +37,27 @@ export class SimpleGitClient implements GitClient {
     process.env.GCM_INTERACTIVE ??= 'never';
   }
 
+  private isGitLab(repo: RepoRef) {
+    return Boolean(repo.baseUrl && repo.baseUrl !== 'https://github.com');
+  }
+
+  // Supply credentials only to the Git child, scoped to this exact remote.
+  // Never persist the token in origin, command arguments, or the clone job.
+  private async gitlabRemote(repo: RepoRef, cwd: string, args: string[]) {
+    const url = repo.baseUrl + '/' + repo.owner + '/' + repo.name + '.git';
+    const token = await this.tokenFor?.(repo.baseUrl!);
+    if (!token) throw new Error('GitLab token unavailable');
+    const auth = 'Authorization: Basic ' + Buffer.from('oauth2:' + token).toString('base64');
+    await promisify(execFile)('git', [
+      '-c', 'http.followRedirects=false', '--config-env=http.' + url + '.extraHeader=DEVDIGEST_GIT_AUTH', ...args,
+    ], { cwd, env: { ...process.env, DEVDIGEST_GIT_AUTH: auth } });
+  }
+
   clonePathFor(repo: RepoRef): string {
+    if (this.isGitLab(repo)) {
+      const key = createHash('sha256').update(repo.baseUrl + '/' + repo.owner + '/' + repo.name).digest('hex');
+      return join(this.cloneDir, '.gitlab', key);
+    }
     return join(this.cloneDir, repo.owner, repo.name);
   }
 
@@ -53,10 +76,13 @@ export class SimpleGitClient implements GitClient {
 
   async clone(repo: RepoRef, url: string, opts?: CloneOptions): Promise<{ path: string }> {
     const dest = this.clonePathFor(repo);
-    await mkdir(join(this.cloneDir, repo.owner), { recursive: true });
+    await mkdir(dirname(dest), { recursive: true });
     if (await this.exists(join(dest, '.git'))) {
       // already cloned → fetch latest
-      await simpleGit(dest).fetch();
+      if (this.isGitLab(repo)) {
+        await this.gitlabRemote(repo, dest, ['fetch', 'origin']);
+        await simpleGit(dest).reset(['--hard', 'FETCH_HEAD']);
+      } else await simpleGit(dest).fetch();
       return { path: dest };
     }
     // A prior clone may have timed out mid-write, leaving a partial dir without
@@ -65,11 +91,15 @@ export class SimpleGitClient implements GitClient {
     const args: string[] = [];
     if (opts?.depth) args.push('--depth', String(opts.depth));
     if (opts?.branch) args.push('--branch', opts.branch);
-    await simpleGit(this.cloneDir).clone(url, dest, args);
+    if (this.isGitLab(repo)) await this.gitlabRemote(repo, this.cloneDir, ['clone', ...args, '--', url, dest]);
+    else await simpleGit(this.cloneDir).clone(url, dest, args);
     return { path: dest };
   }
 
   async fetchPullHead(repo: RepoRef, n: number): Promise<void> {
+    if (this.isGitLab(repo)) {
+      return this.gitlabRemote(repo, this.clonePathFor(repo), ['fetch', 'origin', '+refs/merge-requests/' + n + '/head:refs/heads/pr-' + n]);
+    }
     // Fetch the PR head ref into a local ref (GitHub exposes pull/<n>/head).
     await this.git(repo).fetch(['origin', `pull/${n}/head:pr-${n}`]);
   }
@@ -82,7 +112,9 @@ export class SimpleGitClient implements GitClient {
     // is usually reachable for an incremental diff; the indexer falls back to a
     // full reindex when it isn't.
     const g = this.git(repo);
-    await g.fetch(['origin', branch, '--depth', String(RESYNC_FETCH_DEPTH)]);
+    const args = ['origin', branch, '--depth', String(RESYNC_FETCH_DEPTH)];
+    if (this.isGitLab(repo)) await this.gitlabRemote(repo, this.clonePathFor(repo), ['fetch', ...args]);
+    else await g.fetch(args);
     await g.reset(['--hard', `origin/${branch}`]);
     return { head: (await g.revparse(['HEAD'])).trim() };
   }

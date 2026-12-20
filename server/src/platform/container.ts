@@ -2,6 +2,7 @@ import type {
   AuthProvider,
   SecretsProvider,
   GitHubClient,
+  GitProviderClient,
   GitClient,
   CodeIndex,
   Embedder,
@@ -14,6 +15,7 @@ import { runBus, type RunBus } from './sse.js';
 import { LocalSecretsProvider } from '../adapters/secrets/local.js';
 import { LocalNoAuthProvider } from '../adapters/auth/local.js';
 import { OctokitGitHubClient } from '../adapters/github/octokit.js';
+import { GitLabClient } from '../adapters/gitlab/client.js';
 import { SimpleGitClient } from '../adapters/git/simple-git.js';
 import { RipgrepCodeIndex } from '../adapters/codeindex/ripgrep.js';
 import { OpenAIProvider } from '../adapters/llm/openai.js';
@@ -88,7 +90,7 @@ export class Container {
 
   get git(): GitClient {
     if (this.overrides.git) return this.overrides.git;
-    this._git ??= new SimpleGitClient(this.config.cloneDir);
+    this._git ??= new SimpleGitClient(this.config.cloneDir, url => this.gitlabToken(url));
     return this._git;
   }
 
@@ -148,6 +150,30 @@ export class Container {
       }
     }, estimateCost);
     return this._priceBook;
+  }
+
+  get gitlabUrls() {
+    return this.config.gitlabUrls ?? ['https://gitlab.com'];
+  }
+
+  gitlabKey(url: string) {
+    if (!this.gitlabUrls.includes(url)) throw new ConfigError('GitLab instance is not in GITLAB_URLS');
+    return url === 'https://gitlab.com' ? 'GITLAB_TOKEN' : 'GITLAB_TOKEN_' + Buffer.from(url).toString('hex');
+  }
+
+  gitlabToken(url: string) {
+    return this.secrets.get(this.gitlabKey(url));
+  }
+
+  async gitlab(url: string, supplied?: string) {
+    const key = this.gitlabKey(url);
+    const token = supplied ?? await this.secrets.get(key);
+    if (!token) throw new ConfigError('Configure a GitLab token in Settings for ' + url);
+    return new GitLabClient(url, token);
+  }
+
+  async provider(repo: { baseUrl: string }): Promise<GitProviderClient> {
+    return repo.baseUrl === 'https://github.com' ? this.github() : this.gitlab(repo.baseUrl);
   }
 
   async github(): Promise<GitHubClient> {

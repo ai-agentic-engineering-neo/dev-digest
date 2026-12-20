@@ -102,11 +102,11 @@ export function filterPulls(pulls: PrMeta[], { status, searchText }: IPullFilter
   const normalizedText = searchText.trim().toLowerCase();
 
   return pulls.filter((pull) => {
-    const matchesStatus = status === "all" || pull.status === status;
-    const matchesText =
+    const hasMatchingStatus = status === "all" || pull.status === status;
+    const hasMatchingText =
       pull.title.toLowerCase().includes(normalizedText) || String(pull.number).includes(normalizedText);
 
-    return matchesStatus && matchesText;
+    return hasMatchingStatus && hasMatchingText;
   });
 }
 

@@ -2,7 +2,7 @@
 name: frontend-architecture
 description: "Decides where frontend code lives in client/ (Next.js App Router + React) and how it is named: routes, components, domains, services, query hooks, constants, utils, types, form schemas and shared code. Use when adding or moving a page, component, hook, helper, constant, type or API call, when splitting UI from logic, when asking where something should go or what to call it, when planning a refactor, or when reviewing the structure of a client diff. Not for hook rules, performance, RSC details or test writing, which other skills cover, and not for server/."
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Frontend Architecture
@@ -116,6 +116,8 @@ lib                →  nothing else in src
   - a form's own hook
   - a hook that combines several domains
 - `error.tsx` and `not-found.tsx` hold fallback UI only.
+- Use a route group, `(name)/`, only when sections need different layouts.
+- Don't add Server Actions or Route Handlers without a reason, such as a secret the browser must not see. The data comes from a separate API.
 
 **Data**
 - `service.ts` knows endpoints but not React. `queries.ts` and `mutations.ts` know caching but not endpoints.
@@ -135,6 +137,15 @@ lib                →  nothing else in src
 - Style with Tailwind classes. New components get no `styles.ts`.
 - Keep headers, filters and toggles on screen while data loads. Return early only in the part that waits for it.
 - Named exports, except where Next.js needs a default.
+- Nest `_components/` at most three levels deep. Deeper than that, move the component up.
+
+**When to split a component**
+- Split when you need "and" to describe it, when it fetches, calculates and renders, or when changing one part keeps breaking another.
+- Don't split when the new component would only pass props along. Length alone is a reason to look, not to split.
+
+**When to extract a hook**
+- Extract repeated stateful logic, or an Effect that syncs with something outside React.
+- Don't extract if you can't give it a clear name, or only to make a component shorter. `usePullsPage` is a sign of that.
 
 **Forms**
 - The component imports its schema and keeps state and submit handling. If that grows too long, move it to a hook file in the component's folder.
@@ -159,6 +170,8 @@ lib                →  nothing else in src
 | Zod schema | camelCase ending in `Schema` | `agentFormSchema` |
 | Function | camelCase starting with a verb | `filterPulls`, `getPullsQueryOptions` |
 | Component, its file and folder | PascalCase | `PullsView/PullsView.tsx` |
+| Boolean | starts with `is`, `has`, `can` or `should` | `isOpen`, `hasError` |
+| Event handler | `handle...` inside the component, `on...` for the prop | `handleSubmit`, `onSubmit` |
 | Hook and its file | camelCase with `use` | `usePullFilters.ts` |
 | Other files and folders | kebab-case | `api-client.ts` |
 

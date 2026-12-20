@@ -1,6 +1,6 @@
 # Onion Architecture skill
 
-**Version 1.1.3** (2026-12-20)
+**Version 1.0.0** (2026-12-20)
 
 Keeps backend code in `server/` and `reviewer-core/` in the right ring, with imports pointing inward only. Claude loads it when working on backend modules.
 
@@ -72,31 +72,12 @@ The docs describe v18. We run v17, which creates the known list with `depcruise-
 
 ## Changelog
 
-Change the version here and in the `SKILL.md` frontmatter together:
+Raise the version at most once per PR, and only if the PR changes the skill compared with `main`. Change it here and in the `SKILL.md` frontmatter together:
 
 - **Major:** code that followed the skill no longer does.
 - **Minor:** a new rule, section or example.
 - **Patch:** wording, links, and rules that get easier to follow.
 
-### 1.1.3 (2026-12-20)
-
-- Linked the backend refactoring backlog.
-
-### 1.1.2 (2026-12-20)
-
-- Examples follow our code style: braces in every `if`, and an explicit `return`.
-
-### 1.1.1 (2026-12-20)
-
-- Callers of `jobs.enqueue` no longer need to catch `done`: the job runner handles and logs failures.
-
-### 1.1.0 (2026-12-20)
-
-- Added steps for a new external service, and naming ports by need.
-- Added `layer-map.md`: tools, ports and adapters, and the known exceptions with their fixes.
-- Added the `no-circular` rule, with today's 5 cycles in the known list, and `@vscode/ripgrep` to the SDK list.
-- Added a "Must not import" column, and the rule of one repository for data that changes together. The transaction examples now follow it.
-
 ### 1.0.0 (2026-12-20)
 
-- First version: skill, examples, import rules and CI step.
+- First version: the skill, examples, a layer map with known exceptions, and the import check (`pnpm check:layers`, also in CI).

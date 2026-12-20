@@ -47,6 +47,13 @@ export const queryKeys = {
   prComments: (prId: Id) => ["pr-comments", prId] as const,
   runTrace: (runId: Id) => ["run-trace", runId] as const,
 
+  /** Prefix of every multi-agent run read (invalidates them all, e.g. after a finding action). */
+  multiAgentRunAll: () => ["multi-agent-run"] as const,
+  multiAgentRun: (id: Id) => ["multi-agent-run", id] as const,
+  multiAgentLatest: (prId: Id) => ["multi-agent-run", "latest", prId] as const,
+  /** `ids`: the agent ids, sorted and joined by ",". */
+  agentEstimates: (prId: Id, ids: string) => ["agent-estimates", prId, ids] as const,
+
   /** Prefix of every agent's eval cases (invalidates them all). */
   evalCasesAll: () => ["eval-cases"] as const,
   evalCases: (agentId: Id) => ["eval-cases", agentId] as const,

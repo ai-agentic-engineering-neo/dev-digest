@@ -26,7 +26,7 @@ vi.mock("./_components/PrDetailHeader", () => ({ PrDetailHeader: () => null }));
 vi.mock("./_components/OverviewTab", () => ({ OverviewTab: () => null }));
 vi.mock("./_components/FindingsTab", () => ({ FindingsTab: () => null }));
 vi.mock("./_components/DiffTab", () => ({ DiffTab: () => null }));
-vi.mock("./_components/RunTraceDrawer", () => ({
+vi.mock("@/components/run-trace-drawer", () => ({
   default: (p: Record<string, unknown>) => {
     h.drawerProps.push(p);
     return null;

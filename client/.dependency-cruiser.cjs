@@ -29,6 +29,8 @@ const COMPONENT_INTERNALS = [
   '^src/components/[^/]+/(constants|helpers|styles)\\.ts$',
 ];
 const SHARED_FILE = '^src/components/([^/]+)/';
+// A file in a component nested in a shared folder ($1 shared folder, $2 component).
+const SHARED_NESTED_FILE = '^src/components/([^/]+)/_components/([A-Z][A-Za-z0-9]*)/';
 
 const FRAMEWORK_PACKAGES =
   'node_modules/(@types/)?(react|react-dom|next|@tanstack/[^/]+|next-intl)/';
@@ -72,7 +74,8 @@ module.exports = {
         'This variant covers route components; the three below cover nested ' +
         'components, shared src/components folders and files in no component.',
       severity: 'error',
-      from: { path: FOLDER_FILE },
+      // A component nested in a shared src/components folder is held by the shared rule below.
+      from: { path: FOLDER_FILE, pathNot: '^src/components/' },
       to: { path: COMPONENT_INTERNALS, pathNot: ['/_components/$1/[^/]+$'] },
     },
     {
@@ -104,6 +107,23 @@ module.exports = {
       severity: 'error',
       from: { path: SHARED_FILE },
       to: { path: COMPONENT_INTERNALS, pathNot: ['^src/components/$1/'] },
+    },
+    {
+      name: 'shared-nested-component-folder-entered-through-index',
+      comment:
+        'A component nested in a src/components/<name>/ folder ($1) may use its ' +
+        'own constants, helpers and styles ($2) and the shared folder\'s own ' +
+        'top-level ones, never a sibling nested component\'s. Use the sibling\'s ' +
+        'index.ts or move the value up to the shared folder.',
+      severity: 'error',
+      from: { path: SHARED_NESTED_FILE },
+      to: {
+        path: COMPONENT_INTERNALS,
+        pathNot: [
+          '^src/components/$1/_components/$2/[^/]+$',
+          '^src/components/$1/(constants|helpers|styles)\\.ts$',
+        ],
+      },
     },
     {
       name: 'non-component-file-enters-component-through-index',

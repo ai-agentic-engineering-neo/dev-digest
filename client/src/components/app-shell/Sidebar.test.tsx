@@ -15,6 +15,15 @@ describe("Sidebar Project Context entry", () => {
   });
 });
 
+describe("Sidebar Multi-Agent Review entry", () => {
+  it("links to the repo's multi-agent page and is current on a results page", () => {
+    render(<Sidebar ctx={{ repoId: "r1", activeKey: activeKeyFor("/repos/r1/multi-agent/x") }} />);
+    const item = screen.getByRole("link", { name: /Multi-Agent Review/ });
+    expect(item).toHaveAttribute("href", "/repos/r1/multi-agent");
+    expect(item.querySelector('[aria-current="page"]')).not.toBeNull();
+  });
+});
+
 describe("Sidebar Eval Dashboard entry", () => {
   it("sits under Skills Lab after Agents, links to /evals and is current there", () => {
     render(<Sidebar ctx={{ repoId: "r1", activeKey: activeKeyFor("/evals") }} />);

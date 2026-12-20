@@ -220,3 +220,28 @@ export function projectContextLogLine(entries: readonly RunSpecRead[]): string {
   const tokens = read.reduce((sum, e) => sum + e.tokens, 0);
   return `Project context: ${read.length} read, ${tokens} tokens, ${entries.length - read.length} left out`;
 }
+
+/**
+ * Run `worker` over `items` with at most `limit` in flight; the next item starts
+ * as soon as one settles. A rejected worker does not stop the rest. Resolves
+ * once every item has settled and never rejects.
+ */
+export async function runWithLimit<T>(
+  items: readonly T[],
+  limit: number,
+  worker: (item: T) => Promise<void>,
+): Promise<void> {
+  let next = 0;
+  const lane = async (): Promise<void> => {
+    while (next < items.length) {
+      const item = items[next++] as T;
+      try {
+        await worker(item);
+      } catch {
+        // isolated: one failing item never stops the others
+      }
+    }
+  };
+  const lanes = Math.max(1, Math.min(limit, items.length));
+  await Promise.all(Array.from({ length: lanes }, lane));
+}

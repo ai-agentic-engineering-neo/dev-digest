@@ -25,3 +25,8 @@ export function formatCost(usd: number | null | undefined): string {
 export function formatCostDelta(diff: number): string {
   return `${diff >= 0 ? "+" : "−"}${formatCost(Math.abs(diff))}`;
 }
+
+/** A cost to two decimals, for the pre-run estimate: `$0.06`, `$0.20`. */
+export function formatUsd2(usd: number): string {
+  return `$${usd.toFixed(2)}`;
+}

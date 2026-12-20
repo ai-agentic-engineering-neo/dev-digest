@@ -56,7 +56,7 @@ export function usePrReviews(prId: string | null | undefined) {
 /** Refetch everything a PR's run lifecycle touches: the in-flight list, the
    run history, the persisted reviews and the PR's intent (a review derives
    it). Called when a run starts, is cancelled or settles. */
-function invalidatePrRuns(qc: QueryClient, prId: string) {
+export function invalidatePrRuns(qc: QueryClient, prId: string) {
   qc.invalidateQueries({ queryKey: queryKeys.prIntent(prId) });
   qc.invalidateQueries({ queryKey: queryKeys.prActiveRuns(prId) });
   qc.invalidateQueries({ queryKey: queryKeys.prRuns(prId) });
@@ -174,14 +174,17 @@ export function useFindingAction() {
         `/findings/${findingId}/${action}`,
         reply ? { reply } : undefined,
       ),
-    onSuccess: (_d, { prId }) => qc.invalidateQueries({ queryKey: queryKeys.reviews(prId) }),
+    onSuccess: (_d, { prId }) => {
+      qc.invalidateQueries({ queryKey: queryKeys.reviews(prId) });
+      qc.invalidateQueries({ queryKey: queryKeys.multiAgentRunAll() });
+    },
   });
 }
 
 /**
  * Subscribe to a run's SSE event stream. Returns the accumulated RunEvents and a
  * `running` flag (true until the stream closes). Live status for the
- * RunReviewDropdown / Live Log. Multiple runIds are subscribed in parallel.
+ * the run-review UI / Live Log. Multiple runIds are subscribed in parallel.
  */
 export function useRunEvents(runIds: string[]) {
   const [events, setEvents] = React.useState<RunEvent[]>([]);

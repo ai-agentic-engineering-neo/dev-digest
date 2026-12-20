@@ -36,9 +36,19 @@ export const ToolCall = z.object({
 });
 export type ToolCall = z.infer<typeof ToolCall>;
 
+/** One skill as it was placed in the prompt, so the trace can show it as its own block. */
+export const SkillBlock = z.object({
+  name: z.string(),
+  version: z.number().int(),
+  text: z.string(),
+});
+export type SkillBlock = z.infer<typeof SkillBlock>;
+
 export const PromptAssembly = z.object({
   system: z.string(),
   skills: z.string().nullish(),
+  /** The skills block split per skill, in prompt order; null when no skill was used. */
+  skill_blocks: z.array(SkillBlock).nullish(),
   memory: z.string().nullish(),
   specs: z.string().nullish(),
   /** Callers-of-changed-symbols digest (T1.3); null when absent. */

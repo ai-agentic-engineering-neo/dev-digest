@@ -1,9 +1,19 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
-import type { CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
+import type {
+  AgentSkill,
+  CiFailOn,
+  Provider,
+  ReviewStrategy,
+  Skill,
+  SkillSource,
+  SkillType,
+} from '@devdigest/shared';
 import { DEFAULT_AGENT_DESCRIPTION, INITIAL_AGENT_VERSION } from './constants.js';
 import { isConfigChange } from './helpers.js';
+import type { AgentSkillStore } from './ports.js';
+import type { AgentSkillSelection } from './types.js';
 
 /**
  * A2 — agents data-access. Owns `agents`, `agent_versions`, and the
@@ -48,7 +58,7 @@ export interface LinkedSkillRow {
   order: number;
 }
 
-export class AgentsRepository {
+export class AgentsRepository implements AgentSkillStore {
   constructor(private db: Db) {}
 
   async list(workspaceId: string): Promise<AgentRow[]> {
@@ -221,16 +231,85 @@ export class AgentsRepository {
       .where(and(eq(t.agentSkills.agentId, agentId), eq(t.agentSkills.skillId, skillId)));
   }
 
-  /**
-   * Replace the full set of linked skills for an agent with `skillIds`, assigning
-   * order = index. Used by the "Skills" editor tab (attach/reorder). Skills not in
-   * the list are unlinked.
-   */
-  async setSkills(agentId: string, skillIds: string[]): Promise<void> {
-    await this.db.delete(t.agentSkills).where(eq(t.agentSkills.agentId, agentId));
-    if (skillIds.length === 0) return;
-    await this.db
-      .insert(t.agentSkills)
-      .values(skillIds.map((skillId, i) => ({ agentId, skillId, order: i })));
+  // ---- AgentSkillStore (Skills tab) ---------------------------------------
+
+  async hasAgent(workspaceId: string, agentId: string): Promise<boolean> {
+    const agent = await this.getById(workspaceId, agentId);
+
+    return agent !== undefined;
   }
+
+  /** The agent's skills in prompt order, with the per-agent enabled flag. */
+  async listAgentSkills(agentId: string): Promise<AgentSkill[]> {
+    const rows = await this.db
+      .select({ skill: t.skills, order: t.agentSkills.order, enabled: t.agentSkills.enabled })
+      .from(t.agentSkills)
+      .innerJoin(t.skills, eq(t.agentSkills.skillId, t.skills.id))
+      .where(eq(t.agentSkills.agentId, agentId))
+      .orderBy(asc(t.agentSkills.order));
+
+    return rows.map((row) => {
+      return { order: row.order, enabled: row.enabled, skill: mapSkillRow(row.skill) };
+    });
+  }
+
+  async findWorkspaceSkillIds(workspaceId: string, skillIds: string[]): Promise<string[]> {
+    if (skillIds.length === 0) {
+      return [];
+    }
+
+    const rows = await this.db
+      .select({ id: t.skills.id })
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), inArray(t.skills.id, skillIds)));
+
+    return rows.map((row) => {
+      return row.id;
+    });
+  }
+
+  /** Replace the agent's whole list in one transaction; order = array index. */
+  async replaceAgentSkills(agentId: string, selections: AgentSkillSelection[]): Promise<void> {
+    const rows = selections.map((selection, index) => {
+      return { agentId, skillId: selection.skillId, order: index, enabled: selection.enabled };
+    });
+
+    await this.db.transaction(async (transaction) => {
+      await transaction.delete(t.agentSkills).where(eq(t.agentSkills.agentId, agentId));
+
+      if (rows.length > 0) {
+        await transaction.insert(t.agentSkills).values(rows);
+      }
+    });
+  }
+
+  /** Linked-skill count per agent in the workspace (agents with none are absent). */
+  async countSkillsByAgent(workspaceId: string): Promise<Map<string, number>> {
+    const rows = await this.db
+      .select({ agentId: t.agentSkills.agentId, skillCount: count(t.agentSkills.skillId) })
+      .from(t.agentSkills)
+      .innerJoin(t.agents, eq(t.agents.id, t.agentSkills.agentId))
+      .where(eq(t.agents.workspaceId, workspaceId))
+      .groupBy(t.agentSkills.agentId);
+
+    return new Map(
+      rows.map((row) => {
+        return [row.agentId, row.skillCount];
+      }),
+    );
+  }
+}
+
+function mapSkillRow(row: typeof t.skills.$inferSelect): Skill {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    type: row.type as SkillType,
+    source: row.source as SkillSource,
+    body: row.body,
+    enabled: row.enabled,
+    version: row.version,
+    evidence_files: row.evidenceFiles ?? null,
+  };
 }

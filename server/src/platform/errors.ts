@@ -39,3 +39,10 @@ export class ConfigError extends AppError {
     super('config_error', message, 500, details);
   }
 }
+
+/** The request is well-formed but its content can't be used (e.g. an unreadable import file). */
+export class BadRequestError extends AppError {
+  constructor(message: string, details?: unknown) {
+    super('bad_request', message, 400, details);
+  }
+}

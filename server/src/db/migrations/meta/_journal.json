@@ -78,6 +78,20 @@
       "when": 1797176707758,
       "tag": "0010_oval_swordsman",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797800045378,
+      "tag": "0011_cute_piledriver",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797806604315,
+      "tag": "0012_white_namora",
+      "breakpoints": true
     }
   ]
 }

@@ -46,6 +46,7 @@ Linux only.
 **server-integration** — the `*.it.test.ts` files. Each starts a real Postgres
 (pgvector) via testcontainers, builds the Fastify app, migrates + seeds, and
 drives routes end-to-end: reviews + run lifecycle (incl. grounding), agents CRUD,
+skills CRUD + agent skill links + skills in the prompt,
 repo-intel symbol clamping, pulls comments, settings models. They self-skip when
 Docker is unavailable.
 

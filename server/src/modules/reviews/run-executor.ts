@@ -1,12 +1,13 @@
 import type { Container } from '../../platform/container.js';
-import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
+import type { Provider, Review, RunTrace, SkillBlock, UnifiedDiff } from '@devdigest/shared';
 import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
 import { REVIEW_STRATEGY } from './constants.js';
-import { taskLine } from './helpers.js';
+import { estimateTokens, formatSkillBlock, taskLine } from './helpers.js';
+import type { ActiveSkillReader } from './ports.js';
 import { loadDiff } from './diff-loader.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
@@ -45,6 +46,7 @@ export class ReviewRunExecutor {
     private container: Container,
     private repo: ReviewRepository,
     private agents: Container['agentsRepo'],
+    private skills: ActiveSkillReader,
   ) {}
 
   /**
@@ -184,6 +186,10 @@ export class ReviewRunExecutor {
 
       const task = taskLine(pull) + rankNote;
 
+      // Skills: only those enabled on the link AND on the skill, in link order.
+      // None → `skills` is left out, so the prompt matches a skill-less agent's.
+      const skillBlocks = await this.buildSkillBlocks(workspaceId, agent.id, runLog);
+
       // ---- Engine: assemble → single-pass → grounding -----------------------
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
@@ -201,6 +207,15 @@ export class ReviewRunExecutor {
         ...(callersDigest ? { callers: callersDigest } : {}),
         // T3 — repo skeleton, same omit-when-empty contract.
         ...(repoMap ? { repoMap } : {}),
+        // Skill blocks are instructions the user chose, so they are NOT wrapped
+        // as untrusted; trust is decided at import (preview, confirm, saved off).
+        ...(skillBlocks.length > 0
+          ? {
+              skills: skillBlocks.map((block) => {
+                return block.text;
+              }),
+            }
+          : {}),
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
@@ -271,7 +286,10 @@ export class ReviewRunExecutor {
           findings: findingRows.length,
           grounding,
         },
-        prompt_assembly: outcome.assembly,
+        prompt_assembly: {
+          ...outcome.assembly,
+          skill_blocks: skillBlocks.length > 0 ? skillBlocks : null,
+        },
         tool_calls: outcome.chunks.map((chunk) => ({
           tool: 'review_file',
           args: chunk.label,
@@ -315,6 +333,31 @@ export class ReviewRunExecutor {
       this.container.runBus.complete(runId);
       throw err;
     }
+  }
+
+  /**
+   * Load the agent's active skills and format each as its own prompt block,
+   * logging one line per skill (or one "No active skills" line).
+   */
+  private async buildSkillBlocks(
+    workspaceId: string,
+    agentId: string,
+    runLog: RunLogger,
+  ): Promise<SkillBlock[]> {
+    const activeSkills = await this.skills.listActiveSkills(workspaceId, agentId);
+
+    if (activeSkills.length === 0) {
+      runLog.info('No active skills');
+
+      return [];
+    }
+
+    return activeSkills.map((skill) => {
+      const text = formatSkillBlock(skill);
+      runLog.info(`Loaded skill ${skill.name} v${skill.version} (~${estimateTokens(text)} tokens)`);
+
+      return { name: skill.name, version: skill.version, text };
+    });
   }
 
   /**
@@ -426,7 +469,14 @@ export class ReviewRunExecutor {
         source: 'local',
       },
       stats: { duration_ms: durationMs, tokens_in: 0, tokens_out: 0, cost_usd: null, findings: 0, grounding },
-      prompt_assembly: { system: agent.systemPrompt, skills: null, memory: null, specs: null, user: '' },
+      prompt_assembly: {
+        system: agent.systemPrompt,
+        skills: null,
+        skill_blocks: null,
+        memory: null,
+        specs: null,
+        user: '',
+      },
       tool_calls: [],
       raw_output: '',
       memory_pulled: [],

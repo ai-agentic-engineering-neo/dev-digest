@@ -45,3 +45,62 @@ describe("safeUrlTransform", () => {
     expect(safeUrlTransform(input)).toBe(expected);
   });
 });
+
+const SKILL_BODY = [
+  "# Flaky tests",
+  "",
+  "## Flag",
+  "- Real time: `Date.now()` without fake timers.",
+  "- Fixed waits.",
+  "",
+  "1. Cite the line.",
+  "2. Name the fix.",
+  "",
+  "```ts",
+  "vi.useFakeTimers();",
+  "```",
+].join("\n");
+
+describe("Markdown variant=document", () => {
+  it("gives headings their own size and weight", () => {
+    render(<Markdown variant="document">{SKILL_BODY}</Markdown>);
+
+    const title = screen.getByRole("heading", { level: 1, name: "Flaky tests" });
+    const section = screen.getByRole("heading", { level: 2, name: "Flag" });
+
+    expect(title.style.fontSize).toBe("20px");
+    expect(title.style.fontWeight).toBe("700");
+    expect(section.style.fontSize).toBe("15.5px");
+  });
+
+  it("keeps list markers that Tailwind's preflight removes", () => {
+    const { container } = render(<Markdown variant="document">{SKILL_BODY}</Markdown>);
+
+    const bulletList = container.querySelector("ul");
+    const numberedList = container.querySelector("ol");
+
+    expect(bulletList?.style.listStyleType).toBe("disc");
+    expect(numberedList?.style.listStyleType).toBe("decimal");
+    expect(container.querySelectorAll("li")).toHaveLength(4);
+  });
+
+  it("styles a code block as a block, and inline code as inline", () => {
+    const { container } = render(<Markdown variant="document">{SKILL_BODY}</Markdown>);
+
+    const blockCode = container.querySelector("pre code") as HTMLElement;
+    const inlineCode = screen.getByText("Date.now()");
+
+    expect(container.querySelector("pre")?.style.borderRadius).toBe("8px");
+    expect(blockCode.style.background).toBe("");
+    expect(inlineCode.style.background).toBe("var(--bg-hover)");
+  });
+
+  it("leaves the default inline variant unstyled for headings and lists", () => {
+    const { container } = render(<Markdown>{SKILL_BODY}</Markdown>);
+
+    const title = screen.getByRole("heading", { level: 1, name: "Flaky tests" });
+
+    expect(title.style.fontSize).toBe("");
+    expect(container.querySelector("ul")?.style.listStyleType).toBe("");
+  });
+});

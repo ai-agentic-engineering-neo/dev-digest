@@ -1,14 +1,57 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "../icons";
 
 type SelectOption = string | { value: string; label: string };
 const optValue = (o: SelectOption) => (typeof o === "string" ? o : o.value);
 const optLabel = (o: SelectOption) => (typeof o === "string" ? o : o.label);
 
+/** Gap between the trigger and the menu. */
+const MENU_GAP = 6;
+/** Height of the menu's search row plus the list's padding, added to `maxHeight`. */
+const MENU_CHROME_HEIGHT = 56;
+/** Above modals and drawers (zIndex 50), so a select inside one still works. */
+const MENU_Z_INDEX = 60;
+
+interface IMenuPosition {
+  left: number;
+  width: number;
+  top?: number;
+  bottom?: number;
+  listMaxHeight: number;
+}
+
+/**
+ * Place the menu under the trigger, or above it when there is more room there.
+ * The list shrinks to the room available, so the menu never leaves the window.
+ */
+function calculateMenuPosition(trigger: DOMRect, maxHeight: number, viewportHeight: number): IMenuPosition {
+  const spaceBelow = viewportHeight - trigger.bottom - MENU_GAP;
+  const spaceAbove = trigger.top - MENU_GAP;
+  const neededHeight = maxHeight + MENU_CHROME_HEIGHT;
+  const shouldOpenUp = spaceBelow < neededHeight && spaceAbove > spaceBelow;
+  const availableHeight = shouldOpenUp ? spaceAbove : spaceBelow;
+  const listMaxHeight = Math.max(80, Math.min(maxHeight, availableHeight - MENU_CHROME_HEIGHT));
+
+  if (shouldOpenUp) {
+    return {
+      left: trigger.left,
+      width: trigger.width,
+      bottom: viewportHeight - trigger.top + MENU_GAP,
+      listMaxHeight,
+    };
+  }
+
+  return { left: trigger.left, width: trigger.width, top: trigger.bottom + MENU_GAP, listMaxHeight };
+}
+
 /**
  * Searchable single-select — same options API as SelectInput, but with a filter
  * box + keyboard nav, for long lists (e.g. the 300+ OpenRouter models). Filters
  * by value and label; Enter selects, ↑/↓ move, Esc closes.
+ *
+ * The menu renders in a portal at a fixed position, so a scrolling parent
+ * (`overflow: auto`) can't clip it. It closes when the page scrolls or resizes.
  */
 export function SearchableSelect({
   value,
@@ -28,23 +71,81 @@ export function SearchableSelect({
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [hi, setHi] = React.useState(0);
+  const [menuPosition, setMenuPosition] = React.useState<IMenuPosition | null>(null);
   const ref = React.useRef<HTMLDivElement>(null);
+  const menuRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
-    const h = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    const handleMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      const isInsideTrigger = ref.current?.contains(target) ?? false;
+      const isInsideMenu = menuRef.current?.contains(target) ?? false;
+
+      if (!isInsideTrigger && !isInsideMenu) {
+        setOpen(false);
+      }
     };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
+
+    document.addEventListener("mousedown", handleMouseDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+    };
   }, []);
+
+  React.useLayoutEffect(() => {
+    if (!open || !ref.current) {
+      setMenuPosition(null);
+
+      return;
+    }
+
+    setMenuPosition(calculateMenuPosition(ref.current.getBoundingClientRect(), maxHeight, window.innerHeight));
+  }, [open, maxHeight]);
+
+  React.useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const handleScroll = (event: Event) => {
+      if (menuRef.current?.contains(event.target as Node)) {
+        return;
+      }
+
+      setOpen(false);
+    };
+
+    const handleResize = () => {
+      setOpen(false);
+    };
+
+    window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("resize", handleResize);
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll, true);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [open]);
+
   React.useEffect(() => {
     if (open) {
       setQuery("");
       setHi(0);
-      inputRef.current?.focus();
     }
   }, [open]);
+
+  // The menu mounts one render after `open`, once its position is measured, so
+  // focus the search input only when it exists.
+  const isMenuMounted = open && menuPosition !== null;
+
+  React.useEffect(() => {
+    if (isMenuMounted) {
+      inputRef.current?.focus();
+    }
+  }, [isMenuMounted]);
 
   const q = query.trim().toLowerCase();
   const filtered = q
@@ -107,18 +208,20 @@ export function SearchableSelect({
         </span>
         <Icon.ChevronsUpDown size={14} style={{ color: "var(--text-muted)" }} />
       </div>
-      {open && (
+      {open && menuPosition && createPortal(
         <div
+          ref={menuRef}
           style={{
-            position: "absolute",
-            top: "calc(100% + 6px)",
-            left: 0,
-            right: 0,
+            position: "fixed",
+            top: menuPosition.top,
+            bottom: menuPosition.bottom,
+            left: menuPosition.left,
+            width: menuPosition.width,
             background: "var(--bg-elevated)",
             border: "1px solid var(--border-strong)",
             borderRadius: 9,
             boxShadow: "var(--shadow-modal)",
-            zIndex: 40,
+            zIndex: MENU_Z_INDEX,
             overflow: "hidden",
             animation: "ddpop .12s ease",
           }}
@@ -153,7 +256,7 @@ export function SearchableSelect({
               }}
             />
           </div>
-          <div style={{ maxHeight, overflowY: "auto", padding: 6 }}>
+          <div style={{ maxHeight: menuPosition.listMaxHeight, overflowY: "auto", padding: 6 }}>
             {filtered.length === 0 && (
               <div style={{ padding: "8px 10px", fontSize: 13, color: "var(--text-muted)" }}>
                 No matches
@@ -196,7 +299,8 @@ export function SearchableSelect({
               );
             })}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

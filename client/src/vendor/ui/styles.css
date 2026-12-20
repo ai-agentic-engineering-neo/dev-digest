@@ -202,12 +202,16 @@ a {
   text-decoration: none;
 }
 
-h1,
-h2,
-h3,
-h4,
-p {
-  margin: 0;
+/* In the base layer so Tailwind margin utilities (mt-*, mb-*) on headings and
+   paragraphs still win. Unlayered, this rule silently cancelled them. */
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4,
+  p {
+    margin: 0;
+  }
 }
 
 /* focus ring (WCAG AA) */

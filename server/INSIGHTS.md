@@ -54,6 +54,7 @@ also uses.
 - 2026-12-06 — Slimming the brief prompt's render (one block per section instead of a fence per value) made the budget test for server AC-21 fail: its `trimmed.length > 3` check depends on how many tokens the fixture renders to. Before changing the prompt format, re-run `test/brief-domain.test.ts` and resize the `heavy()` fixture rather than padding the prompt. Evidence: server/test/brief-domain.test.ts:447
 - 2026-12-13 — Correction to the 2026-11-27 entry on the reaper: `buildApp` no longer runs it. The stale-run, eval-run and job reapers all run in `server.ts` after boot, so `buildApp` in a unit test does not touch `agent_runs`/`eval_runs`; a new boot-time cleanup goes there too, and its test calls the service method (e.g. `evalService.reapInterrupted()`) directly. Evidence: server/src/server.ts:51
 - 2026-12-20 — In a ci `*.it.test.ts`, `MockGitHubClient` returns the same workflow runs for every `ci_installations` row, so a refresh over a workspace that also holds older installations stores those runs once per installation. Finding the stored row by agent then picks the wrong one. Look rows up by `githubRunId` instead. Evidence: server/test/ci-ingest.it.test.ts:151
+- 2026-12-20 — Two feature branches that each run `pnpm db:generate` get the same migration number (M6 and M7 both made `0024`), and the journal and snapshot conflict on rebase. Do not merge the SQL by hand: on the later branch keep the base's `meta/_journal.json` and snapshot, delete its own migration file, and run `pnpm db:generate` again for the next number. Evidence: server/src/db/migrations/0025_burly_white_tiger.sql
 
 ## Codebase Patterns
 
@@ -184,6 +185,7 @@ also uses.
 - 2026-12-13 — Built the L06 eval pipeline (M6, SPEC-04, server) through `/run-plan`: `modules/eval` (cases from findings, frozen-snapshot runs, file+line-overlap scoring), promote route, seed of 8 cases, `pnpm verify:l06` (78 tests, model-free) and `pnpm eval:sensitivity` (real OpenRouter: baseline P 82% → changed P 100% → bad R 0%, PASS).
 - 2026-12-20 — SPEC-06 Export to CI: ci module (bundle, export PR, installations, Actions-API ingest into agent_runs + ci_runs), migration 0023, fork-run guard.
 - 2026-12-20 — M7 Multi-Agent Review (SPEC-05) built through run-plan: new `multi-agent` module, link table (migration 0024), `REVIEW_CONCURRENCY = 4` in the reviews executor (applies to every launch), one shared `ReviewService` in the container.
+- 2026-12-20 — Corrects the M7 note above: after the rebase onto M6 the link-table migration is `0025_burly_white_tiger`, not 0024.
 
 ## Open Questions
 

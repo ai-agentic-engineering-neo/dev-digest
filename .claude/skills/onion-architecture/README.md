@@ -1,6 +1,6 @@
 # Onion Architecture skill
 
-**Version 1.1.1** (2026-12-20)
+**Version 1.1.2** (2026-12-20)
 
 Keeps backend code in `server/` and `reviewer-core/` in the right ring, with imports pointing inward only. Claude loads it when working on backend modules.
 
@@ -77,6 +77,10 @@ Change the version here and in the `SKILL.md` frontmatter together:
 - **Major:** code that followed the skill no longer does.
 - **Minor:** a new rule, section or example.
 - **Patch:** wording, links, and rules that get easier to follow.
+
+### 1.1.2 (2026-12-20)
+
+- Examples follow our code style: braces in every `if`, and an explicit `return`.
 
 ### 1.1.1 (2026-12-20)
 

@@ -168,19 +168,24 @@ await container.db.insert(t.prFiles).values(rows);
 
 ```ts
 async replaceContents(pullId: string, files: PrFile[], commits: PrCommit[]): Promise<void> {
-  const fileRows = files.map((file) => ({ ...file, prId: pullId }));
-  const commitRows = commits.map(({ committed_at, ...commit }) => ({
-    ...commit,
-    prId: pullId,
-    committedAt: committed_at ? new Date(committed_at) : null,
-  }));
+  const fileRows = files.map((file) => {
+    return { ...file, prId: pullId };
+  });
+  const commitRows = commits.map(({ committed_at, ...commit }) => {
+    return { ...commit, prId: pullId, committedAt: committed_at ? new Date(committed_at) : null };
+  });
 
   await this.db.transaction(async (transaction) => {
     await transaction.delete(t.prFiles).where(eq(t.prFiles.prId, pullId));
     await transaction.delete(t.prCommits).where(eq(t.prCommits.prId, pullId));
 
-    if (fileRows.length > 0) await transaction.insert(t.prFiles).values(fileRows);
-    if (commitRows.length > 0) await transaction.insert(t.prCommits).values(commitRows);
+    if (fileRows.length > 0) {
+      await transaction.insert(t.prFiles).values(fileRows);
+    }
+
+    if (commitRows.length > 0) {
+      await transaction.insert(t.prCommits).values(commitRows);
+    }
   });
 }
 ```
@@ -198,10 +203,11 @@ export interface SyncTransactions {
 // repository.ts
 export function createSyncTransactions(db: Db): SyncTransactions {
   return {
-    run: (work) =>
-      db.transaction((transaction) =>
-        work({ pulls: new PullRepository(transaction), repos: new RepoSyncRepository(transaction) }),
-      ),
+    run: (work) => {
+      return db.transaction((transaction) => {
+        return work({ pulls: new PullRepository(transaction), repos: new RepoSyncRepository(transaction) });
+      });
+    },
   };
 }
 ```
@@ -254,10 +260,14 @@ export class PullImportService {
 export function registerPullImportJob(container: Container): void {
   const service = new PullImportService({
     pullStore: new PullRepository(container.db),
-    getGitHub: () => container.github(),
+    getGitHub: () => {
+      return container.github();
+    },
   });
 
-  container.jobs.register(PULL_IMPORT_JOB_KIND, (payload) => service.runImportJob(payload));
+  container.jobs.register(PULL_IMPORT_JOB_KIND, (payload) => {
+    return service.runImportJob(payload);
+  });
 }
 ```
 
@@ -306,7 +316,9 @@ export interface RunEventSource {
 // service.ts
 async openRunStream(workspaceId: string, runId: string): Promise<AsyncIterable<RunEvent>> {
   const runExists = await this.deps.runReader.hasRun(workspaceId, runId);
-  if (!runExists) throw new NotFoundError('Run not found');
+  if (!runExists) {
+    throw new NotFoundError('Run not found');
+  }
 
   return streamRunEvents(this.deps.runEvents, runId);
 }
@@ -332,9 +344,15 @@ export async function* streamRunEvents(source: RunEventSource, runId: string): A
     while (true) {
       const event = queue.shift();
 
-      if (event) yield event;
-      else if (isDone) return;
-      else await new Promise<void>((resolve) => { wakeUp = resolve; });
+      if (event) {
+        yield event;
+      } else if (isDone) {
+        return;
+      } else {
+        await new Promise<void>((resolve) => {
+          wakeUp = resolve;
+        });
+      }
     }
   } finally {
     unsubscribe();
@@ -394,7 +412,9 @@ No database, container or mocking library:
 ```ts
 it('marks a repo without a clone path as not cloned', async () => {
   const repoReader: WorkspaceRepoReader = {
-    listRepos: async () => [{ id: 'repo-1', fullName: 'acme/widgets', clonePath: null, lastPolledAt: null }],
+    listRepos: async () => {
+      return [{ id: 'repo-1', fullName: 'acme/widgets', clonePath: null, lastPolledAt: null }];
+    },
   };
   const service = new WorkspaceService({ repoReader, cloneDir: '/clones' });
 
@@ -409,9 +429,13 @@ it('marks a repo without a clone path as not cloned', async () => {
 Replace only the wiring, with every function the routes import from it (also `register...Job`). The route, its schemas and the error handler stay real:
 
 ```ts
-vi.mock('../src/modules/workspace/wiring.js', () => ({
-  createWorkspaceService: () => new WorkspaceService({ repoReader: createFakeReader(), cloneDir: '/clones' }),
-}));
+vi.mock('../src/modules/workspace/wiring.js', () => {
+  return {
+    createWorkspaceService: () => {
+      return new WorkspaceService({ repoReader: createFakeReader(), cloneDir: '/clones' });
+    },
+  };
+});
 ```
 
 Then build the app with `buildApp` and `MockAuthProvider`, and call `app.inject({ method: 'GET', url: '/workspace' })`. `test/routes-smoke.test.ts` shows the setup. SQL rules still need a `*.it.test.ts`.

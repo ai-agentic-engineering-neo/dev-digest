@@ -2,7 +2,7 @@
 name: onion-architecture
 description: "Enforces Onion Architecture in the backend (server/ and reviewer-core/): which ring code belongs to, which imports are allowed, and how services get their dependencies. Use when adding or changing a backend module, route, service, repository, adapter, job or transaction, when deciding where backend code should live, when reviewing a backend diff, or when `pnpm check:layers` fails. Covers Fastify, zod, Drizzle, the DI container and SDK adapters. Not for client/ or e2e/."
 metadata:
-  version: "1.1.1"
+  version: "1.1.2"
 ---
 
 # Onion Architecture

@@ -46,6 +46,7 @@ flowchart LR
   SVC -. "throws" .-> ERR
 ```
 
+- **The diagram shows the older modules**, where services take the whole container. In new modules, `wiring.ts` builds the service and passes it only the ports it needs, and all queries go through `repository.ts`. Rules and examples: [`onion-architecture` skill](../.claude/skills/onion-architecture/SKILL.md).
 - **Plugins register before modules** so the encapsulated module plugins inherit
   them (helmet, cors, rate-limit, SSE) and the shared error handler.
 - **Validation is schema-first.** Each route declares zod `params`/`body` schemas

@@ -12,14 +12,29 @@ const WORKSPACE_ID = 'workspace-1';
 function createFakeDb() {
   const savedStatuses: string[] = [];
 
-  const db = {
-    insert: () => ({ values: () => ({ returning: async () => [{ id: 'job-1' }] }) }),
-    update: () => ({
-      set: (values: { status?: string }) => {
-        if (values.status) savedStatuses.push(values.status);
-        return { where: async () => undefined };
+  function createInsertedRow() {
+    return {
+      returning: async () => {
+        return [{ id: 'job-1' }];
       },
-    }),
+    };
+  }
+
+  function saveStatus(values: { status?: string }) {
+    if (values.status) {
+      savedStatuses.push(values.status);
+    }
+
+    return { where: async () => {} };
+  }
+
+  const db = {
+    insert: () => {
+      return { values: createInsertedRow };
+    },
+    update: () => {
+      return { set: saveStatus };
+    },
   };
 
   return { db: db as unknown as Db, savedStatuses };
@@ -27,7 +42,9 @@ function createFakeDb() {
 
 /** Node reports unhandled rejections after the microtask queue is empty. */
 async function waitForRejectionCheck(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await new Promise((resolve) => {
+    setTimeout(resolve, 20);
+  });
 }
 
 describe('JobRunner failures', () => {
@@ -93,7 +110,7 @@ describe('JobRunner failures', () => {
 
     const jobs = new JobRunner(db);
     jobs.setFailureListener(reportFailure);
-    jobs.register('clone', async () => undefined);
+    jobs.register('clone', async () => {});
 
     const job = await jobs.enqueue(WORKSPACE_ID, 'clone', {});
     await job.done;

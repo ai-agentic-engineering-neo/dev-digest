@@ -116,7 +116,9 @@ export class JobRunner {
 
     // Most callers ignore `done`. An unhandled rejection would stop the whole
     // process, so handle it here. Callers that await `done` still get the error.
-    done.catch((error: unknown) => this.failureListener?.({ jobId, kind, error }));
+    done.catch((error: unknown) => {
+      this.failureListener?.({ jobId, kind, error });
+    });
 
     return { id: jobId, done };
   }

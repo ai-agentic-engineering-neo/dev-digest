@@ -14,7 +14,6 @@
 
 - `./scripts/dev.sh` — Postgres + migrate + seed + API :3001 + web :3000 (`--db-only`, `--no-seed`, `--no-client`)
 - `./scripts/e2e.sh` — hermetic e2e on isolated ports
-- `git config core.hooksPath .githooks` — once per clone; blocks a push when the self review found something critical
 - Package managers — run commands inside the package:
   - **pnpm**: `server/`, `client/`
   - **npm**: `reviewer-core/`, `e2e/`

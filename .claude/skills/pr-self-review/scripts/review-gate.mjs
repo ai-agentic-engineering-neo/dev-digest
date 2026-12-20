@@ -1,12 +1,10 @@
 #!/usr/bin/env node
-// Plans a self review, records its result, and checks it before a push or PR.
+// Plans a self review, records its result, and checks it before Claude opens a PR.
 //
 //   review-gate.mjs plan [--committed]   changed files, the skills they need, the snapshot id
 //   review-gate.mjs record <snapshot>    saves the review given as JSON on stdin
 //   review-gate.mjs dismiss <snapshot> <number> "<reason>"
 //                                        for the user only: a critical finding is a false positive
-//   review-gate.mjs pre-push             called by .githooks/pre-push: blocks on critical findings,
-//                                        only reminds when there is no review
 //   review-gate.mjs claude-hook          called by the PreToolUse hook in .claude/settings.json: blocks
 //                                        `gh pr create` without a clean review
 //
@@ -22,7 +20,6 @@ import { SKILL_RULES, SKILLS_NOT_FOR_REVIEW } from './skill-map.mjs';
 
 const SEVERITIES = ['critical', 'warning', 'suggestion'];
 const BASE_BRANCHES = ['origin/main', 'main'];
-const EMPTY_COMMIT = /^0+$/;
 const BLOCKED_EXIT_CODE = 2;
 // Only at the start of a command, so the same words inside a quoted text don't count.
 const CREATE_PR_COMMAND = /(^|[\n;&|(])\s*(\w+=\S*\s+)*gh\s+pr\s+create\b/;
@@ -41,10 +38,6 @@ function runGit(args, env = {}) {
 
 function readStdin() {
   return readFileSync(0, 'utf8');
-}
-
-function getCurrentBranch() {
-  return runGit(['branch', '--show-current']);
 }
 
 function findBase(commit) {
@@ -241,7 +234,7 @@ function recordReview(expectedSnapshot) {
   const { snapshot } = plan;
   const review = JSON.parse(readStdin());
   validateReview(review, getRequiredSkills(listChangedFiles(findBase('HEAD'), snapshot)));
-  saveReview({ ...review, snapshot, branch: getCurrentBranch(), reviewedAt: new Date().toISOString() });
+  saveReview({ ...review, snapshot, reviewedAt: new Date().toISOString() });
 
   const criticalCount = review.findings.filter(isBlocking).length;
 
@@ -284,58 +277,18 @@ function getReviewForCommit(commit) {
   return existsSync(getReviewPath(snapshot)) ? readReview(snapshot) : null;
 }
 
-function getLatestBranchReview(branch) {
-  const reviews = listSavedReviews()
-    .filter((review) => branch && review.branch === branch)
-    .sort((first, second) => second.reviewedAt.localeCompare(first.reviewedAt));
-
-  return reviews[0] ?? null;
-}
-
 function blockOnCriticalFindings(review) {
   const criticalCount = review.findings.filter(isBlocking).length;
 
   if (criticalCount > 0) {
     console.error(
-      `PR self review: blocked.\nThe latest review found ${criticalCount} critical:\n${formatBlockingFindings(review)}\nFix them and run /pr-self-review again.\n${formatDismissCommand(review.snapshot)}`,
+      `PR self review: blocked.\nThe review found ${criticalCount} critical:\n${formatBlockingFindings(review)}\nFix them and run /pr-self-review again.\n${formatDismissCommand(review.snapshot)}`,
     );
     process.exit(BLOCKED_EXIT_CODE);
   }
 }
 
-// Unreviewed work may be pushed. After a critical finding, the branch stays blocked until a clean
-// review, so an unreviewed change on top of it doesn't open the way.
-function checkPushedBranch(branch, commit) {
-  if (!hasChanges(commit)) {
-    return;
-  }
-
-  const commitReview = getReviewForCommit(commit);
-  const review = commitReview ?? getLatestBranchReview(branch);
-
-  if (review) {
-    blockOnCriticalFindings(review);
-  }
-
-  if (!commitReview) {
-    console.error('PR self review: reminder. These changes are not reviewed yet. Run /pr-self-review in Claude Code before you open a PR.');
-  }
-}
-
-// Git sends one line per pushed ref: <local ref> <local commit> <remote ref> <remote commit>
-function checkPush() {
-  for (const line of readStdin().split('\n').filter(Boolean)) {
-    const [localRef, localCommit, remoteRef] = line.split(' ');
-    const isFeatureBranch = remoteRef.startsWith('refs/heads/') && remoteRef !== 'refs/heads/main';
-
-    if (isFeatureBranch && !EMPTY_COMMIT.test(localCommit)) {
-      const branch = localRef === 'HEAD' ? getCurrentBranch() : localRef.replace('refs/heads/', '');
-      checkPushedBranch(branch, localCommit);
-    }
-  }
-}
-
-// Opening a PR is stricter than a push: exactly these commits need a clean review.
+// Exactly these commits need a clean review.
 function checkPullRequest() {
   if (!hasChanges('HEAD')) {
     return;
@@ -365,7 +318,6 @@ const COMMANDS = {
   plan: printPlan,
   record: recordReview,
   dismiss: dismissFinding,
-  'pre-push': checkPush,
   'claude-hook': checkClaudeCommand,
 };
 

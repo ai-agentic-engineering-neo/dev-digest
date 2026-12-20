@@ -1,6 +1,6 @@
 ---
 name: pr-self-review
-description: "Reviews all local changes, committed or not, against the project's skills before a GitHub PR is opened, and blocks the push when it finds a critical issue. Read-only: it reports findings and never changes code. Runs only when the user types /pr-self-review."
+description: "Reviews all local changes, committed or not, against the project's skills before a GitHub PR is opened, and says whether they are ready. A critical finding means they are not. Read-only: it reports findings and never changes code. Runs only when the user types /pr-self-review."
 argument-hint: "[committed]"
 disable-model-invocation: true
 disallowed-tools: Edit, Write, NotebookEdit
@@ -10,12 +10,12 @@ metadata:
 
 # PR Self Review
 
-Review the local changes with the same skills that guide writing them. One critical finding blocks pushing the branch until a later review is clean.
+Review the local changes with the same skills that guide writing them. With one critical finding, the changes are not ready for a PR.
 
 **This skill is read-only.** Read the diff and the code around it, run the checks, and report. Never change, create, format, stage or commit a file, also not through Bash.
 
 - Which skills apply to which files: [scripts/skill-map.mjs](scripts/skill-map.mjs)
-- How the block works and how to enable it: [README.md](README.md)
+- How the block works: [README.md](README.md)
 
 ## Steps
 
@@ -27,7 +27,7 @@ Review the local changes with the same skills that guide writing them. One criti
 
    - No changed files: say so and stop.
    - The user passed `committed`: add `--committed` to the command. It leaves out local edits that aren't committed.
-   - Files listed as not committed that don't look meant for the PR: ask whether to review only the commits. Otherwise the saved review won't match what gets pushed.
+   - Files listed as not committed that don't look meant for the PR: ask whether to review only the commits. Otherwise the saved review won't match the PR.
    - Skills missing from `skill-map.mjs`: read their descriptions, apply the ones that fit this diff, and propose a line for the map.
 2. **Run the checks** of each changed package:
 
@@ -106,6 +106,6 @@ Not run: integration tests. They need Docker: cd server && pnpm exec vitest run 
 
 ## Never
 
-- Run `dismiss`, push with `--no-verify`, or edit a saved result. Only the user does that.
+- Run `dismiss` or edit a saved result. Only the user does that.
 - Lower a severity, or leave out a finding, to get a pass.
 - Push or open the PR as part of the review.

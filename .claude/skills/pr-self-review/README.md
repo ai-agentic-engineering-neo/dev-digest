@@ -2,41 +2,43 @@
 
 **Version 1.0.0** (2026-12-20)
 
-Reviews local changes with the project's skills before a PR. With a critical finding, they are not ready, and Claude can't open the PR.
+Reviews local changes with the project's skills before a PR. With a critical finding, they are not ready.
 
 ## When it runs
 
-- **The review** runs only when you type `/pr-self-review`. `disable-model-invocation: true` stops Claude from starting it.
-- **The check** runs when Claude runs `gh pr create`. It never starts a review, it only looks for a saved one, and blocks the command when there is none or it has a critical finding.
+Only when you type `/pr-self-review`. `disable-model-invocation: true` stops Claude from starting it.
 
 ## Read-only
 
-- `disallowed-tools` turns off Claude's file editing tools during the review.
-- Bash stays on for `git diff` and the tests. If any file changes between the plan and the end, the result is not saved.
+- `disallowed-tools` turns off Claude's file editing tools until the turn ends. That's why the skill asks its questions in a dialog, not in the chat.
+- Bash stays on for `git diff` and the tests. If any file changes between the plan and the end, the review can't be finished. Files that git ignores are not checked.
 
 ## False positives
 
-Run the `dismiss` command from the block message yourself, with a reason. Only that finding stops blocking, and later reviews show it as dismissed.
+Before the report, a fresh subagent tries to disprove every critical finding. If a wrong one still gets through, ignore it. A later review may raise it again.
+
+## What a review covers
+
+- Everything that isn't on `main`, committed or not.
+- Local edits that won't be in the PR? Commit the rest, then run `/pr-self-review committed`. Typecheck and tests still run with those edits, so stash them if they touch the same code.
+- Run it again after any later change, including a merge or rebase that brings in new code from `main`.
 
 ## Files
 
 - `SKILL.md`: the review steps and severity levels.
-- `scripts/skill-map.mjs`: which skills apply to which files. Add every new skill here.
-- `scripts/review-gate.mjs`: plans the review, saves the result and checks it.
-- `.claude/settings.json`: checks `gh pr create` when Claude runs it.
-
-## How the block works
-
-- A result belongs to the exact content of all files, not to a commit. You can review first and commit after.
-- Local edits that won't be in the PR? Commit the rest, then run `/pr-self-review committed`.
-- Any later change needs a new review before a PR, including a merge or rebase that brings in new code from `main`.
-- Results are saved in `.git/pr-self-review/`, so they are never committed.
+- `scripts/skill-map.mjs`: which skills apply to which files, and which files are generated. Add every new skill here.
+- `scripts/review.mjs`: plans the review and finds mismatched shared copies, edited old migrations and secret files. At the end, it checks that no skill was skipped, no file changed, and every finding is on a changed line.
 
 ## Limits
 
-- Nothing checks a `git push`, or a PR opened in the browser or in your own terminal. Run `/pr-self-review` yourself first.
+- The result is advice. Nothing stops a push, a PR or a merge after a critical finding. A real block needs a required check in CI on GitHub.
 - The script checks that Claude lists every required skill. It can't prove how well each was applied.
-- It doesn't disable the Merge button on GitHub. That needs a required check in CI.
+
+## Sources
+
+- [pr-self-review in ai-agentic-engineering-neo/dev-digest](https://github.com/ai-agentic-engineering-neo/dev-digest/tree/lesson-2-lab/skills/.claude/skills/pr-self-review)
+  - We took: the second look at critical findings, one reviewer per side for large diffs, skipping generated files, and the check of the shared copies.
+  - Ours differs: it is manual and read-only, and a script picks the skills and checks that none is left out.
 
 ## Changelog
 

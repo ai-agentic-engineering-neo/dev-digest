@@ -40,6 +40,10 @@ Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated
 `_components/<Name>/` folders, each with its own `*.test.tsx`.
 
+This is the existing layout. New code follows the `frontend-architecture` skill
+(`.claude/skills/frontend-architecture/SKILL.md`), which puts logic and new data
+hooks in `src/domains/<domain>/`.
+
 ## Testing
 
 Component/interaction tests (`*.test.tsx`) run under vitest + jsdom with `fetch`

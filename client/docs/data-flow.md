@@ -6,6 +6,8 @@ How data gets from the API to the screen and stays up to date. For the route map
 
 Component → hook in `src/lib/hooks/` → `api` in `src/lib/api.ts` → Fastify API.
 
+Requests with a new query key use `src/domains/<domain>/` instead of `src/lib/hooks/`: component → `queries.ts` or `mutations.ts` → `service.ts` → `api`. See the `frontend-architecture` skill.
+
 - `apiFetch` is the only place that calls `fetch`. It turns network and HTTP failures into an `ApiError` with a `status`; 0 means the API can't be reached.
 - TanStack Query caches the results. Defaults in `src/lib/providers.tsx`: data counts as fresh for 30 seconds, one retry, no reload when the window gets focus.
 

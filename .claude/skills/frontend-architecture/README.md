@@ -1,6 +1,6 @@
 # Frontend Architecture skill
 
-**Version 1.1.0** (2026-12-20)
+**Version 1.0.0** (2026-12-20)
 
 Keeps UI next to its page and logic in domains, with clear places and names for everything in `client/`.
 
@@ -49,5 +49,4 @@ The main sources behind our rules. All the links are in [sources.md](sources.md)
 
 Change the version here and in `SKILL.md` together. Major: code that followed the skill no longer does. Minor: a new rule or example. Patch: wording and links.
 
-- **1.1.0** (2026-12-20): when to split a component and extract a hook, a nesting limit, names for booleans and handlers, limits on route groups, Server Actions and Route Handlers. Ideas from the [frontend-architecture skill in ai-agentic-engineering-neo/dev-digest](https://github.com/ai-agentic-engineering-neo/dev-digest/tree/lesson-2-lab/skills/.claude/skills/frontend-architecture).
-- **1.0.0** (2026-12-20): first version.
+- **1.0.0** (2026-12-20): first version. Some rules come from the [frontend-architecture skill in ai-agentic-engineering-neo/dev-digest](https://github.com/ai-agentic-engineering-neo/dev-digest/tree/lesson-2-lab/skills/.claude/skills/frontend-architecture): when to split a component or extract a hook, the nesting limit, and names for booleans and handlers.

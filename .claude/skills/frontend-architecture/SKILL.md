@@ -2,7 +2,7 @@
 name: frontend-architecture
 description: "Decides where frontend code lives in client/ (Next.js App Router + React) and how it is named: routes, components, domains, services, query hooks, constants, utils, types, form schemas and shared code. Use when adding or moving a page, component, hook, helper, constant, type or API call, when splitting UI from logic, when asking where something should go or what to call it, when planning a refactor, or when reviewing the structure of a client diff. Not for hook rules, performance, RSC details or test writing, which other skills cover, and not for server/."
 metadata:
-  version: "1.1.0"
+  version: "1.0.0"
 ---
 
 # Frontend Architecture

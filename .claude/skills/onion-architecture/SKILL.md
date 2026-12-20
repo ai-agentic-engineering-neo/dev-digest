@@ -2,7 +2,7 @@
 name: onion-architecture
 description: "Enforces Onion Architecture in the backend (server/ and reviewer-core/): which ring code belongs to, which imports are allowed, and how services get their dependencies. Use when adding or changing a backend module, route, service, repository, adapter, job or transaction, when deciding where backend code should live, when reviewing a backend diff, or when `pnpm check:layers` fails. Covers Fastify, zod, Drizzle, the DI container and SDK adapters. Not for client/ or e2e/."
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
 # Onion Architecture
@@ -115,7 +115,7 @@ Skip a file the module doesn't need, such as `helpers.ts`.
 - Need another module's feature, the job queue or the run bus? Declare an interface with just the methods you use in your own `ports.ts`, and pass the matching container getter in `wiring.ts`. TypeScript matches them by shape. If there is no getter, add one to `container.ts`.
 - To stream live events, the service returns an `AsyncIterable` and the route turns it into SSE messages.
 - Values that several modules share go in `modules/_shared/constants.ts`. If an older module owns the value, move it there and re-export it from the old file.
-- `jobs.enqueue` returns `{ id, done }`, and `done` rejects when the job finally fails. Catch it, because an unhandled rejection stops the API.
+- The job runner logs a failed job and saves its error, so callers don't handle that. The request has already been answered by then, so don't report the job as finished: return its id.
 
 ## Keep it small
 

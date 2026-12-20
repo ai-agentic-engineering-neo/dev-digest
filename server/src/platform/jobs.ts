@@ -23,13 +23,25 @@ export interface JobRunnerOptions {
 
 export interface EnqueuedJob {
   id: string;
-  /** Resolves when the job finishes (or rejects if it ultimately fails). */
+  /**
+   * Resolves when the job finishes (or rejects if it ultimately fails).
+   * Safe to ignore: the runner already handles the rejection.
+   */
   done: Promise<void>;
 }
+
+export interface JobFailure {
+  jobId: string;
+  kind: string;
+  error: unknown;
+}
+
+export type JobFailureListener = (failure: JobFailure) => void;
 
 export class JobRunner {
   private queue: PQueue;
   private handlers = new Map<string, JobHandler>();
+  private failureListener?: JobFailureListener;
   private timeoutMs: number;
   private retries: number;
 
@@ -44,6 +56,11 @@ export class JobRunner {
 
   register(kind: string, handler: JobHandler): void {
     this.handlers.set(kind, handler);
+  }
+
+  /** Called once for every job that ultimately fails. `app.ts` uses it to log. */
+  setFailureListener(listener: JobFailureListener): void {
+    this.failureListener = listener;
   }
 
   async enqueue(workspaceId: string, kind: string, payload: unknown): Promise<EnqueuedJob> {
@@ -96,6 +113,10 @@ export class JobRunner {
         throw err;
       }
     }) as Promise<void>;
+
+    // Most callers ignore `done`. An unhandled rejection would stop the whole
+    // process, so handle it here. Callers that await `done` still get the error.
+    done.catch((error: unknown) => this.failureListener?.({ jobId, kind, error }));
 
     return { id: jobId, done };
   }

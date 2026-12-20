@@ -1,6 +1,6 @@
 # Onion Architecture skill
 
-**Version 1.1.0** (2026-12-20)
+**Version 1.1.1** (2026-12-20)
 
 Keeps backend code in `server/` and `reviewer-core/` in the right ring, with imports pointing inward only. Claude loads it when working on backend modules.
 
@@ -74,9 +74,13 @@ The docs describe v18. We run v17, which creates the known list with `depcruise-
 
 Change the version here and in the `SKILL.md` frontmatter together:
 
-- **Major:** an existing rule changes or is removed.
+- **Major:** code that followed the skill no longer does.
 - **Minor:** a new rule, section or example.
-- **Patch:** wording and links.
+- **Patch:** wording, links, and rules that get easier to follow.
+
+### 1.1.1 (2026-12-20)
+
+- Callers of `jobs.enqueue` no longer need to catch `done`: the job runner handles and logs failures.
 
 ### 1.1.0 (2026-12-20)
 

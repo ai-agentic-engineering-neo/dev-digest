@@ -266,15 +266,13 @@ To queue a job, the service uses a port, and `wiring.ts` passes `jobQueue: conta
 ```ts
 // ports.ts
 export interface JobQueue {
-  enqueue(workspaceId: string, kind: string, payload: unknown): Promise<{ id: string; done: Promise<void> }>;
+  enqueue(workspaceId: string, kind: string, payload: unknown): Promise<{ id: string }>;
 }
 ```
 
 ```ts
 // service.ts
 const job = await this.deps.jobQueue.enqueue(workspaceId, PULL_IMPORT_JOB_KIND, payload);
-// The job runner has already saved the failure. Without this, a failed job stops the API.
-job.done.catch(() => undefined);
 
 return { jobId: job.id };
 ```

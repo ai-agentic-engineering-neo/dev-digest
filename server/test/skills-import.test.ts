@@ -266,7 +266,7 @@ describe('skill import: headings and front matter on crafted input', () => {
     expect(previewMarkdown('# ###\n\n# Real title\n\nBody').name).toBe('Real title');
   });
 
-  it('reads a key whose value has a stray carriage return', () => {
+  it('reads a front matter value that ends with CRLF', () => {
     const preview = previewMarkdown('---\ndescription: Flag sleeps.\r\n---\nBody');
 
     expect(preview.description).toBe('Flag sleeps.');
@@ -282,8 +282,9 @@ describe('skill import: headings and front matter on crafted input', () => {
     expect(elapsed).toBeLessThan(500);
   });
 
-  it('parses a huge front matter line quickly (no regex backtracking)', () => {
-    const craftedFrontMatter = `---\nname:${' '.repeat(500_000)}x\ry\n---\nBody`;
+  it('parses a long front matter line quickly (no regex backtracking)', () => {
+    // `.` doesn't match U+2028, so a `(.*)$` pattern fails there and retries for every space.
+    const craftedFrontMatter = `---\nname:${' '.repeat(50_000)}x\u2028y\n---\nBody`;
 
     const elapsed = measureMilliseconds(() => {
       return previewMarkdown(craftedFrontMatter);

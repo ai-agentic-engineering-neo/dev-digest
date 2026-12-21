@@ -35,7 +35,7 @@ export function SkillsTab({ agent }: ISkillsTabProps) {
   const toast = useToast();
   const invalidateSkills = useInvalidateSkills();
   const { data: savedAgentSkills, isLoading, isError, refetch } = useAgentSkills(agent.id);
-  const { data: skills } = useSkills();
+  const { data: skills, isError: hasSkillListError, refetch: refetchSkillList } = useSkills();
   const setAgentSkills = useSetAgentSkills({ onSaved: invalidateSkills });
   // null = no local edits; the saved list is shown.
   const [draft, setDraft] = useState<AgentSkill[] | null>(null);
@@ -54,6 +54,10 @@ export function SkillsTab({ agent }: ISkillsTabProps) {
 
   const handleRetry = () => {
     void refetch();
+  };
+
+  const handleRetrySkillList = () => {
+    void refetchSkillList();
   };
 
   const handleAdd = (skillId: string) => {
@@ -147,6 +151,14 @@ export function SkillsTab({ agent }: ISkillsTabProps) {
         </ol>
       )}
 
+      {isListReady && skills === undefined && hasSkillListError && (
+        <div role="alert" className="mt-3.5 flex items-center gap-2.5">
+          <p className="text-xs text-text-muted">{t("skills.addLoadError")}</p>
+          <Button kind="secondary" size="sm" icon="RefreshCw" onClick={handleRetrySkillList}>
+            {t("skills.addRetry")}
+          </Button>
+        </div>
+      )}
       {isListReady && skills !== undefined && !hasNoSkillsAtAll && (
         <div className="mt-3.5">
           {addOptions.length > 0 ? (

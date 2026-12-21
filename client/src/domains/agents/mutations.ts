@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { AGENTS_QUERY_KEY } from "@/lib/hooks/agents";
 import { getAgentSkillsQueryOptions } from "./queries";
 import { setAgentSkills } from "./service";
 
@@ -15,8 +16,8 @@ export function useSetAgentSkills({ onSaved }: IUseSetAgentSkillsOptions = {}) {
     mutationFn: setAgentSkills,
     onSuccess: (agentSkills, { agentId }) => {
       queryClient.setQueryData(getAgentSkillsQueryOptions(agentId).queryKey, agentSkills);
-      // ["agents"] is owned by src/lib/hooks/agents.ts (useAgents); it embeds skill counts.
-      queryClient.invalidateQueries({ queryKey: ["agents"] });
+      // The agents list embeds skill counts.
+      queryClient.invalidateQueries({ queryKey: AGENTS_QUERY_KEY });
       onSaved?.();
     },
   });

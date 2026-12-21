@@ -1,4 +1,5 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AGENTS_QUERY_KEY } from "@/lib/hooks/agents";
 import { fetchAgentSkills } from "./service";
 
 /** Start of every agent-skills key; refreshes the lists of all agents at once. */
@@ -30,7 +31,6 @@ export function useInvalidateAgentSkills() {
 
   return () => {
     queryClient.invalidateQueries({ queryKey: getAgentSkillsBaseKey() });
-    // ["agents"] is owned by src/lib/hooks/agents.ts (useAgents).
-    queryClient.invalidateQueries({ queryKey: ["agents"] });
+    queryClient.invalidateQueries({ queryKey: AGENTS_QUERY_KEY });
   };
 }

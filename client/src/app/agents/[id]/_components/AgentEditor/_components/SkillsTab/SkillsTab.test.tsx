@@ -166,6 +166,34 @@ describe("Agent SkillsTab", () => {
     expect(screen.getByText("2 active of 3 assigned")).toBeInTheDocument();
   });
 
+  it("offers a retry when the skills to add can't load, then shows the picker", async () => {
+    let shouldListFail = true;
+    const respondNormally = fetchMock.getMockImplementation();
+
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (shouldListFail && url.endsWith("/skills") && !url.endsWith("/agents/ag1/skills")) {
+        return new Response(JSON.stringify({ error: { code: "internal", message: "Boom" } }), { status: 500 });
+      }
+
+      return respondNormally?.(url, init);
+    });
+    renderWithProviders(
+      <ToastProvider>
+        <SkillsTab agent={AGENT} />
+      </ToastProvider>,
+    );
+
+    expect(await screen.findByText("Could not load the skills you can add.")).toBeInTheDocument();
+    expectRowOrder(["uncovered-branches", "edge-cases", "over-mocking"]);
+    expect(screen.queryByText("Add skill…")).not.toBeInTheDocument();
+
+    shouldListFail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByText("Add skill…")).toBeInTheDocument();
+    expect(screen.queryByText("Could not load the skills you can add.")).not.toBeInTheDocument();
+  });
+
   it("discards local changes", async () => {
     await renderTab();
 

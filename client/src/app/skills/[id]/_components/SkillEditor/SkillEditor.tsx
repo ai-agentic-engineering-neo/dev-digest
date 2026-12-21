@@ -34,9 +34,9 @@ export function SkillEditor({ skillId }: ISkillEditorProps) {
   const { tab, setTab } = useSkillEditorTab();
   const {
     data: skills,
-    isLoading: areSkillsLoading,
-    isError: hasSkillsError,
-    refetch: refetchSkills,
+    isLoading: isSkillListLoading,
+    isError: hasSkillListError,
+    refetch: refetchSkillList,
   } = useSkills();
   const { data: skill, isLoading, isError, error, refetch } = useSkill(skillId);
   const [searchText, setSearchText] = useState("");
@@ -58,8 +58,8 @@ export function SkillEditor({ skillId }: ISkillEditorProps) {
     void refetch();
   };
 
-  const handleRetrySkills = () => {
-    void refetchSkills();
+  const handleRetrySkillList = () => {
+    void refetchSkillList();
   };
 
   const handleSearchChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -102,17 +102,17 @@ export function SkillEditor({ skillId }: ISkillEditorProps) {
             </div>
           </div>
           <div className="flex-1 overflow-auto px-2.5 pb-2.5">
-            {areSkillsLoading && (
+            {isSkillListLoading && (
               <div className="flex flex-col gap-2">
                 <Skeleton height={96} />
                 <Skeleton height={96} />
                 <Skeleton height={96} />
               </div>
             )}
-            {hasSkillsError && (
+            {hasSkillListError && (
               <div role="alert" className="flex flex-col items-start gap-2 px-1 py-3">
                 <p className="text-xs text-text-muted">{t("detail.listLoadError")}</p>
-                <Button kind="secondary" size="sm" icon="RefreshCw" onClick={handleRetrySkills}>
+                <Button kind="secondary" size="sm" icon="RefreshCw" onClick={handleRetrySkillList}>
                   {t("detail.listRetry")}
                 </Button>
               </div>

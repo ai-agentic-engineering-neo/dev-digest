@@ -5,9 +5,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import type { Agent, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
 
+/** The agents list. Exported for domains/agents, which refreshes it because it embeds skill counts. */
+export const AGENTS_QUERY_KEY = ["agents"] as const;
+
 export function useAgents() {
   return useQuery({
-    queryKey: ["agents"],
+    queryKey: AGENTS_QUERY_KEY,
     queryFn: () => api.get<Agent[]>("/agents"),
   });
 }
@@ -35,7 +38,7 @@ export function useCreateAgent() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateAgentInput) => api.post<Agent>("/agents", input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["agents"] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: AGENTS_QUERY_KEY }),
   });
 }
 
@@ -63,7 +66,7 @@ export function useUpdateAgent() {
   return useMutation({
     mutationFn: ({ id, patch }: UpdateAgentInput) => api.put<Agent>(`/agents/${id}`, patch),
     onSuccess: (data) => {
-      qc.invalidateQueries({ queryKey: ["agents"] });
+      qc.invalidateQueries({ queryKey: AGENTS_QUERY_KEY });
       qc.setQueryData(["agent", data.id], data);
     },
   });
@@ -74,7 +77,7 @@ export function useDeleteAgent() {
   return useMutation({
     mutationFn: (id: string) => api.del<{ ok: boolean }>(`/agents/${id}`),
     onSuccess: (_d, id) => {
-      qc.invalidateQueries({ queryKey: ["agents"] });
+      qc.invalidateQueries({ queryKey: AGENTS_QUERY_KEY });
       qc.removeQueries({ queryKey: ["agent", id] });
     },
   });

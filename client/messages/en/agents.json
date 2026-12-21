@@ -107,6 +107,8 @@
     "discard": "Discard",
     "savedToast": "Skills saved",
     "loadError": "Could not load this agent's skills.",
+    "addLoadError": "Could not load the skills you can add.",
+    "addRetry": "Retry",
     "emptyTitle": "No skills assigned",
     "emptyBody": "Add a skill below. Enabled skills go into the prompt in this order.",
     "noSkillsTitle": "No skills yet",

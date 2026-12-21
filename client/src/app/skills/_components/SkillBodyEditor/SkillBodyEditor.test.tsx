@@ -20,11 +20,6 @@ function renderEditor(overrides: Partial<Parameters<typeof SkillBodyEditor>[0]> 
   return { handleChange };
 }
 
-/** One text span per body line, empty lines included, in order. */
-function getHighlightLines() {
-  return [...screen.getByTestId("skill-body-highlight").querySelectorAll("span.flex-1")];
-}
-
 describe("SkillBodyEditor", () => {
   it("shows the file name and the token estimate in the file bar", () => {
     renderEditor();
@@ -54,12 +49,12 @@ describe("SkillBodyEditor", () => {
   it("colors Markdown headings and list lines like the design", () => {
     renderEditor();
 
-    const [title, , section, listItem, plain] = getHighlightLines();
+    const highlight = within(screen.getByTestId("skill-body-highlight"));
 
-    expect(title).toHaveClass("text-accent-text");
-    expect(section).toHaveClass("text-accent-text");
-    expect(listItem).toHaveClass("text-text-secondary");
-    expect(plain).toHaveClass("text-text-primary");
+    expect(highlight.getByText("# Uncovered branches")).toHaveClass("text-accent-text");
+    expect(highlight.getByText("## Flag")).toHaveClass("text-accent-text");
+    expect(highlight.getByText("- A branch no test reaches.")).toHaveClass("text-text-secondary");
+    expect(highlight.getByText("Plain text.")).toHaveClass("text-text-primary");
   });
 
   it("stays an editable textarea labelled as the skill body", () => {

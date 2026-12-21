@@ -115,7 +115,7 @@ export type MemoryItem = z.infer<typeof MemoryItem>;
 export const SkillType = z.enum(['rubric', 'convention', 'security', 'custom']);
 export type SkillType = z.infer<typeof SkillType>;
 
-export const SkillSource = z.enum(['manual', 'imported_url', 'extracted', 'community']);
+export const SkillSource = z.enum(['manual', 'imported_url', 'imported_file', 'extracted', 'community']);
 export type SkillSource = z.infer<typeof SkillSource>;
 
 export const Skill = z.object({
@@ -130,6 +130,51 @@ export const Skill = z.object({
   evidence_files: z.array(z.string()).nullish(),
 });
 export type Skill = z.infer<typeof Skill>;
+
+// Limits shared by the create/update/import forms and the server routes.
+export const SKILL_NAME_MAX = 100;
+export const SKILL_DESCRIPTION_MAX = 500;
+export const SKILL_BODY_MAX = 50_000;
+
+/** A skill in the list, with the number of agents it is linked to (counted, not stored). */
+export const SkillSummary = Skill.extend({
+  agent_count: z.number().int(),
+});
+export type SkillSummary = z.infer<typeof SkillSummary>;
+
+/** POST /skills — a skill created by hand or confirmed after an import. */
+export const CreateSkillInput = z.object({
+  name: z.string().trim().min(1).max(SKILL_NAME_MAX),
+  description: z.string().trim().min(1).max(SKILL_DESCRIPTION_MAX),
+  type: SkillType,
+  body: z.string().min(1).max(SKILL_BODY_MAX),
+  source: z.enum(['manual', 'imported_file']).optional(),
+  enabled: z.boolean().optional(),
+});
+export type CreateSkillInput = z.infer<typeof CreateSkillInput>;
+
+/** PUT /skills/:id — any subset of the editable fields, with the same rules as create. */
+export const UpdateSkillInput = CreateSkillInput.omit({ source: true }).partial();
+export type UpdateSkillInput = z.infer<typeof UpdateSkillInput>;
+
+/** POST /skills/import/preview — a .md or .zip file, base64-encoded. Nothing is saved. */
+export const SkillImportRequest = z.object({
+  filename: z.string().min(1).max(255),
+  content_base64: z.string().min(1),
+});
+export type SkillImportRequest = z.infer<typeof SkillImportRequest>;
+
+/** What the import found. The user reviews (and may edit) it, then saves via POST /skills. */
+export const SkillImportPreview = z.object({
+  name: z.string(),
+  description: z.string(),
+  type: SkillType,
+  body: z.string(),
+  /** Archive entries that were not read: scripts, binaries, extra files. Never run or stored. */
+  skipped_files: z.array(z.string()),
+  warnings: z.array(z.string()),
+});
+export type SkillImportPreview = z.infer<typeof SkillImportPreview>;
 
 export const CommunitySkill = z.object({
   name: z.string(),
@@ -182,6 +227,8 @@ export const Agent = z.object({
   // Inject repo-intel context (repo skeleton + callers + rank note) into this
   // agent's review prompt. Default on; gated again by the global flag.
   repo_intel: z.boolean().default(true),
+  /** Number of linked skills (counted from agent_skills). Only on GET /agents. */
+  skill_count: z.number().int().optional(),
 });
 export type Agent = z.infer<typeof Agent>;
 
@@ -189,5 +236,26 @@ export const AgentSkillLink = z.object({
   agent_id: z.string(),
   skill_id: z.string(),
   order: z.number().int(),
+  /** Per-agent switch. The skill reaches the prompt only if this AND Skill.enabled are true. */
+  enabled: z.boolean(),
 });
 export type AgentSkillLink = z.infer<typeof AgentSkillLink>;
+
+/** GET /agents/:id/skills — one assigned skill, in prompt order. */
+export const AgentSkill = z.object({
+  order: z.number().int(),
+  enabled: z.boolean(),
+  skill: Skill,
+});
+export type AgentSkill = z.infer<typeof AgentSkill>;
+
+/** PUT /agents/:id/skills — the full ordered list; array index = prompt order. */
+export const SetAgentSkillsInput = z.object({
+  skills: z.array(
+    z.object({
+      skill_id: z.string().uuid(),
+      enabled: z.boolean(),
+    }),
+  ),
+});
+export type SetAgentSkillsInput = z.infer<typeof SetAgentSkillsInput>;

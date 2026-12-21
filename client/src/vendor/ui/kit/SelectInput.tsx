@@ -7,11 +7,18 @@ export function SelectInput({
   onChange,
   options,
   mono = true,
+  id,
+  "aria-label": ariaLabel,
+  "aria-describedby": ariaDescribedBy,
 }: {
   value: string;
   onChange?: (v: string) => void;
   options: (string | { value: string; label: string })[];
   mono?: boolean;
+  id?: string;
+  /** Accessible name, for a select without a linked <label>. */
+  "aria-label"?: string;
+  "aria-describedby"?: string;
 }) {
   return (
     <div
@@ -27,6 +34,9 @@ export function SelectInput({
       }}
     >
       <select
+        id={id}
+        aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
         className={mono ? "mono" : undefined}
         value={value}
         onChange={(e) => onChange?.(e.target.value)}

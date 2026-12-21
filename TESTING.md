@@ -40,12 +40,13 @@ surface (list, diff, findings, run controls) and the agent editor.
 
 **server-unit** — the DB-free majority: adapters, prompt assembly, grounding,
 repo-intel ranking & indexing, pricing, route smoke. The `typecheck` job also
-runs on Windows, which doubles as the `@ast-grep/napi` prebuilt gate (install
-fails there if the win32 prebuilt is missing).
+runs `pnpm check:layers` (Onion Architecture import rules). Both jobs run on
+Linux only.
 
 **server-integration** — the `*.it.test.ts` files. Each starts a real Postgres
 (pgvector) via testcontainers, builds the Fastify app, migrates + seeds, and
 drives routes end-to-end: reviews + run lifecycle (incl. grounding), agents CRUD,
+skills CRUD + agent skill links + skills in the prompt,
 repo-intel symbol clamping, pulls comments, settings models. They self-skip when
 Docker is unavailable.
 

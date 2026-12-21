@@ -9,6 +9,7 @@ import type { RunTrace, FindingRecord } from "@devdigest/shared";
 import { PROMPT_COLORS } from "../../constants";
 import { formatSeconds, formatTokens } from "../../helpers";
 import { formatUsd } from "@/lib/format-cost";
+import { estimateTokens } from "@/domains/skills/utils";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
 import { ToolCallRow } from "../ToolCallRow";
@@ -19,6 +20,8 @@ import { Row, Stat } from "../atoms";
 export function TraceBody({ trace, findings }: { trace: RunTrace; findings: FindingRecord[] }) {
   const t = useTranslations("runs");
   const stats = trace.stats;
+  // One block per skill when the run recorded them; older traces only have the combined text.
+  const skillBlocks = trace.prompt_assembly.skill_blocks ?? [];
   return (
     <>
       <TraceSection icon="Settings" title={t("trace.configuration")}>
@@ -73,9 +76,19 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
 
       <TraceSection icon="FileText" title={t("trace.promptAssembly")} defaultOpen={false}>
         <PromptBlock label={t("trace.prompt.system")} text={trace.prompt_assembly.system} color={PROMPT_COLORS.system} />
-        {trace.prompt_assembly.skills != null && (
-          <PromptBlock label={t("trace.prompt.skills")} text={trace.prompt_assembly.skills} color={PROMPT_COLORS.skills} />
-        )}
+        {skillBlocks.length > 0
+          ? skillBlocks.map((skillBlock, index) => {
+              const label = t("trace.prompt.skillBlock", {
+                name: skillBlock.name,
+                version: skillBlock.version,
+                tokens: estimateTokens(skillBlock.text).toLocaleString("en-US"),
+              });
+
+              return <PromptBlock key={`${skillBlock.name}-${index}`} label={label} text={skillBlock.text} color={PROMPT_COLORS.skills} />;
+            })
+          : trace.prompt_assembly.skills != null && (
+              <PromptBlock label={t("trace.prompt.skills")} text={trace.prompt_assembly.skills} color={PROMPT_COLORS.skills} />
+            )}
         {trace.prompt_assembly.memory != null && (
           <PromptBlock label={t("trace.prompt.memory")} text={trace.prompt_assembly.memory} color={PROMPT_COLORS.memory} />
         )}

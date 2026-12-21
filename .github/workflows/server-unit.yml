@@ -65,6 +65,10 @@ jobs:
 
       - run: pnpm typecheck
 
+      # Onion Architecture import rules (server/dependency-cruiser/layer-rules.cjs). Fails only
+      # on violations missing from known-layer-violations.json.
+      - run: pnpm check:layers
+
   unit:
     name: tests
     runs-on: ubuntu-latest

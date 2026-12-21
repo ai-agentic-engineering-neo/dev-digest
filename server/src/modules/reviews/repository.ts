@@ -21,8 +21,11 @@ export type ReviewRow = typeof t.reviews.$inferSelect;
 import * as reviewRepo from './repository/review.repo.js';
 import * as runRepo from './repository/run.repo.js';
 import * as pullRepo from './repository/pull.repo.js';
+import * as skillRepo from './repository/skill.repo.js';
+import type { ActiveSkillReader } from './ports.js';
+import type { ActiveSkill } from './types.js';
 
-export class ReviewRepository {
+export class ReviewRepository implements ActiveSkillReader {
   constructor(private db: Db) {}
 
   // ---- PR lookup (workspace-scoped) --------------------------------------
@@ -182,5 +185,11 @@ export class ReviewRepository {
 
   getRunTrace(runId: string): Promise<RunTrace | undefined> {
     return runRepo.getRunTrace(this.db, runId);
+  }
+
+  // ---- skills for the prompt ---------------------------------------------
+
+  listActiveSkills(workspaceId: string, agentId: string): Promise<ActiveSkill[]> {
+    return skillRepo.listActiveSkills(this.db, workspaceId, agentId);
   }
 }

@@ -29,6 +29,12 @@ describe("AgentCard (smoke)", () => {
     expect(screen.getByText("3 skills")).toBeInTheDocument();
   });
 
+  it("uses the singular for one skill", () => {
+    renderWithProviders(<AgentCard ag={AGENT} skillCount={1} />);
+
+    expect(screen.getByText("1 skill")).toBeInTheDocument();
+  });
+
   it("falls back to a translated placeholder when description is empty", () => {
     renderWithProviders(<AgentCard ag={{ ...AGENT, description: "" }} />);
     expect(screen.getByText("No description")).toBeInTheDocument();

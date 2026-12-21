@@ -36,9 +36,9 @@ Turn what a session learned into entries the next session in the same module can
 | `e2e/` (`@devdigest/e2e`) | `e2e/INSIGHTS.md` |
 | Several modules | each module gets only the part relevant to it |
 | `vendor/shared` types | the module where the problem showed up |
-| Root config, CI or `scripts/` only | not a module entry — if it's repo-wide and important, suggest a `CLAUDE.md` line to the user instead |
+| Root config, CI or `scripts/` only | not a module entry — if it's repo-wide and important, suggest an `AGENTS.md` line to the user instead |
 
-Never write entries into this skill, `CLAUDE.md` or memory.
+Never write entries into this skill, `AGENTS.md`, `CLAUDE.md` or memory.
 
 ## Which section
 
@@ -77,7 +77,7 @@ Ask: *"Would a future agent, reading only this entry, know exactly what to do �
 |---|---|
 | "Promises can be tricky." | "`Promise.all()` on the ingest pipeline times out after 30 items → use `Promise.allSettled()` in batches of 10." |
 | "Be careful with checkout state." | "Checkout cart state must live in `cartStore.ts` (Zustand) — 3 components share it; local state desyncs them." |
-| "`@devdigest/shared` is duplicated, change both." | Nothing — root `CLAUDE.md` already says it. Already documented → skip. |
+| "`@devdigest/shared` is duplicated, change both." | Nothing — root `AGENTS.md` already says it. Already documented → skip. |
 
 The first two rows are illustrations from the MindStudio article, not facts about this repo.
 

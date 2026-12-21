@@ -21,10 +21,13 @@ Each rule is tagged with a severity for use by consuming agents:
 
 - Components must be pure — same inputs = same outputs, no side effects during render
 - Business logic in hooks/helpers, NOT in component bodies
-- Container components fetch data; presentational components receive props and render UI
+- Fetching and displaying data:
+  - Fetch page data high in the tree and pass it down as props
+  - A component may call the hook for its own action or data
 - Helper functions extracted OUTSIDE the component body
-- Max 200 lines per component — split if larger
-- Max 5-7 props — more suggests the component does too much
+- Size signals — review, don't split automatically:
+  - Over 200 lines: check whether the component does too much, and split it only if it does
+  - Over 7 props: check whether it does too much, or whether `children` could replace some props
 - One component per file (small colocated internal helpers are fine)
 
 ### Composition Patterns
@@ -97,7 +100,7 @@ New arrays, objects, and functions created inline in JSX props break `React.memo
 ## Over-Engineering (CRITICAL)
 
 ### Premature Abstraction
-- Abstractions with only one consumer are premature — inline it
+- Don't make code generic or reusable for a single consumer. Moving logic out of a component into its domain is fine
 - "Reusable" hooks with hardcoded field names are not reusable — accept config as parameters
 - Context storing state that could be computed locally is over-engineered
 
@@ -108,22 +111,22 @@ New arrays, objects, and functions created inline in JSX props break `React.memo
 ## Data Fetching (HIGH)
 
 - ALL data fetching in custom hooks, never in component bodies
-- Use the project's `useApiQuery`/`useApiMutation` core hooks
-- Handle loading, error, and empty states in the container component
-- Use try-catch in async functions within hooks
+- Define queries with `queryOptions` and expose named hooks (`usePulls`) from the domain's `queries.ts` and `mutations.ts`
+- Handle loading, error, and empty states in the component that calls the query hook
+- Don't catch errors in `queryFn` or `mutationFn`: TanStack Query needs them to set `isError`. Use try-catch only in other async code, such as an event handler that awaits `mutateAsync`
 
 ## Tailwind CSS (MEDIUM)
 
-- Use utility classes for all styling — no inline `style={}` objects
+- Use utility classes for all styling — no inline `style={}` objects, except for values calculated at runtime, such as a popover's position
 - Use responsive prefixes (`sm:`, `md:`, `lg:`) for responsive design
 - Extract repeated class combinations into reusable components (Button, Card, Badge)
-- Prefer the project's `components/ui/` over recreating common elements
+- Prefer the project's `components/ui/` (today `@devdigest/ui`) over recreating common elements
 
 ## Error Boundaries (HIGH)
 
-- Use `react-error-boundary` package for function component-friendly API
-- Include `resetKeys={[location.pathname]}` so boundaries reset on navigation
-- Provide a "Try again" button that calls `resetErrorBoundary` in fallback UI
+- Use `error.tsx` for routes; use `react-error-boundary` only for a smaller part of a page (it isn't installed: propose it first)
+- With `react-error-boundary`, reset on navigation with `resetKeys={[pathname]}` from `usePathname()`
+- Provide a "Try again" button in the fallback UI: it calls `reset` in `error.tsx` and `resetErrorBoundary` in `react-error-boundary`
 - Error boundaries do NOT catch errors in event handlers, async code, or SSR — use try/catch there
 
 ## Key Prop Patterns (CRITICAL)
@@ -147,17 +150,10 @@ New arrays, objects, and functions created inline in JSX props break `React.memo
 - Trap focus inside modals; provide escape path (Escape key + visible Close button)
 - Announce route changes for screen readers (SPA navigation is silent by default)
 
-## Performance Beyond Memoization (MEDIUM)
+## API Client (HIGH)
 
-- Use `React.lazy()` + `<Suspense>` for route-level code splitting
-- Use Vite `manualChunks` to split vendor bundles for better caching
-- Use top-level static paths in `lazy(() => import('./X'))` — dynamic paths break build analysis
-
-## Axios + React Patterns (HIGH)
-
-- Cancel in-flight requests in `useEffect` cleanup using `AbortController`
-- Use centralized Axios instance with `baseURL`, default headers, and interceptors
-- Use request interceptors for auth tokens, response interceptors for 401/403 handling
+- All requests go through `lib/api-client.ts` (today `lib/api.ts`), which owns the base URL, headers and error handling
+- Never call `fetch` from a component
 
 ## React 19 Patterns (MEDIUM)
 
@@ -166,10 +162,15 @@ New arrays, objects, and functions created inline in JSX props break `React.memo
 
 ## Code Organization (MEDIUM)
 
-### Feature-Based Structure
-- Colocate component + hook + helpers + tests per feature
-- Shared utilities go in `utils/` or `components/ui/`
+### Where Code Goes
+- Folders, file names, and where components, hooks, constants, utils and types live: see the [frontend-architecture](../frontend-architecture/SKILL.md) skill. It decides when the two skills differ
 
 ### File Quality
 - Order: imports, constants, helpers, component, exports
 - Reuse existing types and constants over creating new ones
+
+### Explicit Returns
+- Every function that returns a value has braces and a `return`, callbacks in `map`, `filter` and `queryFn` included
+- Every `if` has braces, early returns too
+- A handler that only triggers an action may stay on one line: `onClick={() => setOpen(true)}`
+- Applies to new code: don't reformat code around a change

@@ -12,7 +12,8 @@ export const s = {
     display: "flex",
     alignItems: "center",
     gap: 10,
-    padding: "8px 12px",
+    // Same box as Button size="sm" (5px padding, 12.5px text, line-height 1.2), so both are 27px tall.
+    padding: "5px 12px",
     borderRadius: 7,
     border: "1px solid var(--border)",
     background: "var(--bg-surface)",
@@ -21,7 +22,8 @@ export const s = {
   searchIcon: { color: "var(--text-muted)" } satisfies CSSProperties,
   searchInput: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 12.5,
+    lineHeight: 1.2,
     background: "transparent",
     border: "none",
     outline: "none",

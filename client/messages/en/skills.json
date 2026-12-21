@@ -9,7 +9,8 @@
     "menu": {
       "fromFile": "Import from file",
       "fromUrl": "Import from URL",
-      "community": "Search community skills…"
+      "community": "Search community skills…",
+      "create": "Create skill"
     },
     "empty": {
       "title": "No skills yet",
@@ -19,6 +20,15 @@
     "selectPrompt": {
       "title": "Select a skill",
       "body": "Pick a skill on the left to preview its body."
+    },
+    "subtitle": "Reusable review instructions. Link one skill to any number of agents.",
+    "emptyCreate": {
+      "body": "Create a skill by hand or import a Markdown file. Agents put their enabled skills into the review prompt.",
+      "cta": "Create skill"
+    },
+    "noMatch": {
+      "title": "No matching skills",
+      "body": "Try a different search term."
     }
   },
   "detail": {
@@ -28,6 +38,15 @@
     "notFound": {
       "title": "Skill not found",
       "body": "It may have been deleted."
+    },
+    "listTitle": "Skills",
+    "listLoadError": "Could not load the skill list.",
+    "listRetry": "Retry",
+    "version": "v{version}",
+    "disabled": "disabled",
+    "tabs": {
+      "config": "Config",
+      "preview": "Preview"
     }
   },
   "drawer": {
@@ -84,7 +103,8 @@
       "manual": "Manual",
       "extracted": "Extracted",
       "community": "Community",
-      "imported_url": "Imported"
+      "imported_url": "Imported",
+      "imported_file": "Imported file"
     }
   },
   "preview": {
@@ -97,5 +117,85 @@
     "bodyLabel": "Skill body (Markdown)",
     "bodyHint": "Saving a changed body creates a new immutable version.",
     "version": "v{version}"
+  },
+  "card": {
+    "agentCount": "{count, plural, one {# agent} other {# agents}}",
+    "reviewBeforeEnabling": "review before enabling",
+    "reviewBeforeEnablingTitle": "Someone else wrote this skill. Read its body before you enable it.",
+    "toggle": "Enable {name}"
+  },
+  "form": {
+    "name": "Name",
+    "namePlaceholder": "uncovered-branches",
+    "description": "Description",
+    "descriptionPlaceholder": "Flag new branches that no test covers.",
+    "descriptionHint": "Write it as a directive — what the reviewer must do, e.g. “Flag new branches that no test covers.”",
+    "type": "Type",
+    "body": "Skill body",
+    "bodyPlaceholder": "# Uncovered branches\n\n- Flag every new if/else or switch branch that no test reaches.",
+    "bodyHint": "Sent to the model with the name and description. Text only — never executed.",
+    "tokens": "~{count} tokens",
+    "errors": {
+      "nameRequired": "Enter a name.",
+      "nameTooLong": "Use at most {max} characters.",
+      "descriptionRequired": "Enter a description.",
+      "descriptionTooLong": "Use at most {max} characters.",
+      "bodyRequired": "Enter the skill body.",
+      "bodyTooLong": "Use at most {max} characters."
+    }
+  },
+  "config": {
+    "title": "Configuration",
+    "enabled": "Enabled",
+    "save": "Save skill",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "nextVersion": "Saving a changed body creates <b>v{version}</b>",
+    "savedToast": "Skill saved (v{version})",
+    "dangerTitle": "Delete skill",
+    "dangerBody": "Removes it from all agents. This can't be undone.",
+    "delete": "Delete",
+    "deleteConfirmTitle": "Delete “{name}”?",
+    "deleteConfirm": "Delete skill",
+    "deleting": "Deleting…",
+    "deletedToast": "Skill deleted"
+  },
+  "previewTab": {
+    "title": "Preview",
+    "subtitle": "Rendered as the reviewing agent receives it."
+  },
+  "create": {
+    "title": "Create skill",
+    "subtitle": "Reusable review instructions: a directive description plus a Markdown body.",
+    "cancel": "Cancel",
+    "create": "Create skill",
+    "creating": "Creating…"
+  },
+  "import": {
+    "title": "Import a skill",
+    "subtitle": "From a Markdown file, or a .zip that holds a SKILL.md",
+    "pickLabel": "Skill file",
+    "pickHint": ".md, .markdown or .zip, up to 1 MB. Nothing is saved until you confirm.",
+    "reading": "Reading the file…",
+    "errors": {
+      "tooLarge": "The file is larger than 1 MB.",
+      "wrongType": "Choose a .md, .markdown or .zip file.",
+      "readFailed": "Could not read the file."
+    },
+    "trustWarning": "Importing a skill puts someone else's instructions into your agents' prompts. Read the body before saving. It is saved disabled.",
+    "fromFile": "From {filename}",
+    "bodyLabel": "Body",
+    "showRendered": "Preview",
+    "showRaw": "Raw",
+    "skippedTitle": "Not imported — never run or stored",
+    "warningsTitle": "Warnings",
+    "back": "Back",
+    "cancel": "Cancel",
+    "confirm": "Import skill",
+    "importing": "Importing…",
+    "importedToast": "Imported “{name}”. It stays disabled until you enable it."
+  },
+  "editor": {
+    "unsaved": "unsaved"
   }
 }

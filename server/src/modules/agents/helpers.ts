@@ -1,4 +1,12 @@
-import type { Agent, AgentVersion, CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
+import type {
+  Agent,
+  AgentSkill,
+  AgentSkillLink,
+  AgentVersion,
+  CiFailOn,
+  Provider,
+  ReviewStrategy,
+} from '@devdigest/shared';
 import { AgentVersionConfig } from '@devdigest/shared';
 import type { AgentRow, AgentVersionRow } from './repository.js';
 
@@ -83,4 +91,32 @@ export function isConfigChange(
     (patch.repoIntel !== undefined && patch.repoIntel !== existing.repoIntel) ||
     patch.outputSchema !== undefined
   );
+}
+
+/** Ids that appear more than once, each listed once, in first-seen order. */
+export function findDuplicateIds(ids: string[]): string[] {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+
+  for (const id of ids) {
+    if (seen.has(id)) {
+      duplicates.add(id);
+    }
+
+    seen.add(id);
+  }
+
+  return [...duplicates];
+}
+
+/** The legacy link shape of `POST /agents/:id/skills`, built from the ordered skill list. */
+export function toAgentSkillLinks(agentId: string, agentSkills: AgentSkill[]): AgentSkillLink[] {
+  return agentSkills.map((agentSkill) => {
+    return {
+      agent_id: agentId,
+      skill_id: agentSkill.skill.id,
+      order: agentSkill.order,
+      enabled: agentSkill.enabled,
+    };
+  });
 }

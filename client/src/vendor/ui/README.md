@@ -61,6 +61,8 @@ fails CI. When you add or change a component, add it to the showcase.
 
 - **One component per file**, named in PascalCase; the layer's `index.ts` is the
   only re-export point.
-- **Inline styles** keyed off CSS variables (no per-component stylesheet).
+- **Styling:**
+  - New components: Tailwind classes built on the `@theme` tokens in `styles.css`.
+  - Existing components: inline styles keyed off CSS variables, until they are migrated (see `client/docs/refactoring-backlog.md`).
 - Prop types are exported alongside the component when consumers need them
   (e.g. `ButtonProps`, `Command`, `ChartSeries`).

@@ -46,6 +46,7 @@ flowchart LR
   SVC -. "throws" .-> ERR
 ```
 
+- **The diagram shows the older modules**, where services take the whole container. In new modules, `wiring.ts` builds the service and passes it only the ports it needs, and all queries go through `repository.ts`. Rules and examples: [`onion-architecture` skill](../.claude/skills/onion-architecture/SKILL.md).
 - **Plugins register before modules** so the encapsulated module plugins inherit
   them (helmet, cors, rate-limit, SSE) and the shared error handler.
 - **Validation is schema-first.** Each route declares zod `params`/`body` schemas
@@ -71,8 +72,9 @@ flowchart TB
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
   end
-  subgraph Agents["Agents"]
-    agents["agents<br/>/agents · /agents/:id"]
+  subgraph Agents["Agents & skills"]
+    agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
+    skills["skills<br/>/skills · /skills/:id · /skills/import/preview"]
   end
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]

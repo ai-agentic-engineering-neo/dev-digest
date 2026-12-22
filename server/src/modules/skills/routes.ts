@@ -8,10 +8,10 @@ import { createSkillsService } from './wiring.js';
 
 /**
  * Skills module.
- *   GET    /skills                 → SkillSummary[] (with agent_count), by name
+ *   GET    /skills                 → SkillSummary[] (with agents_count), by name
  *   GET    /skills/:id             → Skill
  *   POST   /skills                 → create (201)
- *   PUT    /skills/:id             → update; a body change bumps the version
+ *   PATCH  /skills/:id             → update; a body change bumps the version
  *   DELETE /skills/:id             → delete; agent links cascade
  *   POST   /skills/import/preview  → read a .md/.zip upload; saves nothing
  */
@@ -40,7 +40,7 @@ export default async function skillsRoutes(appBase: FastifyInstance) {
     return skill;
   });
 
-  app.put(
+  app.patch(
     '/skills/:id',
     { schema: { params: IdParams, body: UpdateSkillInput } },
     async (req) => {

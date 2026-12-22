@@ -138,7 +138,7 @@ export const SKILL_BODY_MAX = 50_000;
 
 /** A skill in the list, with the number of agents it is linked to (counted, not stored). */
 export const SkillSummary = Skill.extend({
-  agent_count: z.number().int(),
+  agents_count: z.number().int(),
 });
 export type SkillSummary = z.infer<typeof SkillSummary>;
 

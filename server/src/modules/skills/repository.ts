@@ -23,7 +23,7 @@ export class SkillsRepository implements SkillStore {
       .orderBy(asc(t.skills.name), asc(t.skills.createdAt));
 
     return rows.map((row) => {
-      return { ...mapSkillRow(row.skill), agent_count: row.agentCount };
+      return { ...mapSkillRow(row.skill), agents_count: row.agentCount };
     });
   }
 

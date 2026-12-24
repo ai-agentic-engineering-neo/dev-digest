@@ -82,6 +82,9 @@ export class OpenRouterProvider implements LLMProvider {
         // OpenRouter usage accounting — ask it to return the REAL generation
         // cost (USD) in `usage.cost`, instead of estimating from a price book.
         ...(this.id === 'openrouter' ? { usage: { include: true } } : {}),
+        // Inworld serves reasoning models with zero reasoning tokens, even when
+        // an effort is requested, and the review quality collapses.
+        ...(this.id === 'openrouter' ? { provider: { ignore: ['inworld'] } } : {}),
       });
 
       // OpenRouter can return HTTP 200 with no `choices` (an upstream provider
